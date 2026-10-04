@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Онлайн-результаты</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Golos+Text:wght@400;500;600;700&amp;family=Unbounded:wght@600;700;800&amp;display=swap">
+<style>
+h1,h2{font-family:'Unbounded',sans-serif!important;text-transform:uppercase;letter-spacing:0.01em}h1{font-size:clamp(20px,2.3vw,28px)!important;line-height:1.2!important;font-weight:800!important}h2{font-size:clamp(15px,1.5vw,18px)!important;font-weight:700!important}.brand{font-family:'Unbounded',sans-serif;font-weight:800;letter-spacing:0.02em}
+body{margin:0;background:#F4F4F4}
+a{color:#3A3BA8}a:hover{color:#232357}
+.mono{font-family:'IBM Plex Mono',monospace}
+.day{font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #CFCFCF;background:#fff;color:#0A0A0B;cursor:pointer}
+.day.on{background:#232357;border-color:#232357;color:#fff}
+.it{font:inherit;width:100%;text-align:left;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:0;border-top:1px solid #EFEFF2;background:#fff;cursor:pointer;color:#0A0A0B;min-height:52px}
+.it:hover{background:#F7F7F9}
+.it.on{background:#EDEDF7}
+.st{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.s-off{background:#e6f3ea;color:#1d6b3a}
+.s-res{background:#EDEDF7;color:#232357}
+.s-live{background:#FFE6DD;color:#B8401A}
+.s-soon{background:#EFEFF2;color:#3a3a3a}
+.rt{width:100%;border-collapse:collapse;font-size:14px}
+.rt th{font-size:12px;font-weight:600;color:#525252;text-align:left;padding:8px 10px;border-bottom:1px solid #E4E4E4}
+.rt td{padding:10px;border-bottom:1px solid #EFEFF2;vertical-align:middle}
+.rnd{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 8px;border-radius:6px;border:1px solid #232357;color:#232357;text-decoration:none;font-weight:700;box-sizing:border-box}.rnd.on{background:#232357;color:#fff}.win td{background:#FBF0D9}.win td:first-child{box-shadow:inset 4px 0 0 #EDC168}.star{font:inherit;background:none;border:0;cursor:pointer;color:#9a9a9a;font-size:16px;padding:0 6px 0 0;min-width:28px;min-height:28px}.star.on{color:#232357}.sec{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:#F7F7F9;border-top:1px solid #EAEAEA;border-bottom:1px solid #EAEAEA;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#525252}.dot{width:8px;height:8px;border-radius:50%;background:#EC602F;display:inline-block}
+.field{font:inherit;font-size:14px;min-height:40px;border:1px solid #CFCFCF;border-radius:8px;padding:0 12px;background:#fff;color:#0A0A0B;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family: 'Golos Text', sans-serif; color: #0A0A0B; min-height: 100vh; background: #F4F4F4">
+  <header style="background: linear-gradient(115deg, #232357 0%, #232357 38%, #2C2D6B 38%, #2C2D6B 52%, #232357 52%, #232357 74%, #2C2D6B 74%, #2C2D6B 84%, #232357 84%); color: #fff">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 0 20px; min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+        <div class="brand" style="font-size: 16px">БФЛА <span style="font-weight: 500; color: rgba(255,255,255,0.75)">· Онлайн-результаты</span></div>
+        <nav style="display: flex; gap: 18px; font-size: 14px; flex-wrap: wrap">
+          <a href="#" style="color: #fff; text-decoration: none; font-weight: 700">Соревнования</a>
+          <a href="#" style="color: rgba(255,255,255,0.75); text-decoration: none">Рекорды</a>
+          <a href="Athlete.dc.html" style="color: rgba(255,255,255,0.75); text-decoration: none">Спортсмены</a>
+          <a href="Organizer.dc.html" style="color: rgba(255,255,255,0.75); text-decoration: none">Вход для судей</a>
+        </nav>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,0.8)">Поиск спортсмена
+        <input class="field" type="search" placeholder="Фамилия или №" value="{{q}}" onChange="{{onQ}}" style="width: 200px">
+      </label>
+    </div>
+  </header>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <section style="display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #B8401A"><span class="dot"></span>ИДЁТ СЕЙЧАС</div>
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.15">Открытый чемпионат Республики Беларусь</h1>
+        <div style="font-size: 14px; color: #3a3a3a">21-23 июля 2026 · г.Минск, стадион «Динамо»</div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="3">
+          <sc-if value="{{d.on}}" hint-placeholder-val="{{false}}"><button type="button" class="day on" onClick="{{d.pick}}">{{d.name}}</button></sc-if>
+          <sc-if value="{{d.off}}" hint-placeholder-val="{{true}}"><button type="button" class="day" onClick="{{d.pick}}">{{d.name}}</button></sc-if>
+        </sc-for>
+        <a href="#" class="day" style="display: inline-flex; align-items: center; text-decoration: none">Командный зачёт</a>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+      <section style="flex: 1 1 340px; max-width: 420px; min-width: 0; background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; overflow: hidden">
+        <div style="padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px">
+          <span style="font-weight: 600">Расписание</span>
+          <span style="font-size: 12px; color: #525252">обновляется само</span>
+        </div>
+        <sc-for list="{{sched}}" as="e" hint-placeholder-count="12">
+          <sc-if value="{{e.on}}" hint-placeholder-val="{{false}}">
+            <button type="button" class="it on" onClick="{{e.pick}}"><span class="mono" style="font-size: 13px">{{e.time}}</span><span style="display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 14px">{{e.name}}</span><span style="font-size: 12px; color: #525252">{{e.sub}}</span></span><span class="st {{e.cls}}">{{e.status}}</span></button>
+          </sc-if>
+          <sc-if value="{{e.off}}" hint-placeholder-val="{{true}}">
+            <button type="button" class="it" onClick="{{e.pick}}"><span class="mono" style="font-size: 13px">{{e.time}}</span><span style="display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 14px">{{e.name}}</span><span style="font-size: 12px; color: #525252">{{e.sub}}</span></span><span class="st {{e.cls}}">{{e.status}}</span></button>
+          </sc-if>
+        </sc-for>
+      </section>
+
+      <section style="flex: 999 1 560px; min-width: 0; background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; overflow: hidden">
+        <div style="padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #EFEFF2">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; gap: 16px; font-size: 12px"><a href="#">← предыдущий вид</a><a href="#">следующий вид →</a></div>
+            <h2 style="margin: 0; font-size: 22px">{{evName}}</h2>
+            <div style="font-size: 13px; color: #3a3a3a">{{evMeta}}</div>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+            <span class="st {{evCls}}">{{evStatus}}</span>
+            <span class="mono" style="font-size: 11px; color: #525252">{{evSource}}</span>
+          </div>
+        </div>
+
+        <sc-if value="{{isTrack}}" hint-placeholder-val="{{true}}">
+          <div style="padding: 12px 18px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #EFEFF2">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px">
+              <span style="color: #525252">Забеги</span>
+              <a href="#" class="rnd">1</a><a href="#" class="rnd">2</a><a href="#" class="rnd">3</a><a href="#" class="rnd">Σ</a>
+              <span style="color: #525252; margin-left: 12px">Финал</span>
+              <a href="#" class="rnd on">1</a>
+            </div>
+            <div style="font-size: 13px; color: #3a3a3a; background: #F7F7F9; border-radius: 6px; padding: 8px 12px">Отбор в финал: 8 лучших по времени из трёх забегов (q)</div>
+          </div>
+          <div style="overflow-x: auto">
+            <table class="rt" style="min-width: 560px">
+              <thead><tr><th style="width: 52px">Место</th><th style="width: 52px">Дор.</th><th>Спортсмен</th><th style="width: 96px">Результат</th><th style="width: 84px">Реакция</th><th style="width: 66px">Разряд</th></tr></thead>
+              <tbody>
+                <sc-for list="{{trackRows}}" as="r" hint-placeholder-count="8">
+                  <tr class="{{r.rowCls}}">
+                    <td class="mono" style="font-weight: 600; font-size: 16px">{{r.place}}</td>
+                    <td class="mono" style="color: #525252">{{r.lane}}</td>
+                    <td><div style="display: flex; flex-direction: column"><span><button type="button" class="{{r.starCls}}" aria-label="Следить за спортсменом" onClick="{{r.toggleStar}}">★</button><a href="Athlete.dc.html" style="font-weight: 600; color: #0A0A0B; text-decoration: none">{{r.name}}</a><sc-if value="{{r.hasMark}}" hint-placeholder-val="{{false}}"><span style="margin-left: 8px; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #EDEDF7; color: #232357">{{r.mark}}</span></sc-if></span><span style="font-size: 12px; color: #525252"><span class="mono">{{r.bib}}</span> · {{r.reg}} · {{r.yob}}</span></div></td>
+                    <td class="mono" style="font-weight: 600; font-size: 16px">{{r.res}}</td>
+                    <td class="mono" style="font-size: 13px; color: #3a3a3a">{{r.rt}}</td>
+                    <td style="font-size: 13px">{{r.rank}}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div style="padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center">
+            <span style="font-size: 13px; color: #3a3a3a">Ветер +1.0 м/с · Рекорд РБ 10.27 · Мировой рекорд 9.58 · отбор из забегов: 8q</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <a href="#" class="day" style="display: inline-flex; align-items: center; text-decoration: none">Фотофиниш</a>
+              <a href="#" class="day" style="display: inline-flex; align-items: center; text-decoration: none">Стартовый PDF</a>
+              <a href="#" class="day" style="display: inline-flex; align-items: center; text-decoration: none">Итоговый протокол PDF</a>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isField}}" hint-placeholder-val="{{false}}">
+          <div class="sec"><span>Результат</span><span>победитель выделен</span></div>
+          <table class="rt">
+            <thead><tr><th style="width: 52px">Место</th><th>Спортсмен</th><th style="width: 120px">Область</th><th style="width: 90px">Результат</th></tr></thead>
+            <tbody>
+              <sc-for list="{{fieldRows}}" as="r" hint-placeholder-count="8">
+                <tr class="{{r.rowCls}}"><td class="mono" style="font-weight: 600">{{r.place}}</td><td style="font-weight: 600">{{r.name}}</td><td style="font-size: 13px">{{r.reg}}</td><td class="mono" style="font-weight: 600">{{r.best}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+          <div class="sec"><span>Серия попыток</span><span>ветер в протоколе PDF</span></div>
+          <div style="overflow-x: auto">
+            <table class="rt" style="min-width: 760px">
+              <thead><tr><th style="width: 52px">Место</th><th>Спортсмен</th><th class="mono">1</th><th class="mono">2</th><th class="mono">3</th><th class="mono">4</th><th class="mono">5</th><th class="mono">6</th><th style="width: 80px">Лучший</th></tr></thead>
+              <tbody>
+                <sc-for list="{{fieldRows}}" as="r" hint-placeholder-count="8">
+                  <tr class="{{r.rowCls}}">
+                    <td class="mono" style="font-weight: 600; font-size: 16px">{{r.place}}</td>
+                    <td><div style="display: flex; flex-direction: column"><span><button type="button" class="{{r.starCls}}" aria-label="Следить за спортсменом" onClick="{{r.toggleStar}}">★</button><a href="Athlete.dc.html" style="font-weight: 600; color: #0A0A0B; text-decoration: none">{{r.name}}</a><sc-if value="{{r.hasMark}}" hint-placeholder-val="{{false}}"><span style="margin-left: 8px; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #EDEDF7; color: #232357">{{r.mark}}</span></sc-if></span><span style="font-size: 12px; color: #525252"><span class="mono">{{r.bib}}</span> · {{r.reg}}</span></div></td>
+                    <sc-for list="{{r.att}}" as="a" hint-placeholder-count="6">
+                      <td class="mono" style="font-size: 13px">{{a}}</td>
+                    </sc-for>
+                    <td class="mono" style="font-weight: 600; font-size: 16px">{{r.best}}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div style="padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center">
+            <span style="font-size: 13px; color: #3a3a3a">Рекорд РБ 8.33 · Мировой рекорд 8.95 · ветер у каждой попытки в протоколе</span>
+            <a href="#" class="day" style="display: inline-flex; align-items: center; text-decoration: none">Протокол PDF</a>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isLive}}" hint-placeholder-val="{{false}}">
+          <div style="padding: 20px 18px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span class="dot"></span>{{liveLine}}</div>
+            <div style="font-size: 14px; color: #3a3a3a">Таблица обновляется после каждой попытки, данные приходят из FieldLynx. Страницу перезагружать не нужно.</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isSoon}}" hint-placeholder-val="{{false}}">
+          <div style="padding: 20px 18px; font-size: 14px; color: #3a3a3a">Стартовый протокол опубликован. Результаты появятся здесь сразу после финиша.</div>
+        </sc-if>
+        <sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+          <div style="padding: 20px 18px; font-size: 14px; color: #3a3a3a">Протокол опубликован. В макете заполнены два вида: 100 м финал и прыжок в длину у мужчин.</div>
+        </sc-if>
+
+        <sc-if value="{{noRows}}" hint-placeholder-val="{{false}}">
+          <div style="padding: 20px 18px; font-size: 14px; color: #525252">Никого не нашли по запросу «{{q}}».</div>
+        </sc-if>
+      </section>
+    </div>
+  </main>
+  <footer style="background: #232357; color: rgba(255,255,255,0.7); margin-top: 32px">
+    <div style="max-width: 1360px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 13px">
+      <span>© Белорусская федерация лёгкой атлетики</span>
+      <span>bfla.eu</span>
+    </div>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+var ST = {off: ['Официально', 's-off'], res: ['Результаты', 's-res'], live: ['Идёт', 's-live'], soon: ['Скоро', 's-soon']};
+var SCHED = {
+  '22': [
+    ['08:00', '21,097 км с/х', 'Мужчины и женщины', 'off', ''],
+    ['10:50', '100 м', 'Мужчины · 10-борье', 'off', ''],
+    ['11:00', '3000 м с/п', 'Мужчины', 'off', ''],
+    ['12:20', '400 м', 'Мужчины · забеги', 'off', ''],
+    ['18:00', 'Прыжок в длину', 'Мужчины · финал', 'off', 'lj'],
+    ['18:45', '100 м', 'Мужчины · забеги', 'off', ''],
+    ['19:20', 'Метание молота', 'Мужчины', 'res', ''],
+    ['20:05', '100 м', 'Женщины · финал', 'res', ''],
+    ['20:10', 'Толкание ядра', 'Мужчины', 'live', 'sp'],
+    ['20:15', '100 м', 'Мужчины · финал', 'res', '100'],
+    ['20:20', 'Прыжок с шестом', 'Мужчины', 'live', 'pv'],
+    ['20:30', '1500 м', 'Женщины', 'soon', ''],
+    ['20:45', '1500 м', 'Мужчины', 'soon', ''],
+    ['21:10', '400 м', 'Женщины · финал', 'soon', ''],
+    ['21:35', '4х100 м', 'Женщины', 'soon', ''],
+    ['21:50', '4х100 м', 'Мужчины', 'soon', '']
+  ],
+  '21': [['20:00', '10 000 м', 'Мужчины', 'off', ''], ['20:40', '10 000 м', 'Женщины', 'off', '']],
+  '23': [['10:00', '5000 м', 'Женщины', 'soon', ''], ['10:20', '5000 м', 'Мужчины', 'soon', ''], ['14:05', 'Метание диска', 'Мужчины', 'soon', ''], ['16:15', '200 м', 'Мужчины · финал', 'soon', '']]
+};
+var F100 = [
+  [1,6,113,'Жигар Никита','Брестская',2003,'10,39','','МС',''],
+  [2,5,75,'Граборенко Максим','Брестская',1998,'10,43','0.123','МС',''],
+  [3,3,9,'Антохин Роман','Гродненская',2007,'10,46','0.127','МС','SB'],
+  [4,4,392,'Шугай Ренат','Гомельская',2004,'10,61','','МС','PB'],
+  [5,8,86,'Давыденок Артем','Витебская',2007,'10,73','0.102','МС','PB'],
+  [6,7,240,'Михейко Никита','г.Минск',2001,'10,81','','КМС','PB'],
+  [7,2,97,'Дрозд Никита','Гомельская',2008,'10,82','0.103','КМС','PB'],
+  [8,1,303,'Савчук Кирилл','Брестская',2006,'11,02','','1','']
+];
+var FLJ = [
+  [1,85,'Гурин Артем','Гродненская',['7,41','х','7,65','х','х','r'],'7,65','PB'],
+  [2,178,'Косьмин Илья','Витебская',['6,90','7,27','7,03','х','7,41','7,15'],'7,41',''],
+  [3,40,'Булахов Владислав','Могилевская',['7,24','7,19','7,19','х','х','7,09'],'7,24',''],
+  [4,206,'Литвинов Алексей','Витебская',['6,86','7,07','х','5,34','r',''],'7,07','PB'],
+  [5,235,'Мирончик Дмитрий','Минская',['6,85','6,95','х','х','х','х'],'6,95',''],
+  [6,126,'Зыгмунт Даниил','Брестская',['6,60','6,45','6,93','5,38','6,78','6,88'],'6,93',''],
+  [7,122,'Зновец Кирилл','Гомельская',['6,51','6,88','х','х','х','х'],'6,88',''],
+  [8,386,'Шинкарев Богдан','Гомельская',['х','6,84','6,76','х','6,40','х'],'6,84',''],
+  [9,287,'Рачинский Роман','Гомельская',['6,31','6,23','6,73','','',''],'6,73','PB'],
+  [10,603,'Ткач Роман','Россия',['х','6,68','х','','',''],'6,68','']
+];
+var LIVE = {sp: 'Толкание ядра: 3-я попытка, в секторе № 211', pv: 'Прыжок с шестом: планка 5,00'};
+
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = {day: '22', sel: '100', q: '', stars: {85: true}}; }
+  renderVals() {
+    var self = this, s = this.state, q = s.q.trim().toLowerCase();
+    var st0 = this.state.stars; var starOf = function (bib) { return {starCls: st0[bib] ? 'star on' : 'star', toggleStar: function () { var n = Object.assign({}, self.state.stars); n[bib] = !n[bib]; self.setState({stars: n}); }}; };
+    var match = function (name, bib) { return !q || name.toLowerCase().indexOf(q) !== -1 || String(bib) === q; };
+    var days = [['21', '21 июля'], ['22', '22 июля'], ['23', '23 июля']].map(function (d) { return {name: d[1], on: s.day === d[0], off: s.day !== d[0], pick: function () { self.setState({day: d[0]}); }}; });
+    var list = SCHED[s.day];
+    var sched = list.map(function (e, i) {
+      var key = e[4] || (s.day + '-' + i), on = s.sel === key;
+      return {time: e[0], name: e[1], sub: e[2], status: ST[e[3]][0], cls: ST[e[3]][1], on: on, off: !on, pick: function () { self.setState({sel: key}); }};
+    });
+    var cur = null;
+    Object.keys(SCHED).forEach(function (d) { SCHED[d].forEach(function (e, i) { if ((e[4] || (d + '-' + i)) === s.sel) cur = e; }); });
+    if (!cur) cur = SCHED['22'][9];
+    var st = ST[cur[3]];
+    var isTrack = s.sel === '100', isField = s.sel === 'lj';
+    var trackRows = F100.filter(function (r) { return match(r[3], r[2]); }).map(function (r) { return {place: r[0], lane: r[1], bib: r[2], name: r[3], reg: r[4], yob: r[5], res: r[6], rt: r[7], rank: r[8], mark: r[9], hasMark: !!r[9], rowCls: r[0] === 1 ? 'win' : '', starCls: starOf(r[2]).starCls, toggleStar: starOf(r[2]).toggleStar}; });
+    var fieldRows = FLJ.filter(function (r) { return match(r[2], r[1]); }).map(function (r) { return {place: r[0], bib: r[1], name: r[2], reg: r[3], att: r[4], best: r[5], mark: r[6], hasMark: !!r[6], rowCls: r[0] === 1 ? 'win' : '', starCls: starOf(r[1]).starCls, toggleStar: starOf(r[1]).toggleStar}; });
+    var genericDone = !isTrack && !isField && (cur[3] === 'off' || cur[3] === 'res');
+    return {
+      q: s.q, onQ: function (ev) { self.setState({q: ev.target.value}); },
+      days: days, sched: sched,
+      evName: cur[1] + '. ' + cur[2], evMeta: cur[0] + ' · 22.07.2026',
+      evStatus: st[0], evCls: st[1],
+      evSource: isTrack ? 'FinishLynx · обновлено 20:16:04' : (isField ? 'FieldLynx · утверждён 19:58' : (cur[3] === 'live' ? 'FieldLynx · онлайн' : '')),
+      isTrack: isTrack, isField: isField,
+      isLive: cur[3] === 'live', liveLine: LIVE[cur[4]] || 'Вид идёт',
+      isSoon: cur[3] === 'soon', isDone: genericDone,
+      trackRows: trackRows, fieldRows: fieldRows,
+      noRows: (isTrack && trackRows.length === 0) || (isField && fieldRows.length === 0)
+    };
+  }
+}
+</script>
+</body>
+</html>

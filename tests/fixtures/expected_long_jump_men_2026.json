@@ -1,0 +1,142 @@
+{
+  "event": "Прыжок в длину мужчины, Чемпионат РБ 2026",
+  "source": "docs/sources/protocols/chempionat_RB_2026_itogovye_ru.pdf",
+  "scored_top8": [
+    {
+      "place": 1,
+      "bib": 85,
+      "name": "Гурин Артем",
+      "affiliation": "Гродненская",
+      "participation": "к",
+      "result": 7.65,
+      "rank": "МС",
+      "points": 12.0
+    },
+    {
+      "place": 2,
+      "bib": 178,
+      "name": "Косьмин Илья",
+      "affiliation": "Витебская",
+      "participation": "к",
+      "result": 7.41,
+      "rank": "КМС",
+      "points": 7
+    },
+    {
+      "place": 3,
+      "bib": 40,
+      "name": "Булахов Владислав",
+      "affiliation": "Могилевская",
+      "participation": "к",
+      "result": 7.24,
+      "rank": "КМС",
+      "points": 6
+    },
+    {
+      "place": 4,
+      "bib": 206,
+      "name": "Литвинов Алексей",
+      "affiliation": "Витебская",
+      "participation": "к",
+      "result": 7.07,
+      "rank": "1",
+      "points": 5
+    },
+    {
+      "place": 5,
+      "bib": 235,
+      "name": "Мирончик Дмитрий",
+      "affiliation": "Минская",
+      "participation": "к",
+      "result": 6.95,
+      "rank": "1",
+      "points": 4
+    },
+    {
+      "place": 6,
+      "bib": 126,
+      "name": "Зыгмунт Даниил",
+      "affiliation": "Брестская",
+      "participation": "к",
+      "result": 6.93,
+      "rank": "1",
+      "points": 3
+    },
+    {
+      "place": 7,
+      "bib": 122,
+      "name": "Зновец Кирилл",
+      "affiliation": "Гомельская",
+      "participation": "к",
+      "result": 6.88,
+      "rank": "1",
+      "points": 2
+    },
+    {
+      "place": 8,
+      "bib": 386,
+      "name": "Шинкарев Богдан",
+      "affiliation": "Гомельская",
+      "participation": "к",
+      "result": 6.84,
+      "rank": "1",
+      "points": 1
+    }
+  ],
+  "others_in_order": [
+    {
+      "bib": 287,
+      "name": "Рачинский Роман",
+      "best": 6.73,
+      "rank": "1",
+      "part": "к"
+    },
+    {
+      "bib": 603,
+      "name": "Ткач Роман",
+      "best": 6.68,
+      "rank": "1",
+      "part": "л"
+    },
+    {
+      "bib": 613,
+      "name": "Макашин Денис",
+      "best": 6.16,
+      "rank": "3",
+      "part": "л"
+    },
+    {
+      "bib": 360,
+      "name": "Ураков Денис",
+      "best": 6.08,
+      "rank": "3",
+      "part": "к"
+    },
+    {
+      "bib": 15,
+      "name": "Барауля Максим",
+      "best": 5.98,
+      "rank": "3",
+      "part": "к"
+    },
+    {
+      "bib": 99,
+      "name": "Дудинский Алексей",
+      "best": "NM"
+    },
+    {
+      "bib": 63,
+      "name": "Гайдель Мирослав",
+      "best": "DQ TR5.9"
+    },
+    {
+      "bib": 374,
+      "name": "Чигилейчик Егор",
+      "best": "DNF (справка)"
+    }
+  ],
+  "notes": [
+    "Мирончик 6.95 при ветре +2.8: в протоколе место считается, для рекордов и ЛР результат не засчитывается (*)",
+    "Гайдель: в eTiming г.Минск, в протоколе Могилевская. Проверять принадлежность по заявке"
+  ]
+}

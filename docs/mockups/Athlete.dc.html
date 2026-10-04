@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Профиль спортсмена</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Golos+Text:wght@400;500;600;700&amp;family=Unbounded:wght@600;700;800&amp;display=swap">
+<style>
+h1,h2{font-family:'Unbounded',sans-serif!important;text-transform:uppercase;letter-spacing:0.01em}h1{font-size:clamp(20px,2.3vw,28px)!important;line-height:1.2!important;font-weight:800!important}h2{font-size:clamp(15px,1.5vw,18px)!important;font-weight:700!important}.brand{font-family:'Unbounded',sans-serif;font-weight:800;letter-spacing:0.02em}
+body{margin:0;background:#F4F4F4}
+a{color:#3A3BA8}a:hover{color:#232357}
+.mono{font-family:'IBM Plex Mono',monospace}
+.tab{font:inherit;font-size:14px;font-weight:700;min-height:48px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:transparent;color:#525252;cursor:pointer;white-space:nowrap}
+.tab:hover{color:#0A0A0B}
+.tab.on{color:#232357;border-bottom-color:#232357}
+.tb{width:100%;border-collapse:collapse;font-size:14px}
+.tb th{font-size:12px;font-weight:600;color:#525252;text-align:left;padding:10px 12px;border-bottom:1px solid #E4E4E4}
+.tb td{padding:12px;border-bottom:1px solid #EFEFF2;vertical-align:middle}
+.bd{font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;background:#EDEDF7;color:#232357;margin-left:6px}
+.bd.nr{background:#FBF0D9;color:#232357}
+.btn{font:inherit;font-weight:700;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;border-radius:10px;padding:0 18px;min-height:44px;cursor:pointer;border:1px solid rgba(255,255,255,0.5);background:transparent;color:#fff}
+.btn.on{background:#fff;color:#232357;border-color:#fff}
+.sel{font:inherit;font-size:14px;min-height:40px;border:1px solid #CFCFCF;border-radius:6px;padding:0 10px;background:#fff}
+</style>
+</helmet>
+<div style="font-family: 'Golos Text', sans-serif; color: #0A0A0B; min-height: 100vh; background: #F4F4F4">
+  <header style="background: linear-gradient(115deg, #232357 0%, #232357 38%, #2C2D6B 38%, #2C2D6B 52%, #232357 52%, #232357 74%, #2C2D6B 74%, #2C2D6B 84%, #232357 84%); color: #fff">
+    <div style="max-width: 1180px; margin: 0 auto; padding: 0 20px; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+      <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+        <div class="brand" style="font-size: 16px">БФЛА <span style="font-weight: 500; color: rgba(255,255,255,0.75)">· Спортсмены</span></div>
+        <nav style="display: flex; gap: 18px; font-size: 14px; flex-wrap: wrap">
+          <a href="Live.dc.html" style="color: rgba(255,255,255,0.75); text-decoration: none">Онлайн-результаты</a>
+          <a href="#" style="color: #fff; text-decoration: none; font-weight: 700">Спортсмены</a>
+          <a href="#" style="color: rgba(255,255,255,0.75); text-decoration: none">Рекорды</a>
+        </nav>
+      </div>
+    </div>
+    <div style="max-width: 1180px; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-wrap: wrap; gap: 28px; align-items: center">
+      <div style="width: 148px; height: 148px; border-radius: 16px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 800; color: rgba(255,255,255,0.85)">КА</div>
+      <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <div>
+          <h1 style="margin: 0; font-size: 32px; line-height: 1.15; font-weight: 800">КОВАЛЁВ Артём</h1>
+          <div style="font-size: 14px; color: rgba(255,255,255,0.75)">KAVALIOU Artsiom · тестовые данные</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px">
+          <div><div style="color: rgba(255,255,255,0.65)">Год рождения</div><div style="font-weight: 700">2009</div></div>
+          <div><div style="color: rgba(255,255,255,0.65)">Принадлежность</div><div style="font-weight: 700">Минская область</div></div>
+          <div><div style="color: rgba(255,255,255,0.65)">Учреждение</div><div style="font-weight: 700">Минская обл. СДЮШОР</div></div>
+          <div><div style="color: rgba(255,255,255,0.65)">Тренер</div><div style="font-weight: 700">Лустач Т.И.</div></div>
+          <div><div style="color: rgba(255,255,255,0.65)">Разряд</div><div style="font-weight: 700">КМС</div></div>
+        </div>
+        <div style="font-size: 13px; color: rgba(255,255,255,0.8)">Основные виды: 60 м, 100 м, 200 м</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; align-items: flex-start">
+        <sc-if value="{{followed}}" hint-placeholder-val="{{false}}"><button type="button" class="btn on" onClick="{{toggleFollow}}">★ Вы следите</button></sc-if>
+        <sc-if value="{{notFollowed}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{toggleFollow}}">☆ Следить за стартами</button></sc-if>
+        <span style="font-size: 12px; color: rgba(255,255,255,0.7)">Уведомление о каждом результате</span>
+      </div>
+    </div>
+    <div style="background: #EDEDF7; color: #0A0A0B">
+      <div style="max-width: 1180px; margin: 0 auto; padding: 16px 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <div style="background: #fff; border-radius: 10px; padding: 12px 14px"><div style="font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 800; color: #232357">2×</div><div style="font-size: 12px; font-weight: 600">Чемпион РБ до 18 лет</div></div>
+        <div style="background: #fff; border-radius: 10px; padding: 12px 14px"><div style="font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 800; color: #232357">3×</div><div style="font-size: 12px; font-weight: 600">Призёр первенств РБ</div></div>
+        <div style="background: #fff; border-radius: 10px; padding: 12px 14px"><div style="font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 800; color: #232357">1×</div><div style="font-size: 12px; font-weight: 600">Рекорд РБ до 18 лет</div></div>
+        <div style="background: #fff; border-radius: 10px; padding: 12px 14px"><div style="font-family: 'Unbounded', sans-serif; font-size: 28px; font-weight: 800; color: #232357">14</div><div style="font-size: 12px; font-weight: 600">Стартов в системе</div></div>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width: 1180px; margin: 0 auto; padding: 0 20px 32px">
+    <div style="display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid #E4E4E4; background: #F4F4F4">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+        <sc-if value="{{t.on}}" hint-placeholder-val="{{false}}"><button type="button" class="tab on" onClick="{{t.pick}}">{{t.name}}</button></sc-if>
+        <sc-if value="{{t.off}}" hint-placeholder-val="{{true}}"><button type="button" class="tab" onClick="{{t.pick}}">{{t.name}}</button></sc-if>
+      </sc-for>
+    </div>
+
+    <section style="background: #fff; border: 1px solid #E4E4E4; border-top: 0; border-radius: 0 0 12px 12px; padding: 8px 0 16px">
+      <sc-if value="{{tabPB}}" hint-placeholder-val="{{true}}">
+        <div style="padding: 12px 18px; font-size: 12px; color: #525252">* не засчитано: попутный ветер больше +2,0 м/с. Такой результат не идёт в рекорды, разряды и подсказку при заявке.</div>
+        <div style="overflow-x: auto">
+          <table class="tb" style="min-width: 620px">
+            <thead><tr><th>Вид</th><th style="width: 130px">Результат</th><th style="width: 70px">Ветер</th><th style="width: 110px">Дата</th><th>Соревнование</th></tr></thead>
+            <tbody>
+              <sc-for list="{{pb}}" as="r" hint-placeholder-count="4">
+                <tr><td style="font-weight: 600">{{r.ev}}</td><td class="mono" style="font-weight: 600; font-size: 16px">{{r.mark}}<sc-if value="{{r.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bd nr">{{r.badge}}</span></sc-if></td><td class="mono">{{r.wind}}</td><td class="mono" style="font-size: 13px">{{r.date}}</td><td style="font-size: 13px">{{r.comp}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{tabSB}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 12px 18px; display: flex; gap: 10px; align-items: center"><label style="font-size: 13px; color: #525252; display: flex; gap: 8px; align-items: center">Сезон <select class="sel" value="{{season}}" onChange="{{onSeason}}"><option value="2026">2026</option><option value="2025">2025</option></select></label></div>
+        <div style="overflow-x: auto">
+          <table class="tb" style="min-width: 560px">
+            <thead><tr><th>Вид</th><th style="width: 130px">Результат</th><th style="width: 70px">Ветер</th><th style="width: 110px">Дата</th><th>Соревнование</th></tr></thead>
+            <tbody>
+              <sc-for list="{{sb}}" as="r" hint-placeholder-count="3">
+                <tr><td style="font-weight: 600">{{r.ev}}</td><td class="mono" style="font-weight: 600; font-size: 16px">{{r.mark}}</td><td class="mono">{{r.wind}}</td><td class="mono" style="font-size: 13px">{{r.date}}</td><td style="font-size: 13px">{{r.comp}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{tabProg}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+          <div style="flex: 1 1 420px; min-width: 0">
+            <div style="font-size: 14px; font-weight: 700; margin-bottom: 4px">100 м: лучший результат по годам</div>
+            <div style="font-size: 12px; color: #525252; margin-bottom: 10px">Чем ниже точка, тем быстрее</div>
+            <div style="position: relative; width: 100%; max-width: 520px; aspect-ratio: 520 / 220">
+              <svg viewBox="0 0 520 220" style="position: absolute; inset: 0; width: 100%; height: 100%" role="img" aria-label="Прогрессия в беге на 100 м с 2023 по 2026 год">
+                <line x1="40" y1="190" x2="500" y2="190" stroke="#E4E4E4"></line>
+                <line x1="40" y1="24" x2="40" y2="190" stroke="#E4E4E4"></line>
+                <text x="34" y="34" text-anchor="end" font-size="11" fill="#525252">11,0</text>
+                <text x="34" y="96" text-anchor="end" font-size="11" fill="#525252">11,5</text>
+                <text x="34" y="159" text-anchor="end" font-size="11" fill="#525252">12,0</text>
+                <polyline points="{{progLine}}" fill="none" stroke="#232357" stroke-width="2.5"></polyline>
+              </svg>
+              <sc-for list="{{progPts}}" as="p" hint-placeholder-count="4">
+                <div style="position: absolute; left: {{p.left}}; top: {{p.top}}; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #232357"></div>
+                <div class="mono" style="position: absolute; left: {{p.left}}; top: {{p.top}}; transform: translate(-50%, -28px); font-size: 12px; font-weight: 600; white-space: nowrap">{{p.mark}}</div>
+                <div style="position: absolute; left: {{p.left}}; top: 92%; transform: translateX(-50%); font-size: 11px; color: #525252">{{p.year}}</div>
+              </sc-for>
+            </div>
+          </div>
+          <table class="tb" style="flex: 1 1 280px; max-width: 360px">
+            <thead><tr><th>Сезон</th><th>100 м</th><th>60 м</th><th>200 м</th></tr></thead>
+            <tbody>
+              <sc-for list="{{progTable}}" as="r" hint-placeholder-count="4">
+                <tr><td class="mono" style="font-weight: 600">{{r.year}}</td><td class="mono">{{r.a}}</td><td class="mono">{{r.b}}</td><td class="mono">{{r.c}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{tabRes}}" hint-placeholder-val="{{false}}">
+        <div style="overflow-x: auto">
+          <table class="tb" style="min-width: 760px">
+            <thead><tr><th style="width: 100px">Дата</th><th>Соревнование</th><th style="width: 90px">Вид</th><th style="width: 90px">Круг</th><th style="width: 60px">Место</th><th style="width: 130px">Результат</th><th style="width: 60px">Ветер</th></tr></thead>
+            <tbody>
+              <sc-for list="{{results}}" as="r" hint-placeholder-count="6">
+                <tr><td class="mono" style="font-size: 13px">{{r.date}}</td><td style="font-size: 13px"><a href="Live.dc.html">{{r.comp}}</a></td><td style="font-weight: 600">{{r.ev}}</td><td style="font-size: 13px">{{r.rnd}}</td><td class="mono" style="font-weight: 600">{{r.pl}}</td><td class="mono" style="font-weight: 600">{{r.mark}}<sc-if value="{{r.hasBadge}}" hint-placeholder-val="{{false}}"><span class="bd">{{r.badge}}</span></sc-if></td><td class="mono">{{r.wind}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{tabHon}}" hint-placeholder-val="{{false}}">
+        <div style="overflow-x: auto">
+          <table class="tb" style="min-width: 560px">
+            <thead><tr><th style="width: 80px">Год</th><th>Соревнование</th><th style="width: 110px">Вид</th><th style="width: 90px">Место</th></tr></thead>
+            <tbody>
+              <sc-for list="{{honours}}" as="r" hint-placeholder-count="5">
+                <tr><td class="mono">{{r.y}}</td><td style="font-size: 13px">{{r.comp}}</td><td style="font-weight: 600">{{r.ev}}</td><td style="font-weight: 700; color: #232357">{{r.pl}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </sc-if>
+    </section>
+  </main>
+  <footer style="background: #232357; color: rgba(255,255,255,0.7)">
+    <div style="max-width: 1180px; margin: 0 auto; padding: 24px 20px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 13px">
+      <span>© Белорусская федерация лёгкой атлетики</span>
+      <span>bfla.eu</span>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+var PB = [
+  ['60 м', '7.21', '', '24.02.2026', 'Первенство РБ в помещении, Могилёв', 'PB'],
+  ['100 м', '11.12', '+1.0', '14.06.2025', 'Первенство РБ, Брест', ''],
+  ['100 м', '11.02*', '+2.4', '02.08.2025', 'Областные соревнования, Борисов', ''],
+  ['200 м', '23.40', '+0.8', '15.06.2025', 'Первенство РБ, Брест', 'NR U18']
+];
+var SB = {
+  '2026': [['60 м', '7.21', '', '24.02.2026', 'Первенство РБ в помещении, Могилёв'], ['100 м', '11.18', '+0.4', '06.06.2026', 'Кубок Минской области, Борисов'], ['200 м', '23.62', '-0.3', '06.06.2026', 'Кубок Минской области, Борисов']],
+  '2025': [['60 м', '7.34', '', '22.02.2025', 'Первенство РБ в помещении, Могилёв'], ['100 м', '11.12', '+1.0', '14.06.2025', 'Первенство РБ, Брест'], ['200 м', '23.40', '+0.8', '15.06.2025', 'Первенство РБ, Брест']]
+};
+var PROG = [[2023, 12.05, '7.92', '25.10'], [2024, 11.64, '7.58', '24.21'], [2025, 11.12, '7.34', '23.40'], [2026, 11.18, '7.21', '23.62']];
+var RES = [
+  ['06.06.2026', 'Кубок Минской области', '100 м', 'финал', '1', '11.18', '+0.4', 'SB'],
+  ['06.06.2026', 'Кубок Минской области', '200 м', 'финал', '1', '23.62', '-0.3', 'SB'],
+  ['24.02.2026', 'Первенство РБ в помещении', '60 м', 'финал', '1', '7.21', '', 'PB'],
+  ['24.02.2026', 'Первенство РБ в помещении', '60 м', 'забеги', '1', '7.29', '', ''],
+  ['17.01.2026', 'Открытое первенство РБ в помещении', '60 м', 'финал', '3', '7.30', '', ''],
+  ['17.01.2026', 'Открытое первенство РБ в помещении', '200 м', 'финал', '2', '23.90', '', '']
+];
+var HON = [
+  ['2026', 'Первенство РБ в помещении, до 18 лет', '60 м', '1 место'],
+  ['2026', 'Открытое первенство РБ в помещении', '200 м', '2 место'],
+  ['2026', 'Открытое первенство РБ в помещении', '60 м', '3 место'],
+  ['2025', 'Первенство РБ, до 18 лет', '200 м', '1 место, рекорд РБ'],
+  ['2025', 'Первенство РБ, до 18 лет', '100 м', '2 место']
+];
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = {tab: 'pb', season: '2026', follow: false}; }
+  renderVals() {
+    var self = this, s = this.state;
+    var tabs = [['pb', 'Личные рекорды'], ['sb', 'Лучшие в сезоне'], ['prog', 'Прогрессия'], ['res', 'Результаты'], ['hon', 'Награды']].map(function (t) {
+      return {name: t[1], on: s.tab === t[0], off: s.tab !== t[0], pick: function () { self.setState({tab: t[0]}); }};
+    });
+    var X = function (i) { return 80 + i * 130; }, Y = function (v) { return Math.round(30 + (v - 11.0) / 1.2 * 150); };
+    var pts = PROG.map(function (p, i) { return {x: X(i), y: Y(p[1]), left: (X(i) / 520 * 100).toFixed(2) + '%', top: (Y(p[1]) / 220 * 100).toFixed(2) + '%', mark: p[1].toFixed(2), year: p[0]}; });
+    return {
+      tabs: tabs, tabPB: s.tab === 'pb', tabSB: s.tab === 'sb', tabProg: s.tab === 'prog', tabRes: s.tab === 'res', tabHon: s.tab === 'hon',
+      pb: PB.map(function (r) { return {ev: r[0], mark: r[1], wind: r[2], date: r[3], comp: r[4], badge: r[5], hasBadge: !!r[5]}; }),
+      season: s.season, onSeason: function (ev) { self.setState({season: ev.target.value}); },
+      sb: SB[s.season].map(function (r) { return {ev: r[0], mark: r[1], wind: r[2], date: r[3], comp: r[4]}; }),
+      progPts: pts, progLine: pts.map(function (p) { return p.x + ',' + p.y; }).join(' '),
+      progTable: PROG.slice().reverse().map(function (p) { return {year: p[0], a: p[1].toFixed(2), b: p[2], c: p[3]}; }),
+      results: RES.map(function (r) { return {date: r[0], comp: r[1], ev: r[2], rnd: r[3], pl: r[4], mark: r[5], wind: r[6], badge: r[7], hasBadge: !!r[7]}; }),
+      honours: HON.map(function (r) { return {y: r[0], comp: r[1], ev: r[2], pl: r[3]}; }),
+      followed: s.follow, notFollowed: !s.follow, toggleFollow: function () { self.setState({follow: !s.follow}); }
+    };
+  }
+}
+</script>
+</body>
+</html>

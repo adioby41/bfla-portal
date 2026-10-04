@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Конструктор заявки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Golos+Text:wght@400;500;600;700&amp;family=Unbounded:wght@600;700;800&amp;display=swap">
+<style>
+h1,h2{font-family:'Unbounded',sans-serif!important;text-transform:uppercase;letter-spacing:0.01em}h1{font-size:clamp(20px,2.3vw,28px)!important;line-height:1.2!important;font-weight:800!important}h2{font-size:clamp(15px,1.5vw,18px)!important;font-weight:700!important}.brand{font-family:'Unbounded',sans-serif;font-weight:800;letter-spacing:0.02em}
+body{margin:0;background:#F4F4F4}
+a{color:#3A3BA8}a:hover{color:#232357}
+.btn{font:inherit;font-weight:700;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;border-radius:10px;padding:0 20px;min-height:44px;cursor:pointer;border:1px solid #CFCFCF;background:#fff;color:#0A0A0B}
+.btn:hover{border-color:#232357;color:#232357}
+.btn.primary{background:#EDC168;border-color:#EDC168;color:#232357}
+.btn.primary:hover{background:#E0AE4B;border-color:#E0AE4B;color:#232357}
+.btn:disabled,.btn.primary:disabled{background:#EAEAEA;border-color:#EAEAEA;color:#6b7078;cursor:not-allowed}
+.btn.small{min-height:36px;padding:0 12px;font-size:13px}
+.field{font:inherit;font-size:14px;min-height:40px;border:1px solid #CFCFCF;border-radius:8px;padding:0 12px;background:#fff;color:#0A0A0B;box-sizing:border-box}
+.field:focus{outline:2px solid #3A3BA8;outline-offset:1px;border-color:#3A3BA8}
+.chip{font:inherit;font-size:13px;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid #CFCFCF;background:#fff;color:#0A0A0B;cursor:pointer;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left}
+.chip:hover{border-color:#3A3BA8}
+.chip.on{background:#232357;border-color:#232357;color:#fff}
+.chip.off{background:#eeefec;border-style:dashed;color:#525252;cursor:not-allowed;border-radius:20px}
+.why{font-size:11px;color:#525252}
+.mono{font-family:'IBM Plex Mono',monospace}
+.row{display:grid;grid-template-columns:1.7fr 0.7fr 1.1fr 1.2fr 1.2fr 1.3fr 44px;gap:12px;align-items:center;padding:10px 16px;border-top:1px solid #EAEAEA}
+.x{font:inherit;width:36px;height:36px;border-radius:8px;border:1px solid transparent;background:transparent;color:#525252;cursor:pointer;font-size:18px}
+.x:hover{border-color:#CFCFCF;color:#b42318}
+</style>
+</helmet>
+<div style="font-family: 'Golos Text', sans-serif; color: #0A0A0B; min-height: 100vh; background: #F4F4F4">
+  <header style="background: linear-gradient(115deg, #232357 0%, #232357 38%, #2C2D6B 38%, #2C2D6B 52%, #232357 52%, #232357 74%, #2C2D6B 74%, #2C2D6B 84%, #232357 84%); color: #fff">
+    <div style="max-width: 1360px; margin: 0 auto; padding: 0 24px; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap">
+        <div class="brand" style="font-size: 16px">БФЛА <span style="font-weight: 400; color: #b9bdc4">· Заявки</span></div>
+        <nav style="display: flex; gap: 20px; font-size: 14px; flex-wrap: wrap">
+          <a href="#" style="color: #d6d9de; text-decoration: none">Календарь</a>
+          <a href="#" style="color: #d6d9de; text-decoration: none">Мои спортсмены</a>
+          <a href="Organizer.dc.html" style="color: #d6d9de; text-decoration: none">Кабинет организатора</a>
+          <a href="#" style="color: #fff; text-decoration: none; font-weight: 600">Мои заявки</a>
+        </nav>
+      </div>
+      <div style="font-size: 13px; color: #b9bdc4">Представитель: Минская область</div>
+    </div>
+  </header>
+
+  <main style="max-width: 1360px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+    <section style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-start">
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 420px; min-width: 0">
+        <div style="font-size: 13px; color: #525252">Заявка на соревнование</div>
+        <h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700">Чемпионат и первенство Республики Беларусь в помещении</h1>
+        <div style="font-size: 14px; color: #3a3a3a">14-16 января 2027 · Минск, легкоатлетический манеж</div>
+        <div style="font-size: 13px; color: #525252">Области: 6 областей и г. Минск. Группы: до 18 (2009-2010 г.р.), до 20 (2007-2008), взрослые. По положению: от команды до 3 спортсменов в виде, каждый до 2 видов и эстафета. Лично без ограничений.</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
+        <div style="font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: #EDEDF7; color: #232357">Статус: {{status}}</div>
+        <div style="font-size: 13px; color: #3a3a3a">Приём до <span class="mono" style="font-weight: 500">12.01.2027 18:00</span></div>
+      </div>
+    </section>
+
+    <sc-if value="{{isBuild}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+        <section style="flex: 1 1 360px; min-width: 0; background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; display: flex; flex-direction: column">
+          <div style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #EAEAEA">
+            <h2 style="margin: 0; font-size: 17px">Спортсмены организации</h2>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #525252">Поиск по ФИО
+              <input class="field" type="search" placeholder="Например, Ковалёв" value="{{q}}" onChange="{{onQ}}">
+            </label>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+              <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #525252">Пол
+                <select class="field" value="{{sex}}" onChange="{{onSex}}">
+                  <option value="all">Все</option>
+                  <option value="M">Мужчины</option>
+                  <option value="F">Женщины</option>
+                </select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #525252">Группа
+                <select class="field" value="{{grp}}" onChange="{{onGrp}}">
+                  <option value="all">Все</option>
+                  <option value="U18">до 18</option>
+                  <option value="U20">до 20</option>
+                  <option value="SEN">Взрослые</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column">
+            <sc-if value="{{emptyList}}" hint-placeholder-val="{{false}}">
+              <div style="padding: 24px 16px; font-size: 14px; color: #525252">Никого не нашли. Проверьте фильтры или добавьте спортсмена в базу.</div>
+            </sc-if>
+            <sc-for list="{{athletes}}" as="a" hint-placeholder-count="8">
+              <div style="padding: 12px 16px; border-top: 1px solid #EFEFF2; display: flex; flex-direction: column; gap: 10px">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+                  <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                    <div style="font-weight: 600; font-size: 14px">{{a.name}}</div>
+                    <div style="font-size: 12px; color: #525252">{{a.lat}}</div>
+                    <div style="font-size: 12px; color: #525252"><span class="mono">{{a.dob}}</span> · {{a.sexL}} · {{a.school}}</div>
+                    <div style="font-size: 12px; color: #525252">Тренер: {{a.coach}}</div>
+                    <sc-if value="{{a.docOk}}" hint-placeholder-val="{{true}}"><div style="font-size: 11px; color: #1d6b3a">{{a.docText}}</div></sc-if>
+                    <sc-if value="{{a.docBad}}" hint-placeholder-val="{{false}}"><div style="font-size: 11px; color: #8f1c13; font-weight: 600">{{a.docText}}</div></sc-if>
+                  </div>
+                  <sc-if value="{{a.ok}}" hint-placeholder-val="{{true}}">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0">
+                      <span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #EFEFF2; color: #3a3a3a">{{a.grpL}}</span>
+                      <sc-if value="{{a.inEntry}}" hint-placeholder-val="{{false}}">
+                        <span style="font-size: 12px; color: #1d6b3a; font-weight: 600">{{a.nText}}</span>
+                      </sc-if>
+                      <sc-if value="{{a.showAdd}}" hint-placeholder-val="{{true}}">
+                        <button type="button" class="btn small" onClick="{{a.pick}}">+ Добавить</button>
+                      </sc-if>
+                      <sc-if value="{{a.docBad}}" hint-placeholder-val="{{false}}">
+                        <span style="font-size: 12px; color: #8f1c13; text-align: right; max-width: 120px">{{a.docWhy}}, заявить нельзя</span>
+                      </sc-if>
+                      <sc-if value="{{a.isPicking}}" hint-placeholder-val="{{false}}">
+                        <button type="button" class="btn small primary" onClick="{{a.pick}}">Готово</button>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{a.no}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 12px; color: #525252; text-align: right; flex-shrink: 0">Нет подходящей<br>возрастной группы</span>
+                  </sc-if>
+                </div>
+                <sc-if value="{{a.isPicking}}" hint-placeholder-val="{{false}}">
+                  <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #F7F7F9; border-radius: 10px">
+                    <div style="font-size: 12px; color: #525252">Дисциплины для группы {{a.grpL}}. Нажмите, чтобы добавить или убрать.</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                      <sc-for list="{{a.chips}}" as="c" hint-placeholder-count="8">
+                        <sc-if value="{{c.sel}}" hint-placeholder-val="{{false}}">
+                          <button type="button" class="chip on" onClick="{{c.toggle}}">{{c.name}}</button>
+                        </sc-if>
+                        <sc-if value="{{c.free}}" hint-placeholder-val="{{true}}">
+                          <button type="button" class="chip" onClick="{{c.toggle}}">+ {{c.name}}<sc-if value="{{c.hasNote}}" hint-placeholder-val="{{false}}"><span class="why">{{c.note}}</span></sc-if></button>
+                        </sc-if>
+                        <sc-if value="{{c.blocked}}" hint-placeholder-val="{{false}}">
+                          <button type="button" class="chip off" disabled="{{true}}">{{c.name}}<span class="why">{{c.reason}}</span></button>
+                        </sc-if>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <div style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 14px 16px">
+              <div style="font-size: 12px; color: #525252">Спортсменов</div>
+              <div class="mono" style="font-size: 26px; font-weight: 500">{{nAth}}</div>
+            </div>
+            <div style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 14px 16px">
+              <div style="font-size: 12px; color: #525252">Стартов</div>
+              <div class="mono" style="font-size: 26px; font-weight: 500">{{nStarts}}</div>
+            </div>
+            <div style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 14px 16px">
+              <div style="font-size: 12px; color: #525252">Ошибок</div>
+              <sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}">
+                <div class="mono" style="font-size: 26px; font-weight: 500; color: #b42318">{{nErr}}</div>
+              </sc-if>
+              <sc-if value="{{noErr}}" hint-placeholder-val="{{true}}">
+                <div class="mono" style="font-size: 26px; font-weight: 500">{{nErr}}</div>
+              </sc-if>
+            </div>
+          </div>
+
+          <sc-if value="{{hasLimits}}" hint-placeholder-val="{{true}}">
+            <div style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+              <div style="font-size: 13px; font-weight: 600">Командный зачёт: до 3 от области в виде, у спортсмена до 2 видов и эстафета</div>
+              <div style="font-size: 12px; color: #525252">Лично и вне конкурса заявляются без ограничений.</div>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                <sc-for list="{{limits}}" as="l" hint-placeholder-count="4">
+                  <sc-if value="{{l.full}}" hint-placeholder-val="{{false}}">
+                    <span style="font-size: 12px; padding: 5px 10px; border-radius: 6px; background: #fdecea; color: #8f1c13">{{l.label}}: <span class="mono" style="font-weight: 500">{{l.val}}</span></span>
+                  </sc-if>
+                  <sc-if value="{{l.notFull}}" hint-placeholder-val="{{true}}">
+                    <span style="font-size: 12px; padding: 5px 10px; border-radius: 6px; background: #EFEFF2; color: #3a3a3a">{{l.label}}: <span class="mono" style="font-weight: 500">{{l.val}}</span></span>
+                  </sc-if>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <div style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; overflow: hidden">
+            <div style="padding: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 17px">Заявка</h2>
+              <div style="font-size: 12px; color: #525252">Результат вводится вручную. Время: 7.25 или 1:58.40, метры: 6.80</div>
+            </div>
+            <div style="overflow-x: auto">
+              <div style="min-width: 940px">
+                <div class="row" style="font-size: 12px; color: #525252; background: #F7F7F9">
+                  <div>Спортсмен</div><div>Группа</div><div>Дисциплина</div><div>Заявочный результат</div><div>Участие</div><div>Проверка</div><div></div>
+                </div>
+                <sc-if value="{{noRows}}" hint-placeholder-val="{{false}}">
+                  <div style="padding: 32px 16px; font-size: 14px; color: #525252; border-top: 1px solid #EAEAEA">Заявка пустая. Нажмите «+ Добавить» у спортсмена слева.</div>
+                </sc-if>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+                  <div class="row" style="font-size: 14px">
+                    <div style="display: flex; flex-direction: column; min-width: 0">
+                      <span style="font-weight: 600">{{r.name}}</span>
+                      <span style="font-size: 12px; color: #525252">{{r.lat}}</span>
+                      <span class="mono" style="font-size: 12px; color: #525252">{{r.dob}} · {{r.sexL}}</span>
+                    </div>
+                    <div>{{r.grpL}}</div>
+                    <div>{{r.disc}}</div>
+                    <div style="display: flex; flex-direction: column; gap: 2px">
+                      <input class="field mono" style="width: 120px" aria-label="Заявочный результат" placeholder="{{r.fmt}}" value="{{r.result}}" onChange="{{r.onResult}}">
+                      <span style="font-size: 11px; color: #525252">{{r.pb}}</span>
+                    </div>
+                    <div>
+                      <select class="field" style="width: 100%" aria-label="Участие" value="{{r.part}}" onChange="{{r.onPart}}">
+                        <option value="л">лично</option>
+                        <option value="к" disabled="{{r.kOff}}">командный зачёт</option>
+                        <option value="в/к">вне конкурса</option>
+                      </select>
+                    </div>
+                    <div>
+                      <sc-if value="{{r.isOk}}" hint-placeholder-val="{{true}}">
+                        <span style="font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #e6f3ea; color: #1d6b3a">Готово</span>
+                      </sc-if>
+                      <sc-if value="{{r.hasErr}}" hint-placeholder-val="{{false}}">
+                        <span style="font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #fdecea; color: #8f1c13">{{r.err}}</span>
+                      </sc-if>
+                    </div>
+                    <div><button type="button" class="x" aria-label="Убрать из заявки" onClick="{{r.remove}}">×</button></div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end">
+            <sc-if value="{{saved}}" hint-placeholder-val="{{false}}">
+              <span style="font-size: 13px; color: #1d6b3a">Черновик сохранён</span>
+            </sc-if>
+            <sc-if value="{{noSubmit}}" hint-placeholder-val="{{false}}">
+              <span style="font-size: 13px; color: #8f1c13">{{blockText}}</span>
+            </sc-if>
+            <button type="button" class="btn" onClick="{{save}}">Сохранить черновик</button>
+            <button type="button" class="btn primary" disabled="{{noSubmit}}" onClick="{{submit}}">Отправить заявку</button>
+          </div>
+        </section>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isConfirm}}" hint-placeholder-val="{{false}}">
+      <section style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 18px; max-width: 820px">
+        <h2 style="margin: 0; font-size: 20px">Проверьте заявку перед отправкой</h2>
+        <div style="font-size: 14px; color: #3a3a3a">Спортсменов: <span class="mono">{{nAth}}</span> · стартов: <span class="mono">{{nStarts}}</span></div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{summary}}" as="d" hint-placeholder-count="4">
+            <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid #EAEAEA; font-size: 14px">
+              <div style="font-weight: 600">{{d.name}}</div>
+              <div style="color: #3a3a3a">{{d.people}}</div>
+            </div>
+          </sc-for>
+        </div>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px; min-height: 44px; cursor: pointer">
+          <input type="checkbox" style="width: 20px; height: 20px" checked="{{agree}}" onChange="{{toggleAgree}}">
+          Данные проверены, с положением о соревновании ознакомлен
+        </label>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{back}}">Назад к заявке</button>
+          <button type="button" class="btn primary" disabled="{{noSend}}" onClick="{{send}}">Отправить</button>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{isSent}}" hint-placeholder-val="{{false}}">
+      <section style="background: #fff; border: 1px solid #E4E4E4; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px; max-width: 820px">
+        <div style="font-size: 13px; font-weight: 600; color: #1d6b3a">Заявка отправлена</div>
+        <h2 style="margin: 0; font-size: 20px">Организатор получил заявку: <span class="mono">{{nAth}}</span> спортсменов, <span class="mono">{{nStarts}}</span> стартов</h2>
+        <div style="font-size: 14px; color: #3a3a3a">Править её можно до 12.01.2027 18:00. Когда организатор примет или вернёт заявку, придёт письмо.</div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{back}}">Открыть заявку</button>
+          <a href="#" class="btn" style="display: inline-flex; align-items: center; text-decoration: none">Скачать Excel</a>
+        </div>
+      </section>
+    </sc-if>
+  </main>
+  <footer style="background: #232357; color: rgba(255,255,255,0.7); margin-top: 32px">
+    <div style="max-width: 1360px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 13px">
+      <span>© Белорусская федерация лёгкой атлетики</span>
+      <span>bfla.eu</span>
+    </div>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+var LIMIT = 3, MAXTEAM = 2;
+var ATH = [
+  {id:1, name:'Ковалёв Артём', lat:'Kavaliou Artsiom', dob:'14.03.2009', year:2009, sex:'M', coach:'Лустач Т.И.', school:'Минская обл. СДЮШОР', lic:'31.12.2027', ad:'15.05.2027', pb:{'60':'7.21','200':'23.40'}, sb:{'60':'7.25','200':'23.62'}},
+  {id:2, name:'Шевчук Даниил', lat:'Shauchuk Daniil', dob:'02.11.2010', year:2010, sex:'M', coach:'Лустач Т.И.', school:'Минская обл. СДЮШОР', lic:'31.12.2027', ad:'01.09.2027', pb:{'60':'7.30'}, sb:{'60':'7.30'}},
+  {id:3, name:'Мельник Илья', lat:'Melnik Illia', dob:'27.05.2009', year:2009, sex:'M', coach:'Пекарский А.В.', school:'ДЮСШ г. Борисов', lic:'31.12.2026', ad:'20.03.2027', pb:{'60':'7.35','lj':'6.52'}, sb:{'lj':'6.41'}},
+  {id:4, name:'Лапицкая Ева', lat:'Lapitskaya Eva', dob:'09.08.2009', year:2009, sex:'F', coach:'Калинина И.М.', school:'Минская обл. СДЮШОР', lic:'31.12.2027', ad:'12.02.2027', pb:{'lj':'5.84','60h':'8.95'}, sb:{'lj':'5.76','60h':'9.02'}},
+  {id:5, name:'Гончарова Полина', lat:'Hancharova Palina', dob:'19.07.2010', year:2010, sex:'F', coach:'Духнова Н.С.', school:'ДЮСШ г. Солигорск', lic:'31.12.2027', ad:'05.06.2027', pb:{'800':'2:18.40','1500':'4:48.20'}, sb:{'800':'2:19.90'}},
+  {id:6, name:'Жук Максим', lat:'Zhuk Maksim', dob:'30.01.2007', year:2007, sex:'M', coach:'Мастепанов В.Н.', school:'ЦОР по л/а', lic:'31.12.2027', ad:'18.04.2027', pb:{'hj':'2.05'}, sb:{'hj':'2.01'}},
+  {id:7, name:'Савицкая Анна', lat:'Savitskaya Hanna', dob:'11.12.2008', year:2008, sex:'F', coach:'Донской В.М.', school:'ЦОР по л/а', lic:'31.12.2027', ad:'10.11.2026', pb:{'400':'56.80'}, sb:{'400':'57.35'}},
+  {id:8, name:'Бондаренко Кирилл', lat:'Bandarenka Kiryl', dob:'05.04.2004', year:2004, sex:'M', coach:'Мастепанов В.Н.', school:'ЦОР по л/а', lic:'31.12.2027', ad:'22.08.2027', pb:{'400':'48.95','200':'21.80'}, sb:{'400':'49.20','200':'21.95'}},
+  {id:9, name:'Новик Дарья', lat:'Novik Daryia', dob:'23.09.2001', year:2001, sex:'F', coach:'Смолич А.А.', school:'ЦОР по л/а', lic:'31.12.2027', ad:'30.01.2027', pb:{'sp':'15.40'}, sb:{'sp':'15.02'}},
+  {id:10, name:'Ермак Тимофей', lat:'Ermak Tsimafei', dob:'18.02.2011', year:2011, sex:'M', coach:'Лустач Т.И.', school:'ДЮСШ г. Борисов', lic:'31.12.2027', ad:'15.05.2027', pb:{}, sb:{}},
+  {id:11, name:'Климович София', lat:'Klimovich Safiya', dob:'07.06.2006', year:2006, sex:'F', coach:'Калинина И.М.', school:'ЦОР по л/а', lic:'31.12.2027', ad:'14.07.2027', pb:{'60':'7.52','tj':'13.10'}, sb:{'60':'7.58','tj':'12.94'}},
+  {id:12, name:'Павлюк Егор', lat:'Paulyuk Yahor', dob:'21.10.2008', year:2008, sex:'M', coach:'Духнова Н.С.', school:'ДЮСШ г. Солигорск', lic:'31.12.2027', ad:'09.03.2027', pb:{'800':'1:56.10'}, sb:{'800':'1:57.40'}}
+];
+var START = '14.01.2027';
+function dnum(d) { var p = d.split('.'); return Number(p[2] + p[1] + p[0]); }
+var DISC = [
+  {id:'60', name:'60 м', fmt:'7.25'},
+  {id:'200', name:'200 м', fmt:'23.10'},
+  {id:'400', name:'400 м', fmt:'52.30'},
+  {id:'800', name:'800 м', fmt:'1:58.40'},
+  {id:'1500', name:'1500 м', fmt:'4:05.00'},
+  {id:'60h', name:'60 м с/б', fmt:'8.45'},
+  {id:'hj', name:'Прыжок в высоту', fmt:'1.85'},
+  {id:'lj', name:'Прыжок в длину', fmt:'6.80'},
+  {id:'tj', name:'Тройной прыжок', fmt:'13.80'},
+  {id:'sp', name:'Толкание ядра', fmt:'14.20'}
+];
+var PART = {'л':'лично', 'к':'командный зачёт', 'в/к':'вне конкурса'};
+var GL = {U18:'до 18', U20:'до 20', SEN:'Взрослые'};
+var RE = /^(\d{1,2}:)?\d{1,2}\.\d{2}$/;
+function grpOf(y) { if (y >= 2011) return null; if (y >= 2009) return 'U18'; if (y >= 2007) return 'U20'; return 'SEN'; }
+function ath(id) { return ATH.find(function (a) { return a.id === id; }); }
+function disc(id) { return DISC.find(function (d) { return d.id === id; }); }
+function keyOf(a, did) { return did + '|' + a.sex + '|' + grpOf(a.year); }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      q: '', sex: 'all', grp: 'all', picking: 2, view: 'build', agree: false, saved: false, status: 'Черновик',
+      entries: [
+        {aid: 1, did: '60', result: '7.21', part: 'к'},
+        {aid: 2, did: '60', result: '7.30', part: 'к'},
+        {aid: 4, did: 'lj', result: '', part: 'л'},
+        {aid: 8, did: '400', result: '48.9', part: 'к'},
+        {aid: 8, did: '200', result: '21.80', part: 'в/к'}
+      ]
+    };
+  }
+  renderVals() {
+    var self = this, s = this.state, E = s.entries;
+    var setE = function (entries) { self.setState({entries: entries, saved: false}); };
+    var cnt = {};
+    E.forEach(function (e) { if (e.part !== 'к') return; var k = keyOf(ath(e.aid), e.did); cnt[k] = (cnt[k] || 0) + 1; });
+    var perAth = function (id) { return E.filter(function (e) { return e.aid === id; }).length; };
+    var teamOf = function (id) { return E.filter(function (e) { return e.aid === id && e.part === 'к'; }).length; };
+    var q = s.q.trim().toLowerCase();
+
+    var athletes = ATH.filter(function (a) {
+      var g = grpOf(a.year);
+      return (s.sex === 'all' || a.sex === s.sex) && (s.grp === 'all' || g === s.grp) && a.name.toLowerCase().indexOf(q) !== -1;
+    }).map(function (a) {
+      var g = grpOf(a.year), n = perAth(a.id);
+      var licBad = dnum(a.lic) < dnum(START), adBad = dnum(a.ad) < dnum(START);
+      var docBad = licBad || adBad;
+      var docWhy = licBad ? 'Лицензия истекла ' + a.lic : (adBad ? 'Антидопинг истёк ' + a.ad : '');
+      var chips = g ? DISC.map(function (d) {
+        var sel = E.some(function (e) { return e.aid === a.id && e.did === d.id; });
+        var evFull = (cnt[keyOf(a, d.id)] || 0) >= LIMIT, athFull = teamOf(a.id) >= MAXTEAM, full = evFull || athFull;
+        return {
+          name: d.name, sel: sel, free: !sel, blocked: false, reason: '',
+          note: evFull ? 'в команде уже ' + LIMIT + ' из ' + LIMIT + ', пойдёт лично' : (athFull ? 'уже 2 вида за команду, пойдёт лично' : ''), hasNote: !sel && full,
+          toggle: function () {
+            if (sel) setE(E.filter(function (e) { return !(e.aid === a.id && e.did === d.id); }));
+            else setE(E.concat([{aid: a.id, did: d.id, result: '', part: full ? 'л' : 'к'}]));
+          }
+        };
+      }) : [];
+      return {
+        name: a.name, lat: a.lat, dob: a.dob, year: a.year, sexL: a.sex === 'M' ? 'М' : 'Ж',
+        grpL: g ? GL[g] : '', ok: !!g, no: !g, inEntry: n > 0, nText: 'в заявке: ' + n,
+        coach: a.coach, school: a.school, docText: 'Лицензия до ' + a.lic + ' · антидопинг до ' + a.ad,
+        docBad: docBad, docOk: !docBad, docWhy: docWhy,
+        showAdd: s.picking !== a.id && !docBad,
+        isPicking: s.picking === a.id && !docBad, notPicking: s.picking !== a.id,
+        pick: function () { self.setState({picking: s.picking === a.id ? null : a.id}); },
+        chips: chips
+      };
+    });
+
+    var order = DISC.map(function (d) { return d.id; });
+    var sorted = E.slice().sort(function (x, y) {
+      var o = order.indexOf(x.did) - order.indexOf(y.did);
+      return o !== 0 ? o : ath(x.aid).name.localeCompare(ath(y.aid).name);
+    });
+    var nErr = 0;
+    var rows = sorted.map(function (e) {
+      var a = ath(e.aid), d = disc(e.did), v = (e.result || '').trim();
+      var teamFull = (cnt[keyOf(a, e.did)] || 0) >= LIMIT || teamOf(a.id) >= MAXTEAM;
+      var over = e.part === 'к' && (cnt[keyOf(a, e.did)] || 0) > LIMIT;
+      var overAth = e.part === 'к' && teamOf(a.id) > MAXTEAM;
+      var err = !v ? 'Укажите результат' : (!RE.test(v) ? 'Формат: ' + d.fmt : (over ? 'В команде уже ' + LIMIT + ' из ' + LIMIT : (overAth ? 'За команду не больше 2 видов' : '')));
+      if (err) nErr++;
+      return {
+        name: a.name, year: a.year, sexL: a.sex === 'M' ? 'М' : 'Ж', grpL: GL[grpOf(a.year)], disc: d.name,
+        result: e.result, fmt: d.fmt, pb: [a.pb[d.id] ? 'PB ' + a.pb[d.id] : '', a.sb[d.id] ? 'SB ' + a.sb[d.id] : ''].filter(Boolean).join(' · '), err: err, hasErr: !!err, isOk: !err,
+        onResult: function (ev) {
+          var val = ev.target.value;
+          self.setState(function (st) { return {saved: false, entries: st.entries.map(function (x) { return x === e ? {aid: x.aid, did: x.did, result: val, part: x.part} : x; })}; });
+        },
+        part: e.part, kOff: e.part !== 'к' && teamFull,
+        onPart: function (ev) {
+          var val = ev.target.value;
+          self.setState(function (st) { return {saved: false, entries: st.entries.map(function (x) { return x === e ? {aid: x.aid, did: x.did, result: x.result, part: val} : x; })}; });
+        },
+        lat: a.lat, dob: a.dob,
+        remove: function () { setE(E.filter(function (x) { return x !== e; })); }
+      };
+    });
+
+    var limits = Object.keys(cnt).map(function (k) {
+      var p = k.split('|');
+      return {label: disc(p[0]).name + ' · ' + (p[1] === 'M' ? 'М' : 'Ж') + ' ' + GL[p[2]].toLowerCase(), val: cnt[k] + ' из ' + LIMIT, full: cnt[k] >= LIMIT, notFull: cnt[k] < LIMIT};
+    });
+
+    var summary = DISC.map(function (d) {
+      var people = E.filter(function (e) { return e.did === d.id; }).map(function (e) { return ath(e.aid).name + ' (' + e.result.trim() + ', ' + PART[e.part] + ')'; });
+      return {name: d.name, people: people.join(', ')};
+    }).filter(function (x) { return x.people; });
+
+    var nAth = E.map(function (e) { return e.aid; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).length;
+    var canSubmit = E.length > 0 && nErr === 0;
+
+    return {
+      status: s.status, q: s.q, sex: s.sex, grp: s.grp,
+      onQ: function (ev) { self.setState({q: ev.target.value}); },
+      onSex: function (ev) { self.setState({sex: ev.target.value}); },
+      onGrp: function (ev) { self.setState({grp: ev.target.value}); },
+      athletes: athletes, emptyList: athletes.length === 0,
+      rows: rows, noRows: rows.length === 0,
+      nAth: nAth, nStarts: E.length, nErr: nErr, hasErr: nErr > 0, noErr: nErr === 0,
+      limits: limits, hasLimits: limits.length > 0,
+      noSubmit: !canSubmit, blockText: E.length === 0 ? 'Добавьте хотя бы один старт' : 'Исправьте ошибки в заявке',
+      submit: function () { if (canSubmit) self.setState({view: 'confirm', agree: false}); },
+      save: function () { self.setState({saved: true}); }, saved: s.saved,
+      isBuild: s.view === 'build', isConfirm: s.view === 'confirm', isSent: s.view === 'sent',
+      back: function () { self.setState({view: 'build'}); },
+      agree: s.agree, noSend: !s.agree,
+      toggleAgree: function () { self.setState({agree: !s.agree}); },
+      send: function () { if (s.agree) self.setState({view: 'sent', status: 'Отправлена'}); },
+      summary: summary
+    };
+  }
+}
+</script>
+</body>
+</html>
