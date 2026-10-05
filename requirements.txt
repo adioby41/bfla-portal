@@ -4,5 +4,6 @@ channels>=4.1
 channels-redis>=4.2
 daphne>=4.1
 openpyxl>=3.1
+whitenoise>=6.7
 pytest>=8
 pytest-django>=4.9

@@ -1,0 +1,5 @@
+# SITE_ADDRESS в .env: домен (test.example.by) даёт HTTPS автоматически, ":80" работает по IP без HTTPS.
+{$SITE_ADDRESS::80} {
+	encode gzip
+	reverse_proxy web:8000
+}
