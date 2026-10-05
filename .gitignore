@@ -6,3 +6,4 @@ media/
 staticfiles/
 .pytest_cache/
 .arena/
+db.sqlite3

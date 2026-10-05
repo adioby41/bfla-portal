@@ -11,6 +11,26 @@
 
 Claude Code сам читает `CLAUDE.md` в начале каждой сессии. Там правила проекта и вся предметка.
 
+## Запуск
+
+**Docker** (PostgreSQL + Redis):
+
+```
+copy .env.example .env
+docker compose up --build
+```
+
+Сайт на http://localhost:8000.
+
+**Без Docker** (SQLite, для разработки и тестов):
+
+```
+py -3.13 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python -m pytest
+set DJANGO_DEBUG=1 && .venv\Scripts\python manage.py runserver
+```
+
 ## Что где лежит
 
 - `CLAUDE.md` правила проекта для Claude Code

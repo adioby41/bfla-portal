@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Мероприятия · Портал БФЛА{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Календарь соревнований</h1>
+  <p class="comp-meta">Открытые заявки, стартовые протоколы и результаты.</p>
+</section>
+
+<section class="comp-list">
+  {% for c in competitions %}
+  <article class="card comp">
+    <div class="comp-info">
+      <h2>{{ c.name }}</h2>
+      <div class="comp-meta">{{ c.dates }} · {{ c.place }}</div>
+    </div>
+    <div class="comp-side">
+      <span class="badge{% if not c.deadline %} done{% endif %}">{{ c.status }}</span>
+      {% if c.deadline %}<div>Приём до <span class="mono">{{ c.deadline }}</span></div>{% endif %}
+    </div>
+  </article>
+  {% empty %}
+  <div class="card">Соревнований пока нет.</div>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,58 @@
+/* Базовые стили по макетам docs/mockups (стиль kazan.run) */
+:root {
+  --navy: #232357;
+  --navy-stripe: #2C2D6B;
+  --gold: #EDC168;
+  --gold-hover: #E0AE4B;
+  --link: #3A3BA8;
+  --bg: #F4F4F4;
+  --text: #0A0A0B;
+  --muted: #525252;
+  --border: #E4E4E4;
+  --live: #EC602F;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Golos Text', sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; display: flex; flex-direction: column; }
+a { color: var(--link); }
+a:hover { color: var(--navy); }
+h1, h2, h3, .brand { font-family: 'Unbounded', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; }
+h1 { font-size: clamp(20px, 2.3vw, 28px); line-height: 1.2; font-weight: 800; margin: 0; }
+h2 { font-size: clamp(15px, 1.5vw, 18px); font-weight: 700; margin: 0; }
+.mono { font-family: 'IBM Plex Mono', monospace; }
+.wrap { max-width: 1360px; margin: 0 auto; padding: 0 24px; }
+
+.site-header { color: #fff; background: linear-gradient(115deg, var(--navy) 0%, var(--navy) 38%, var(--navy-stripe) 38%, var(--navy-stripe) 52%, var(--navy) 52%, var(--navy) 74%, var(--navy-stripe) 74%, var(--navy-stripe) 84%, var(--navy) 84%); }
+.site-header .wrap { min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.site-header .left { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.brand { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; color: #fff; text-decoration: none; }
+.brand span { font-weight: 400; color: #b9bdc4; }
+.site-nav { display: flex; gap: 20px; font-size: 14px; flex-wrap: wrap; }
+.site-nav a { color: #d6d9de; text-decoration: none; }
+.site-nav a:hover, .site-nav a.active { color: #fff; }
+.site-nav a.active { font-weight: 600; }
+
+main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 20px; }
+
+.card { background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 20px 24px; }
+.btn { font: inherit; font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 10px; padding: 0 20px; min-height: 44px; cursor: pointer; border: 1px solid #CFCFCF; background: #fff; color: var(--text); display: inline-flex; align-items: center; text-decoration: none; }
+.btn:hover { border-color: var(--navy); color: var(--navy); }
+.btn.primary { background: var(--gold); border-color: var(--gold); color: var(--navy); }
+.btn.primary:hover { background: var(--gold-hover); border-color: var(--gold-hover); }
+.badge { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: #EDEDF7; color: var(--navy); white-space: nowrap; }
+.badge.done { background: #EAEAEA; color: var(--muted); }
+.live { color: var(--live); font-weight: 700; }
+
+.comp-list { display: flex; flex-direction: column; gap: 12px; }
+.comp { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.comp-info { display: flex; flex-direction: column; gap: 4px; flex: 1 1 420px; min-width: 0; }
+.comp-meta { font-size: 14px; color: #3a3a3a; }
+.comp-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; color: #3a3a3a; }
+
+.site-footer { background: var(--navy); color: #b9bdc4; font-size: 13px; }
+.site-footer .wrap { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.site-footer a { color: #d6d9de; }
+
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px; }
+  .comp-side { align-items: flex-start; }
+}
