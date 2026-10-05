@@ -22,13 +22,13 @@ docker compose up --build
 
 Сайт на http://localhost:8000.
 
-**Без Docker** (SQLite, для разработки и тестов):
+**Без Docker** (SQLite, для разработки и тестов, команды для PowerShell):
 
 ```
 py -3.13 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m pytest
-set DJANGO_DEBUG=1 && .venv\Scripts\python manage.py runserver
+$env:DJANGO_DEBUG=1; .venv\Scripts\python manage.py runserver
 ```
 
 ## Что где лежит
