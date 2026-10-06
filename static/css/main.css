@@ -140,7 +140,7 @@ details.entered-event summary > span:first-child { flex: 1; }
 .lbl input:not([type=checkbox]):not([type=file]), .lbl select, .lbl textarea { font: inherit; font-size: 14px; min-height: 40px; border: 1px solid #CFCFCF; border-radius: 8px; padding: 6px 12px; background: #fff; color: var(--text); width: 100%; box-sizing: border-box; }
 .lbl.check { justify-content: flex-end; color: var(--text); font-size: 14px; }
 
-/* Логотип БФЛА в шапке */
+/* Логотип БФЛА в шапке: белый, «ПОРТАЛ» тем же жирным наклонным начертанием, что буквы логотипа */
 .brand { display: inline-flex; align-items: center; gap: 12px; }
-.brand-logo { height: 40px; width: auto; display: block; }
-.brand span { font-family: 'Unbounded', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.08em; color: #F4CC98; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.25); }
+.brand-logo { height: 40px; width: auto; display: block; filter: brightness(0) invert(1); }
+.brand span { font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: 19px; letter-spacing: 0.02em; color: #fff; text-transform: uppercase; display: inline-block; transform: skewX(-12deg); line-height: 1; padding-top: 6px; }
