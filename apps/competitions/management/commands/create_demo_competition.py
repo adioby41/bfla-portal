@@ -8,16 +8,16 @@ from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Di
 
 NAME = "Чемпионат и первенство Республики Беларусь в помещении (тестовое)"
 
-# Виды манежа по дням: (код дисциплины, день 0-2)
+# Виды шорт-трека по дням: (код дисциплины, день 0-2)
 PROGRAM = [
-    ("run-60", 0), ("long-jump", 0), ("shot-put", 0), ("run-400", 0), ("high-jump", 0),
-    ("hurdles-60", 1), ("triple-jump", 1), ("run-1500", 1), ("pole-vault", 1), ("run-200", 1),
-    ("run-800", 2), ("run-3000", 2),
+    ("run-60", 0), ("long-jump", 0), ("shot-put", 0), ("run-400-sh", 0), ("high-jump", 0),
+    ("hurdles-60", 1), ("triple-jump", 1), ("run-1500-sh", 1), ("pole-vault", 1), ("run-200-sh", 1),
+    ("run-800-sh", 2), ("run-3000-sh", 2),
 ]
 
 
 class Command(BaseCommand):
-    help = "Создаёт тестовое соревнование в манеже с группами и программой (для проверки заявок)"
+    help = "Создаёт тестовое соревнование на шорт-треке с группами и программой (для проверки заявок)"
 
     @transaction.atomic
     def handle(self, *args, **options):

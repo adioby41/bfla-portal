@@ -15,14 +15,14 @@ from .naming import event_titles
 from .seeding import BibPerson, Starter, assign_bibs, plan_event
 
 def default_lanes(event: CompetitionEvent) -> int | None:
-    """Дорожки по умолчанию: спринт и барьеры до 400 м, 800 м на стадионе. В манеже круг на 6 дорожек."""
+    """Дорожки по умолчанию: 60 м и 60 м с/б 8 дорожек; шорт-трек до 400 м 6 дорожек;
+    стадион: спринт и барьеры до 400 м и 800 м по 8 дорожкам."""
     d = event.discipline
-    indoor = event.competition.season == Competition.Season.INDOOR
     if d.group not in ("run", "hurdles") or not d.distance_m:
         return None
-    if indoor:
-        if d.distance_m == 60:
-            return 8
+    if d.distance_m == 60:
+        return 8
+    if d.short_track:
         return 6 if d.distance_m <= 400 else None
     return 8 if d.distance_m <= 800 else None
 

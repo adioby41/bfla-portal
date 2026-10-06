@@ -88,18 +88,13 @@ def event_info(event: CompetitionEvent) -> v.EventInfo:
     )
 
 
-def _indoor(event: CompetitionEvent) -> bool:
-    return event.competition.season == Competition.Season.INDOOR
-
-
 def season_best(athlete: Athlete, event: CompetitionEvent):
-    """SB текущего сезона (манеж или стадион, как у соревнования)."""
-    return athlete.seasonbests.filter(discipline=event.discipline, indoor=_indoor(event),
-                                      season=event.competition.start_date.year).first()
+    """SB текущего сезона. Шорт-трек отдельные дисциплины, поэтому сравнение просто по дисциплине."""
+    return athlete.seasonbests.filter(discipline=event.discipline, season=event.competition.start_date.year).first()
 
 
 def personal_best(athlete: Athlete, event: CompetitionEvent):
-    return athlete.personalbests.filter(discipline=event.discipline, indoor=_indoor(event)).first()
+    return athlete.personalbests.filter(discipline=event.discipline).first()
 
 
 def row_info(row: EntryRow) -> v.RowInfo:
@@ -129,10 +124,8 @@ def entry_issues(entry: Entry, now: datetime | None = None) -> dict[int, list[v.
                         "entry__organization", "replaces")
         .prefetch_related("athlete__documents", "athlete__personalbests")
     )
-    indoor = entry.competition.season == Competition.Season.INDOOR
     for r in rows:
-        pb = next((p for p in r.athlete.personalbests.all() if p.discipline_id == r.event.discipline_id
-                   and p.indoor == indoor), None)
+        pb = next((p for p in r.athlete.personalbests.all() if p.discipline_id == r.event.discipline_id), None)
         r.pb_value, r.pb_text = (pb.value, pb.result) if pb else (None, "")
     other_rows = [
         row_info(r)

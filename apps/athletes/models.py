@@ -204,10 +204,9 @@ class BestResult(models.Model):
     discipline = models.ForeignKey(
         Discipline, verbose_name="дисциплина", on_delete=models.PROTECT, related_name="%(class)ss"
     )
-    indoor = models.BooleanField("манеж", default=False)
-    result = models.CharField("результат", max_length=20)
-    # Секунды для бега, метры для прыжков и метаний, очки для многоборий
-    value = models.DecimalField("значение", max_digits=10, decimal_places=3)
+    result = models.CharField("результат", max_length=20, help_text="Как в протоколе: 7.25, 1:58.40, 7.45")
+    # Секунды для бега, метры для прыжков и метаний, очки для многоборий. Считается из результата.
+    value = models.DecimalField("значение", max_digits=10, decimal_places=3, null=True, blank=True, editable=False)
     wind = models.DecimalField("ветер, м/с", max_digits=3, decimal_places=1, null=True, blank=True)
     date = models.DateField("дата")
     competition = models.CharField("соревнование", max_length=200, blank=True)
@@ -219,6 +218,27 @@ class BestResult(models.Model):
     def __str__(self):
         return f"{self.discipline}: {self.result}"
 
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        from apps.entries.services.validation import parse_result
+
+        if self.discipline_id and self.result:
+            try:
+                self.value = parse_result(self.result, self.discipline.unit)
+            except ValueError:
+                raise ValidationError({"result": "Неверный формат: 7.25, 1:58.40 или 7.45"})
+
+    def save(self, *args, **kwargs):
+        if self.value is None and self.result and self.discipline_id:
+            from apps.entries.services.validation import parse_result
+
+            try:
+                self.value = parse_result(self.result, self.discipline.unit)
+            except ValueError:
+                pass
+        super().save(*args, **kwargs)
+
     @property
     def wind_assisted(self) -> bool:
         """Попутный ветер больше +2,0: в рекорды не идёт, помечается «*»."""
@@ -228,7 +248,7 @@ class BestResult(models.Model):
 class PersonalBest(BestResult):
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["athlete", "discipline", "indoor"], name="unique_personal_best")
+            models.UniqueConstraint(fields=["athlete", "discipline"], name="unique_personal_best_v2")
         ]
         verbose_name = "личный рекорд"
         verbose_name_plural = "личные рекорды"
@@ -239,7 +259,7 @@ class SeasonBest(BestResult):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["athlete", "discipline", "indoor", "season"], name="unique_season_best")
+            models.UniqueConstraint(fields=["athlete", "discipline", "season"], name="unique_season_best_v2")
         ]
         verbose_name = "лучший в сезоне"
         verbose_name_plural = "лучшие в сезоне"

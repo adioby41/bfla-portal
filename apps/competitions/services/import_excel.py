@@ -14,7 +14,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 LEVELS = {"чемпионат": "championship", "первенство": "youth", "кубок": "cup", "открытые старты": "open",
           "другое": "other"}
-SEASONS = {"манеж": "indoor", "стадион": "outdoor", "шоссе": "road", "кросс": "cross"}
+SEASONS = {"шорт-трек": "indoor", "манеж": "indoor", "стадион": "outdoor", "шоссе": "road", "кросс": "cross"}
 AFFILIATION = {"область": "region", "спортивная школа": "school"}
 CATEGORIES = {"u14": "U14", "u16": "U16", "u18": "U18", "u20": "U20", "u23": "U23", "взрослые": "SEN", "sen": "SEN"}
 SEX = {"м": "M", "ж": "F"}
@@ -123,7 +123,7 @@ def parse_competitions(content: bytes) -> Parsed:
         if level is None:
             errors.append("тип: чемпионат, первенство, кубок, открытые старты или другое")
         if season is None:
-            errors.append("сезон: манеж, стадион, шоссе или кросс")
+            errors.append("сезон: стадион, шорт-трек, шоссе или кросс")
         if affiliation is None:
             errors.append("принадлежность: область или спортивная школа")
         if not _text(raw["Город"]):
@@ -203,11 +203,11 @@ def competitions_template() -> bytes:
     ws = wb.active
     ws.title = "Соревнования"
     _styled(ws, COMPETITION_HEADER)
-    ws.append(["Открытый чемпионат Брестской области", "Чемпионат", "Манеж", "Брест", "манеж «Брест»",
+    ws.append(["Открытый чемпионат Брестской области", "Чемпионат", "Шорт-трек", "Брест", "легкоатлетический манеж",
                "20.02.2027", "21.02.2027", "", "17.02.2027 18:00", "Область", 3, 2, "Секретарь: +375 …"])
     ws.column_dimensions["A"].width = 46
     _list(ws, "B", ["Чемпионат", "Первенство", "Кубок", "Открытые старты", "Другое"])
-    _list(ws, "C", ["Манеж", "Стадион", "Шоссе", "Кросс"])
+    _list(ws, "C", ["Стадион", "Шорт-трек", "Шоссе", "Кросс"])
     _list(ws, "J", ["Область", "Спортивная школа"])
     buf = BytesIO()
     wb.save(buf)

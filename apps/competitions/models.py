@@ -34,8 +34,8 @@ class Discipline(models.Model):
     unit = models.CharField("единица результата", max_length=10, choices=Unit.choices)
     sex = models.CharField("пол", max_length=1, choices=Sex.choices, blank=True)
     distance_m = models.PositiveIntegerField("дистанция, м", null=True, blank=True)
-    indoor = models.BooleanField("проводится в манеже", default=True)
-    outdoor = models.BooleanField("проводится на стадионе", default=True)
+    # Шорт-трек (круг 200 м): отдельные дисциплины 200 м, 400 м… со своими рекордами
+    short_track = models.BooleanField("шорт-трек", default=False)
     # Вес снаряда или высота барьера по группам, свободным текстом: «М: 7,26 кг; U18: 5 кг»
     implement = models.CharField("снаряд / барьеры", max_length=200, blank=True)
     lynx_code = models.CharField("код Lynx", max_length=10, blank=True)
@@ -71,7 +71,7 @@ class Competition(models.Model):
         OTHER = "other", "Другое"
 
     class Season(models.TextChoices):
-        INDOOR = "indoor", "Манеж"
+        INDOOR = "indoor", "Шорт-трек"
         OUTDOOR = "outdoor", "Стадион"
         ROAD = "road", "Шоссе"
         CROSS = "cross", "Кросс"
@@ -88,7 +88,7 @@ class Competition(models.Model):
     level = models.CharField("тип", max_length=20, choices=Level.choices, default=Level.CHAMPIONSHIP)
     season = models.CharField("сезон", max_length=10, choices=Season.choices, default=Season.INDOOR)
     city = models.CharField("город", max_length=100)
-    venue = models.CharField("место (стадион, манеж)", max_length=200, blank=True)
+    venue = models.CharField("место проведения", max_length=200, blank=True)
     start_date = models.DateField("начало")
     end_date = models.DateField("окончание")
     entries_open_at = models.DateTimeField("приём заявок с", null=True, blank=True)

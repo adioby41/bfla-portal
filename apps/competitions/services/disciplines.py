@@ -1,4 +1,8 @@
-"""Начальный справочник дисциплин: 43 вида из старой Excel-заявки плюс ходьба из судейского Excel."""
+"""Справочник дисциплин.
+
+initial_disciplines() — исходный список для миграции 0002 (не менять: на нём стоит история базы).
+short_track_disciplines() — виды шорт-трека по правилам World Athletics (C1.1, «sh»).
+"""
 
 # (code, name, short_name как в судейском Excel, group, unit, distance_m, indoor, outdoor, lynx_code)
 RUN = [60, 100, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000, 5000, 10000]
@@ -62,3 +66,33 @@ def initial_disciplines() -> list[dict]:
 
 # Короткие названия из судейского Excel, которые записаны иначе
 EXCEL_ALIASES = {"копьё": "копье", "эстафета": "эст"}
+
+
+# Виды шорт-трека (круг 200 м) по World Athletics: бег 200-5000 м, ходьба 3000 и 5000 м, семиборье.
+# 60 м и 60 м с/б одни и те же на любой арене, поэтому отдельного шорт-трека у них нет.
+SHORT_TRACK_RUN = [200, 300, 400, 600, 800, 1000, 1500, 3000, 5000]
+SHORT_TRACK_WALK = [3000, 5000]
+
+
+def short_track_disciplines() -> list[dict]:
+    items = []
+    order = 2000
+    for d in SHORT_TRACK_RUN:
+        order += 10
+        items.append(dict(code=f"run-{d}-sh", name=f"{d} м шорт-трек", short_name=f"{d}шт", group="run",
+                          unit="time", distance_m=d, short_track=True, sort_order=order))
+    for m in SHORT_TRACK_WALK:
+        order += 10
+        items.append(dict(code=f"walk-{m}-sh", name=f"Ходьба {m} м шорт-трек", short_name=f"{m}шт_сх", group="walk",
+                          unit="time", distance_m=m, short_track=True, sort_order=order))
+    items.append(dict(code="combined-7-sh", name="Семиборье шорт-трек", short_name="7-борье шт", group="combined",
+                      unit="points", short_track=True, sort_order=order + 10))
+    return items
+
+
+# Дисциплина стадиона → её вариант на шорт-треке
+def short_track_code(code: str) -> str | None:
+    for item in short_track_disciplines():
+        if item["code"].removesuffix("-sh") == code.replace("walk-3km", "walk-3000").replace("walk-5km", "walk-5000"):
+            return item["code"]
+    return None

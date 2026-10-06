@@ -376,8 +376,10 @@ def organizer(request, competition_id):
             row.issue_list = entry.issues.get(row.id, [])
         entry.n_active = sum(r.status not in ("replaced", "removed") for r in entry.row_list)
         entry.n_unsent = entry.rows.filter(status=EntryRow.Status.DRAFT).count()
+    open_entry = request.GET.get("open", "")
     return render(request, "entries/organizer.html", {
         "competition": competition, "entries": entries, "statuses": Entry.Status.choices,
+        "open_entry": int(open_entry) if open_entry.isdigit() else None,
     })
 
 
@@ -395,7 +397,8 @@ def organizer_row(request, pk, row_id):
     elif action == "reset":
         row.status, row.reject_reason = EntryRow.Status.PENDING, ""  # вернуть на рассмотрение
     row.save(update_fields=["status", "reject_reason"])
-    return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}")
+    # Список строк этой заявки остаётся раскрытым, страница возвращается к строке
+    return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"?open={entry.pk}#row-{row.pk}")
 
 
 @login_required

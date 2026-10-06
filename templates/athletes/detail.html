@@ -20,9 +20,9 @@
 <section class="card stack">
   <h2>Личные рекорды</h2>
   <div class="table-scroll"><table class="list">
-    <tr><th>Вид</th><th></th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
-    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="muted">{% if p.indoor %}манеж{% else %}стадион{% endif %}</td><td class="mono">{{ p.result }}{% if p.wind_assisted %}*{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td>{{ p.competition }}</td></tr>
-    {% empty %}<tr><td colspan="6" class="muted">Пока нет. Появятся после итоговых протоколов.</td></tr>{% endfor %}
+    <tr><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
+    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="mono">{{ p.result }}{% if p.wind_assisted %}*{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td>{{ p.competition }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Пока нет. Появятся после итоговых протоколов.</td></tr>{% endfor %}
   </table></div>
 </section>
 
@@ -30,8 +30,8 @@
 <section class="card stack">
   <h2>Лучшие в сезоне</h2>
   <div class="table-scroll"><table class="list">
-    <tr><th>Сезон</th><th>Вид</th><th></th><th>Результат</th><th>Дата</th><th>Соревнование</th></tr>
-    {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="muted">{% if s.indoor %}манеж{% else %}стадион{% endif %}</td><td class="mono">{{ s.result }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
+    <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Дата</th><th>Соревнование</th></tr>
+    {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}

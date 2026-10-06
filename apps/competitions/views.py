@@ -43,7 +43,6 @@ def home(request):
 
 def entered_by_event(competition: Competition) -> list[dict]:
     """Заявленные по видам: вид, сколько человек и список с годом рождения, принадлежностью, PB и SB."""
-    indoor = competition.season == Competition.Season.INDOOR
     rows = (
         EntryRow.entered(competition)
         .select_related("athlete__region", "athlete__region2", "athlete__school", "event__discipline",
@@ -59,10 +58,9 @@ def entered_by_event(competition: Competition) -> list[dict]:
         seen.add((row.athlete_id, row.event_id))
         a, d = row.athlete, row.event.discipline
         row.aff = a.affiliation_for(competition.affiliation_mode)
-        row.pb = next((p for p in a.personalbests.all() if p.discipline_id == d.id and p.indoor == indoor), None)
+        row.pb = next((p for p in a.personalbests.all() if p.discipline_id == d.id), None)
         row.sb = next((s for s in a.seasonbests.all()
-                       if s.discipline_id == d.id and s.indoor == indoor and s.season == competition.start_date.year),
-                      None)
+                       if s.discipline_id == d.id and s.season == competition.start_date.year), None)
         group = groups.setdefault(row.event_id, {"event": row.event, "rows": []})
         group["rows"].append(row)
     return list(groups.values())

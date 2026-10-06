@@ -47,6 +47,11 @@ def event_titles(event) -> tuple[str, str]:
     """(заголовок протокола, название для Lynx) для CompetitionEvent."""
     d = event.discipline
     group = sex_group(event.sex, event.age_group.category)
-    protocol = f"{protocol_discipline(d.group, d.name, d.distance_m)}. {group}"
-    lynx = f"{lynx_discipline(d.group, d.name, d.distance_m)} {group}".strip()
+    protocol_name = protocol_discipline(d.group, d.name, d.distance_m)
+    lynx_name = lynx_discipline(d.group, d.name, d.distance_m)
+    if getattr(d, "short_track", False) and "шорт-трек" not in protocol_name:
+        protocol_name += " шорт-трек"
+        lynx_name += " шт"
+    protocol = f"{protocol_name}. {group}"
+    lynx = f"{lynx_name} {group}".strip()
     return protocol, lynx

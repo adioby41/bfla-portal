@@ -29,12 +29,12 @@
       <a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>
     </form>
   </div>
-  <details>
+  <details {% if entry.pk == open_entry %}open{% endif %}>
     <summary>Строки заявки</summary>
     <div class="table-scroll"><table class="list">
       <tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Результат</th><th>Участие</th><th>Проверка</th><th>Решение</th></tr>
       {% for r in entry.row_list %}
-      <tr {% if r.status == "replaced" or r.status == "removed" %}style="opacity:.5"{% endif %}>
+      <tr id="row-{{ r.pk }}" {% if r.status == "replaced" or r.status == "removed" %}style="opacity:.5"{% endif %}>
         <td>{{ r.event.short_label }}</td>
         <td>{{ r.athlete.full_name }}</td>
         <td class="mono">{{ r.athlete.birth_date.year }}</td>

@@ -47,7 +47,7 @@ def world(db):
                                region=brest, coaches_text="Кунац Л.В., Шпак А.Г.")
     for kind in ("license", "nada"):
         AthleteDocument.objects.create(athlete=a, kind=kind, valid_until=date(2027, 12, 31))
-    PersonalBest.objects.create(athlete=a, discipline=run60.discipline, indoor=True, result="6.95", value=6.95,
+    PersonalBest.objects.create(athlete=a, discipline=run60.discipline, result="6.95",
                                 date=date(2026, 2, 1), competition="ЧРБ")
     user = get_user_model().objects.create_user("rep", password="x-test-123")
     Profile.objects.create(user=user, organization=Organization.objects.get(name="Брестская область"))
@@ -184,8 +184,8 @@ def test_seed_from_season_best_and_not_better_than_pb(client, world):
     from apps.athletes.models import SeasonBest
 
     a, run60 = world["athlete"], world["run60"]
-    SeasonBest.objects.create(athlete=a, discipline=run60.discipline, indoor=True, season=2027, result="7.02",
-                              value="7.02", date=date(2027, 1, 5))
+    SeasonBest.objects.create(athlete=a, discipline=run60.discipline, season=2027, result="7.02",
+                              date=date(2027, 1, 5))
     client.force_login(world["user"])
     client.get(reverse("entries:start", args=[world["comp"].pk]))
     entry = Entry.objects.get()
@@ -210,3 +210,36 @@ def test_drafts_hidden_from_organizer_and_team_excel(client, admin_client, world
     assert "Иванов Пётр" not in page and "неотправленные строки (1)" in page
     ws = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:export", args=[entry.pk])).content)).active
     assert ws.max_row == 1
+
+
+def test_best_value_from_result_and_short_track(db):
+    from apps.athletes.models import SeasonBest
+    from apps.protocols.services.naming import event_titles
+    from apps.protocols.services.start_lists import default_lanes
+
+    a = Athlete.objects.create(last_name="А", first_name="Б", sex="M", birth_date=date(2000, 1, 1),
+                               region=Region.objects.get(name="Брестская"))
+    sh = Discipline.objects.get(code="run-400-sh")
+    assert sh.short_track and sh.name == "400 м шорт-трек"
+    sb = SeasonBest.objects.create(athlete=a, discipline=sh, season=2027, result="48.10", date=date(2027, 1, 5))
+    sb.refresh_from_db()
+    assert str(sb.value) == "48.100"
+    comp = Competition.objects.create(name="Т", city="Минск", start_date=date(2027, 1, 14), end_date=date(2027, 1, 14),
+                                      entries_deadline=timezone.now())
+    group = AgeGroup.objects.create(competition=comp, category="SEN")
+    ev = CompetitionEvent.objects.create(competition=comp, discipline=sh, age_group=group, sex="M")
+    assert event_titles(ev) == ("Бег 400 метров шорт-трек. Мужчины", "Бег 400 шт Мужчины")
+    assert default_lanes(ev) == 6
+    ev.discipline = Discipline.objects.get(code="run-400")
+    assert default_lanes(ev) == 8
+
+
+def test_organizer_decision_keeps_rows_open(admin_client, world):
+    entry = Entry.objects.create(competition=world["comp"],
+                                 organization=Organization.objects.get(name="Брестская область"), status="submitted")
+    row = EntryRow.objects.create(entry=entry, athlete=world["athlete"], event=world["run60"], seed_result="7.00",
+                                  status="pending")
+    response = admin_client.post(reverse("entries:organizer_row", args=[entry.pk, row.pk]), {"action": "accept"})
+    assert response.url.endswith(f"?open={entry.pk}#row-{row.pk}")
+    page = admin_client.get(response.url).content.decode()
+    assert "<details open>" in page.replace("  ", " ")

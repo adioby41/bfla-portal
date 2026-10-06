@@ -48,8 +48,8 @@ def detail(request, pk):
             "coaches", "main_disciplines"),
         pk=pk,
     )
-    pbs = athlete.personalbests.select_related("discipline").order_by("indoor", "discipline__sort_order")
-    sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "indoor", "discipline__sort_order")
+    pbs = athlete.personalbests.select_related("discipline").order_by("discipline__sort_order")
+    sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "discipline__sort_order")
     starts = (
         EntryRow.objects.filter(athlete=athlete)
         .exclude(status__in=EntryRow.NOT_ENTERED)

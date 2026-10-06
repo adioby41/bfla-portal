@@ -18,7 +18,7 @@ class PersonalBestInline(admin.TabularInline):
     model = PersonalBest
     extra = 0
     autocomplete_fields = ["discipline"]
-    fields = ["discipline", "indoor", "result", "value", "wind", "date", "competition", "source"]
+    fields = ["discipline", "result", "wind", "date", "competition", "source"]
 
 
 class SeasonBestInline(PersonalBestInline):
