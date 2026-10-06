@@ -15,7 +15,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 SCHOOL_HEADER = ["Название", "Тип", "Регион", "Адрес"]
 COACH_HEADER = ["Фамилия", "Имя", "Отчество", "Регион", "Место работы", "Категория"]
 ATHLETE_HEADER = ["Фамилия", "Имя", "Отчество", "Фамилия латиницей", "Имя латиницей", "Пол", "Дата рождения",
-                  "Регион", "Второй регион", "Учреждение", "Тренеры", "Лицензия БФЛА до", "НАДА до"]
+                  "Регион", "Второй регион", "Учреждение", "Тренеры"]
 SEX = {"м": "M", "ж": "F"}
 
 
@@ -118,8 +118,6 @@ def parse_athletes(content: bytes, regions: dict[str, int], schools: dict[str, i
         region2 = regions.get(_norm(region2_name)) if region2_name else None
         school_name = _text(raw["Учреждение"])
         school = schools.get(_norm(school_name)) if school_name else None
-        license_until = _date(raw["Лицензия БФЛА до"]) if _text(raw["Лицензия БФЛА до"]) else None
-        nada_until = _date(raw["НАДА до"]) if _text(raw["НАДА до"]) else None
         if not last or not first:
             errors.append("нужны фамилия и имя")
         if sex is None:
@@ -132,10 +130,6 @@ def parse_athletes(content: bytes, regions: dict[str, int], schools: dict[str, i
             errors.append(f"второй регион «{region2_name}» не найден")
         if school_name and school is None:
             errors.append(f"учреждения «{school_name}» нет в справочнике")
-        if _text(raw["Лицензия БФЛА до"]) and license_until is None:
-            errors.append("лицензия: дата дд.мм.гггг")
-        if _text(raw["НАДА до"]) and nada_until is None:
-            errors.append("НАДА: дата дд.мм.гггг")
         if errors:
             result.errors.append(f"Строка {idx}: " + "; ".join(errors))
             continue
@@ -143,7 +137,7 @@ def parse_athletes(content: bytes, regions: dict[str, int], schools: dict[str, i
             "last_name": last, "first_name": first, "middle_name": _text(raw["Отчество"]),
             "last_name_lat": _text(raw["Фамилия латиницей"]).title(), "first_name_lat": _text(raw["Имя латиницей"]),
             "sex": sex, "birth_date": birth, "region_id": region, "region2_id": region2, "school_id": school,
-            "coaches_text": _text(raw["Тренеры"])[:255], "license_until": license_until, "nada_until": nada_until,
+            "coaches_text": _text(raw["Тренеры"])[:255],
         })
     return result
 

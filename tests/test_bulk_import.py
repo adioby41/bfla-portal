@@ -1,6 +1,5 @@
 """Загрузка списком через админку: учреждения, тренеры, спортсмены."""
 
-from datetime import date
 from io import BytesIO
 
 import openpyxl
@@ -8,7 +7,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from apps.athletes.models import Athlete, AthleteDocument, Coach, SportsSchool
+from apps.athletes.models import Athlete, Coach, SportsSchool
 from apps.athletes.services import bulk_import
 
 
@@ -45,30 +44,27 @@ def test_bulk_import_schools_coaches_athletes(admin_client):
 
     admin_client.post(reverse("admin:athletes_athlete_import"), {"file": _file(bulk_import.ATHLETE_HEADER, [
         ["Иванов", "Пётр", "", "ivanou", "Piotr", "м", "05.03.2008", "Брестская", "г.Минск", "СДЮШОР №1",
-         "Тихон И.Г.", "31.12.2027", "31.12.2027"],
+         "Тихон И.Г."],
     ])})
     athlete = Athlete.objects.get(last_name="Иванов")
     assert (athlete.affiliation, athlete.school.name, athlete.last_name_lat) == ("Брестская-г.Минск", "СДЮШОР №1",
                                                                                  "Ivanou")
     assert list(athlete.coaches.all()) == [coach]  # тренер из справочника, а не новый
-    assert athlete.valid_document("license", date(2027, 1, 16))
-    assert athlete.valid_document("nada", date(2027, 1, 16))
 
     # повторная загрузка дополняет, а не дублирует
     admin_client.post(reverse("admin:athletes_athlete_import"), {"file": _file(bulk_import.ATHLETE_HEADER, [
-        ["Иванов", "Пётр", "Сергеевич", "", "", "м", "05.03.2008", "Брестская", "", "", "", "", ""],
+        ["Иванов", "Пётр", "Сергеевич", "", "", "м", "05.03.2008", "Брестская", "", "", ""],
     ])})
     athlete.refresh_from_db()
     assert Athlete.objects.count() == 1 and athlete.middle_name == "Сергеевич"
-    assert AthleteDocument.objects.filter(athlete=athlete).count() == 2
 
 
 @pytest.mark.django_db
 def test_bulk_import_errors_load_nothing(admin_client):
     page = admin_client.post(reverse("admin:athletes_athlete_import"), {"file": _file(bulk_import.ATHLETE_HEADER, [
-        ["Петров", "Олег", "", "", "", "м", "01.01.2000", "Брестская", "", "", "", "", ""],
-        ["Сидоров", "", "", "", "", "x", "2000", "Луна", "", "ДЮСШ-404", "", "когда-то", ""],
+        ["Петров", "Олег", "", "", "", "м", "01.01.2000", "Брестская", "", "", ""],
+        ["Сидоров", "", "", "", "", "x", "2000", "Луна", "", "ДЮСШ-404", ""],
     ])}).content.decode()
     assert "Строка 3:" in page and "нужны фамилия и имя" in page and "регион «Луна» не найден" in page
-    assert "учреждения «ДЮСШ-404» нет в справочнике" in page and "лицензия: дата" in page
+    assert "учреждения «ДЮСШ-404» нет в справочнике" in page
     assert Athlete.objects.count() == 0

@@ -8,7 +8,7 @@ from django.urls import path, reverse
 
 from apps.accounts.models import Region
 
-from .models import Athlete, AthleteDocument, Coach, SportsSchool
+from .models import Athlete, Coach, SportsSchool
 from .services import bulk_import
 from .services.athletes_db import find_duplicate, link_coaches
 
@@ -132,7 +132,7 @@ class CoachImport(ExcelImportMixin):
 
 class AthleteImport(ExcelImportMixin):
     import_hint = ("Спортсмены: ФИО, латиница, пол, дата рождения, регион (и второй по договору), учреждение, тренеры "
-                   "через запятую («Иванов И.И., Петров П.П.»), сроки лицензии БФЛА и НАДА. Если спортсмен с такими "
+                   "через запятую («Иванов И.И., Петров П.П.»). Лицензию и НАДА проставьте потом действием в списке. Если спортсмен с такими "
                    "ФИО и датой рождения уже есть, его карточка дополняется, дубль не создаётся. "
                    "Учреждения загрузите заранее.")
 
@@ -140,8 +140,7 @@ class AthleteImport(ExcelImportMixin):
         names = _region_names()
         return bulk_import.template(
             bulk_import.ATHLETE_HEADER,
-            ["Иванов", "Пётр", "Сергеевич", "IVANOU", "Piotr", "м", "05.03.2008", "Брестская", "", "", "Кунац Л.В.",
-             "31.12.2027", "31.12.2027"],
+            ["Иванов", "Пётр", "Сергеевич", "IVANOU", "Piotr", "м", "05.03.2008", "Брестская", "", "", "Кунац Л.В."],
             {"F": ["м", "ж"], "H": names, "I": names, "J": _school_names()})
 
     def import_parse(self, content):
@@ -150,7 +149,6 @@ class AthleteImport(ExcelImportMixin):
     def import_apply(self, rows):
         created = updated = 0
         for row in rows:
-            license_until, nada_until = row.pop("license_until"), row.pop("nada_until")
             athlete = find_duplicate(row["last_name"], row["first_name"], row["birth_date"])
             if athlete is None:
                 athlete = Athlete.objects.create(**row)
@@ -159,8 +157,4 @@ class AthleteImport(ExcelImportMixin):
                 _update(athlete, row)
                 updated += 1
             link_coaches(athlete)
-            for kind, until in ((AthleteDocument.Kind.LICENSE, license_until),
-                                (AthleteDocument.Kind.NADA, nada_until)):
-                if until:
-                    AthleteDocument.objects.get_or_create(athlete=athlete, kind=kind, valid_until=until)
         return created, updated
