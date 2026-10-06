@@ -62,7 +62,7 @@ def detail(request, pk):
 
 
 def coach(request, pk):
-    coach = get_object_or_404(Coach.objects.select_related("school__region", "organization", "region"), pk=pk)
+    coach = get_object_or_404(Coach.objects.select_related("school__region", "region"), pk=pk)
     athletes = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
     return render(request, "athletes/coach.html", {"coach": coach, "athletes": athletes})
 

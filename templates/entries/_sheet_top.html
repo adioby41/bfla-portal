@@ -1,0 +1,16 @@
+<div id="sheet-top"{% if oob %} hx-swap-oob="true"{% endif %}>
+<div class="counters">
+  <div class="counter"><div class="muted">Спортсменов</div><div class="n">{{ n_athletes }}</div></div>
+  <div class="counter"><div class="muted">Стартов</div><div class="n">{{ n_starts }}</div></div>
+  <div class="counter"><div class="muted">Ошибок</div><div class="n{% if n_errors %} bad{% endif %}">{{ n_errors }}</div></div>
+</div>
+{% if limits %}
+<div class="limits">
+  <div>Командный зачёт: заполнение по видам</div>
+  <div class="row-gap">{% for l in limits %}<span class="limit{% if l.full %} full{% endif %}">{{ l.label }}: <span class="mono">{{ l.n }} из {{ l.limit }}</span></span>{% endfor %}</div>
+</div>
+{% endif %}
+{% if after_deadline and not is_organizer %}
+<div class="limits"><div class="issue warning">Приём заявок закрыт. Доступна только замена спортсмена в том же виде.</div></div>
+{% endif %}
+</div>

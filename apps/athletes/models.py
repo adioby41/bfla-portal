@@ -52,9 +52,6 @@ class Coach(models.Model):
     last_name = models.CharField("фамилия", max_length=100)
     first_name = models.CharField("имя", max_length=100, blank=True)
     middle_name = models.CharField("отчество", max_length=100, blank=True)
-    organization = models.ForeignKey(
-        Organization, verbose_name="организация", on_delete=models.SET_NULL, null=True, blank=True
-    )
     category = models.CharField("категория", max_length=50, blank=True)
     school = models.ForeignKey(
         SportsSchool, verbose_name="место работы", on_delete=models.SET_NULL, null=True, blank=True,

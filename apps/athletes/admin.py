@@ -117,12 +117,14 @@ class AthleteAdmin(admin.ModelAdmin):
 
     @admin.display(description="лицензия")
     def license_status(self, obj):
-        ok = obj.valid_document(AthleteDocument.Kind.LICENSE, date.today())
+        today = date.today()
+        ok = any(d.kind == AthleteDocument.Kind.LICENSE and d.valid_on(today) for d in obj.documents.all())
         color, text = ("#1d6b3a", "действует") if ok else ("#8f1c13", "нет")
         return format_html('<span style="color:{}">{}</span>', color, text)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("region", "region2", "school")
+        return super().get_queryset(request).select_related("region", "region2", "school").prefetch_related(
+            "documents")
 
 
 @admin.register(AthleteDocument)
@@ -136,9 +138,10 @@ class AthleteDocumentAdmin(admin.ModelAdmin):
 
 @admin.register(Coach)
 class CoachAdmin(admin.ModelAdmin):
-    list_display = ["last_name", "first_name", "middle_name", "organization", "category"]
+    list_display = ["last_name", "first_name", "middle_name", "school", "region", "category"]
+    list_filter = ["region"]
     search_fields = ["last_name", "first_name"]
-    autocomplete_fields = ["organization"]
+    autocomplete_fields = ["school"]
 
 
 @admin.register(SportsSchool)

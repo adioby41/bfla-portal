@@ -1,0 +1,11 @@
+<div class="sheet-foot" id="sheet-foot"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if n_errors %}<span class="issue error">Исправьте ошибки, чтобы отправить</span>{% endif %}
+  {% if entry.was_submitted %}<span class="muted">Отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}</span>{% endif %}
+  {% if n_unsent and entry.was_submitted %}<span class="issue warning">Новые строки ({{ n_unsent }}) не отправлены</span>{% endif %}
+  <span class="muted">Изменения сохраняются сразу</span>
+  {% if n_errors or not n_starts %}
+    <button class="btn primary" disabled>{% if entry.was_submitted %}Отправить изменения{% else %}Отправить заявку{% endif %}</button>
+  {% else %}
+    <a class="btn primary" href="{% url 'entries:confirm' entry.pk %}">{% if entry.was_submitted %}Отправить изменения{% else %}Отправить заявку{% endif %}</a>
+  {% endif %}
+</div>

@@ -8,7 +8,6 @@
     <h1>{{ coach.last_name }} {{ coach.first_name }} {{ coach.middle_name }}</h1>
     <div class="comp-meta">Тренер{% if coach.category %} · {{ coach.category }}{% endif %}{% if coach.region %} · {{ coach.region }}{% endif %}</div>
     {% if coach.school %}<div>Место работы: {{ coach.school }}{% if coach.school.address %}, {{ coach.school.address }}{% endif %}</div>{% endif %}
-    {% if coach.organization %}<div>Организация: {{ coach.organization }}</div>{% endif %}
   </div>
   <div class="comp-side"><span class="badge">Учеников: <span class="mono">{{ athletes|length }}</span></span></div>
 </section>

@@ -251,6 +251,11 @@ def update_row(request, pk, row_id):
         if part in dict(EntryRow.Participation.choices) and not after:
             row.participation = part
         row.save()
+    if "participation" not in request.POST:
+        # Результат влияет только на свою строку: отдаём её и счётчики, а не всю таблицу
+        context = _rows_context(request, entry)
+        context["r"] = next(r for r in context["rows"] if r.pk == row.pk)
+        return render(request, "entries/_row_update.html", context)
     return _rows_response(request, entry)
 
 

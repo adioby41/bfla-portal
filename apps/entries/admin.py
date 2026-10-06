@@ -11,6 +11,20 @@ class EntryRowInline(admin.TabularInline):
     fields = ["athlete", "event", "participation", "seed_result", "status", "reject_reason", "bib", "replaces"]
     raw_id_fields = ["replaces"]
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        # В строке заявки только виды этого соревнования
+        if db_field.name == "event" and request.resolver_match.kwargs.get("object_id"):
+            from apps.competitions.models import CompetitionEvent
+
+            entry = Entry.objects.filter(pk=request.resolver_match.kwargs["object_id"]).first()
+            if entry:
+                kwargs["queryset"] = CompetitionEvent.objects.filter(competition_id=entry.competition_id).select_related(
+                    "discipline", "age_group")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("athlete", "event__discipline", "event__age_group")
+
 
 @admin.register(Entry)
 class EntryAdmin(admin.ModelAdmin):

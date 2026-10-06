@@ -1,0 +1,36 @@
+<div class="erow{% if r.inactive %} inactive{% endif %}" id="row-{{ r.pk }}">
+  <div>
+    <div style="font-weight:600">{{ r.athlete.full_name }}</div>
+    <div class="muted small"><span class="mono">{{ r.athlete.birth_date|date:"d.m.Y" }}</span> · {{ r.aff }}</div>
+    {% if r.replaces %}<div class="muted small">замена: {{ r.replaces.athlete.full_name }}</div>{% endif %}
+  </div>
+  <div>{{ r.event.discipline.name }}<div class="muted small">{{ r.event.get_sex_display }}, {{ r.event.age_group.get_category_display }}</div></div>
+  <div>
+    <input class="field mono{% if r.result_bad %} bad{% endif %}" name="seed_result" value="{{ r.seed_result }}" placeholder="{{ r.spec.mask }}" title="Например {{ r.spec.example }}" aria-label="Заявочный результат"
+           {% if r.inactive %}disabled{% elif not can_edit and not r.added_after_submit %}disabled{% endif %}
+           hx-post="{% url 'entries:update_row' entry.pk r.pk %}" hx-trigger="change" hx-target="#row-{{ r.pk }}" hx-swap="outerHTML">
+    <div class="muted small">{{ r.spec.mask }}{% if r.spec.example %}, напр. {{ r.spec.example }}{% endif %}</div>
+    {% if r.pb %}<div class="muted small">ЛР {{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}</div>{% endif %}
+  </div>
+  <div>
+    <select class="field" name="participation" aria-label="Участие" {% if not can_edit or r.inactive %}disabled{% endif %}
+            hx-post="{% url 'entries:update_row' entry.pk r.pk %}" hx-trigger="change" hx-target="#sheet">
+      {% for value, label in participations %}<option value="{{ value }}" {% if r.participation == value %}selected{% endif %} {% if value not in r.allowed %}disabled{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    {% if r.inactive %}<span class="issue">{{ r.get_status_display }}</span>
+    {% else %}
+      {% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}
+      {% for i in r.warnings %}<div class="issue warning">{{ i.message }}</div>{% endfor %}
+      {% if not r.issues %}<div class="issue ok">Готово</div>{% endif %}
+      {% if r.status == "draft" and entry.was_submitted %}<div class="issue warning">Не отправлена</div>{% endif %}
+      {% if r.status == "rejected" %}<div class="issue error">Отклонено: {{ r.reject_reason }}</div>{% elif r.status == "accepted" %}<div class="issue ok">Принято</div>{% endif %}
+      {% if after_deadline and entry.was_submitted %}
+        <button type="button" class="btn small" hx-get="{% url 'entries:replace_options' entry.pk r.pk %}" hx-target="#replace-{{ r.pk }}">Заменить</button>
+        <div id="replace-{{ r.pk }}"></div>
+      {% endif %}
+    {% endif %}
+  </div>
+  <div>{% if not r.inactive %}{% if can_edit or after_deadline and entry.was_submitted %}<button type="button" class="x" aria-label="Убрать из заявки" hx-post="{% url 'entries:delete_row' entry.pk r.pk %}" hx-target="#sheet">×</button>{% endif %}{% endif %}</div>
+</div>
