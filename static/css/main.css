@@ -146,15 +146,21 @@ details.entered-event summary > span:first-child { flex: 1; }
 .brand span { font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: 19px; letter-spacing: 0.02em; color: #fff; text-transform: uppercase; display: inline-block; transform: skewX(-12deg); line-height: 1; padding-top: 6px; }
 
 /* Календарь: плашка на всю ширину, картинка слева, информация и статус справа. На телефоне всё друг под другом */
-.comp-row { display: flex; align-items: stretch; gap: 24px; flex-wrap: wrap; padding: 16px; }
-.comp-row-img { flex: 0 0 280px; display: block; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--navy); align-self: flex-start; }
+.comp-row { display: grid; grid-template-columns: 280px minmax(0, 1fr) auto; gap: 8px 24px; align-items: start; padding: 16px; }
+.comp-row-img { grid-row: 1 / span 2; display: block; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--navy); }
 .comp-row-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.comp-row .comp-info { flex: 1 1 280px; min-width: 0; padding: 4px 0; }
-.comp-row .comp-side { flex: 0 0 auto; padding: 4px 8px 4px 0; }
+.comp-row .comp-info { min-width: 0; padding: 4px 0; }
+.comp-row .comp-side { grid-column: 3; grid-row: 1 / span 2; padding: 4px 8px 4px 0; }
+/* Средняя ширина: статус и кнопка уходят под текст, справа от картинки, слева */
+@media (max-width: 960px) {
+  .comp-row { grid-template-columns: 240px minmax(0, 1fr); }
+  .comp-row .comp-side { grid-column: 2; grid-row: 2; align-items: flex-start; text-align: left; padding: 0; }
+}
+/* Телефон: всё друг под другом */
 @media (max-width: 720px) {
-  .comp-row { padding: 14px; gap: 14px; }
-  .comp-row-img { flex: 1 1 100%; }
-  .comp-row .comp-side { align-items: flex-start; text-align: left; }
+  .comp-row { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 14px; }
+  .comp-row-img { grid-row: auto; }
+  .comp-row .comp-side { grid-column: 1; grid-row: auto; }
 }
 .comp-head-img { width: 220px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
 .comp-thumb { width: 220px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
