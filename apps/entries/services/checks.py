@@ -89,8 +89,11 @@ def event_info(event: CompetitionEvent) -> v.EventInfo:
 
 
 def season_best(athlete: Athlete, event: CompetitionEvent):
-    """SB текущего сезона. Шорт-трек отдельные дисциплины, поэтому сравнение просто по дисциплине."""
-    return athlete.seasonbests.filter(discipline=event.discipline, season=event.competition.start_date.year).first()
+    """SB для заявочного: текущего сезона, а если его нет, прошлого. Шорт-трек отдельные дисциплины."""
+    year = event.competition.start_date.year
+    bests = {sb.season: sb for sb in athlete.seasonbests.filter(discipline=event.discipline,
+                                                                season__in=[year, year - 1])}
+    return bests.get(year) or bests.get(year - 1)
 
 
 def personal_best(athlete: Athlete, event: CompetitionEvent):

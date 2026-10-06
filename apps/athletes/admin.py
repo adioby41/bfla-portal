@@ -23,7 +23,7 @@ class PersonalBestInline(admin.TabularInline):
 
 class SeasonBestInline(PersonalBestInline):
     model = SeasonBest
-    fields = ["season", *PersonalBestInline.fields]
+    fields = PersonalBestInline.fields
 
 
 class AthleteForm(forms.ModelForm):

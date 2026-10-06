@@ -215,13 +215,14 @@ def add_row(request, pk):
         allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(event.age_group),
                                           entry.competition.start_date.year)
         team_full = checks.team_counts(entry).get(event.id, 0) >= (event.team_limit or entry.competition.team_limit)
-        # Заявочный результат по умолчанию: лучший в текущем сезоне, если он есть
+        # Заявочный: SB этого сезона, иначе прошлого; взятый из SB не правится
         sb = checks.season_best(athlete, event)
         EntryRow.objects.create(
             entry=entry, athlete=athlete, event=event,
             participation=checks.suggest_participation(allowed, team_full),
             seed_result=sb.result if sb else "",
             seed_value=sb.value if sb else None,
+            seed_from_sb=bool(sb),
             added_after_submit=entry.was_submitted,
         )
     response = _rows_response(request, entry)
@@ -244,7 +245,7 @@ def update_row(request, pk, row_id):
     row = get_object_or_404(entry.rows.select_related("event__discipline", "event__age_group"), pk=row_id)
     after = _after_deadline(entry) and not is_organizer(request.user)
     if _can_edit(request, entry) or (after and row.added_after_submit):
-        if "seed_result" in request.POST:
+        if "seed_result" in request.POST and not row.seed_from_sb:
             row.seed_result, row.seed_value = checks.normalize_seed(request.POST["seed_result"], row.event)
         part = request.POST.get("participation")
         # После дедлайна перезаявка из личного в командное закрыта
@@ -517,15 +518,20 @@ def entry_upload(request, pk):
         if errors:
             problems.append(f"Строка {row.row_no}: " + "; ".join(errors))
             continue
-        seed, value = checks.normalize_seed(row.result, event)
+        sb = checks.season_best(athlete, event)
+        if sb:  # есть SB: заявочный берётся из него, значение из файла не используется
+            seed, value = sb.result, sb.value
+        else:
+            seed, value = checks.normalize_seed(row.result, event)
         existing = entry.active_rows().filter(athlete=athlete, event=event).first()
         if existing:
             existing.seed_result, existing.seed_value, existing.participation = seed, value, part
-            existing.save(update_fields=["seed_result", "seed_value", "participation"])
+            existing.seed_from_sb = bool(sb)
+            existing.save(update_fields=["seed_result", "seed_value", "participation", "seed_from_sb"])
             updated += 1
         else:
             EntryRow.objects.create(entry=entry, athlete=athlete, event=event, participation=part, seed_result=seed,
-                                    seed_value=value, added_after_submit=entry.was_submitted)
+                                    seed_value=value, seed_from_sb=bool(sb), added_after_submit=entry.was_submitted)
             added += 1
     messages.success(request, f"Из файла добавлено строк: {added}, обновлено: {updated}. Проверьте заявку ниже.")
     for line in problems:

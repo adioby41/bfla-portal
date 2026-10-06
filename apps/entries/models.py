@@ -76,6 +76,8 @@ class EntryRow(models.Model):
     seed_result = models.CharField("заявочный результат", max_length=20, blank=True)
     seed_value = models.DecimalField("заявочный результат, число", max_digits=10, decimal_places=3, null=True,
                                      blank=True)
+    # Заявочный взят из SB спортсмена: команда его не правит
+    seed_from_sb = models.BooleanField("заявочный из SB", default=False)
     relay_team = models.PositiveSmallIntegerField("номер команды в эстафете", null=True, blank=True)
     relay_leg = models.PositiveSmallIntegerField("этап эстафеты", null=True, blank=True)
     status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.DRAFT)

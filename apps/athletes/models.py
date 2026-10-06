@@ -252,7 +252,13 @@ class PersonalBest(BestResult):
 
 
 class SeasonBest(BestResult):
-    season = models.PositiveSmallIntegerField("сезон (год)")
+    # Сезон берётся из даты результата
+    season = models.PositiveSmallIntegerField("сезон (год)", editable=False)
+
+    def save(self, *args, **kwargs):
+        if self.date:
+            self.season = self.date.year
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [

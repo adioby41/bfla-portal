@@ -193,9 +193,31 @@ def test_seed_from_season_best_and_not_better_than_pb(client, world):
     assert 'hx-target="#sheet" hx-swap="innerHTML"' in pick  # чип не должен заменять саму таблицу
     client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a.pk, "event": run60.pk})
     row = entry.rows.get()
-    assert row.seed_result == "7.02"  # SB текущего сезона
+    assert (row.seed_result, row.seed_from_sb) == ("7.02", True)  # SB текущего сезона
+    client.post(reverse("entries:update_row", args=[entry.pk, row.pk]), {"seed_result": "6.80"})
+    row.refresh_from_db()
+    assert row.seed_result == "7.02"  # из SB не правится
+
+    # без SB результат вводится вручную и не может быть лучше PB
+    SeasonBest.objects.all().delete()
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a.pk, "event": run60.pk})  # снять
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a.pk, "event": run60.pk})  # добавить
+    row = entry.rows.get()
+    assert (row.seed_result, row.seed_from_sb) == ("", False)
     response = client.post(reverse("entries:update_row", args=[entry.pk, row.pk]), {"seed_result": "6.80"})
     assert "лучше личного рекорда (6.95)" in response.content.decode()
+
+
+def test_season_from_date_and_previous_season_fallback(world):
+    from apps.athletes.models import SeasonBest
+    from apps.entries.services.checks import season_best
+
+    a, run60 = world["athlete"], world["run60"]
+    old = SeasonBest.objects.create(athlete=a, discipline=run60.discipline, result="7.10", date=date(2026, 2, 10))
+    assert old.season == 2026
+    assert season_best(a, run60) == old  # соревнование 2027 года, SB 2027 нет: берётся 2026
+    new = SeasonBest.objects.create(athlete=a, discipline=run60.discipline, result="7.05", date=date(2027, 1, 3))
+    assert season_best(a, run60) == new
 
 
 def test_drafts_hidden_from_organizer_and_team_excel(client, admin_client, world):
