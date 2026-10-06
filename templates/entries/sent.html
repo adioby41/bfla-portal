@@ -7,7 +7,7 @@
   <h1>{{ competition.name }}</h1>
   <div>{{ entry.organization }} · отправлена {{ entry.submitted_at|date:"d.m.Y в H:i" }}</div>
   <div>Спортсменов: <span class="mono">{{ n_athletes }}</span> · стартов: <span class="mono">{{ n_starts }}</span></div>
-  <div class="muted">До {{ competition.entries_deadline|date:"d.m.Y H:i" }} заявку можно править. После этого только замена спортсмена в том же виде. Статус проверки организатором виден в разделе «Мои заявки».</div>
+  <div class="muted">До {{ competition.entries_deadline|date:"d.m.Y H:i" }} заявку можно править. После этого дозаявка и замены только через организатора. Статус проверки организатором виден в разделе «Мои заявки».</div>
   <div class="row-gap">
     <a class="btn primary" href="{% url 'entries:my' %}">Мои заявки</a>
     <a class="btn" href="{% url 'entries:builder' entry.pk %}">Открыть заявку</a>

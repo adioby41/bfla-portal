@@ -7,7 +7,7 @@
   <div>{{ r.event.discipline.name }}<div class="muted small">{{ r.event.get_sex_display }}, {{ r.event.age_group.get_category_display }}</div></div>
   <div>
     <input class="field mono{% if r.result_bad %} bad{% endif %}" name="seed_result" value="{{ r.seed_result }}" placeholder="{{ r.spec.mask }}" title="Например {{ r.spec.example }}" aria-label="Заявочный результат"
-           {% if r.inactive or r.seed_from_sb %}disabled{% elif not can_edit and not r.added_after_submit %}disabled{% endif %}
+           {% if r.inactive or r.seed_from_sb or not can_edit %}disabled{% endif %}
            hx-post="{% url 'entries:update_row' entry.pk r.pk %}" hx-trigger="change" hx-target="#row-{{ r.pk }}" hx-swap="outerHTML">
     {% if r.seed_from_sb %}<div class="muted small">из SB, не меняется</div>
     {% else %}<div class="muted small">{{ r.spec.mask }}{% if r.spec.example %}, напр. {{ r.spec.example }}{% endif %}</div>{% endif %}
@@ -27,11 +27,11 @@
       {% if not r.issues %}<div class="issue ok">Готово</div>{% endif %}
       {% if r.status == "draft" and entry.was_submitted %}<div class="issue warning">Не отправлена</div>{% endif %}
       {% if r.status == "rejected" %}<div class="issue error">Отклонено: {{ r.reject_reason }}</div>{% elif r.status == "accepted" %}<div class="issue ok">Принято</div>{% endif %}
-      {% if after_deadline and entry.was_submitted %}
+      {% if after_deadline and entry.was_submitted and is_organizer %}
         <button type="button" class="btn small" hx-get="{% url 'entries:replace_options' entry.pk r.pk %}" hx-target="#replace-{{ r.pk }}">Заменить</button>
         <div id="replace-{{ r.pk }}"></div>
       {% endif %}
     {% endif %}
   </div>
-  <div>{% if not r.inactive %}{% if can_edit or after_deadline and entry.was_submitted %}<button type="button" class="x" aria-label="Убрать из заявки" hx-post="{% url 'entries:delete_row' entry.pk r.pk %}" hx-target="#sheet">×</button>{% endif %}{% endif %}</div>
+  <div>{% if not r.inactive %}{% if can_edit %}<button type="button" class="x" aria-label="Убрать из заявки" hx-post="{% url 'entries:delete_row' entry.pk r.pk %}" hx-target="#sheet">×</button>{% endif %}{% endif %}</div>
 </div>

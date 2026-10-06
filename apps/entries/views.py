@@ -217,17 +217,25 @@ def add_row(request, pk):
         team_full = checks.team_counts(entry).get(event.id, 0) >= (event.team_limit or entry.competition.team_limit)
         # Заявочный: SB этого сезона, иначе прошлого; взятый из SB не правится
         sb = checks.season_best(athlete, event)
+        by_organizer = _organizer_change(request, entry)
         EntryRow.objects.create(
             entry=entry, athlete=athlete, event=event,
             participation=checks.suggest_participation(allowed, team_full),
             seed_result=sb.result if sb else "",
             seed_value=sb.value if sb else None,
             seed_from_sb=bool(sb),
-            added_after_submit=entry.was_submitted,
+            # Дозаявку организатора команда не отправляет: строка сразу в заявке
+            status=EntryRow.Status.PENDING if by_organizer else EntryRow.Status.DRAFT,
+            added_after_submit=entry.was_submitted and not by_organizer,
         )
     response = _rows_response(request, entry)
     response["HX-Trigger"] = f"refresh-pick-{athlete.id}"
     return response
+
+
+def _organizer_change(request, entry: Entry) -> bool:
+    """Правка организатора в уже отправленной заявке: дозаявка и замены после приёма идут только через него."""
+    return is_organizer(request.user) and entry.was_submitted
 
 
 def _remove_row(entry: Entry, row: EntryRow):
@@ -243,13 +251,11 @@ def _remove_row(entry: Entry, row: EntryRow):
 def update_row(request, pk, row_id):
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.rows.select_related("event__discipline", "event__age_group"), pk=row_id)
-    after = _after_deadline(entry) and not is_organizer(request.user)
-    if _can_edit(request, entry) or (after and row.added_after_submit):
+    if _can_edit(request, entry):
         if "seed_result" in request.POST and not row.seed_from_sb:
             row.seed_result, row.seed_value = checks.normalize_seed(request.POST["seed_result"], row.event)
         part = request.POST.get("participation")
-        # После дедлайна перезаявка из личного в командное закрыта
-        if part in dict(EntryRow.Participation.choices) and not after:
+        if part in dict(EntryRow.Participation.choices):
             row.participation = part
         row.save()
     if "participation" not in request.POST:
@@ -265,7 +271,7 @@ def update_row(request, pk, row_id):
 def delete_row(request, pk, row_id):
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.rows, pk=row_id)
-    if _can_edit(request, entry) or (_after_deadline(entry) and entry.was_submitted):
+    if _can_edit(request, entry):
         _remove_row(entry, row)
     response = _rows_response(request, entry)
     response["HX-Trigger"] = f"refresh-pick-{row.athlete_id}"
@@ -275,7 +281,9 @@ def delete_row(request, pk, row_id):
 @login_required
 @require_POST
 def replace_row(request, pk, row_id):
-    """Замена после дедлайна: другой спортсмен в том же виде с тем же участием."""
+    """Замена после дедлайна (только организатор): другой спортсмен в том же виде с тем же участием."""
+    if not is_organizer(request.user):
+        raise PermissionDenied("После окончания приёма замены делает организатор")
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.active_rows(), pk=row_id)
     athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
@@ -283,12 +291,14 @@ def replace_row(request, pk, row_id):
         row.status = EntryRow.Status.REPLACED
         row.save(update_fields=["status"])
         EntryRow.objects.create(entry=entry, athlete=athlete, event=row.event, participation=row.participation,
-                                added_after_submit=True, replaces=row)
+                                status=EntryRow.Status.PENDING, replaces=row)
     return _rows_response(request, entry)
 
 
 @login_required
 def replace_options(request, pk, row_id):
+    if not is_organizer(request.user):
+        raise PermissionDenied("После окончания приёма замены делает организатор")
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.active_rows().select_related("event__age_group"), pk=row_id)
     athletes = checks.organization_athletes(entry.organization).filter(sex=row.event.sex).exclude(
@@ -317,7 +327,7 @@ def confirm(request, pk):
             messages.error(request, "В заявке есть ошибки, отправить нельзя.")
         elif not request.POST.get("agree"):
             messages.error(request, "Подтвердите, что данные проверены.")
-        elif not _can_edit(request, entry) and not (entry.was_submitted and _after_deadline(entry)):
+        elif not _can_edit(request, entry):
             messages.error(request, "Приём заявок закрыт.")
         else:
             entry.status = Entry.Status.SUBMITTED
@@ -530,8 +540,11 @@ def entry_upload(request, pk):
             existing.save(update_fields=["seed_result", "seed_value", "participation", "seed_from_sb"])
             updated += 1
         else:
+            by_organizer = _organizer_change(request, entry)
             EntryRow.objects.create(entry=entry, athlete=athlete, event=event, participation=part, seed_result=seed,
-                                    seed_value=value, seed_from_sb=bool(sb), added_after_submit=entry.was_submitted)
+                                    seed_value=value, seed_from_sb=bool(sb),
+                                    status=EntryRow.Status.PENDING if by_organizer else EntryRow.Status.DRAFT,
+                                    added_after_submit=entry.was_submitted and not by_organizer)
             added += 1
     messages.success(request, f"Из файла добавлено строк: {added}, обновлено: {updated}. Проверьте заявку ниже.")
     for line in problems:

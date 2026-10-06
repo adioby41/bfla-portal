@@ -116,12 +116,12 @@ def test_other_organization_cannot_open_entry(client, setup):
     assert client.get(reverse("entries:organizer", args=[setup["comp"].pk])).status_code == 403
 
 
-def test_after_deadline_only_substitution(client, setup):
+def test_after_deadline_only_organizer_adds_or_replaces(client, admin_client, setup):
     comp = setup["comp"]
     client.force_login(setup["rep"])
     client.get(reverse("entries:start", args=[comp.pk]))
     entry = Entry.objects.get()
-    a0, a1 = setup["athletes"][:2]
+    a0, a1, a2 = setup["athletes"][:3]
     client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a0.pk, "event": setup["run60"].pk})
     client.post(reverse("entries:update_row", args=[entry.pk, entry.rows.get().pk]), {"seed_result": "7.20"})
     client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
@@ -129,19 +129,28 @@ def test_after_deadline_only_substitution(client, setup):
     assert entry.was_submitted
     comp.entries_deadline = timezone.now() - timedelta(hours=1)
     comp.save()
-
-    response = client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a1.pk, "event": setup["lj"].pk})
-    assert response.status_code == 403
-
     row = entry.rows.get()
-    client.post(reverse("entries:replace_row", args=[entry.pk, row.pk]), {"athlete": a1.pk})
+
+    # команда после дедлайна ничего не меняет
+    assert client.post(reverse("entries:add_row", args=[entry.pk]),
+                       {"athlete": a1.pk, "event": setup["lj"].pk}).status_code == 403
+    assert client.post(reverse("entries:replace_row", args=[entry.pk, row.pk]), {"athlete": a1.pk}).status_code == 403
+    client.post(reverse("entries:delete_row", args=[entry.pk, row.pk]))
+    row.refresh_from_db()
+    assert row.status != EntryRow.Status.REMOVED
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "только через организатора" in page and "Заменить" not in page
+
+    # организатор меняет и дозаявляет, строки сразу в заявке
+    admin_client.post(reverse("entries:replace_row", args=[entry.pk, row.pk]), {"athlete": a1.pk})
     row.refresh_from_db()
     assert row.status == EntryRow.Status.REPLACED
     new = entry.rows.get(replaces=row)
-    assert (new.athlete, new.event, new.participation) == (a1, setup["run60"], row.participation)
-    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
-    assert "только замена" in page
-
+    assert (new.athlete, new.event, new.status) == (a1, setup["run60"], EntryRow.Status.PENDING)
+    admin_client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a2.pk, "event": setup["run60"].pk})
+    extra = entry.rows.get(athlete=a2)
+    assert extra.status == EntryRow.Status.PENDING and not extra.added_after_submit
+    assert {r.athlete for r in EntryRow.entered(comp)} == {a1, a2}
 
 def test_organizer_sees_entries_and_exports_excel(admin_client, client, setup):
     client.force_login(setup["rep"])
