@@ -20,6 +20,7 @@
         <nav class="site-nav">
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Мероприятия</a>
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
+          <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
           {% if user.is_authenticated %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>{% endif %}
           {% if user.is_staff %}<a href="{% url 'admin:index' %}">Админка</a>{% endif %}
         </nav>

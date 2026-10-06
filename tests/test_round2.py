@@ -243,3 +243,13 @@ def test_organizer_decision_keeps_rows_open(admin_client, world):
     assert response.url.endswith(f"?open={entry.pk}#row-{row.pk}")
     page = admin_client.get(response.url).content.decode()
     assert "<details open>" in page.replace("  ", " ")
+
+
+def test_registry_hides_foreigners_number_and_rank(client, world):
+    russia = Region.objects.create(name="Россия", kind="country")
+    Athlete.objects.create(last_name="Иностранцев", first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
+                           region=russia, rank="МС")
+    page = client.get(reverse("athletes:registry")).content.decode()
+    assert "Иванов Пётр" in page and "Иностранцев" not in page
+    assert "<th>№</th>" not in page and "Разряд" not in page and "Россия" not in page
+    assert 'href="/coaches/"' in page  # тренеры в шапке

@@ -1,13 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Тренеры · Портал БФЛА{% endblock %}
-{% block nav_athletes %}active{% endblock %}
+{% block nav_coaches %}active{% endblock %}
 {% block content %}
 <section class="card stack">
   <h1>Тренеры</h1>
   <form method="get" class="filters">
     <label class="lbl">Фамилия <input class="field" name="q" value="{{ q }}"></label>
     <button class="btn small">Найти</button>
-    <a class="small" href="{% url 'athletes:registry' %}">Спортсмены</a>
   </form>
 </section>
 <section class="card">

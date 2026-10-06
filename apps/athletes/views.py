@@ -7,15 +7,16 @@ from django.shortcuts import get_object_or_404, render
 from apps.accounts.models import Region
 from apps.entries.models import EntryRow
 
-from .models import Athlete, Coach, SportsRank
+from .models import Athlete, Coach
 
 
 def registry(request):
-    qs = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    # В реестре только спортсмены Беларуси: иностранцы остаются в базе для заявок, но не показываются
+    qs = (Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).exclude(region__kind=Region.Kind.COUNTRY)
+          .select_related("region", "region2", "school"))
     q = request.GET.get("q", "").strip()
     sex = request.GET.get("sex", "")
     region = request.GET.get("region", "")
-    rank = request.GET.get("rank", "")
     year_from, year_to = request.GET.get("from", ""), request.GET.get("to", "")
     if q:
         for word in q.split():
@@ -26,8 +27,6 @@ def registry(request):
         qs = qs.filter(sex=sex)
     if region.isdigit():
         qs = qs.filter(Q(region_id=region) | Q(region2_id=region))
-    if rank:
-        qs = qs.filter(rank=rank)
     if year_from.isdigit():
         qs = qs.filter(birth_date__year__gte=int(year_from))
     if year_to.isdigit():
@@ -36,8 +35,8 @@ def registry(request):
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "athletes/registry.html", {
-        "page": page, "q": q, "sex": sex, "region": region, "rank": rank, "year_from": year_from,
-        "year_to": year_to, "regions": Region.objects.all(), "ranks": SportsRank.choices,
+        "page": page, "q": q, "sex": sex, "region": region, "year_from": year_from,
+        "year_to": year_to, "regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),
         "query": params.urlencode(),
     })
 

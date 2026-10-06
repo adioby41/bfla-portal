@@ -4,7 +4,7 @@
 {% block content %}
 <section class="card comp">
   <div class="comp-info">
-    <div class="muted"><a href="{% url 'athletes:registry' %}">← Спортсмены</a> · № {{ athlete.pk }}</div>
+    <div class="muted"><a href="{% url 'athletes:registry' %}">← Спортсмены</a></div>
     <h1>{{ athlete.full_name }}</h1>
     {% if athlete.last_name_lat %}<div class="muted">{{ athlete.last_name_lat|upper }} {{ athlete.first_name_lat }}</div>{% endif %}
     <div class="comp-meta">{{ athlete.birth_date.year }} г.р. · {{ athlete.affiliation }}{% if athlete.rank %} · {{ athlete.get_rank_display }}{% endif %}</div>

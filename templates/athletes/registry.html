@@ -14,19 +14,15 @@
     <label class="lbl">Регион
       <select class="field" name="region"><option value="">Все</option>{% for r in regions %}<option value="{{ r.pk }}" {% if region == r.pk|stringformat:"d" %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
     </label>
-    <label class="lbl">Разряд
-      <select class="field" name="rank"><option value="">Все</option>{% for v, label in ranks %}<option value="{{ v }}" {% if rank == v %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    </label>
     <button class="btn small">Найти</button>
-    <a class="small" href="{% url 'athletes:coaches' %}">Тренеры</a>
   </form>
 </section>
 <section class="card">
   <div class="table-scroll"><table class="list">
-    <tr><th>№</th><th>Спортсмен</th><th>Год рождения</th><th>Разряд</th><th>Регион</th><th>Учреждение</th></tr>
+    <tr><th>Спортсмен</th><th>Год рождения</th><th>Регион</th><th>Учреждение</th></tr>
     {% for a in page %}
-    <tr><td class="mono">{{ a.pk }}</td><td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{{ a.get_rank_display }}</td><td>{{ a.affiliation }}</td><td>{{ a.school|default:"" }}</td></tr>
-    {% empty %}<tr><td colspan="6">Никого не нашли.</td></tr>{% endfor %}
+    <tr><td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{{ a.affiliation }}</td><td>{{ a.school|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="4">Никого не нашли.</td></tr>{% endfor %}
   </table></div>
   {% include "_pager.html" %}
 </section>
