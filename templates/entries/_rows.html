@@ -17,7 +17,7 @@
 <div class="erow{% if r.inactive %} inactive{% endif %}" id="row-{{ r.pk }}">
   <div>
     <div style="font-weight:600">{{ r.athlete.full_name }}</div>
-    <div class="muted small"><span class="mono">{{ r.athlete.birth_date|date:"d.m.Y" }}</span> · {{ r.athlete.affiliation }}</div>
+    <div class="muted small"><span class="mono">{{ r.athlete.birth_date|date:"d.m.Y" }}</span> · {{ r.aff }}</div>
     {% if r.replaces %}<div class="muted small">замена: {{ r.replaces.athlete.full_name }}</div>{% endif %}
   </div>
   <div>{{ r.event.discipline.name }}<div class="muted small">{{ r.event.get_sex_display }}, {{ r.event.age_group.get_category_display }}</div></div>

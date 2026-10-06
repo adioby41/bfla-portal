@@ -21,7 +21,8 @@ def organization_athletes(organization: Organization):
     qs = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED)
     if organization.kind == Organization.Kind.REGION_TEAM and organization.region_id:
         return qs.filter(Q(region=organization.region) | Q(region2=organization.region))
-    return qs.filter(department=organization)
+    # Клуб или школа: спортсмены их учреждений
+    return qs.filter(Q(school__organization=organization) | Q(school2__organization=organization))
 
 
 def rules_for(competition: Competition) -> v.CompetitionRules:
@@ -47,7 +48,7 @@ def athlete_info(athlete: Athlete) -> v.AthleteInfo:
         birth_date=athlete.birth_date,
         status=athlete.status,
         is_foreign=athlete.region.kind == Region.Kind.COUNTRY,
-        has_coach=bool(athlete.coach_id or athlete.coaches_text),
+        has_coach=bool(athlete.coaches_text or athlete.coaches.exists()),
         has_school=bool(athlete.school_id),
         documents=[v.DocInfo(d.kind, d.issued_on, d.valid_until) for d in athlete.documents.all()],
         name=athlete.full_name,

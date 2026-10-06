@@ -17,7 +17,7 @@ from apps.accounts.roles import is_organizer, user_organization
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
-from .services import checks
+from .services import checks, entry_excel
 from .services import validation as v
 from .services.export import entry_rows_xlsx
 
@@ -103,6 +103,7 @@ def _rows_context(request, entry: Entry) -> dict:
         row.warnings = [i for i in row.issues if i.level == v.WARNING]
         errors += len(row.errors)
         row.allowed, _ = v.age_participations(row.athlete.birth_date, checks.age_group_info(row.event.age_group), year)
+        row.aff = row.athlete.affiliation_for(entry.competition.affiliation_mode)
         row.spec = checks.event_spec(row.event)
         row.result_bad = any(i.code.startswith("result") for i in row.errors)
         row.pb = next((pb for pb in row.athlete.personalbests.all() if pb.discipline_id == row.event.discipline_id), None)
@@ -427,3 +428,101 @@ def _quote(name: str) -> str:
     from urllib.parse import quote
 
     return quote(name)
+
+
+# --- заявка через Excel -------------------------------------------------------------------
+
+
+def _template_lists(entry: Entry):
+    competition = entry.competition
+    events = list(competition.events.select_related("discipline", "age_group").order_by(
+        "discipline__sort_order", "sex", "age_group__category"))
+    athletes = list(checks.organization_athletes(entry.organization).select_related("region", "region2", "school"))
+    mode = competition.affiliation_mode
+    affiliations = sorted({a.affiliation_for(mode) for a in athletes})
+    return events, athletes, affiliations
+
+
+@login_required
+def entry_template(request, pk):
+    entry = _entry_for(request, pk)
+    events, athletes, affiliations = _template_lists(entry)
+    mode = entry.competition.affiliation_mode
+    rows = [
+        entry_excel.TemplateRow(
+            sex=entry_excel.SEX_LABELS[r.athlete.sex],
+            event=r.event.short_label,
+            athlete=entry_excel.athlete_label(r.athlete.last_name, r.athlete.first_name, r.athlete.birth_date),
+            affiliation=r.athlete.affiliation_for(mode),
+            result=r.seed_result,
+            participation=entry_excel.PARTICIPATION_LABELS[r.participation],
+        )
+        for r in entry.active_rows().select_related("athlete__region", "athlete__region2", "athlete__school",
+                                                    "event__discipline", "event__age_group")
+    ]
+    content = entry_excel.build_template(
+        title=f"{entry.competition.name}. Заявка: {entry.organization}",
+        events=[e.short_label for e in events],
+        athletes=[entry_excel.athlete_label(a.last_name, a.first_name, a.birth_date) for a in athletes],
+        affiliations=affiliations,
+        rows=rows,
+    )
+    return _xlsx_response(content, f"shablon_zayavki_{entry.organization.name}.xlsx")
+
+
+@login_required
+@require_POST
+def entry_upload(request, pk):
+    """Загрузка заполненного шаблона: строки добавляются или обновляются, ошибки показываются списком."""
+    entry = _entry_for(request, pk)
+    if not _can_edit(request, entry):
+        raise PermissionDenied("Заявку сейчас нельзя менять")
+    upload = request.FILES.get("file")
+    if not upload:
+        messages.error(request, "Выберите файл.")
+        return redirect("entries:builder", pk=entry.pk)
+    try:
+        rows = entry_excel.read_upload(upload.read())
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("entries:builder", pk=entry.pk)
+
+    events, athletes, _ = _template_lists(entry)
+    by_event = {e.short_label: e for e in events}
+    by_athlete = {entry_excel.athlete_label(a.last_name, a.first_name, a.birth_date): a for a in athletes}
+    participation = {v: k for k, v in entry_excel.PARTICIPATION_LABELS.items()}
+    mode = entry.competition.affiliation_mode
+    problems, added, updated = [], 0, 0
+    for row in rows:
+        athlete, event = by_athlete.get(row.athlete), by_event.get(row.event)
+        part = participation.get(row.participation.lower())
+        errors = []
+        if athlete is None:
+            errors.append(f"спортсмена «{row.athlete}» нет в базе организации")
+        if event is None:
+            errors.append(f"вида «{row.event}» нет в программе")
+        if part is None:
+            errors.append("участие должно быть к, л или в/к")
+        if athlete and row.sex and entry_excel.SEX_LABELS[athlete.sex] != row.sex.lower():
+            errors.append("пол не совпадает с карточкой спортсмена")
+        if athlete and event and athlete.sex != event.sex:
+            errors.append("вид не для этого пола")
+        if athlete and row.affiliation and row.affiliation != athlete.affiliation_for(mode):
+            errors.append(f"принадлежность должна быть «{athlete.affiliation_for(mode)}»")
+        if errors:
+            problems.append(f"Строка {row.row_no}: " + "; ".join(errors))
+            continue
+        seed, value = checks.normalize_seed(row.result, event)
+        existing = entry.active_rows().filter(athlete=athlete, event=event).first()
+        if existing:
+            existing.seed_result, existing.seed_value, existing.participation = seed, value, part
+            existing.save(update_fields=["seed_result", "seed_value", "participation"])
+            updated += 1
+        else:
+            EntryRow.objects.create(entry=entry, athlete=athlete, event=event, participation=part, seed_result=seed,
+                                    seed_value=value, added_after_submit=entry.was_submitted)
+            added += 1
+    messages.success(request, f"Из файла добавлено строк: {added}, обновлено: {updated}. Проверьте заявку ниже.")
+    for line in problems:
+        messages.error(request, line)
+    return redirect("entries:builder", pk=entry.pk)

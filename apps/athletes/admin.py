@@ -50,19 +50,19 @@ class AthleteForm(forms.ModelForm):
 class AthleteAdmin(admin.ModelAdmin):
     form = AthleteForm
     list_per_page = 100
-    list_display = ["id", "last_name", "first_name", "birth_year", "sex", "affiliation_display", "department", "rank",
+    list_display = ["id", "last_name", "first_name", "birth_year", "sex", "affiliation_display", "school", "rank",
                     "license_status", "status"]
     list_display_links = ["id", "last_name"]
-    list_filter = ["sex", "status", "rank", "region", "department"]
+    list_filter = ["sex", "status", "rank", "region", "school"]
     search_fields = ["last_name", "first_name", "last_name_lat", "id"]
-    autocomplete_fields = ["citizenship", "region", "region2", "department", "school", "school2", "coach", "coach2",
+    autocomplete_fields = ["citizenship", "region", "region2", "school", "school2", "coaches",
                            "main_disciplines"]
     inlines = [AthleteDocumentInline, PersonalBestInline, SeasonBestInline]
     fieldsets = [
         (None, {"fields": [("last_name", "first_name", "middle_name"), ("last_name_lat", "first_name_lat"),
                            ("sex", "birth_date"), "status"]}),
-        ("Принадлежность", {"fields": [("region", "region2"), "region2_contract", "citizenship", "department"]}),
-        ("Учреждение и тренеры", {"fields": [("school", "school2"), ("coach", "coach2"), "coaches_text"]}),
+        ("Принадлежность", {"fields": [("region", "region2"), "region2_contract", "citizenship"]}),
+        ("Учреждение и тренеры", {"fields": [("school", "school2"), "coaches", "coaches_text"]}),
         ("Спорт", {"fields": [("rank", "rank_date"), "main_disciplines", "photo"]}),
         ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
     ]
@@ -122,7 +122,7 @@ class AthleteAdmin(admin.ModelAdmin):
         return format_html('<span style="color:{}">{}</span>', color, text)
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("region", "region2", "department")
+        return super().get_queryset(request).select_related("region", "region2", "school")
 
 
 @admin.register(AthleteDocument)

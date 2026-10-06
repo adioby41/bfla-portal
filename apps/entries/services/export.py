@@ -6,8 +6,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 # Одна графа «Принадлежность»: область (две через дефис), страна или спортивная школа
-HEADER = ["Пол", "Вид", "№ участника", "Фамилия, имя", "Name of athlete", "Дата рождения  (полностью)",
-          "Принадлежность", "заявленный результат", None, "участие", "Тренер"]
+HEADER = ["Пол", "Вид", "Фамилия, имя", "Name of athlete", "Дата рождения", "Принадлежность",
+          "Заявочный результат", "Участие", "Тренер"]
 
 SEX = {"M": "м", "F": "ж"}
 PARTICIPATION = {"k": "к", "l": "л", "vk": "в/к"}
@@ -24,15 +24,13 @@ def row_values(row, mode: str = "region") -> list:
     return [
         SEX[athlete.sex],
         discipline_cell(row.event.discipline.short_name or row.event.discipline.name),
-        row.bib,
         athlete.full_name,
         latin,
         athlete.birth_date,
         athlete.affiliation_for(mode),
         row.seed_result,
-        None,
         PARTICIPATION[row.participation],
-        athlete.coaches_text or (str(athlete.coach) if athlete.coach_id else ""),
+        athlete.coaches_text or ", ".join(str(c) for c in athlete.coaches.all()),
     ]
 
 
@@ -43,12 +41,12 @@ def entry_rows_xlsx(rows, mode: str = "region") -> bytes:
     ws.append(HEADER)
     for cell in ws[1]:
         cell.font = Font(bold=True)
-    rows = rows.select_related("athlete__region", "athlete__region2", "athlete__school", "athlete__coach",
+    rows = rows.select_related("athlete__region", "athlete__region2", "athlete__school",
                                "event__discipline").order_by("event__discipline__sort_order", "athlete__last_name")
     for row in rows:
         ws.append(row_values(row, mode))
-        ws.cell(ws.max_row, 6).number_format = "DD.MM.YYYY"
-    for col, width in zip("ABCDEFGHIJK", [5, 10, 8, 26, 26, 12, 24, 12, 3, 8, 30]):
+        ws.cell(ws.max_row, 5).number_format = "DD.MM.YYYY"
+    for col, width in zip("ABCDEFGHI", [5, 10, 26, 26, 12, 24, 12, 8, 30]):
         ws.column_dimensions[col].width = width
     buf = BytesIO()
     wb.save(buf)

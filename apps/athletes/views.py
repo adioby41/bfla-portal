@@ -1,0 +1,77 @@
+"""Публичные страницы: реестр спортсменов, карточка спортсмена, страница тренера. Без персональных данных."""
+
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, render
+
+from apps.accounts.models import Region
+from apps.entries.models import EntryRow
+
+from .models import Athlete, Coach, SportsRank
+
+
+def registry(request):
+    qs = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    q = request.GET.get("q", "").strip()
+    sex = request.GET.get("sex", "")
+    region = request.GET.get("region", "")
+    rank = request.GET.get("rank", "")
+    year_from, year_to = request.GET.get("from", ""), request.GET.get("to", "")
+    if q:
+        for word in q.split():
+            qs = qs.filter(Q(last_name__icontains=word) | Q(first_name__icontains=word)
+                           | Q(last_name__icontains=word.capitalize()) | Q(first_name__icontains=word.capitalize())
+                           | Q(last_name_lat__icontains=word))
+    if sex in ("M", "F"):
+        qs = qs.filter(sex=sex)
+    if region.isdigit():
+        qs = qs.filter(Q(region_id=region) | Q(region2_id=region))
+    if rank:
+        qs = qs.filter(rank=rank)
+    if year_from.isdigit():
+        qs = qs.filter(birth_date__year__gte=int(year_from))
+    if year_to.isdigit():
+        qs = qs.filter(birth_date__year__lte=int(year_to))
+    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    params.pop("page", None)
+    return render(request, "athletes/registry.html", {
+        "page": page, "q": q, "sex": sex, "region": region, "rank": rank, "year_from": year_from,
+        "year_to": year_to, "regions": Region.objects.all(), "ranks": SportsRank.choices,
+        "query": params.urlencode(),
+    })
+
+
+def detail(request, pk):
+    athlete = get_object_or_404(
+        Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
+            "coaches", "main_disciplines"),
+        pk=pk,
+    )
+    pbs = athlete.personalbests.select_related("discipline").order_by("indoor", "discipline__sort_order")
+    sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "indoor", "discipline__sort_order")
+    starts = (
+        EntryRow.objects.filter(athlete=athlete)
+        .exclude(status__in=EntryRow.NOT_ENTERED)
+        .exclude(entry__status__in=["draft", "withdrawn", "rejected"])
+        .select_related("event__discipline", "event__age_group", "entry__competition")
+        .order_by("-entry__competition__start_date")
+    )
+    return render(request, "athletes/detail.html", {
+        "athlete": athlete, "pbs": pbs, "sbs": sbs, "starts": starts,
+    })
+
+
+def coach(request, pk):
+    coach = get_object_or_404(Coach.objects.select_related("school__region", "organization", "region"), pk=pk)
+    athletes = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    return render(request, "athletes/coach.html", {"coach": coach, "athletes": athletes})
+
+
+def coaches(request):
+    q = request.GET.get("q", "").strip()
+    qs = Coach.objects.select_related("school", "region")
+    if q:
+        qs = qs.filter(Q(last_name__icontains=q) | Q(last_name__icontains=q.capitalize()))
+    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    return render(request, "athletes/coaches.html", {"page": page, "q": q})

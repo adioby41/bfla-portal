@@ -4,10 +4,11 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from apps.accounts.models import Organization, Region
+from apps.accounts.models import Region
 from apps.competitions.models import Discipline
 
-from ..models import Athlete
+from ..models import Athlete, Coach
+from .coaches import split_coaches
 from .entries_import import ParsedAthlete
 
 
@@ -38,14 +39,28 @@ def _region(name: str, foreign: bool) -> Region:
     return region
 
 
-def _department(name: str, country: Region | None) -> Organization | None:
-    if not name:
-        return None
-    org = Organization.objects.filter(name=name).first()
-    if org is None:
-        kind = Organization.Kind.FOREIGN if country else Organization.Kind.DEPARTMENT
-        org = Organization.objects.create(name=name, kind=kind, region=country)
-    return org
+def link_coaches(athlete: Athlete) -> int:
+    """Тренеры из строки «как в заявке» в справочник и к спортсмену. Возвращает число новых связей."""
+    added = 0
+    known = set(athlete.coaches.values_list("id", flat=True))
+    linked_surnames = set(athlete.coaches.values_list("last_name", flat=True))
+    for last, first, middle in split_coaches(athlete.coaches_text):
+        if not first and last in linked_surnames:
+            continue  # фамилия без инициалов: тренер с такой фамилией уже привязан
+        coach = Coach.objects.filter(last_name=last, first_name=first, middle_name=middle).first()
+        if coach is None and not first:
+            # Фамилия без инициалов: если такой тренер в регионе один, это он
+            same = list(Coach.objects.filter(last_name=last, region=athlete.region)[:2])
+            coach = same[0] if len(same) == 1 else None
+        if coach is None:
+            coach = Coach.objects.create(last_name=last, first_name=first, middle_name=middle,
+                                         region=athlete.region if athlete.region.kind != Region.Kind.COUNTRY else None)
+        if coach.id not in known:
+            athlete.coaches.add(coach)
+            known.add(coach.id)
+            linked_surnames.add(coach.last_name)
+            added += 1
+    return added
 
 
 @transaction.atomic
@@ -58,14 +73,12 @@ def import_athletes(parsed: list[ParsedAthlete]) -> ImportStats:
         foreign = item.is_foreign
         region = _region(item.region, foreign)
         region2 = _region(item.region2, foreign) if item.region2 else None
-        department = _department(item.department, region if foreign else None)
         values = {
             "last_name_lat": item.last_name_lat,
             "first_name_lat": item.first_name_lat,
             "sex": item.sex,
             "region": region,
             "region2": region2,
-            "department": department,
             "coaches_text": item.coaches_text[:255],
             "citizenship": region if foreign else None,
         }
@@ -84,6 +97,9 @@ def import_athletes(parsed: list[ParsedAthlete]) -> ImportStats:
                     changed = True
             if changed:
                 athlete.save()
+
+        if link_coaches(athlete):
+            changed = True
 
         known = set(athlete.main_disciplines.values_list("id", flat=True))
         for short in item.disciplines:

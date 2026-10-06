@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ coach }} · тренер · Портал БФЛА{% endblock %}
+{% block nav_athletes %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'athletes:coaches' %}">← Тренеры</a></div>
+    <h1>{{ coach.last_name }} {{ coach.first_name }} {{ coach.middle_name }}</h1>
+    <div class="comp-meta">Тренер{% if coach.category %} · {{ coach.category }}{% endif %}{% if coach.region %} · {{ coach.region }}{% endif %}</div>
+    {% if coach.school %}<div>Место работы: {{ coach.school }}{% if coach.school.address %}, {{ coach.school.address }}{% endif %}</div>{% endif %}
+    {% if coach.organization %}<div>Организация: {{ coach.organization }}</div>{% endif %}
+  </div>
+  <div class="comp-side"><span class="badge">Учеников: <span class="mono">{{ athletes|length }}</span></span></div>
+</section>
+<section class="card stack">
+  <h2>Ученики</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Спортсмен</th><th>Год рождения</th><th>Разряд</th><th>Регион</th><th>Учреждение</th></tr>
+    {% for a in athletes %}<tr><td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{{ a.get_rank_display }}</td><td>{{ a.affiliation }}</td><td>{{ a.school|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Учеников в базе пока нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

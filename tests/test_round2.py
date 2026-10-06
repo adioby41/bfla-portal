@@ -1,0 +1,180 @@
+"""Правки после проверки: тренеры, шаблон заявки Excel, загрузка мероприятий, публичные страницы."""
+
+from datetime import date, timedelta
+from io import BytesIO
+
+import openpyxl
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import Organization, Profile, Region
+from apps.athletes.models import Athlete, AthleteDocument, Coach, PersonalBest
+from apps.athletes.services.athletes_db import link_coaches
+from apps.athletes.services.coaches import split_coaches
+from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Discipline
+from apps.competitions.services import import_excel
+from apps.entries.models import Entry, EntryRow
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Кунац Л.В., Кунац Д.А.", [("Кунац", "Л", "В"), ("Кунац", "Д", "А")]),
+        ("ДавыдькоС.Л,АртемьевЛ.А", [("Давыдько", "С", "Л"), ("Артемьев", "Л", "А")]),
+        ("Лустач Т.Л.Шпак А.Г. ", [("Лустач", "Т", "Л"), ("Шпак", "А", "Г")]),
+        ("Сокол И.В.-Мингазет Г.Д., Сафронникова", [("Сокол", "И", "В"), ("Мингазет", "Г", "Д"),
+                                                    ("Сафронникова", "", "")]),
+        ("", []),
+    ],
+)
+def test_split_coaches(text, expected):
+    assert split_coaches(text) == expected
+
+
+@pytest.fixture
+def world(db):
+    tz = timezone.get_current_timezone()
+    comp = Competition.objects.create(name="Тест", city="Минск", season="indoor", start_date=date(2027, 1, 14),
+                                      end_date=date(2027, 1, 16), entries_deadline=timezone.now() + timedelta(days=5))
+    sen = AgeGroup.objects.create(competition=comp, category="SEN", birth_year_to=2007)
+    run60 = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="run-60"),
+                                            age_group=sen, sex="M")
+    brest = Region.objects.get(name="Брестская")
+    a = Athlete.objects.create(last_name="Иванов", first_name="Пётр", sex="M", birth_date=date(2000, 5, 1),
+                               region=brest, coaches_text="Кунац Л.В., Шпак А.Г.")
+    for kind in ("license", "nada"):
+        AthleteDocument.objects.create(athlete=a, kind=kind, valid_until=date(2027, 12, 31))
+    PersonalBest.objects.create(athlete=a, discipline=run60.discipline, indoor=True, result="6.95", value=6.95,
+                                date=date(2026, 2, 1), competition="ЧРБ")
+    user = get_user_model().objects.create_user("rep", password="x-test-123")
+    Profile.objects.create(user=user, organization=Organization.objects.get(name="Брестская область"))
+    return {"comp": comp, "run60": run60, "athlete": a, "user": user, "tz": tz}
+
+
+def test_link_coaches_and_public_pages(client, world):
+    a = world["athlete"]
+    assert link_coaches(a) == 2
+    assert link_coaches(a) == 0
+    coach = Coach.objects.get(last_name="Кунац")
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Иванов Пётр" in page and "2000 г.р." in page and "01.05.2000" not in page  # дата рождения не публична
+    assert "6.95" in page and "Кунац Л.В." in page
+    page = client.get(reverse("athletes:coach", args=[coach.pk])).content.decode()
+    assert "Иванов Пётр" in page
+    page = client.get(reverse("athletes:registry"), {"q": "иванов"}).content.decode()
+    assert "Иванов Пётр" in page
+    assert client.get(reverse("athletes:coaches")).status_code == 200
+
+
+def _upload(client, entry, rows):
+    wb = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:template", args=[entry.pk])).content))
+    ws = wb["Заявка"]
+    start = 2 + entry.active_rows().count()  # шаблон уже содержит строки заявки
+    for r, row in enumerate(rows, start=start):
+        for c, value in enumerate(row, start=1):
+            ws.cell(r, c, value)
+    buf = BytesIO()
+    wb.save(buf)
+    file = SimpleUploadedFile("z.xlsx", buf.getvalue())
+    return client.post(reverse("entries:upload", args=[entry.pk]), {"file": file}, follow=True)
+
+
+def test_entry_excel_template_roundtrip(client, world):
+    client.force_login(world["user"])
+    client.get(reverse("entries:start", args=[world["comp"].pk]))
+    entry = Entry.objects.get()
+    wb = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:template", args=[entry.pk])).content))
+    lists = wb["Списки"]
+    assert lists["A1"].value == "60 м М Взрослые"
+    assert lists["B1"].value == "Иванов Пётр, 01.05.2000"
+    assert lists["C1"].value == "Брестская"
+    assert len(wb["Заявка"].data_validations.dataValidation) == 5
+
+    response = _upload(client, entry, [
+        ["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "Брестская", "7,1", "к"],
+        ["м", "60 м М Взрослые", "Петров Олег, 01.01.2001", "Брестская", "7.2", "к"],
+        ["ж", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "Гомельская", "7.2", "х"],
+    ])
+    page = response.content.decode()
+    row = entry.rows.get()
+    assert (row.seed_result, row.participation, row.status) == ("7.10", "k", "draft")
+    assert "Строка 3: спортсмена «Петров Олег, 01.01.2001» нет в базе организации" in page
+    assert "Строка 4:" in page and "пол не совпадает" in page and "принадлежность должна быть «Брестская»" in page
+
+    # повторная загрузка обновляет, а не дублирует
+    _upload(client, entry, [["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "Брестская", "7.05", "л"]])
+    row = entry.rows.get()
+    assert (row.seed_result, row.participation) == ("7.05", "l")
+
+
+def test_entered_tab_grouped_with_pb(client, world):
+    comp = world["comp"]
+    entry = Entry.objects.create(competition=comp, organization=Organization.objects.get(name="Брестская область"),
+                                 status="submitted")
+    EntryRow.objects.create(entry=entry, athlete=world["athlete"], event=world["run60"], seed_result="7.00",
+                            status="pending")
+    comp.entries_deadline = timezone.now() - timedelta(hours=1)
+    comp.save()
+    page = client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "entered"}).content.decode()
+    assert "60 м М Взрослые" in page and "Иванов Пётр" in page and "6.95" in page
+
+
+def _xlsx(sheets: dict[str, list[list]]) -> bytes:
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for title, rows in sheets.items():
+        ws = wb.create_sheet(title)
+        for row in rows:
+            ws.append(row)
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_parse_competitions_file():
+    content = _xlsx({"Соревнования": [
+        import_excel.COMPETITION_HEADER,
+        ["Кубок Гомеля", "Кубок", "Манеж", "Гомель", "манеж", "20.02.2027", "21.02.2027", "", "17.02.2027 18:00",
+         "Спортивная школа", 1, "", ""],
+        ["", "Турнир", "Луна", "", "", "xx", "", "", "", "", "", "", ""],
+    ]})
+    parsed = import_excel.parse_competitions(content)
+    assert parsed.rows[0]["level"] == "cup" and parsed.rows[0]["affiliation_mode"] == "school"
+    assert parsed.rows[0]["team_limit"] == 1 and parsed.rows[0]["max_team_disciplines"] == 2
+    assert parsed.errors[0].startswith("Строка 3:") and "нет названия" in parsed.errors[0]
+
+
+@pytest.mark.django_db
+def test_admin_two_stage_import(admin_client):
+    content = _xlsx({"Соревнования": [
+        import_excel.COMPETITION_HEADER,
+        ["Кубок Гомеля", "Кубок", "Манеж", "Гомель", "манеж", "20.02.2027", "21.02.2027", "", "17.02.2027 18:00",
+         "Область", "", "", ""],
+    ]})
+    url = reverse("admin:competitions_import")
+    assert admin_client.get(url).status_code == 200
+    assert admin_client.get(reverse("admin:competitions_import_template")).status_code == 200
+    admin_client.post(url, {"file": SimpleUploadedFile("c.xlsx", content)})
+    comp = Competition.objects.get(name="Кубок Гомеля")
+    assert timezone.localtime(comp.entries_deadline).hour == 18 and comp.city == "Гомель"
+
+    program = _xlsx({
+        "Группы": [import_excel.GROUPS_HEADER, ["U18", 2010, 2011], ["Взрослые", "", 2007]],
+        "Программа": [import_excel.PROGRAM_HEADER, ["20.02.2027", "10:00", "60 м", "м", "Взрослые", "", ""],
+                      ["20.02.2027", "11:30", "Прыжок в длину", "ж", "U18", 2, "5.20"]],
+    })
+    admin_client.post(reverse("admin:competitions_program", args=[comp.pk]),
+                      {"file": SimpleUploadedFile("p.xlsx", program)})
+    assert comp.age_groups.count() == 2
+    lj = comp.events.get(discipline__code="long-jump")
+    assert (lj.sex, lj.team_limit, lj.standard, timezone.localtime(lj.start_at).hour) == ("F", 2, "5.20", 11)
+
+    bad = _xlsx({"Группы": [import_excel.GROUPS_HEADER, ["U18", 2010, 2011]],
+                 "Программа": [import_excel.PROGRAM_HEADER, ["20.02.2027", "10:00", "Бег в мешках", "м", "U20", "", ""]]})
+    page = admin_client.post(reverse("admin:competitions_program", args=[comp.pk]),
+                             {"file": SimpleUploadedFile("p.xlsx", bad)}).content.decode()
+    assert "Бег в мешках" in page and "нет на листе" in page
+    assert comp.events.count() == 2

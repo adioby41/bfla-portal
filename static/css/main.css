@@ -127,3 +127,9 @@ table.list td { padding: 8px 10px; border-top: 1px solid #EFEFF2; vertical-align
   .erow.head { display: none; }
 }
 .field.bad { border-color: #b42318; background: #FFF5F4; }
+details.entered-event { border-top: 1px solid #EAEAEA; }
+details.entered-event:first-child { border-top: 0; }
+details.entered-event summary { display: flex; justify-content: space-between; gap: 12px; padding: 12px 4px; cursor: pointer; font-weight: 600; list-style: none; }
+details.entered-event summary::before { content: "▸"; color: var(--muted); margin-right: 8px; }
+details.entered-event[open] summary::before { content: "▾"; }
+details.entered-event summary > span:first-child { flex: 1; }

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ athlete.full_name }} · Портал БФЛА{% endblock %}
+{% block nav_athletes %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'athletes:registry' %}">← Спортсмены</a> · № {{ athlete.pk }}</div>
+    <h1>{{ athlete.full_name }}</h1>
+    {% if athlete.last_name_lat %}<div class="muted">{{ athlete.last_name_lat|upper }} {{ athlete.first_name_lat }}</div>{% endif %}
+    <div class="comp-meta">{{ athlete.birth_date.year }} г.р. · {{ athlete.affiliation }}{% if athlete.rank %} · {{ athlete.get_rank_display }}{% endif %}</div>
+    {% if athlete.school %}<div>Учреждение: {{ athlete.school }}{% if athlete.school2 %}, {{ athlete.school2 }}{% endif %}</div>{% endif %}
+    {% if athlete.coaches.all %}
+      <div>Тренеры: {% for c in athlete.coaches.all %}<a href="{% url 'athletes:coach' c.pk %}">{{ c }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+    {% elif athlete.coaches_text %}<div>Тренеры: {{ athlete.coaches_text }}</div>{% endif %}
+    {% if athlete.main_disciplines.all %}<div class="row-gap">{% for d in athlete.main_disciplines.all %}<span class="badge">{{ d }}</span>{% endfor %}</div>{% endif %}
+  </div>
+  {% if athlete.status == "disqualified" %}<div class="comp-side"><span class="badge err">Дисквалифицирован</span></div>{% endif %}
+</section>
+
+<section class="card stack">
+  <h2>Личные рекорды</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Вид</th><th></th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
+    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="muted">{% if p.indoor %}манеж{% else %}стадион{% endif %}</td><td class="mono">{{ p.result }}{% if p.wind_assisted %}*{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td>{{ p.competition }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Пока нет. Появятся после итоговых протоколов.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+{% if sbs %}
+<section class="card stack">
+  <h2>Лучшие в сезоне</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Сезон</th><th>Вид</th><th></th><th>Результат</th><th>Дата</th><th>Соревнование</th></tr>
+    {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="muted">{% if s.indoor %}манеж{% else %}стадион{% endif %}</td><td class="mono">{{ s.result }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card stack">
+  <h2>Старты</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Дата</th><th>Соревнование</th><th>Вид</th><th>Заявочный</th></tr>
+    {% for r in starts %}<tr><td class="mono">{{ r.entry.competition.start_date|date:"d.m.Y" }}</td><td><a href="{% url 'competitions:detail' r.entry.competition.pk %}">{{ r.entry.competition.name }}</a></td><td>{{ r.event.short_label }}</td><td class="mono">{{ r.seed_result }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Заявок пока нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

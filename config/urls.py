@@ -11,6 +11,7 @@ urlpatterns = [
     path("", include("apps.competitions.urls")),
     path("", include("apps.entries.urls")),
     path("", include("apps.protocols.urls")),
+    path("", include("apps.athletes.urls")),
 ]
 
 if settings.DEBUG:

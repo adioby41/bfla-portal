@@ -26,7 +26,7 @@ def test_rows_merge_by_name_and_birth_date():
     ivanov, petrova = result.athletes
     assert ivanov.disciplines == ["100", "200"]  # эстафета в основные виды не идёт
     assert (ivanov.last_name_lat, ivanov.first_name_lat) == ("Ivanou", "Piotr")
-    assert (petrova.region, petrova.region2, petrova.department) == ("Гродненская", "г.Минск", "СК ФПБ")
+    assert (petrova.region, petrova.region2) == ("Гродненская", "г.Минск")
     assert result.warnings == []
 
 
@@ -60,7 +60,7 @@ def test_excel_file_parsed(excel_result):
     athletes = {(a.last_name, a.first_name, a.birth_date): a for a in excel_result.athletes}
     assert len(athletes) == 377
     karpuk = athletes[("Карпук", "Дмитрий", date(1999, 11, 5))]
-    assert (karpuk.sex, karpuk.region, karpuk.department) == ("M", "Брестская", "МС")
+    assert (karpuk.sex, karpuk.region) == ("M", "Брестская")
     assert karpuk.disciplines == ["диск", "ядро"]
     tsiukhai = athletes[("Тюхай", "Валерия", date(2004, 8, 4))]
     assert (tsiukhai.region, tsiukhai.region2) == ("Витебская", "г.Минск")

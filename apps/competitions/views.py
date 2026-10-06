@@ -41,6 +41,33 @@ def home(request):
     return render(request, "competitions/home.html", context)
 
 
+def entered_by_event(competition: Competition) -> list[dict]:
+    """Заявленные по видам: вид, сколько человек и список с годом рождения, принадлежностью, PB и SB."""
+    indoor = competition.season == Competition.Season.INDOOR
+    rows = (
+        EntryRow.entered(competition)
+        .select_related("athlete__region", "athlete__region2", "athlete__school", "event__discipline",
+                        "event__age_group")
+        .prefetch_related("athlete__personalbests", "athlete__seasonbests")
+        .order_by("event__start_at", "event__discipline__sort_order", "event_id", "athlete__last_name")
+    )
+    groups: dict[int, dict] = {}
+    seen: set[tuple[int, int]] = set()
+    for row in rows:
+        if (row.athlete_id, row.event_id) in seen:
+            continue
+        seen.add((row.athlete_id, row.event_id))
+        a, d = row.athlete, row.event.discipline
+        row.aff = a.affiliation_for(competition.affiliation_mode)
+        row.pb = next((p for p in a.personalbests.all() if p.discipline_id == d.id and p.indoor == indoor), None)
+        row.sb = next((s for s in a.seasonbests.all()
+                       if s.discipline_id == d.id and s.indoor == indoor and s.season == competition.start_date.year),
+                      None)
+        group = groups.setdefault(row.event_id, {"event": row.event, "rows": []})
+        group["rows"].append(row)
+    return list(groups.values())
+
+
 def detail(request, pk):
     competition = get_object_or_404(Competition.objects.prefetch_related("age_groups"), pk=pk, published=True)
     tab = request.GET.get("tab", "info")
@@ -49,11 +76,7 @@ def detail(request, pk):
     show_entered = competition.entries_public or competition.status() != "open" or is_organizer(request.user)
     entered = []
     if tab == "entered" and show_entered:
-        entered = (
-            EntryRow.entered(competition)
-            .select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group")
-            .order_by("event__start_at", "event__discipline__sort_order", "event_id", "athlete__last_name")
-        )
+        entered = entered_by_event(competition)
 
     organization = user_organization(request.user)
     my_entry = Entry.objects.filter(competition=competition, organization=organization).first() if organization else None

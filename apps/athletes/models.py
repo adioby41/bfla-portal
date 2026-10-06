@@ -31,6 +31,12 @@ class SportsSchool(models.Model):
     name = models.CharField("название", max_length=200)
     kind = models.CharField("тип", max_length=30, blank=True, help_text="ДЮСШ, СДЮШОР, ЦОР, УОР, клуб")
     region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.PROTECT)
+    # Организация, которая подаёт заявки за это учреждение (клуб, школа)
+    organization = models.ForeignKey(
+        Organization, verbose_name="заявляющая организация", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="schools",
+    )
+    address = models.CharField("адрес", max_length=255, blank=True)
 
     class Meta:
         ordering = ["region", "name"]
@@ -50,6 +56,11 @@ class Coach(models.Model):
         Organization, verbose_name="организация", on_delete=models.SET_NULL, null=True, blank=True
     )
     category = models.CharField("категория", max_length=50, blank=True)
+    school = models.ForeignKey(
+        SportsSchool, verbose_name="место работы", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="coaches",
+    )
+    region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.SET_NULL, null=True, blank=True)
 
     class Meta:
         ordering = ["last_name", "first_name"]
@@ -96,16 +107,6 @@ class Athlete(models.Model):
         related_name="athletes_second",
     )
     region2_contract = models.FileField("договор о сотрудничестве", upload_to="contracts/", blank=True)
-    # Ведомственная принадлежность (МС, СК ФПБ, РЦФВиС), у иностранцев город или клуб.
-    department = models.ForeignKey(
-        Organization,
-        verbose_name="ведомство / клуб",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="athletes",
-    )
-
     school = models.ForeignKey(
         SportsSchool, verbose_name="учреждение", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes"
     )
@@ -117,13 +118,8 @@ class Athlete(models.Model):
         blank=True,
         related_name="athletes_second",
     )
-    coach = models.ForeignKey(
-        Coach, verbose_name="тренер", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes"
-    )
-    coach2 = models.ForeignKey(
-        Coach, verbose_name="второй тренер", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes_second"
-    )
-    # Тренеры строкой, как в заявке. Остаётся, пока тренеры не разобраны по справочнику.
+    coaches = models.ManyToManyField(Coach, verbose_name="тренеры", blank=True, related_name="athletes")
+    # Тренеры строкой, как в заявке. Из неё заполняется справочник тренеров.
     coaches_text = models.CharField("тренеры (как в заявке)", max_length=255, blank=True)
 
     rank = models.CharField("разряд / звание", max_length=5, choices=SportsRank.choices, blank=True)

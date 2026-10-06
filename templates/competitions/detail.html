@@ -59,12 +59,23 @@
   {% if not show_entered %}
     <div>Список заявленных появится после окончания приёма заявок.</div>
   {% else %}
-  <div class="table-scroll"><table class="list">
-    <tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th><th>Результат</th><th>Участие</th></tr>
-    {% for r in entered %}
-    <tr><td>{{ r.event.short_label }}</td><td>{{ r.athlete.full_name }}</td><td class="mono">{{ r.athlete.birth_date.year }}</td><td>{{ r.athlete.affiliation }}</td><td class="mono">{{ r.seed_result }}</td><td>{{ r.get_participation_display }}</td></tr>
-    {% empty %}<tr><td colspan="6">Пока никого.</td></tr>{% endfor %}
-  </table></div>
+  <div class="stack">
+    {% for g in entered %}
+    <details class="entered-event">
+      <summary><span>{{ g.event.short_label }}</span><span class="mono">{{ g.rows|length }}</span></summary>
+      <div class="table-scroll"><table class="list">
+        <tr><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th><th>PB</th><th>SB</th></tr>
+        {% for r in g.rows %}
+        <tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.athlete.birth_date.year }}</td><td>{{ r.aff }}</td>
+            <td class="mono">{% if r.pb %}{{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}{% else %}—{% endif %}</td>
+            <td class="mono">{% if r.sb %}{{ r.sb.result }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table></div>
+    </details>
+    {% empty %}
+    <div>Пока никого.</div>
+    {% endfor %}
+  </div>
   {% endif %}
 </section>
 {% endif %}

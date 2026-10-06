@@ -13,7 +13,15 @@
     <span class="badge">Статус: {{ entry.get_status_display|lower }}</span>
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}
-    <a class="small" href="{% url 'entries:export' entry.pk %}">Скачать Excel</a>
+    <a class="small" href="{% url 'entries:export' entry.pk %}">Скачать заявку Excel</a>
+    {% if can_edit %}
+    <a class="btn small" href="{% url 'entries:template' entry.pk %}">Шаблон Excel для заполнения</a>
+    <form method="post" action="{% url 'entries:upload' entry.pk %}" enctype="multipart/form-data" class="row-gap">
+      {% csrf_token %}
+      <input type="file" name="file" accept=".xlsx" required class="small" style="max-width:200px">
+      <button class="btn small primary">Загрузить из Excel</button>
+    </form>
+    {% endif %}
   </div>
 </section>
 
@@ -29,7 +37,7 @@
     <div id="pool" class="pool-list">{% include "entries/_athlete_list.html" %}</div>
   </section>
 
-  <section class="card sheet" id="sheet">
+  <section class="card sheet" id="sheet" hx-sync="this:queue all">
     {% include "entries/_rows.html" %}
   </section>
 </div>

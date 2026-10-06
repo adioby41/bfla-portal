@@ -22,7 +22,6 @@ COLUMNS = {
     "name of athlete": "name_lat",
     "дата рождения (полностью)": "birth_date",
     "область": "affiliation",
-    "принадлежность": "department",
     "тренер": "coaches",
 }
 
@@ -40,7 +39,6 @@ class ParsedAthlete:
     first_name_lat: str = ""
     region: str = ""
     region2: str | None = None
-    department: str = ""
     coaches_text: str = ""
     disciplines: list[str] = field(default_factory=list)
     rows: list[int] = field(default_factory=list)
@@ -139,7 +137,6 @@ def parse_entry_rows(header_row, rows, first_row_number: int = 2) -> ParseResult
         if existing is None:
             last_lat, first_lat = split_latin_name(_clean(cell(row, "name_lat")))
             athlete.last_name_lat, athlete.first_name_lat = last_lat, first_lat
-            athlete.department = _clean(cell(row, "department"))
             athlete.coaches_text = _clean(cell(row, "coaches"))
             merged[athlete.key] = existing = athlete
             affiliations[athlete.key] = Counter()
