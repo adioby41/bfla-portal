@@ -164,3 +164,5 @@ details.entered-event summary > span:first-child { flex: 1; }
   background: linear-gradient(115deg, var(--navy) 0%, var(--navy) 38%, var(--navy-stripe) 38%, var(--navy-stripe) 58%, var(--navy) 58%); }
 .cover-stub img { width: 55%; height: auto; object-fit: contain; filter: brightness(0) invert(1); opacity: .92; }
 .comp-row-img .cover-stub img { width: 55%; height: auto; }
+
+.comp-row.finished .comp-row-img { filter: grayscale(.85); opacity: .85; }

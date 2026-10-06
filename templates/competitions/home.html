@@ -29,34 +29,30 @@
   </form>
 </section>
 
-<section class="comp-list">
-  {% for c in competitions %}
-  {% with st=c.status %}
-  <article class="card comp-row">
-    <a href="{% url 'competitions:detail' c.pk %}" class="comp-row-img">{% include "competitions/_cover.html" %}</a>
-    <div class="comp-info">
-      <h2><a href="{% url 'competitions:detail' c.pk %}" style="color:inherit;text-decoration:none">{{ c.name }}</a></h2>
-      <div class="muted">{{ c.age_groups_label }}</div>
-      <div class="comp-meta">{{ c.start_date|date:"d.m" }}-{{ c.end_date|date:"d.m.Y" }} · {{ c.city }}{% if c.venue %}, {{ c.venue }}{% endif %}</div>
-    </div>
-    <div class="comp-side">
-      <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ c.status_label }}</span>
-      {% if st == 'open' or st == 'soon' %}<div>Приём до <span class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
-      {% if st == 'open' and organization %}<a class="btn primary small" href="{% url 'entries:start' c.pk %}">Заявить</a>{% endif %}
-    </div>
-  </article>
-  {% endwith %}
-  {% empty %}
-  <div class="card">Ближайших соревнований нет.</div>
-  {% endfor %}
-</section>
+<nav class="tabs">
+  <a href="?" class="{% if tab == 'upcoming' %}on{% endif %}">Ближайшие · {{ n_upcoming }}</a>
+  <a href="?tab=past" class="{% if tab == 'past' %}on{% endif %}">Прошедшие · {{ n_past }}</a>
+</nav>
 
-{% if past %}
-<section class="card stack">
-  <h2>Прошедшие</h2>
-  <table class="list">
-    {% for c in past %}<tr><td class="mono">{{ c.start_date|date:"d.m.Y" }}</td><td><a href="{% url 'competitions:detail' c.pk %}">{{ c.name }}</a></td><td>{{ c.city }}</td></tr>{% endfor %}
-  </table>
+{% if tab == "past" %}
+<form method="get" class="filters">
+  <input type="hidden" name="tab" value="past">
+  <label class="lbl">Год
+    <select class="field" name="year" onchange="this.form.submit()">
+      <option value="">Все годы</option>
+      {% for y in years %}<option value="{{ y }}" {% if year == y|stringformat:"d" %}selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+  </label>
+</form>
+<section class="comp-list">
+  {% for c in page %}{% include "competitions/_comp_row.html" %}
+  {% empty %}<div class="card">Прошедших соревнований нет.</div>{% endfor %}
+</section>
+{% include "_pager.html" %}
+{% else %}
+<section class="comp-list">
+  {% for c in competitions %}{% include "competitions/_comp_row.html" %}
+  {% empty %}<div class="card">Ближайших соревнований нет.</div>{% endfor %}
 </section>
 {% endif %}
 {% endblock %}

@@ -122,3 +122,26 @@ def test_competition_image_in_calendar_and_header(client, users, settings, tmp_p
                                        end_date=date(2027, 3, 1), entries_deadline="2027-02-25T18:00+03:00")
     assert "cover-stub" in client.get(reverse("competitions:home")).content.decode()
     assert "cover-stub" in client.get(reverse("competitions:detail", args=[plain.pk])).content.decode()
+
+
+def test_calendar_upcoming_and_past_tabs(client, db):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    Competition.objects.create(name="Будущее", city="Минск", start_date=today + timedelta(days=30),
+                               end_date=today + timedelta(days=31), entries_deadline=timezone.now() + timedelta(days=20))
+    for name, days in (("Прошлое А", 40), ("Прошлое Б", 400)):
+        Competition.objects.create(name=name, city="Брест", start_date=today - timedelta(days=days),
+                                   end_date=today - timedelta(days=days - 1),
+                                   entries_deadline=timezone.now() - timedelta(days=days + 10))
+    home = reverse("competitions:home")
+    page = client.get(home).content.decode()
+    assert "Будущее" in page and "Прошлое А" not in page
+    assert "Ближайшие · 1" in page and "Прошедшие · 2" in page
+    page = client.get(home, {"tab": "past"}).content.decode()
+    assert "Прошлое А" in page and "Прошлое Б" in page and "Будущее" not in page
+    assert "Завершено" in page
+    page = client.get(home, {"tab": "past", "year": (today - timedelta(days=400)).year}).content.decode()
+    assert "Прошлое Б" in page and "Прошлое А" not in page

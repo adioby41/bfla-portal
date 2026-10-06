@@ -1,3 +1,4 @@
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
@@ -27,11 +28,26 @@ def home(request):
         qs = qs.filter(city__icontains=city)
 
     today = timezone.localdate()
-    upcoming = [c for c in qs if c.end_date >= today]
-    past = sorted((c for c in qs if c.end_date < today), key=lambda c: c.start_date, reverse=True)
+    tab = "past" if request.GET.get("tab") == "past" else "upcoming"
+    year = request.GET.get("year", "")
+    upcoming_qs = qs.filter(end_date__gte=today).order_by("start_date", "name")
+    past_qs = qs.filter(end_date__lt=today).order_by("-start_date", "name")
+    years = sorted({d.year for d in Competition.objects.filter(published=True, end_date__lt=today)
+                    .values_list("start_date", flat=True)}, reverse=True)
+    if year.isdigit():
+        past_qs = past_qs.filter(start_date__year=int(year))
+    params = request.GET.copy()
+    params.pop("page", None)
+    page = Paginator(past_qs, 20).get_page(request.GET.get("page")) if tab == "past" else None
     context = {
-        "competitions": upcoming,
-        "past": past[:10],
+        "tab": tab,
+        "n_upcoming": upcoming_qs.count(),
+        "n_past": Competition.objects.filter(published=True, end_date__lt=today).count(),
+        "competitions": list(upcoming_qs) if tab == "upcoming" else [],
+        "page": page,
+        "query": params.urlencode(),
+        "years": years,
+        "year": year,
         "levels": Competition.Level.choices,
         "seasons": Competition.Season.choices,
         "months": list(enumerate(MONTHS, start=1)),
