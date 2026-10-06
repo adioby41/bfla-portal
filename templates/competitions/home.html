@@ -17,7 +17,7 @@
         {% for v, title in levels %}<option value="{{ v }}" {% if filters.level == v %}selected{% endif %}>{{ title }}</option>{% endfor %}
       </select>
     </label>
-    <label class="lbl">Сезон
+    <label class="lbl">Формат
       <select class="field" name="season">
         <option value="">Все</option>
         {% for v, title in seasons %}<option value="{{ v }}" {% if filters.season == v %}selected{% endif %}>{{ title }}</option>{% endfor %}

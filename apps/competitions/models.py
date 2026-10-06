@@ -86,7 +86,7 @@ class Competition(models.Model):
 
     name = models.CharField("название", max_length=250)
     level = models.CharField("тип", max_length=20, choices=Level.choices, default=Level.CHAMPIONSHIP)
-    season = models.CharField("сезон", max_length=10, choices=Season.choices, default=Season.INDOOR)
+    season = models.CharField("формат", max_length=10, choices=Season.choices, default=Season.INDOOR)
     city = models.CharField("город", max_length=100)
     venue = models.CharField("место проведения", max_length=200, blank=True)
     start_date = models.DateField("начало")

@@ -19,7 +19,7 @@ AFFILIATION = {"область": "region", "спортивная школа": "s
 CATEGORIES = {"u14": "U14", "u16": "U16", "u18": "U18", "u20": "U20", "u23": "U23", "взрослые": "SEN", "sen": "SEN"}
 SEX = {"м": "M", "ж": "F"}
 
-COMPETITION_HEADER = ["Название", "Тип", "Сезон", "Город", "Место", "Начало", "Окончание", "Приём заявок с",
+COMPETITION_HEADER = ["Название", "Тип", "Формат", "Город", "Место", "Начало", "Окончание", "Приём заявок с",
                       "Приём заявок до", "Принадлежность", "Лимит в виде", "Видов на спортсмена", "Контакты"]
 GROUPS_HEADER = ["Группа", "Год рождения с", "Год рождения по"]
 PROGRAM_HEADER = ["Дата", "Время", "Вид", "Пол", "Группа", "Лимит в виде", "Норматив"]
@@ -113,7 +113,7 @@ def parse_competitions(content: bytes) -> Parsed:
         errors = []
         name = _text(raw["Название"])
         level = LEVELS.get(_text(raw["Тип"]).lower(), "championship" if not _text(raw["Тип"]) else None)
-        season = SEASONS.get(_text(raw["Сезон"]).lower(), "outdoor" if not _text(raw["Сезон"]) else None)
+        season = SEASONS.get(_text(raw["Формат"]).lower(), "outdoor" if not _text(raw["Формат"]) else None)
         affiliation = AFFILIATION.get(_text(raw["Принадлежность"]).lower() or "область")
         start, end = _date(raw["Начало"]), _date(raw["Окончание"]) or _date(raw["Начало"])
         deadline = _datetime(raw["Приём заявок до"])
@@ -123,7 +123,7 @@ def parse_competitions(content: bytes) -> Parsed:
         if level is None:
             errors.append("тип: чемпионат, первенство, кубок, открытые старты или другое")
         if season is None:
-            errors.append("сезон: стадион, шорт-трек, шоссе или кросс")
+            errors.append("формат: стадион, шорт-трек, шоссе или кросс")
         if affiliation is None:
             errors.append("принадлежность: область или спортивная школа")
         if not _text(raw["Город"]):

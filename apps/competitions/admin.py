@@ -108,7 +108,7 @@ class CompetitionAdmin(admin.ModelAdmin):
                     return redirect("admin:competitions_competition_changelist")
         return render(request, "admin/competitions/import.html", {
             **context, "template_url": reverse("admin:competitions_import_template"),
-            "hint": "Этап 1. Название, тип, сезон, город, место, даты, приём заявок, принадлежность, лимиты, контакты. "
+            "hint": "Этап 1. Название, тип, формат, город, место, даты, приём заявок, принадлежность, лимиты, контакты. "
                     "Если ошибка хотя бы в одной строке, ничего не загружается: исправьте файл и загрузите снова.",
         })
 
