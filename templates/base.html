@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap">
+  <link rel="icon" href="{% static 'img/logo-bfla.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
@@ -16,7 +17,7 @@
   <header class="site-header">
     <div class="wrap">
       <div class="left">
-        <a class="brand" href="{% url 'competitions:home' %}">БФЛА <span>· Заявки</span></a>
+        <a class="brand" href="{% url 'competitions:home' %}"><img src="{% static 'img/logo-bfla.svg' %}" alt="БФЛА" class="brand-logo"><span>Портал</span></a>
         <nav class="site-nav">
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Мероприятия</a>
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
