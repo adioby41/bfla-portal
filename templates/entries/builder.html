@@ -10,6 +10,7 @@
     <div class="muted">Группы: {{ competition.age_groups_label }}. От команды до {{ competition.team_limit }} спортсменов в виде, каждый до {{ competition.max_team_disciplines }} видов и эстафета. Лично без ограничений.</div>
   </div>
   <div class="comp-side">
+    {% if not competition.entries_open %}<span class="closed-note">Заявка закрыта</span>{% endif %}
     <span class="badge">Статус: {{ entry.get_status_display|lower }}</span>
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}
@@ -26,6 +27,7 @@
 </section>
 
 <div class="builder">
+  {% if can_edit %}
   <section class="card pool">
     <form class="pool-head" hx-get="{% url 'entries:athletes' entry.pk %}" hx-target="#pool" hx-trigger="input changed delay:300ms, change">
       <h2>Спортсмены организации</h2>
@@ -36,6 +38,7 @@
     </form>
     <div id="pool" class="pool-list">{% include "entries/_athlete_list.html" %}</div>
   </section>
+  {% endif %}
 
   <section class="card sheet" id="sheet" hx-sync="this:queue all">
     {% include "entries/_rows.html" %}

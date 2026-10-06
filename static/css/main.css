@@ -166,3 +166,5 @@ details.entered-event summary > span:first-child { flex: 1; }
 .comp-row-img .cover-stub img { width: 55%; height: auto; }
 
 .comp-row.finished .comp-row-img { filter: grayscale(.85); opacity: .85; }
+
+.closed-note { color: #c62828; font-weight: 700; font-size: 15px; }
