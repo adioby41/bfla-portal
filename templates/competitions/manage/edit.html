@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{% if competition %}{{ competition.name }}{% else %}Новое соревнование{% endif %} · Портал БФЛА{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'competitions:manage' %}">← Соревнования</a></div>
+    <h1>{% if competition %}{{ competition.name }}{% else %}Новое соревнование{% endif %}</h1>
+  </div>
+  {% if competition %}
+  <div class="comp-side">
+    <a class="btn small" href="{% url 'competitions:manage_program' competition.pk %}">Группы и программа</a>
+    <a class="small" href="{% url 'competitions:detail' competition.pk %}">Страница соревнования</a>
+  </div>
+  {% endif %}
+</section>
+
+<form method="post" enctype="multipart/form-data" class="stack">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="card stack">
+    <h2>Основное</h2>
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.name wide=True %}
+      {% include "competitions/manage/_field.html" with field=form.level %}
+      {% include "competitions/manage/_field.html" with field=form.season %}
+      {% include "competitions/manage/_field.html" with field=form.city %}
+      {% include "competitions/manage/_field.html" with field=form.venue %}
+      {% include "competitions/manage/_field.html" with field=form.start_date %}
+      {% include "competitions/manage/_field.html" with field=form.end_date %}
+      {% include "competitions/manage/_field.html" with field=form.entries_open_at %}
+      {% include "competitions/manage/_field.html" with field=form.entries_deadline %}
+      {% include "competitions/manage/_field.html" with field=form.published %}
+      {% include "competitions/manage/_field.html" with field=form.entries_public %}
+    </div>
+  </section>
+  <section class="card stack">
+    <h2>По положению</h2>
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.team_limit %}
+      {% include "competitions/manage/_field.html" with field=form.max_team_disciplines %}
+      {% include "competitions/manage/_field.html" with field=form.max_team_relays %}
+      {% include "competitions/manage/_field.html" with field=form.affiliation_mode %}
+      {% include "competitions/manage/_field.html" with field=form.antidoping_blocks %}
+      {% include "competitions/manage/_field.html" with field=form.school_required %}
+    </div>
+  </section>
+  <section class="card stack">
+    <h2>Документы и контакты</h2>
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.regulations %}
+      {% include "competitions/manage/_field.html" with field=form.schedule_file %}
+      {% include "competitions/manage/_field.html" with field=form.contacts wide=True %}
+    </div>
+  </section>
+  <div class="row-gap"><button class="btn primary">{% if competition %}Сохранить{% else %}Создать и перейти к программе{% endif %}</button></div>
+</form>
+
+{% if competition %}
+<section class="card stack">
+  <h2>Удалить соревнование</h2>
+  <div class="muted">Удаляется вместе с программой, заявками команд и стартовыми протоколами. Спортсмены остаются.</div>
+  <form method="post" action="{% url 'competitions:manage_delete' competition.pk %}" onsubmit="return confirm('Удалить соревнование «{{ competition.name|escapejs }}» со всеми заявками?')">
+    {% csrf_token %}<button class="btn small">Удалить</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

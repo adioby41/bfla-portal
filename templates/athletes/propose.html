@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Правка: {{ athlete }} · Портал БФЛА{% endblock %}
+{% block nav_my_athletes %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'athletes:my' %}">← Мои спортсмены</a></div>
+    <h1>{{ athlete.full_name }}</h1>
+    <div class="comp-meta">Измените нужные поля и отправьте. Карточка изменится после решения федерации.</div>
+  </div>
+</section>
+{% if pending %}<div class="flash">По этому спортсмену уже есть правка на рассмотрении от {{ pending.created_at|date:"d.m.Y" }}. Можно отправить ещё одну.</div>{% endif %}
+<form method="post" class="stack">
+  {% csrf_token %}
+  <section class="card stack">
+    <div class="form-grid">
+      {% for field in form %}{% include "competitions/manage/_field.html" with field=field %}{% endfor %}
+    </div>
+  </section>
+  <div class="row-gap"><button class="btn primary">Отправить правку в федерацию</button><a class="btn" href="{% url 'athletes:my' %}">Отмена</a></div>
+</form>
+{% endblock %}

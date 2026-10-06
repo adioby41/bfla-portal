@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Мои спортсмены · Портал БФЛА{% endblock %}
+{% block nav_my_athletes %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted">{{ organization }}</div>
+  <h1>Мои спортсмены</h1>
+  <div class="muted">Нашли ошибку или изменения в карточке? Нажмите «Предложить правку»: карточка изменится после решения федерации.</div>
+  <form method="get" class="filters">
+    <label class="lbl">Фамилия <input class="field" name="q" value="{{ q }}"></label>
+    <button class="btn small">Найти</button>
+  </form>
+</section>
+
+{% if requests %}
+<section class="card stack">
+  <h2>Мои правки</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Дата</th><th>Спортсмен</th><th>Что меняется</th><th>Статус</th><th>Ответ федерации</th></tr>
+    {% for r in requests %}
+    <tr>
+      <td class="mono">{{ r.created_at|date:"d.m.Y H:i" }}</td>
+      <td>{{ r.athlete }}</td>
+      <td class="small">{% for name, c in r.changes.items %}<div>{{ c.label|capfirst }}: {{ c.old }} → <b>{{ c.new }}</b></div>{% endfor %}</td>
+      <td><span class="badge{% if r.status == 'accepted' %} ok{% elif r.status == 'rejected' %} err{% endif %}">{{ r.get_status_display }}</span></td>
+      <td class="small">{{ r.review_comment }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="table-scroll"><table class="list">
+    <tr><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Учреждение</th><th>Лицензия</th><th>НАДА</th><th></th></tr>
+    {% for row in rows %}{% with a=row.athlete %}
+    <tr>
+      <td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td>
+      <td class="mono">{{ a.birth_date|date:"d.m.Y" }}</td>
+      <td>{{ a.affiliation }}</td>
+      <td>{{ a.school|default:"" }}</td>
+      <td>{% if row.license %}<span class="issue ok">есть</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
+      <td>{% if row.nada %}<span class="issue ok">есть</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
+      <td><a class="btn small" href="{% url 'athletes:propose' a.pk %}">Предложить правку</a></td>
+    </tr>
+    {% endwith %}{% empty %}<tr><td colspan="7">Спортсменов не нашли.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

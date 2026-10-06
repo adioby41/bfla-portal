@@ -1,0 +1,207 @@
+"""Кабинет организатора на сайте: соревнования, настройки по положению, группы и программа."""
+
+from datetime import datetime
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import ProtectedError, RestrictedError
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.accounts.roles import is_organizer
+
+from .models import AgeGroup, Competition, CompetitionEvent, Discipline
+from .services import import_apply, import_excel
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _organizer(request):
+    if not is_organizer(request.user):
+        raise PermissionDenied("Только для организатора")
+
+
+class CompetitionForm(forms.ModelForm):
+    class Meta:
+        model = Competition
+        fields = ["name", "level", "season", "city", "venue", "start_date", "end_date", "entries_open_at",
+                  "entries_deadline", "published", "entries_public", "team_limit", "max_team_disciplines",
+                  "max_team_relays", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
+                  "regulations", "schedule_file"]
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "entries_open_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "entries_deadline": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "contacts": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean(self):
+        data = super().clean()
+        if data.get("start_date") and data.get("end_date") and data["end_date"] < data["start_date"]:
+            self.add_error("end_date", "Окончание раньше начала.")
+        return data
+
+
+class AgeGroupForm(forms.ModelForm):
+    class Meta:
+        model = AgeGroup
+        fields = ["category", "birth_year_from", "birth_year_to"]
+
+
+class EventForm(forms.Form):
+    discipline = forms.ModelChoiceField(Discipline.objects.all(), label="Вид")
+    sex = forms.ChoiceField(choices=Discipline.Sex.choices, label="Пол")
+    age_group = forms.ModelChoiceField(AgeGroup.objects.none(), label="Группа")
+    day = forms.DateField(label="Дата", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    at = forms.TimeField(label="Время", required=False, widget=forms.TimeInput(attrs={"type": "time"}))
+    team_limit = forms.IntegerField(label="Свой лимит «к»", required=False, min_value=0)
+    standard = forms.CharField(label="Норматив", required=False, max_length=20)
+
+    def __init__(self, competition, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["age_group"].queryset = competition.age_groups.all()
+
+
+@login_required
+def manage(request):
+    _organizer(request)
+    competitions = Competition.objects.prefetch_related("age_groups").order_by("-start_date")
+    errors = []
+    if request.method == "POST" and request.FILES.get("file"):
+        try:
+            parsed = import_excel.parse_competitions(request.FILES["file"].read())
+        except ValueError as exc:
+            errors = [str(exc)]
+        else:
+            errors = parsed.errors
+            if not errors:
+                created, updated = import_apply.apply_competitions(parsed.rows)
+                messages.success(request, f"Мероприятий создано: {created}, обновлено: {updated}. "
+                                          "Программу каждого добавьте на странице «Программа».")
+                return redirect("competitions:manage")
+    return render(request, "competitions/manage/list.html", {"competitions": competitions, "errors": errors})
+
+
+@login_required
+def competitions_template(request):
+    _organizer(request)
+    response = HttpResponse(import_excel.competitions_template(), content_type=XLSX)
+    response["Content-Disposition"] = 'attachment; filename="meropriyatiya_shablon.xlsx"'
+    return response
+
+
+@login_required
+def edit(request, pk=None):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=pk) if pk else None
+    form = CompetitionForm(request.POST or None, request.FILES or None, instance=competition)
+    if request.method == "POST" and form.is_valid():
+        competition = form.save()
+        messages.success(request, "Соревнование сохранено.")
+        if not pk:
+            return redirect("competitions:manage_program", pk=competition.pk)
+        return redirect("competitions:manage_edit", pk=competition.pk)
+    return render(request, "competitions/manage/edit.html", {"form": form, "competition": competition})
+
+
+@login_required
+@require_POST
+def delete(request, pk):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=pk)
+    name = competition.name
+    competition.delete()
+    messages.success(request, f"Соревнование «{name}» удалено вместе с программой, заявками и стартом.")
+    return redirect("competitions:manage")
+
+
+@login_required
+def program(request, pk):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=pk)
+    groups = list(competition.sorted_age_groups())
+    group_form = AgeGroupForm(prefix="group")
+    event_form = EventForm(competition, prefix="event")
+    errors = []
+    action = request.POST.get("action") if request.method == "POST" else None
+
+    if action == "add_group":
+        group_form = AgeGroupForm(request.POST, prefix="group")
+        if group_form.is_valid():
+            group = group_form.save(commit=False)
+            group.competition = competition
+            if competition.age_groups.filter(category=group.category).exists():
+                group_form.add_error("category", "Такая группа уже есть.")
+            else:
+                group.save()
+                return redirect("competitions:manage_program", pk=pk)
+    elif action == "add_event":
+        event_form = EventForm(competition, request.POST, prefix="event")
+        if event_form.is_valid():
+            d = event_form.cleaned_data
+            start_at = None
+            if d["day"]:
+                start_at = timezone.make_aware(datetime.combine(d["day"], d["at"] or datetime.min.time()))
+            _, created = CompetitionEvent.objects.update_or_create(
+                competition=competition, discipline=d["discipline"], age_group=d["age_group"], sex=d["sex"],
+                defaults={"start_at": start_at, "team_limit": d["team_limit"], "standard": d["standard"]})
+            messages.success(request, "Вид добавлен." if created else "Вид обновлён.")
+            return redirect("competitions:manage_program", pk=pk)
+    elif action == "upload" and request.FILES.get("file"):
+        try:
+            parsed_groups, parsed_program = import_excel.parse_program(request.FILES["file"].read(),
+                                                                       import_apply.discipline_names())
+        except ValueError as exc:
+            errors = [str(exc)]
+        else:
+            errors = parsed_groups.errors + parsed_program.errors
+            if not errors:
+                import_apply.apply_program(competition, parsed_groups.rows, parsed_program.rows)
+                messages.success(request, f"Групп: {len(parsed_groups.rows)}, видов: {len(parsed_program.rows)}.")
+                return redirect("competitions:manage_program", pk=pk)
+
+    events = competition.events.select_related("discipline", "age_group").order_by(
+        "start_at", "discipline__sort_order", "sex")
+    return render(request, "competitions/manage/program.html", {
+        "competition": competition, "groups": groups, "events": events, "group_form": group_form,
+        "event_form": event_form, "errors": errors,
+    })
+
+
+@login_required
+@require_POST
+def delete_event(request, pk, event_id):
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id, competition_id=pk)
+    try:
+        event.delete()
+        messages.success(request, "Вид удалён из программы.")
+    except (ProtectedError, RestrictedError):
+        messages.error(request, "На этот вид уже есть заявки, удалить его нельзя.")
+    return redirect("competitions:manage_program", pk=pk)
+
+
+@login_required
+@require_POST
+def delete_group(request, pk, group_id):
+    _organizer(request)
+    group = get_object_or_404(AgeGroup, pk=group_id, competition_id=pk)
+    try:
+        group.delete()
+        messages.success(request, "Группа удалена.")
+    except (ProtectedError, RestrictedError):
+        messages.error(request, "В этой группе есть виды программы. Сначала удалите их.")
+    return redirect("competitions:manage_program", pk=pk)
+
+
+@login_required
+def program_template(request, pk):
+    _organizer(request)
+    response = HttpResponse(import_apply.program_template(), content_type=XLSX)
+    response["Content-Disposition"] = 'attachment; filename="programma_shablon.xlsx"'
+    return response

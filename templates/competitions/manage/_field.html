@@ -1,0 +1,5 @@
+<label class="lbl{% if wide %} wide{% endif %}{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}">
+  {% if field.field.widget.input_type == 'checkbox' %}<span class="row-gap">{{ field }} {{ field.label }}</span>{% else %}{{ field.label }}{{ field }}{% endif %}
+  {% if field.help_text %}<span class="muted small">{{ field.help_text }}</span>{% endif %}
+  {% for e in field.errors %}<span class="issue error">{{ e }}</span>{% endfor %}
+</label>

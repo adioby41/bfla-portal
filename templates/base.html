@@ -21,7 +21,10 @@
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Мероприятия</a>
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
-          {% if user.is_authenticated %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>{% endif %}
+          {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
+          <a href="{% url 'athletes:my' %}" class="{% block nav_my_athletes %}{% endblock %}">Мои спортсмены</a>{% endif %}
+          {% if is_federation_admin %}<a href="{% url 'athletes:review' %}" class="{% block nav_review %}{% endblock %}">Правки спортсменов{% if pending_changes %} ({{ pending_changes }}){% endif %}</a>{% endif %}
+          {% if is_organizer %}<a href="{% url 'competitions:manage' %}" class="{% block nav_manage %}{% endblock %}">Кабинет организатора</a>{% endif %}
           {% if user.is_staff %}<a href="{% url 'admin:index' %}">Админка</a>{% endif %}
         </nav>
       </div>

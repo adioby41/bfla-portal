@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Правки спортсменов · Портал БФЛА{% endblock %}
+{% block nav_review %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Правки спортсменов</h1>
+  <div class="muted">Предложения представителей команд. «Принять» сразу обновляет карточку спортсмена.</div>
+  <nav class="tabs">{% for v, label in statuses %}<a href="?status={{ v }}" class="{% if status == v %}on{% endif %}">{{ label }}</a>{% endfor %}</nav>
+</section>
+{% for item in items %}
+<section class="card stack">
+  <div class="comp">
+    <div class="comp-info">
+      <h2><a href="{% url 'athletes:detail' item.athlete.pk %}" style="color:inherit">{{ item.athlete.full_name }}</a></h2>
+      <div class="muted">{{ item.organization|default:"" }} · {{ item.proposed_by|default:"" }} · {{ item.created_at|date:"d.m.Y H:i" }}</div>
+      {% if item.comment %}<div>«{{ item.comment }}»</div>{% endif %}
+    </div>
+    {% if item.status != "pending" %}<span class="badge{% if item.status == 'accepted' %} ok{% else %} err{% endif %}">{{ item.get_status_display }}{% if item.reviewed_by %} · {{ item.reviewed_by }}{% endif %}</span>{% endif %}
+  </div>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Поле</th><th>Было</th><th>Станет</th></tr>
+    {% for name, c in item.changes.items %}<tr><td>{{ c.label|capfirst }}</td><td>{{ c.old }}</td><td><b>{{ c.new }}</b></td></tr>{% endfor %}
+  </table></div>
+  {% if item.status == "pending" %}
+  <form method="post" action="{% url 'athletes:review_decide' item.pk %}" class="row-gap">
+    {% csrf_token %}
+    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" style="min-width:280px">
+    <button class="btn primary small" name="action" value="accept">Принять</button>
+    <button class="btn small" name="action" value="reject">Отклонить</button>
+  </form>
+  {% elif item.review_comment %}<div class="muted">Ответ: {{ item.review_comment }}</div>{% endif %}
+</section>
+{% empty %}
+<section class="card muted">Правок нет.</section>
+{% endfor %}
+{% endblock %}

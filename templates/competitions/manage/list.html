@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Кабинет организатора · Портал БФЛА{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Кабинет организатора</div>
+    <h1>Соревнования</h1>
+  </div>
+  <div class="comp-side">
+    <a class="btn primary small" href="{% url 'competitions:manage_new' %}">Создать соревнование</a>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Загрузить мероприятия из Excel</h2>
+  <div class="muted">Название, тип, формат, город, место, даты, приём заявок, принадлежность, лимиты, контакты. Совпадение по названию и дате начала обновляет соревнование. Если хотя бы в одной строке ошибка, ничего не загружается.</div>
+  {% if errors %}<div class="flash error">Файл не загружен:<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="row-gap">
+    {% csrf_token %}
+    <a class="btn small" href="{% url 'competitions:manage_template' %}">Скачать шаблон</a>
+    <input type="file" name="file" accept=".xlsx" required>
+    <button class="btn small primary">Загрузить</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="table-scroll"><table class="list">
+    <tr><th>Даты</th><th>Соревнование</th><th>Формат</th><th>Приём до</th><th>Статус</th><th></th></tr>
+    {% for c in competitions %}
+    <tr>
+      <td class="mono">{{ c.start_date|date:"d.m.Y" }}</td>
+      <td><a href="{% url 'competitions:detail' c.pk %}">{{ c.name }}</a><div class="muted small">{{ c.city }}{% if not c.published %} · не опубликовано{% endif %}</div></td>
+      <td>{{ c.get_season_display }}</td>
+      <td class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</td>
+      <td><span class="badge">{{ c.status_label }}</span></td>
+      <td class="row-gap">
+        <a class="small" href="{% url 'competitions:manage_edit' c.pk %}">Настройки</a>
+        <a class="small" href="{% url 'competitions:manage_program' c.pk %}">Программа</a>
+        <a class="small" href="{% url 'entries:organizer' c.pk %}">Заявки</a>
+        <a class="small" href="{% url 'protocols:start' c.pk %}">Старт</a>
+      </td>
+    </tr>
+    {% empty %}<tr><td colspan="6">Соревнований пока нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

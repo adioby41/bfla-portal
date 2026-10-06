@@ -1,13 +1,9 @@
-from datetime import datetime
-
 from django.contrib import admin, messages
-from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
-from django.utils import timezone
 
-from .services import import_excel
+from .services import import_apply, import_excel
 
 from .models import AgeGroup, Competition, CompetitionEvent, Discipline
 
@@ -92,17 +88,7 @@ class CompetitionAdmin(admin.ModelAdmin):
             else:
                 context["errors"] = parsed.errors
                 if not parsed.errors:
-                    created = updated = 0
-                    tz = timezone.get_current_timezone()
-                    with transaction.atomic():
-                        for row in parsed.rows:
-                            for key in ("entries_open_at", "entries_deadline"):
-                                if isinstance(row[key], datetime) and timezone.is_naive(row[key]):
-                                    row[key] = row[key].replace(tzinfo=tz)
-                            _, new = Competition.objects.update_or_create(
-                                name=row.pop("name"), start_date=row.pop("start_date"), defaults=row)
-                            created += new
-                            updated += not new
+                    created, updated = import_apply.apply_competitions(parsed.rows)
                     messages.success(request, f"Мероприятий создано: {created}, обновлено: {updated}. "
                                               "Программу каждого загрузите на его странице (этап 2).")
                     return redirect("admin:competitions_competition_changelist")
@@ -118,33 +104,15 @@ class CompetitionAdmin(admin.ModelAdmin):
         context = {**self.admin_site.each_context(request), "title": f"Программа: {competition}",
                    "opts": self.model._meta, "errors": [], "original": competition}
         if request.method == "POST" and request.FILES.get("file"):
-            names = {}
-            for d in Discipline.objects.all():
-                names[d.name.lower()] = d.code
-                if d.short_name:
-                    names.setdefault(d.short_name.lower(), d.code)
             try:
-                groups, program = import_excel.parse_program(request.FILES["file"].read(), names)
+                groups, program = import_excel.parse_program(request.FILES["file"].read(),
+                                                             import_apply.discipline_names())
             except ValueError as exc:
                 context["errors"] = [str(exc)]
             else:
                 context["errors"] = groups.errors + program.errors
                 if not context["errors"]:
-                    tz = timezone.get_current_timezone()
-                    with transaction.atomic():
-                        by_cat = {}
-                        for g in groups.rows:
-                            by_cat[g["category"]], _ = AgeGroup.objects.update_or_create(
-                                competition=competition, category=g["category"],
-                                defaults={"birth_year_from": g["birth_year_from"], "birth_year_to": g["birth_year_to"]})
-                        codes = {d.code: d for d in Discipline.objects.all()}
-                        for row in program.rows:
-                            start_at = datetime.combine(row["date"], row["time"], tzinfo=tz) if row["time"] else None
-                            CompetitionEvent.objects.update_or_create(
-                                competition=competition, discipline=codes[row["discipline"]],
-                                age_group=by_cat[row["category"]], sex=row["sex"],
-                                defaults={"start_at": start_at, "team_limit": row["team_limit"],
-                                          "standard": row["standard"]})
+                    import_apply.apply_program(competition, groups.rows, program.rows)
                     messages.success(request, f"Групп: {len(groups.rows)}, видов в программе: {len(program.rows)}.")
                     return redirect("admin:competitions_competition_change", competition.pk)
         return render(request, "admin/competitions/import.html", {

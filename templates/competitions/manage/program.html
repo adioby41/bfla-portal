@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Программа · {{ competition.name }}{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'competitions:manage' %}">← Соревнования</a> · <a href="{% url 'competitions:manage_edit' competition.pk %}">Настройки</a></div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">Группы и программа</div>
+  </div>
+  <div class="comp-side">
+    <a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>
+    <a class="btn small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Загрузить группы и программу из Excel</h2>
+  <div class="muted">Лист «Группы» (группа и годы рождения) и лист «Программа» (дата, время, вид, пол, группа, свой лимит и норматив). Существующие виды обновляются, новые добавляются.</div>
+  {% if errors %}<div class="flash error">Файл не загружен:<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="row-gap">
+    {% csrf_token %}<input type="hidden" name="action" value="upload">
+    <a class="btn small" href="{% url 'competitions:manage_program_template' competition.pk %}">Скачать шаблон</a>
+    <input type="file" name="file" accept=".xlsx" required>
+    <button class="btn small primary">Загрузить</button>
+  </form>
+</section>
+
+<section class="card stack">
+  <h2>Возрастные группы</h2>
+  <div class="row-gap">
+    {% for g in groups %}
+      <form method="post" action="{% url 'competitions:manage_delete_group' competition.pk g.pk %}" class="inline">
+        {% csrf_token %}<span class="limit">{{ g }} <button class="x" style="width:24px;height:24px;font-size:14px" title="Удалить группу" onclick="return confirm('Удалить группу?')">×</button></span>
+      </form>
+    {% empty %}<span class="muted">Групп пока нет. Добавьте хотя бы одну, потом программу.</span>{% endfor %}
+  </div>
+  <form method="post" class="filters">
+    {% csrf_token %}<input type="hidden" name="action" value="add_group">
+    {% include "competitions/manage/_field.html" with field=group_form.category %}
+    {% include "competitions/manage/_field.html" with field=group_form.birth_year_from %}
+    {% include "competitions/manage/_field.html" with field=group_form.birth_year_to %}
+    <button class="btn small">Добавить группу</button>
+  </form>
+</section>
+
+<section class="card stack">
+  <h2>Программа</h2>
+  {% if groups %}
+  <form method="post" class="filters">
+    {% csrf_token %}<input type="hidden" name="action" value="add_event">
+    {% for field in event_form %}{% include "competitions/manage/_field.html" with field=field %}{% endfor %}
+    <button class="btn small primary">Добавить вид</button>
+  </form>
+  {% endif %}
+  <div class="table-scroll"><table class="list">
+    <tr><th>Дата и время</th><th>Вид</th><th>Пол</th><th>Группа</th><th>Лимит «к»</th><th>Норматив</th><th></th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="mono">{% if e.start_at %}{{ e.start_at|date:"d.m H:i" }}{% else %}—{% endif %}</td>
+      <td>{{ e.discipline.name }}</td><td>{{ e.get_sex_display }}</td><td>{{ e.age_group.get_category_display }}</td>
+      <td class="mono">{{ e.team_limit|default:competition.team_limit }}</td><td class="mono">{{ e.standard }}</td>
+      <td><form method="post" action="{% url 'competitions:manage_delete_event' competition.pk e.pk %}" class="inline" onsubmit="return confirm('Удалить вид из программы?')">{% csrf_token %}<button class="x" title="Удалить">×</button></form></td>
+    </tr>
+    {% empty %}<tr><td colspan="7" class="muted">Видов пока нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

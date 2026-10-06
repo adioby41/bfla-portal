@@ -133,3 +133,9 @@ details.entered-event summary { display: flex; justify-content: space-between; g
 details.entered-event summary::before { content: "▸"; color: var(--muted); margin-right: 8px; }
 details.entered-event[open] summary::before { content: "▾"; }
 details.entered-event summary > span:first-child { flex: 1; }
+
+/* --- формы кабинета --- */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 16px; }
+.form-grid .wide { grid-column: 1 / -1; }
+.lbl input:not([type=checkbox]):not([type=file]), .lbl select, .lbl textarea { font: inherit; font-size: 14px; min-height: 40px; border: 1px solid #CFCFCF; border-radius: 8px; padding: 6px 12px; background: #fff; color: var(--text); width: 100%; box-sizing: border-box; }
+.lbl.check { justify-content: flex-end; color: var(--text); font-size: 14px; }

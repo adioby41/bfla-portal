@@ -21,6 +21,16 @@ def is_organizer(user) -> bool:
     return bool(profile and profile.role in (Profile.Role.ORGANIZER, Profile.Role.ADMIN))
 
 
+def is_federation_admin(user) -> bool:
+    """Администратор федерации: принимает правки спортсменов, ведёт справочники."""
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    profile = _profile(user)
+    return bool(profile and profile.role == Profile.Role.ADMIN)
+
+
 def user_organization(user) -> Organization | None:
     profile = _profile(user)
     return profile.organization if profile else None

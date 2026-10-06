@@ -5,7 +5,7 @@ from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from .admin_import import AthleteImport, CoachImport, SchoolImport
-from .models import Athlete, AthleteDocument, Coach, PersonalBest, SeasonBest, SportsSchool
+from .models import Athlete, AthleteChangeRequest, AthleteDocument, Coach, PersonalBest, SeasonBest, SportsSchool
 from .services.athletes_db import find_duplicate
 
 
@@ -150,3 +150,11 @@ class SportsSchoolAdmin(SchoolImport, admin.ModelAdmin):
     list_display = ["name", "kind", "region"]
     list_filter = ["region", "kind"]
     search_fields = ["name"]
+
+
+@admin.register(AthleteChangeRequest)
+class AthleteChangeRequestAdmin(admin.ModelAdmin):
+    list_display = ["athlete", "organization", "status", "created_at", "reviewed_by"]
+    list_filter = ["status", "organization"]
+    search_fields = ["athlete__last_name"]
+    readonly_fields = ["athlete", "organization", "proposed_by", "changes", "comment", "reviewed_by", "reviewed_at"]

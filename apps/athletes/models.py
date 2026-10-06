@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.conf import settings
 from django.db import models
 
 from apps.accounts.models import Organization, Region
@@ -266,3 +267,43 @@ class SeasonBest(BestResult):
         ]
         verbose_name = "лучший в сезоне"
         verbose_name_plural = "лучшие в сезоне"
+
+
+class AthleteChangeRequest(models.Model):
+    """Предложение правки карточки от представителя команды. Применяется после решения администратора федерации."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ждёт решения"
+        ACCEPTED = "accepted", "Принята"
+        REJECTED = "rejected", "Отклонена"
+
+    # Поля, которые представитель может предложить изменить
+    FIELDS = ["last_name", "first_name", "middle_name", "last_name_lat", "first_name_lat", "sex", "birth_date",
+              "region", "region2", "school", "school2", "coaches_text", "rank"]
+
+    athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE,
+                                related_name="change_requests")
+    organization = models.ForeignKey(Organization, verbose_name="от организации", on_delete=models.SET_NULL,
+                                     null=True, blank=True)
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="предложил", on_delete=models.SET_NULL,
+                                    null=True, related_name="+")
+    # {поле: {"old": подпись, "new": подпись, "value": значение для записи}}
+    changes = models.JSONField("изменения")
+    comment = models.TextField("комментарий представителя", blank=True)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    review_comment = models.CharField("ответ администратора", max_length=255, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="решение принял", on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField("решение", null=True, blank=True)
+    created_at = models.DateTimeField("создана", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "правка спортсмена"
+        verbose_name_plural = "правки спортсменов"
+
+    def __str__(self):
+        return f"{self.athlete}: {', '.join(self.field_labels())}"
+
+    def field_labels(self) -> list[str]:
+        return [str(Athlete._meta.get_field(name).verbose_name) for name in self.changes]

@@ -6,7 +6,7 @@
     <div class="muted">Секретарь · стартовые протоколы</div>
     <h1>{{ competition.name }}</h1>
     <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}</div>
-    <div class="row-gap small"><a href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a> · <a href="{% url 'admin:competitions_competition_change' competition.pk %}">Настройки и программа</a></div>
+    <div class="row-gap small"><a href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a> · <a href="{% url 'competitions:manage_program' competition.pk %}">Настройки и программа</a></div>
   </div>
   <div class="comp-side">
     <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт заново? Ручные правки забегов будут потеряны, нагрудные номера сохранятся.')">

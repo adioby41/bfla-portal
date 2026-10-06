@@ -74,3 +74,4 @@ def coaches(request):
         qs = qs.filter(Q(last_name__icontains=q) | Q(last_name__icontains=q.capitalize()))
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
     return render(request, "athletes/coaches.html", {"page": page, "q": q})
+

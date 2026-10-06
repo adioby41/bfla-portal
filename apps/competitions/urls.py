@@ -1,10 +1,22 @@
 from django.urls import path
 
-from . import views
+from . import manage_views, views
 
 app_name = "competitions"
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("competitions/<int:pk>/", views.detail, name="detail"),
+    # Кабинет организатора
+    path("manage/", manage_views.manage, name="manage"),
+    path("manage/template.xlsx", manage_views.competitions_template, name="manage_template"),
+    path("manage/new/", manage_views.edit, name="manage_new"),
+    path("manage/<int:pk>/", manage_views.edit, name="manage_edit"),
+    path("manage/<int:pk>/delete/", manage_views.delete, name="manage_delete"),
+    path("manage/<int:pk>/program/", manage_views.program, name="manage_program"),
+    path("manage/<int:pk>/program/template.xlsx", manage_views.program_template, name="manage_program_template"),
+    path("manage/<int:pk>/program/events/<int:event_id>/delete/", manage_views.delete_event,
+         name="manage_delete_event"),
+    path("manage/<int:pk>/program/groups/<int:group_id>/delete/", manage_views.delete_group,
+         name="manage_delete_group"),
 ]
