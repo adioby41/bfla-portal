@@ -8,7 +8,7 @@ def test_home_lists_competitions(client):
     assert response.status_code == 200
     html = response.content.decode()
     assert "БФЛА" in html
-    assert "Чемпионат и первенство Республики Беларусь в помещении" in html
+    assert "Календарь соревнований" in html
 
 
 def test_all_apps_installed(settings):

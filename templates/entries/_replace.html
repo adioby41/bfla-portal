@@ -1,0 +1,7 @@
+<form class="row-gap" hx-post="{% url 'entries:replace_row' entry.pk row.pk %}" hx-target="#sheet" style="margin-top:6px">
+  <select class="field" name="athlete" required>
+    <option value="">Кем заменить</option>
+    {% for a in athletes %}<option value="{{ a.pk }}">{{ a.full_name }}, {{ a.birth_date.year }}</option>{% endfor %}
+  </select>
+  <button class="btn small primary">Заменить</button>
+</form>

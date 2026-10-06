@@ -1,0 +1,17 @@
+<div hx-get="{% url 'entries:pick' entry.pk athlete.pk %}" hx-trigger="refresh-pick-{{ athlete.pk }} from:body" hx-swap="outerHTML" class="stack">
+  <div class="muted small">Нажмите на вид, чтобы добавить или убрать.</div>
+  <div class="chips">
+    {% for c in chips %}
+      {% if not c.allowed %}
+        <button type="button" class="chip off" disabled>{{ c.event.short_label }}<span class="why">{{ c.reason }}</span></button>
+      {% else %}
+        <button type="button" class="chip{% if c.selected %} on{% endif %}" {% if not can_edit %}disabled{% endif %}
+                hx-post="{% url 'entries:add_row' entry.pk %}" hx-vals='{"athlete": "{{ athlete.pk }}", "event": "{{ c.event.pk }}"}' hx-target="#sheet">
+          {% if not c.selected %}+ {% endif %}{{ c.event.short_label }}{% if c.note %}<span class="why">{{ c.note }}</span>{% endif %}
+        </button>
+      {% endif %}
+    {% empty %}
+      <span class="muted small">В программе нет видов для этого спортсмена.</span>
+    {% endfor %}
+  </div>
+</div>

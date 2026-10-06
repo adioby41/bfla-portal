@@ -1,1 +1,95 @@
-from django.db import models  # noqa: F401
+from django.conf import settings
+from django.db import models
+
+from apps.accounts.models import Organization
+from apps.athletes.models import Athlete
+from apps.competitions.models import Competition, CompetitionEvent
+
+
+class Entry(models.Model):
+    """Заявка организации на соревнование. Одна заявка от команды."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Черновик"
+        SUBMITTED = "submitted", "Отправлена"
+        REVIEW = "review", "На проверке"
+        ACCEPTED = "accepted", "Принята"
+        RETURNED = "returned", "Возвращена на доработку"
+        REJECTED = "rejected", "Отклонена"
+        WITHDRAWN = "withdrawn", "Отозвана"
+
+    EDITABLE = (Status.DRAFT, Status.RETURNED)
+
+    competition = models.ForeignKey(Competition, verbose_name="соревнование", on_delete=models.CASCADE,
+                                    related_name="entries")
+    organization = models.ForeignKey(Organization, verbose_name="организация", on_delete=models.PROTECT,
+                                     related_name="entries")
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.DRAFT)
+    comment = models.TextField("комментарий организатора", blank=True)
+    submitted_at = models.DateTimeField("отправлена", null=True, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="отправил", on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["competition", "organization__name"]
+        constraints = [
+            models.UniqueConstraint(fields=["competition", "organization"], name="one_entry_per_team")
+        ]
+        verbose_name = "заявка"
+        verbose_name_plural = "заявки"
+
+    def __str__(self):
+        return f"{self.organization} → {self.competition}"
+
+    @property
+    def was_submitted(self) -> bool:
+        return self.submitted_at is not None
+
+    def active_rows(self):
+        return self.rows.exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED])
+
+
+class EntryRow(models.Model):
+    """Строка заявки: спортсмен + вид + заявочный результат. Три вида дают три строки."""
+
+    class Participation(models.TextChoices):
+        TEAM = "k", "командный зачёт"
+        PERSONAL = "l", "лично"
+        OUT_OF_COMPETITION = "vk", "вне конкурса"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ожидает"
+        ACCEPTED = "accepted", "Принята"
+        REJECTED = "rejected", "Отклонена"
+        REPLACED = "replaced", "Заменена"
+        REMOVED = "removed", "Снята"
+
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, related_name="rows")
+    athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.PROTECT, related_name="entry_rows")
+    event = models.ForeignKey(CompetitionEvent, verbose_name="вид", on_delete=models.PROTECT,
+                              related_name="entry_rows")
+    participation = models.CharField("участие", max_length=2, choices=Participation.choices,
+                                     default=Participation.TEAM)
+    seed_result = models.CharField("заявочный результат", max_length=20, blank=True)
+    seed_value = models.DecimalField("заявочный результат, число", max_digits=10, decimal_places=3, null=True,
+                                     blank=True)
+    relay_team = models.PositiveSmallIntegerField("номер команды в эстафете", null=True, blank=True)
+    relay_leg = models.PositiveSmallIntegerField("этап эстафеты", null=True, blank=True)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    reject_reason = models.CharField("причина отклонения", max_length=255, blank=True)
+    # Добавлена после отправки заявки: после дедлайна это допустимо только как замена
+    added_after_submit = models.BooleanField(default=False)
+    replaces = models.OneToOneField("self", verbose_name="замена для", on_delete=models.SET_NULL, null=True,
+                                    blank=True, related_name="replaced_by")
+    bib = models.PositiveIntegerField("нагрудный номер", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["entry", "id"]
+        verbose_name = "строка заявки"
+        verbose_name_plural = "строки заявки"
+
+    def __str__(self):
+        return f"{self.athlete} — {self.event}"

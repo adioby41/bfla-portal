@@ -1,0 +1,26 @@
+from django.urls import path
+
+from . import views
+
+app_name = "entries"
+
+urlpatterns = [
+    path("entries/", views.my_entries, name="my"),
+    path("competitions/<int:competition_id>/enter/", views.start_entry, name="start"),
+    path("entries/<int:pk>/", views.builder, name="builder"),
+    path("entries/<int:pk>/athletes/", views.athlete_list, name="athletes"),
+    path("entries/<int:pk>/pick/<int:athlete_id>/", views.pick, name="pick"),
+    path("entries/<int:pk>/rows/add/", views.add_row, name="add_row"),
+    path("entries/<int:pk>/rows/<int:row_id>/", views.update_row, name="update_row"),
+    path("entries/<int:pk>/rows/<int:row_id>/delete/", views.delete_row, name="delete_row"),
+    path("entries/<int:pk>/rows/<int:row_id>/replace/", views.replace_row, name="replace_row"),
+    path("entries/<int:pk>/rows/<int:row_id>/replace-options/", views.replace_options, name="replace_options"),
+    path("entries/<int:pk>/confirm/", views.confirm, name="confirm"),
+    path("entries/<int:pk>/sent/", views.sent, name="sent"),
+    path("entries/<int:pk>/withdraw/", views.withdraw, name="withdraw"),
+    path("entries/<int:pk>/export/", views.export_entry, name="export"),
+    path("competitions/<int:competition_id>/entries/", views.organizer, name="organizer"),
+    path("competitions/<int:competition_id>/entries/export/", views.organizer_export, name="organizer_export"),
+    path("entries/<int:pk>/status/", views.organizer_entry, name="organizer_entry"),
+    path("entries/<int:pk>/rows/<int:row_id>/decision/", views.organizer_row, name="organizer_row"),
+]

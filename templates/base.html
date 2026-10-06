@@ -11,7 +11,7 @@
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <header class="site-header">
     <div class="wrap">
       <div class="left">
@@ -19,17 +19,25 @@
         <nav class="site-nav">
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Мероприятия</a>
           <a href="#">Спортсмены</a>
-          <a href="#">Результаты</a>
-          {% if user.is_authenticated %}<a href="#">Кабинет</a>{% endif %}
+          {% if user.is_authenticated %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>{% endif %}
+          {% if user.is_staff %}<a href="{% url 'admin:index' %}">Админка</a>{% endif %}
         </nav>
       </div>
       <nav class="site-nav">
-        {% if user.is_authenticated %}{{ user.get_username }}{% else %}<a href="{% url 'admin:login' %}">Войти</a>{% endif %}
+        {% if user.is_authenticated %}
+          <span class="who">{{ user.get_full_name|default:user.get_username }}{% if user.profile.organization %} · {{ user.profile.organization }}{% endif %}</span>
+          <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="linklike">Выйти</button></form>
+        {% else %}
+          <a href="{% url 'login' %}">Войти</a>
+        {% endif %}
       </nav>
     </div>
   </header>
 
   <main class="wrap">
+    {% if messages %}
+      {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 

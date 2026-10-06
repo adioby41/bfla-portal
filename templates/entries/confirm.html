@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Проверка заявки · {{ competition.name }}{% endblock %}
+{% block nav_entries %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted">{{ entry.organization }} · {{ competition.name }}</div>
+  <h1>Проверьте заявку перед отправкой</h1>
+  <div>Спортсменов: <span class="mono">{{ n_athletes }}</span> · стартов: <span class="mono">{{ n_starts }}</span></div>
+
+  {% if n_errors %}<div class="flash error">В заявке {{ n_errors }} ошибок. Вернитесь к заявке и исправьте их.</div>{% endif %}
+
+  <div class="table-scroll"><table class="list">
+    <tr><th>Вид</th><th>Спортсмены</th></tr>
+    {% for label, rows in summary.items %}
+    <tr><td style="white-space:nowrap">{{ label }}</td><td>{% for r in rows %}{{ r.athlete.full_name }} <span class="muted">({{ r.get_participation_display }}{% if r.seed_result %}, {{ r.seed_result }}{% endif %})</span>{% if not forloop.last %}; {% endif %}{% endfor %}</td></tr>
+    {% endfor %}
+  </table></div>
+
+  {% if warnings %}
+  <h2>Предупреждения</h2>
+  <ul>{% for r, w in warnings %}<li class="issue warning">{{ r.athlete.full_name }}, {{ r.event.short_label }}: {{ w.message }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <form method="post" class="stack">
+    {% csrf_token %}
+    <label class="row-gap"><input type="checkbox" name="agree" value="1" required> Данные проверены, с положением о соревновании ознакомлен</label>
+    <div class="row-gap">
+      <a class="btn" href="{% url 'entries:builder' entry.pk %}">Назад к заявке</a>
+      <button class="btn primary" {% if n_errors %}disabled{% endif %}>Отправить</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

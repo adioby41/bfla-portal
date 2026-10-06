@@ -2,25 +2,59 @@
 {% block title %}Мероприятия · Портал БФЛА{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
-<section class="card">
+<section class="card stack">
   <h1>Календарь соревнований</h1>
-  <p class="comp-meta">Открытые заявки, стартовые протоколы и результаты.</p>
+  <form method="get" class="filters">
+    <label class="lbl">Месяц
+      <select class="field" name="month">
+        <option value="">Все</option>
+        {% for n, title in months %}<option value="{{ n }}" {% if filters.month == n|stringformat:"d" %}selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="lbl">Тип
+      <select class="field" name="level">
+        <option value="">Все</option>
+        {% for v, title in levels %}<option value="{{ v }}" {% if filters.level == v %}selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="lbl">Сезон
+      <select class="field" name="season">
+        <option value="">Все</option>
+        {% for v, title in seasons %}<option value="{{ v }}" {% if filters.season == v %}selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="lbl">Город <input class="field" name="city" value="{{ filters.city }}"></label>
+    <button class="btn small">Показать</button>
+  </form>
 </section>
 
 <section class="comp-list">
   {% for c in competitions %}
   <article class="card comp">
     <div class="comp-info">
-      <h2>{{ c.name }}</h2>
-      <div class="comp-meta">{{ c.dates }} · {{ c.place }}</div>
+      <h2><a href="{% url 'competitions:detail' c.pk %}" style="color:inherit;text-decoration:none">{{ c.name }}</a></h2>
+      <div class="muted">{{ c.age_groups_label }}</div>
+      <div class="comp-meta">{{ c.start_date|date:"d.m" }}-{{ c.end_date|date:"d.m.Y" }} · {{ c.city }}{% if c.venue %}, {{ c.venue }}{% endif %}</div>
     </div>
     <div class="comp-side">
-      <span class="badge{% if not c.deadline %} done{% endif %}">{{ c.status }}</span>
-      {% if c.deadline %}<div>Приём до <span class="mono">{{ c.deadline }}</span></div>{% endif %}
+      {% with st=c.status %}
+      <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ c.status_label }}</span>
+      {% if st == 'open' or st == 'soon' %}<div>Приём до <span class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
+      {% if st == 'open' and organization %}<a class="btn primary small" href="{% url 'entries:start' c.pk %}">Заявить</a>{% endif %}
+      {% endwith %}
     </div>
   </article>
   {% empty %}
-  <div class="card">Соревнований пока нет.</div>
+  <div class="card">Ближайших соревнований нет.</div>
   {% endfor %}
 </section>
+
+{% if past %}
+<section class="card stack">
+  <h2>Прошедшие</h2>
+  <table class="list">
+    {% for c in past %}<tr><td class="mono">{{ c.start_date|date:"d.m.Y" }}</td><td><a href="{% url 'competitions:detail' c.pk %}">{{ c.name }}</a></td><td>{{ c.city }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
 {% endblock %}

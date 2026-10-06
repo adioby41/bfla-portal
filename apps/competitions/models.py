@@ -1,4 +1,7 @@
+from datetime import datetime, timedelta
+
 from django.db import models
+from django.utils import timezone
 
 
 class Discipline(models.Model):
@@ -49,3 +52,154 @@ class Discipline(models.Model):
     @property
     def lower_is_better(self) -> bool:
         return self.unit == self.Unit.TIME
+
+    @property
+    def is_relay(self) -> bool:
+        return self.group == self.Group.RELAY
+
+    @property
+    def result_hint(self) -> str:
+        return {"time": "7.25 или 1:58.40", "distance": "6.80", "points": "5600"}[self.unit]
+
+
+class Competition(models.Model):
+    class Level(models.TextChoices):
+        CHAMPIONSHIP = "championship", "Чемпионат"
+        YOUTH = "youth", "Первенство"
+        CUP = "cup", "Кубок"
+        OPEN = "open", "Открытые старты"
+        OTHER = "other", "Другое"
+
+    class Season(models.TextChoices):
+        INDOOR = "indoor", "Манеж"
+        OUTDOOR = "outdoor", "Стадион"
+        ROAD = "road", "Шоссе"
+        CROSS = "cross", "Кросс"
+
+    STATUS_LABELS = {
+        "soon": "Скоро приём",
+        "open": "Приём заявок",
+        "closed": "Заявка закрыта",
+        "running": "Идёт",
+        "finished": "Завершено",
+    }
+
+    name = models.CharField("название", max_length=250)
+    level = models.CharField("тип", max_length=20, choices=Level.choices, default=Level.CHAMPIONSHIP)
+    season = models.CharField("сезон", max_length=10, choices=Season.choices, default=Season.INDOOR)
+    city = models.CharField("город", max_length=100)
+    venue = models.CharField("место (стадион, манеж)", max_length=200, blank=True)
+    start_date = models.DateField("начало")
+    end_date = models.DateField("окончание")
+    entries_open_at = models.DateTimeField("приём заявок с", null=True, blank=True)
+    entries_deadline = models.DateTimeField("приём заявок до")
+    published = models.BooleanField("опубликовано", default=True)
+    entries_public = models.BooleanField("список заявленных виден до дедлайна", default=False)
+
+    # Числа из положения, проверки заявки берут их отсюда
+    team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде (к)", default=3)
+    max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена в командном зачёте", default=2)
+    max_team_relays = models.PositiveSmallIntegerField("эстафет на спортсмена в командном зачёте", default=1)
+    medical_blocks = models.BooleanField("медсправка блокирует заявку", default=True)
+    antidoping_blocks = models.BooleanField("антидопинг блокирует заявку", default=True)
+    school_required = models.BooleanField("учреждение обязательно", default=False)
+
+    regulations = models.FileField("положение", upload_to="competitions/", blank=True)
+    schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True)
+    contacts = models.TextField("контакты организатора", blank=True)
+
+    class Meta:
+        ordering = ["start_date", "name"]
+        verbose_name = "соревнование"
+        verbose_name_plural = "соревнования"
+
+    def __str__(self):
+        return self.name
+
+    def status(self, now: datetime | None = None) -> str:
+        now = now or timezone.now()
+        today = timezone.localdate(now)
+        if today > self.end_date:
+            return "finished"
+        if today >= self.start_date:
+            return "running"
+        if self.entries_open_at and now < self.entries_open_at:
+            return "soon"
+        if now <= self.entries_deadline:
+            return "open"
+        return "closed"
+
+    def status_label(self) -> str:
+        return self.STATUS_LABELS[self.status()]
+
+    def entries_open(self, now: datetime | None = None) -> bool:
+        return self.status(now) == "open"
+
+    @property
+    def count_fixed_on(self):
+        """Количество участников фиксируется за 1 день до старта."""
+        return self.start_date - timedelta(days=1)
+
+    def sorted_age_groups(self) -> list["AgeGroup"]:
+        order = [c for c, _ in AgeGroup.Category.choices]
+        return sorted(self.age_groups.all(), key=lambda g: order.index(g.category))
+
+    def age_groups_label(self) -> str:
+        return ", ".join(str(g) for g in self.sorted_age_groups())
+
+
+class AgeGroup(models.Model):
+    """Возрастная группа соревнования с годами рождения на этот сезон."""
+
+    class Category(models.TextChoices):
+        U14 = "U14", "до 14"
+        U16 = "U16", "до 16"
+        U18 = "U18", "до 18"
+        U20 = "U20", "до 20"
+        U23 = "U23", "до 23"
+        SEN = "SEN", "взрослые"
+
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="age_groups")
+    category = models.CharField("категория", max_length=3, choices=Category.choices)
+    birth_year_from = models.PositiveSmallIntegerField("год рождения с", null=True, blank=True)
+    birth_year_to = models.PositiveSmallIntegerField("год рождения по", null=True, blank=True)
+
+    class Meta:
+        ordering = ["competition", "category"]
+        unique_together = [("competition", "category")]
+        verbose_name = "возрастная группа"
+        verbose_name_plural = "возрастные группы"
+
+    def __str__(self):
+        title = self.get_category_display()
+        if self.birth_year_from and self.birth_year_to:
+            return f"{title} ({self.birth_year_from}-{self.birth_year_to})"
+        if self.birth_year_to:
+            return f"{title} ({self.birth_year_to} и старше)"
+        return title
+
+
+class CompetitionEvent(models.Model):
+    """Вид программы: дисциплина в группе и поле, со временем старта."""
+
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="events")
+    discipline = models.ForeignKey(Discipline, verbose_name="дисциплина", on_delete=models.PROTECT)
+    age_group = models.ForeignKey(AgeGroup, verbose_name="группа", on_delete=models.PROTECT, related_name="events")
+    sex = models.CharField("пол", max_length=1, choices=Discipline.Sex.choices)
+    start_at = models.DateTimeField("старт", null=True, blank=True)
+    team_limit = models.PositiveSmallIntegerField("лимит «к», если не как в соревновании", null=True, blank=True)
+    standard = models.CharField("норматив допуска", max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["competition", "start_at", "discipline__sort_order"]
+        unique_together = [("competition", "discipline", "age_group", "sex")]
+        verbose_name = "вид программы"
+        verbose_name_plural = "программа"
+
+    def __str__(self):
+        return f"{self.discipline.name} {self.get_sex_display().lower()}, {self.age_group.get_category_display()}"
+
+    @property
+    def short_label(self) -> str:
+        sex = "М" if self.sex == "M" else "Ж"
+        return f"{self.discipline.name} {sex} {self.age_group.get_category_display()}"

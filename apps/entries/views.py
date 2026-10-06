@@ -1,0 +1,428 @@
+from collections import defaultdict
+from datetime import date
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.accounts.models import Organization
+from apps.accounts.roles import is_organizer, user_organization
+from apps.competitions.models import Competition, CompetitionEvent
+
+from .models import Entry, EntryRow
+from .services import checks
+from .services import validation as v
+from .services.export import entry_rows_xlsx
+
+
+# --- доступ -------------------------------------------------------------------
+
+
+def _entry_for(request, pk) -> Entry:
+    entry = get_object_or_404(Entry.objects.select_related("competition", "organization__region"), pk=pk)
+    if not (is_organizer(request.user) or user_organization(request.user) == entry.organization):
+        raise PermissionDenied("Это заявка другой организации")
+    return entry
+
+
+def _can_edit(request, entry: Entry) -> bool:
+    """Команда правит до дедлайна, после дедлайна только замены. Организатор правит всегда."""
+    if is_organizer(request.user):
+        return True
+    if entry.status in (Entry.Status.WITHDRAWN, Entry.Status.REJECTED, Entry.Status.ACCEPTED):
+        return False
+    return entry.competition.entries_open()
+
+
+def _after_deadline(entry: Entry) -> bool:
+    return timezone.now() > entry.competition.entries_deadline
+
+
+# --- мои заявки ------------------------------------------------------------------
+
+
+@login_required
+def my_entries(request):
+    organization = user_organization(request.user)
+    entries = Entry.objects.none()
+    if organization:
+        entries = (
+            Entry.objects.filter(organization=organization)
+            .select_related("competition")
+            .annotate(
+                n_rows=Count("rows", filter=~Q(rows__status__in=["replaced", "removed"])),
+                n_athletes=Count("rows__athlete", filter=~Q(rows__status__in=["replaced", "removed"]), distinct=True),
+            )
+            .order_by("-competition__start_date")
+        )
+    return render(request, "entries/my_entries.html", {"entries": entries, "organization": organization})
+
+
+@login_required
+def start_entry(request, competition_id):
+    """Кнопка «Заявить»: открывает черновик организации или создаёт его."""
+    competition = get_object_or_404(Competition, pk=competition_id)
+    organization = user_organization(request.user)
+    if is_organizer(request.user) and request.GET.get("org"):
+        organization = get_object_or_404(Organization, pk=request.GET["org"])
+    if organization is None:
+        messages.error(request, "Ваш вход не привязан к организации. Обратитесь к администратору федерации.")
+        return redirect("competitions:detail", pk=competition.pk)
+    entry = Entry.objects.filter(competition=competition, organization=organization).first()
+    if entry is None:
+        if not competition.entries_open() and not is_organizer(request.user):
+            messages.error(request, "Приём заявок закрыт.")
+            return redirect("competitions:detail", pk=competition.pk)
+        entry = Entry.objects.create(competition=competition, organization=organization)
+    return redirect("entries:builder", pk=entry.pk)
+
+
+# --- конструктор -------------------------------------------------------------------
+
+
+def _rows_context(request, entry: Entry) -> dict:
+    issues = checks.entry_issues(entry)
+    rows = list(
+        entry.rows.select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group",
+                                  "replaces__athlete")
+        .prefetch_related("athlete__personalbests")
+        .order_by("event__discipline__sort_order", "event__age_group__category", "event_id", "id")
+    )
+    year = entry.competition.start_date.year
+    errors = 0
+    for row in rows:
+        row.issues = issues.get(row.id, [])
+        row.errors = [i for i in row.issues if i.level == v.ERROR]
+        row.warnings = [i for i in row.issues if i.level == v.WARNING]
+        errors += len(row.errors)
+        row.allowed, _ = v.age_participations(row.athlete.birth_date, checks.age_group_info(row.event.age_group), year)
+        row.pb = next((pb for pb in row.athlete.personalbests.all() if pb.discipline_id == row.event.discipline_id), None)
+        row.inactive = row.status in (EntryRow.Status.REPLACED, EntryRow.Status.REMOVED)
+
+    active = [r for r in rows if not r.inactive]
+    fill = defaultdict(int)
+    for row in active:
+        if row.participation == v.K and not row.event.discipline.is_relay:
+            fill[row.event] += 1
+    limits = [
+        {"label": event.short_label, "n": n, "limit": event.team_limit or entry.competition.team_limit}
+        for event, n in fill.items()
+    ]
+    for item in limits:
+        item["full"] = item["n"] >= item["limit"]
+
+    return {
+        "entry": entry,
+        "competition": entry.competition,
+        "rows": rows,
+        "n_athletes": len({r.athlete_id for r in active}),
+        "n_starts": len(active),
+        "n_errors": errors,
+        "limits": limits,
+        "can_edit": _can_edit(request, entry),
+        "after_deadline": _after_deadline(entry),
+        "is_organizer": is_organizer(request.user),
+        "participations": EntryRow.Participation.choices,
+    }
+
+
+def _athletes_context(request, entry: Entry) -> dict:
+    competition = entry.competition
+    qs = checks.organization_athletes(entry.organization).select_related("region", "region2")
+    q = request.GET.get("q", "").strip()
+    sex = request.GET.get("sex", "")
+    if q:
+        qs = qs.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q.title()))
+    if sex in ("M", "F"):
+        qs = qs.filter(sex=sex)
+    groups = list(competition.age_groups.all())
+    athletes = []
+    for athlete in qs[:300]:
+        fits = []
+        for group in groups:
+            allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(group), competition.start_date.year)
+            if allowed:
+                fits.append(group)
+        athlete.fits = fits
+        athletes.append(athlete)
+    athletes.sort(key=lambda a: (not a.fits, a.last_name, a.first_name))
+    return {"entry": entry, "athletes": athletes, "q": q, "sex": sex}
+
+
+@login_required
+def builder(request, pk):
+    entry = _entry_for(request, pk)
+    context = _rows_context(request, entry)
+    context.update(_athletes_context(request, entry))
+    return render(request, "entries/builder.html", context)
+
+
+@login_required
+def athlete_list(request, pk):
+    entry = _entry_for(request, pk)
+    return render(request, "entries/_athlete_list.html", _athletes_context(request, entry))
+
+
+@login_required
+def pick(request, pk, athlete_id):
+    """Чипы дисциплин для спортсмена: что можно добавить и почему нельзя остальное."""
+    entry = _entry_for(request, pk)
+    athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=athlete_id)
+    taken = set(entry.active_rows().filter(athlete=athlete).values_list("event_id", flat=True))
+    options = [o for o in checks.athlete_events(athlete, entry.competition) if not o[0].discipline.is_relay]
+    # Вне конкурса в младших группах показываем, только если своей группы в соревновании нет
+    has_own_group = any(v.K in allowed for _, allowed, _ in options)
+    chips = []
+    for event, allowed, message in options:
+        if has_own_group and allowed == {v.VK} and event.id not in taken:
+            continue
+        chips.append({"event": event, "allowed": bool(allowed), "selected": event.id in taken,
+                      "note": message if allowed and allowed != {v.K, v.L, v.VK} else "",
+                      "reason": message or "не подходит по возрасту"})
+    chips.sort(key=lambda c: (not c["allowed"], c["event"].discipline.sort_order))
+    return render(request, "entries/_pick.html", {"entry": entry, "athlete": athlete, "chips": chips,
+                                                  "can_edit": _can_edit(request, entry)})
+
+
+def _rows_response(request, entry):
+    return render(request, "entries/_rows.html", _rows_context(request, entry))
+
+
+@login_required
+@require_POST
+def add_row(request, pk):
+    entry = _entry_for(request, pk)
+    if not _can_edit(request, entry):
+        raise PermissionDenied("Заявку сейчас нельзя менять")
+    athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
+    event = get_object_or_404(CompetitionEvent, pk=request.POST.get("event"), competition=entry.competition)
+    existing = entry.active_rows().filter(athlete=athlete, event=event).first()
+    if existing:
+        # Повторное нажатие на выбранный чип убирает вид
+        _remove_row(entry, existing)
+    else:
+        allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(event.age_group),
+                                          entry.competition.start_date.year)
+        team_full = checks.team_counts(entry).get(event.id, 0) >= (event.team_limit or entry.competition.team_limit)
+        pb = athlete.personalbests.filter(discipline=event.discipline).order_by("-date").first()
+        EntryRow.objects.create(
+            entry=entry, athlete=athlete, event=event,
+            participation=checks.suggest_participation(allowed, team_full),
+            seed_result=pb.result if pb else "",
+            seed_value=pb.value if pb else None,
+            added_after_submit=entry.was_submitted,
+        )
+    response = _rows_response(request, entry)
+    response["HX-Trigger"] = f"refresh-pick-{athlete.id}"
+    return response
+
+
+def _remove_row(entry: Entry, row: EntryRow):
+    if entry.was_submitted and not row.added_after_submit:
+        row.status = EntryRow.Status.REMOVED
+        row.save(update_fields=["status"])
+    else:
+        row.delete()
+
+
+@login_required
+@require_POST
+def update_row(request, pk, row_id):
+    entry = _entry_for(request, pk)
+    row = get_object_or_404(entry.rows.select_related("event__discipline"), pk=row_id)
+    after = _after_deadline(entry) and not is_organizer(request.user)
+    if _can_edit(request, entry) or (after and row.added_after_submit):
+        if "seed_result" in request.POST:
+            row.seed_result = request.POST["seed_result"].strip()[:20]
+            row.seed_value = checks.seed_value(row.seed_result, row.event.discipline.unit)
+        part = request.POST.get("participation")
+        # После дедлайна перезаявка из личного в командное закрыта
+        if part in dict(EntryRow.Participation.choices) and not after:
+            row.participation = part
+        row.save()
+    return _rows_response(request, entry)
+
+
+@login_required
+@require_POST
+def delete_row(request, pk, row_id):
+    entry = _entry_for(request, pk)
+    row = get_object_or_404(entry.rows, pk=row_id)
+    if _can_edit(request, entry) or (_after_deadline(entry) and entry.was_submitted):
+        _remove_row(entry, row)
+    response = _rows_response(request, entry)
+    response["HX-Trigger"] = f"refresh-pick-{row.athlete_id}"
+    return response
+
+
+@login_required
+@require_POST
+def replace_row(request, pk, row_id):
+    """Замена после дедлайна: другой спортсмен в том же виде с тем же участием."""
+    entry = _entry_for(request, pk)
+    row = get_object_or_404(entry.active_rows(), pk=row_id)
+    athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
+    with transaction.atomic():
+        row.status = EntryRow.Status.REPLACED
+        row.save(update_fields=["status"])
+        EntryRow.objects.create(entry=entry, athlete=athlete, event=row.event, participation=row.participation,
+                                added_after_submit=True, replaces=row)
+    return _rows_response(request, entry)
+
+
+@login_required
+def replace_options(request, pk, row_id):
+    entry = _entry_for(request, pk)
+    row = get_object_or_404(entry.active_rows().select_related("event__age_group"), pk=row_id)
+    athletes = checks.organization_athletes(entry.organization).filter(sex=row.event.sex).exclude(
+        entry_rows__entry=entry, entry_rows__event=row.event)
+    return render(request, "entries/_replace.html", {"entry": entry, "row": row, "athletes": athletes})
+
+
+# --- отправка ------------------------------------------------------------------------
+
+
+@login_required
+def confirm(request, pk):
+    entry = _entry_for(request, pk)
+    context = _rows_context(request, entry)
+    active = [r for r in context["rows"] if not r.inactive]
+    summary = defaultdict(list)
+    for row in active:
+        summary[row.event.short_label].append(row)
+    context["summary"] = dict(summary)
+    context["warnings"] = [(r, w) for r in active for w in r.warnings]
+
+    if request.method == "POST":
+        if not active:
+            messages.error(request, "Заявка пустая.")
+        elif context["n_errors"]:
+            messages.error(request, "В заявке есть ошибки, отправить нельзя.")
+        elif not request.POST.get("agree"):
+            messages.error(request, "Подтвердите, что данные проверены.")
+        elif not _can_edit(request, entry) and not (entry.was_submitted and _after_deadline(entry)):
+            messages.error(request, "Приём заявок закрыт.")
+        else:
+            entry.status = Entry.Status.SUBMITTED
+            entry.submitted_at = timezone.now()
+            entry.submitted_by = request.user
+            entry.save(update_fields=["status", "submitted_at", "submitted_by", "updated_at"])
+            return redirect("entries:sent", pk=entry.pk)
+    return render(request, "entries/confirm.html", context)
+
+
+@login_required
+def sent(request, pk):
+    entry = _entry_for(request, pk)
+    context = _rows_context(request, entry)
+    return render(request, "entries/sent.html", context)
+
+
+@login_required
+@require_POST
+def withdraw(request, pk):
+    entry = _entry_for(request, pk)
+    if entry.competition.entries_open() or is_organizer(request.user):
+        entry.status = Entry.Status.WITHDRAWN
+        entry.save(update_fields=["status", "updated_at"])
+        messages.success(request, "Заявка отозвана.")
+    return redirect("entries:my")
+
+
+@login_required
+def export_entry(request, pk):
+    entry = _entry_for(request, pk)
+    content = entry_rows_xlsx(entry.active_rows())
+    return _xlsx_response(content, f"zayavka_{entry.organization.name}.xlsx")
+
+
+# --- организатор ------------------------------------------------------------------------
+
+
+def _organizer_only(request):
+    if not is_organizer(request.user):
+        raise PermissionDenied("Только для организатора")
+
+
+@login_required
+def organizer(request, competition_id):
+    _organizer_only(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    entries = list(
+        competition.entries.select_related("organization").order_by("organization__name")
+    )
+    for entry in entries:
+        entry.issues = checks.entry_issues(entry)
+        entry.row_list = list(
+            entry.rows.select_related("athlete", "event__discipline", "event__age_group").order_by(
+                "event__discipline__sort_order", "athlete__last_name")
+        )
+        for row in entry.row_list:
+            row.issue_list = entry.issues.get(row.id, [])
+        entry.n_active = sum(r.status not in ("replaced", "removed") for r in entry.row_list)
+    return render(request, "entries/organizer.html", {
+        "competition": competition, "entries": entries, "statuses": Entry.Status.choices,
+    })
+
+
+@login_required
+@require_POST
+def organizer_row(request, pk, row_id):
+    _organizer_only(request)
+    entry = get_object_or_404(Entry, pk=pk)
+    row = get_object_or_404(entry.rows, pk=row_id)
+    action = request.POST.get("action")
+    if action == "accept":
+        row.status, row.reject_reason = EntryRow.Status.ACCEPTED, ""
+    elif action == "reject":
+        row.status, row.reject_reason = EntryRow.Status.REJECTED, request.POST.get("reason", "")[:255]
+    elif action == "reset":
+        row.status, row.reject_reason = EntryRow.Status.PENDING, ""
+    row.save(update_fields=["status", "reject_reason"])
+    return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}")
+
+
+@login_required
+@require_POST
+def organizer_entry(request, pk):
+    _organizer_only(request)
+    entry = get_object_or_404(Entry, pk=pk)
+    status = request.POST.get("status")
+    if status in dict(Entry.Status.choices):
+        entry.status = status
+        entry.comment = request.POST.get("comment", entry.comment)
+        entry.save(update_fields=["status", "comment", "updated_at"])
+        if status == Entry.Status.ACCEPTED:
+            entry.rows.filter(status=EntryRow.Status.PENDING).update(status=EntryRow.Status.ACCEPTED)
+    return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}")
+
+
+@login_required
+def organizer_export(request, competition_id):
+    _organizer_only(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    rows = (
+        EntryRow.objects.filter(entry__competition=competition)
+        .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
+        .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+    )
+    return _xlsx_response(entry_rows_xlsx(rows), f"zayavki_{competition.pk}_{date.today():%Y%m%d}.xlsx")
+
+
+def _xlsx_response(content: bytes, filename: str) -> HttpResponse:
+    response = HttpResponse(content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = f"attachment; filename*=UTF-8''{_quote(filename)}"
+    return response
+
+
+def _quote(name: str) -> str:
+    from urllib.parse import quote
+
+    return quote(name)

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Заявка · {{ competition.name }}{% endblock %}
+{% block nav_entries %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Заявка: {{ entry.organization }}</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}</div>
+    <div class="muted">Группы: {{ competition.age_groups_label }}. От команды до {{ competition.team_limit }} спортсменов в виде, каждый до {{ competition.max_team_disciplines }} видов и эстафета. Лично без ограничений.</div>
+  </div>
+  <div class="comp-side">
+    <span class="badge">Статус: {{ entry.get_status_display|lower }}</span>
+    <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
+    {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}
+    <a class="small" href="{% url 'entries:export' entry.pk %}">Скачать Excel</a>
+  </div>
+</section>
+
+<div class="builder">
+  <section class="card pool">
+    <form class="pool-head" hx-get="{% url 'entries:athletes' entry.pk %}" hx-target="#pool" hx-trigger="input changed delay:300ms, change">
+      <h2>Спортсмены организации</h2>
+      <label class="lbl">Поиск по ФИО <input class="field" type="search" name="q" placeholder="Например, Ковалёв" value="{{ q }}"></label>
+      <label class="lbl">Пол
+        <select class="field" name="sex"><option value="">Все</option><option value="M">Мужчины</option><option value="F">Женщины</option></select>
+      </label>
+    </form>
+    <div id="pool" class="pool-list">{% include "entries/_athlete_list.html" %}</div>
+  </section>
+
+  <section class="card sheet" id="sheet">
+    {% include "entries/_rows.html" %}
+  </section>
+</div>
+{% endblock %}

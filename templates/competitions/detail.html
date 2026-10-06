@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ competition.name }} · Портал БФЛА{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">{{ competition.get_level_display }} · {{ competition.get_season_display }}</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}</div>
+    <div class="muted">Группы: {{ competition.age_groups_label|default:"не заданы" }}</div>
+  </div>
+  <div class="comp-side">
+    {% with st=competition.status %}
+    <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ competition.status_label }}</span>
+    <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
+    {% if my_entry %}
+      <a class="btn small" href="{% url 'entries:builder' my_entry.pk %}">Моя заявка: {{ my_entry.get_status_display|lower }}</a>
+    {% elif st == 'open' and organization %}
+      <a class="btn primary small" href="{% url 'entries:start' competition.pk %}">Заявить</a>
+    {% endif %}
+    {% if is_organizer %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>{% endif %}
+    {% endwith %}
+  </div>
+</section>
+
+<nav class="tabs">
+  <a href="?tab=info" class="{% if tab == 'info' %}on{% endif %}">Информация</a>
+  <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
+  <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">Заявленные</a>
+</nav>
+
+{% if tab == 'info' %}
+<section class="card stack">
+  <h2>По положению</h2>
+  <div>От команды в командный зачёт до <b>{{ competition.team_limit }}</b> спортсменов в виде, у спортсмена до <b>{{ competition.max_team_disciplines }}</b> видов и {{ competition.max_team_relays }} эстафета. Лично и вне конкурса без ограничений.</div>
+  <div>Нужны на дату старта: лицензия БФЛА, сертификат НАДА{% if not competition.antidoping_blocks %} (предупреждение){% endif %}, медсправка 1 здр/у-10{% if not competition.medical_blocks %} (предупреждение){% endif %}. Иностранцам: ADeL, I Run Clean или РУСАДА, медсправка и страховка.</div>
+  {% if competition.regulations %}<a href="{{ competition.regulations.url }}">Положение (PDF)</a>{% endif %}
+  {% if competition.schedule_file %}<a href="{{ competition.schedule_file.url }}">Расписание (PDF)</a>{% endif %}
+  {% if competition.contacts %}<div class="muted">{{ competition.contacts|linebreaksbr }}</div>{% endif %}
+  {% if teams %}
+  <h2>Подали заявки</h2>
+  <div class="row-gap">{% for t in teams %}<span class="badge">{{ t.organization }} · <span class="mono">{{ t.n }}</span></span>{% endfor %}</div>
+  {% endif %}
+</section>
+{% elif tab == 'program' %}
+<section class="card stack">
+  {% for day, events in days.items %}
+    <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
+    <table class="list">
+      {% for e in events %}<tr><td class="mono" style="width:70px">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% endif %}</td><td>{{ e.discipline.name }}</td><td>{{ e.get_sex_display }}</td><td>{{ e.age_group }}</td><td class="muted">{% if e.standard %}норматив {{ e.standard }}{% endif %}</td></tr>{% endfor %}
+    </table>
+  {% empty %}
+    <div>Программа пока не опубликована.</div>
+  {% endfor %}
+</section>
+{% else %}
+<section class="card">
+  {% if not show_entered %}
+    <div>Список заявленных появится после окончания приёма заявок.</div>
+  {% else %}
+  <div class="table-scroll"><table class="list">
+    <tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th><th>Результат</th><th>Участие</th></tr>
+    {% for r in entered %}
+    <tr><td>{{ r.event.short_label }}</td><td>{{ r.athlete.full_name }}</td><td class="mono">{{ r.athlete.birth_date.year }}</td><td>{{ r.athlete.affiliation }}</td><td class="mono">{{ r.seed_result }}</td><td>{{ r.get_participation_display }}</td></tr>
+    {% empty %}<tr><td colspan="6">Пока никого.</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

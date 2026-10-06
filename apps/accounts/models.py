@@ -54,3 +54,27 @@ class Organization(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Profile(models.Model):
+    """Роль пользователя. Администратор федерации на старте он же организатор."""
+
+    class Role(models.TextChoices):
+        REPRESENTATIVE = "representative", "Представитель организации"
+        ORGANIZER = "organizer", "Организатор / секретарь"
+        ADMIN = "admin", "Администратор федерации"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    role = models.CharField("роль", max_length=20, choices=Role.choices, default=Role.REPRESENTATIVE)
+    organization = models.ForeignKey(
+        Organization, verbose_name="организация", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="members",
+    )
+    phone = models.CharField("телефон", max_length=30, blank=True)
+
+    class Meta:
+        verbose_name = "профиль"
+        verbose_name_plural = "профили"
+
+    def __str__(self):
+        return f"{self.user} ({self.get_role_display()})"

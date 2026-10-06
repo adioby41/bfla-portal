@@ -1,0 +1,163 @@
+"""Связка базы с чистыми проверками из validation.py."""
+
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
+from django.db.models import Q
+from django.utils import timezone
+
+from apps.accounts.models import Organization, Region
+from apps.athletes.models import Athlete
+from apps.competitions.models import Competition, CompetitionEvent
+
+from ..models import Entry, EntryRow
+from . import validation as v
+
+
+def organization_athletes(organization: Organization):
+    """Спортсмены, которых может заявить организация."""
+    qs = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED)
+    if organization.kind == Organization.Kind.REGION_TEAM and organization.region_id:
+        return qs.filter(Q(region=organization.region) | Q(region2=organization.region))
+    return qs.filter(department=organization)
+
+
+def rules_for(competition: Competition) -> v.CompetitionRules:
+    return v.CompetitionRules(
+        start_date=competition.start_date,
+        deadline=competition.entries_deadline,
+        team_limit=competition.team_limit,
+        max_team_disciplines=competition.max_team_disciplines,
+        max_team_relays=competition.max_team_relays,
+        medical_blocks=competition.medical_blocks,
+        antidoping_blocks=competition.antidoping_blocks,
+        school_required=competition.school_required,
+    )
+
+
+def age_group_info(group) -> v.AgeGroupInfo:
+    return v.AgeGroupInfo(group.category, group.birth_year_from, group.birth_year_to)
+
+
+def athlete_info(athlete: Athlete) -> v.AthleteInfo:
+    return v.AthleteInfo(
+        id=athlete.id,
+        sex=athlete.sex,
+        birth_date=athlete.birth_date,
+        status=athlete.status,
+        is_foreign=athlete.region.kind == Region.Kind.COUNTRY,
+        has_coach=bool(athlete.coach_id or athlete.coaches_text),
+        has_school=bool(athlete.school_id),
+        documents=[v.DocInfo(d.kind, d.issued_on, d.valid_until) for d in athlete.documents.all()],
+        name=athlete.full_name,
+    )
+
+
+def _standard(event: CompetitionEvent) -> Decimal | None:
+    if not event.standard:
+        return None
+    try:
+        return v.parse_result(event.standard, event.discipline.unit)
+    except ValueError:
+        return None
+
+
+def event_info(event: CompetitionEvent) -> v.EventInfo:
+    return v.EventInfo(
+        id=event.id,
+        name=event.short_label,
+        sex=event.sex,
+        age_group=age_group_info(event.age_group),
+        unit=event.discipline.unit,
+        start=event.start_at,
+        standard=_standard(event),
+        team_limit=event.team_limit,
+        relay=event.discipline.is_relay,
+    )
+
+
+def row_info(row: EntryRow) -> v.RowInfo:
+    replaces = None
+    if row.replaces_id:
+        replaces = (row.replaces_id, row.replaces.event_id, row.replaces.participation)
+    return v.RowInfo(
+        id=row.id,
+        athlete_id=row.athlete_id,
+        event_id=row.event_id,
+        participation=row.participation,
+        organization_id=row.entry.organization_id,
+        seed_result=row.seed_result,
+        new=row.added_after_submit,
+        replaces=replaces,
+        organization_name=row.entry.organization.name,
+    )
+
+
+def entry_issues(entry: Entry, now: datetime | None = None) -> dict[int, list[v.Issue]]:
+    """Замечания по строкам заявки: {id строки: [замечания]}."""
+    rows = list(
+        entry.active_rows()
+        .select_related("athlete__region", "event__discipline", "event__age_group", "entry__organization", "replaces")
+        .prefetch_related("athlete__documents")
+    )
+    other_rows = [
+        row_info(r)
+        for r in EntryRow.objects.filter(entry__competition=entry.competition, athlete__in=[r.athlete_id for r in rows])
+        .exclude(entry=entry)
+        .exclude(entry__status__in=[Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
+        .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+        .select_related("entry__organization")
+    ]
+    issues = v.validate_entry(
+        rows=[row_info(r) for r in rows],
+        athletes={r.athlete_id: athlete_info(r.athlete) for r in rows},
+        events={r.event_id: event_info(r.event) for r in rows},
+        rules=rules_for(entry.competition),
+        now=now or timezone.now(),
+        other_rows=other_rows,
+    )
+    result: dict[int, list[v.Issue]] = defaultdict(list)
+    for issue in issues:
+        result[issue.row_id].append(issue)
+    return result
+
+
+def has_errors(issues: dict[int, list[v.Issue]]) -> bool:
+    return any(i.level == v.ERROR for row in issues.values() for i in row)
+
+
+def seed_value(text: str, unit: str) -> Decimal | None:
+    try:
+        return v.parse_result(text, unit) if text.strip() else None
+    except (ValueError, InvalidOperation):
+        return None
+
+
+def athlete_events(athlete: Athlete, competition: Competition) -> list[tuple[CompetitionEvent, set[str], str | None]]:
+    """Виды программы, доступные спортсмену по полу и возрасту, с разрешённым участием."""
+    result = []
+    events = competition.events.filter(sex=athlete.sex).select_related("discipline", "age_group")
+    for event in events:
+        allowed, message = v.age_participations(athlete.birth_date, age_group_info(event.age_group),
+                                                competition.start_date.year)
+        result.append((event, allowed, message))
+    return result
+
+
+def suggest_participation(allowed: set[str], team_full: bool) -> str:
+    """Участие по умолчанию: команда, если можно и есть место, иначе лично, иначе вне конкурса."""
+    if v.K in allowed and not team_full:
+        return v.K
+    if v.L in allowed:
+        return v.L
+    return v.VK
+
+
+def team_counts(entry: Entry) -> dict[int, int]:
+    """Сколько «к» уже заявлено в каждом виде (эстафеты не считаются)."""
+    counts: dict[int, int] = defaultdict(int)
+    for row in entry.active_rows().filter(participation=v.K).select_related("event__discipline"):
+        if not row.event.discipline.is_relay:
+            counts[row.event_id] += 1
+    return counts

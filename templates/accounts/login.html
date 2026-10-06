@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Вход · Портал БФЛА{% endblock %}
+{% block content %}
+<section class="card" style="max-width:420px;margin:0 auto;width:100%">
+  <h1>Вход</h1>
+  <form method="post" class="stack" style="margin-top:16px">
+    {% csrf_token %}
+    {% if form.errors %}<div class="flash error">Неверный логин или пароль.</div>{% endif %}
+    <label class="lbl">Логин <input class="field" name="username" autocomplete="username" required autofocus></label>
+    <label class="lbl">Пароль <input class="field" type="password" name="password" autocomplete="current-password" required></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary">Войти</button>
+    <p class="muted">Вход выдаёт администратор федерации представителю организации.</p>
+  </form>
+</section>
+{% endblock %}

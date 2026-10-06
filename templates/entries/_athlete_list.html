@@ -1,0 +1,20 @@
+{% for a in athletes %}
+<div class="ath{% if not a.fits %} off{% endif %}">
+  <div class="ath-top">
+    <div>
+      <div class="ath-name">{{ a.full_name }}</div>
+      <div class="muted small">{{ a.last_name_lat|upper }} {{ a.first_name_lat }}</div>
+      <div class="muted small"><span class="mono">{{ a.birth_date|date:"d.m.Y" }}</span> · {{ a.get_sex_display }} · {{ a.affiliation }}</div>
+      {% if a.coaches_text %}<div class="muted small">Тренер: {{ a.coaches_text }}</div>{% endif %}
+    </div>
+    {% if a.fits %}
+      <button type="button" class="btn small" hx-get="{% url 'entries:pick' entry.pk a.pk %}" hx-target="#pick-{{ a.pk }}">+ Добавить</button>
+    {% else %}
+      <span class="muted small" style="text-align:right">Нет подходящей<br>возрастной группы</span>
+    {% endif %}
+  </div>
+  <div id="pick-{{ a.pk }}"></div>
+</div>
+{% empty %}
+<div class="ath muted">Никого не нашли. Проверьте фильтры или добавьте спортсмена в базу.</div>
+{% endfor %}

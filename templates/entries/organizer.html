@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Заявки команд · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Кабинет организатора</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · приём до {{ competition.entries_deadline|date:"d.m.Y H:i" }}</div>
+  </div>
+  <div class="comp-side">
+    <a class="btn primary small" href="{% url 'entries:organizer_export' competition.pk %}">Excel для судейской программы</a>
+    <a class="small" href="{% url 'admin:competitions_competition_change' competition.pk %}">Настройки соревнования</a>
+  </div>
+</section>
+
+{% for entry in entries %}
+<section class="card stack" id="entry-{{ entry.pk }}">
+  <div class="comp">
+    <div class="comp-info">
+      <h2>{{ entry.organization }}</h2>
+      <div class="muted">Стартов: {{ entry.n_active }}{% if entry.submitted_at %} · отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}{% endif %}</div>
+    </div>
+    <form method="post" action="{% url 'entries:organizer_entry' entry.pk %}" class="row-gap">
+      {% csrf_token %}
+      <select class="field" name="status">{% for v, label in statuses %}<option value="{{ v }}" {% if entry.status == v %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <input class="field" name="comment" value="{{ entry.comment }}" placeholder="Комментарий команде">
+      <button class="btn small">Сохранить</button>
+      <a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>
+    </form>
+  </div>
+  <details>
+    <summary>Строки заявки</summary>
+    <div class="table-scroll"><table class="list">
+      <tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Результат</th><th>Участие</th><th>Проверка</th><th>Решение</th></tr>
+      {% for r in entry.row_list %}
+      <tr {% if r.status == "replaced" or r.status == "removed" %}style="opacity:.5"{% endif %}>
+        <td>{{ r.event.short_label }}</td>
+        <td>{{ r.athlete.full_name }}</td>
+        <td class="mono">{{ r.athlete.birth_date.year }}</td>
+        <td class="mono">{{ r.seed_result }}</td>
+        <td>{{ r.get_participation_display }}</td>
+        <td>{% for i in r.issue_list %}<div class="issue {{ i.level }}">{{ i.message }}</div>{% empty %}<span class="issue ok">ок</span>{% endfor %}</td>
+        <td>
+          <span class="badge{% if r.status == 'accepted' %} ok{% elif r.status == 'rejected' %} err{% endif %}">{{ r.get_status_display }}</span>
+          {% if r.reject_reason %}<div class="muted small">{{ r.reject_reason }}</div>{% endif %}
+          {% if r.status != "replaced" and r.status != "removed" %}
+          <form method="post" action="{% url 'entries:organizer_row' entry.pk r.pk %}" class="row-gap" style="margin-top:4px">
+            {% csrf_token %}
+            <button class="btn small" name="action" value="accept">Принять</button>
+            <input class="field" name="reason" placeholder="Причина" style="min-height:36px;width:120px">
+            <button class="btn small" name="action" value="reject">Отклонить</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table></div>
+  </details>
+</section>
+{% empty %}
+<section class="card">Заявок пока нет.</section>
+{% endfor %}
+{% endblock %}
