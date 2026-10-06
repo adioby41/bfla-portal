@@ -8,7 +8,7 @@
       {% if a.coaches_text %}<div class="muted small">Тренер: {{ a.coaches_text }}</div>{% endif %}
     </div>
     {% if a.fits %}
-      <button type="button" class="btn small" hx-get="{% url 'entries:pick' entry.pk a.pk %}" hx-target="#pick-{{ a.pk }}">+ Добавить</button>
+      <button type="button" class="btn small pick-toggle" data-url="{% url 'entries:pick' entry.pk a.pk %}" data-target="pick-{{ a.pk }}" onclick="togglePick(this)">+ Добавить</button>
     {% else %}
       <span class="muted small" style="text-align:right">Нет подходящей<br>возрастной группы</span>
     {% endif %}

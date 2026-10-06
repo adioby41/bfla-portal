@@ -8,3 +8,16 @@ document.addEventListener("htmx:responseError", function (e) {
 document.addEventListener("htmx:sendError", function () {
   alert("Нет связи с сервером. Проверьте интернет и повторите.");
 });
+
+// «+ Добавить» раскрывает виды спортсмена, повторное нажатие («˄ Скрыть») сворачивает их
+function togglePick(button) {
+  var box = document.getElementById(button.dataset.target);
+  if (box.innerHTML.trim()) {
+    box.innerHTML = "";
+    button.textContent = "+ Добавить";
+    return;
+  }
+  htmx.ajax("GET", button.dataset.url, { target: "#" + button.dataset.target, swap: "innerHTML" }).then(function () {
+    button.textContent = "˄ Скрыть";
+  });
+}
