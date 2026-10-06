@@ -5,8 +5,9 @@ from io import BytesIO
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
+# Одна графа «Принадлежность»: область (две через дефис), страна или спортивная школа
 HEADER = ["Пол", "Вид", "№ участника", "Фамилия, имя", "Name of athlete", "Дата рождения  (полностью)",
-          "Область", "Принадлежность", "заявленный результат", None, "участие", "Тренер"]
+          "Принадлежность", "заявленный результат", None, "участие", "Тренер"]
 
 SEX = {"M": "м", "F": "ж"}
 PARTICIPATION = {"k": "к", "l": "л", "vk": "в/к"}
@@ -27,7 +28,6 @@ def row_values(row, mode: str = "region") -> list:
         athlete.full_name,
         latin,
         athlete.birth_date,
-        athlete.affiliation,
         athlete.affiliation_for(mode),
         row.seed_result,
         None,
@@ -48,7 +48,7 @@ def entry_rows_xlsx(rows, mode: str = "region") -> bytes:
     for row in rows:
         ws.append(row_values(row, mode))
         ws.cell(ws.max_row, 6).number_format = "DD.MM.YYYY"
-    for col, width in zip("ABCDEFGHIJKL", [5, 10, 8, 26, 26, 12, 22, 14, 12, 3, 8, 30]):
+    for col, width in zip("ABCDEFGHIJK", [5, 10, 8, 26, 26, 12, 24, 12, 3, 8, 30]):
         ws.column_dimensions[col].width = width
     buf = BytesIO()
     wb.save(buf)

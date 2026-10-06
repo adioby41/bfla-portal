@@ -155,4 +155,6 @@ def test_organizer_sees_entries_and_exports_excel(admin_client, client, setup):
     assert ws["A1"].value == "Пол"
     assert [c.value for c in ws[2]][:2] == ["м", 60]
     assert ws["D2"].value == "Бегун0 Иван"
-    assert ws["K2"].value == "к"
+    assert ws["G1"].value == "Принадлежность" and ws["G2"].value == "Брестская"
+    assert "Область" not in [c.value for c in ws[1]]
+    assert ws["J2"].value == "к"
