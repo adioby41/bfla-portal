@@ -10,6 +10,7 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("", include("apps.competitions.urls")),
     path("", include("apps.entries.urls")),
+    path("", include("apps.protocols.urls")),
 ]
 
 if settings.DEBUG:

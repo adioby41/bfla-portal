@@ -9,6 +9,7 @@
   </div>
   <div class="comp-side">
     <a class="btn primary small" href="{% url 'entries:organizer_export' competition.pk %}">Excel для судейской программы</a>
+    <a class="btn small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
     <a class="small" href="{% url 'admin:competitions_competition_change' competition.pk %}">Настройки соревнования</a>
   </div>
 </section>

@@ -1,0 +1,148 @@
+"""Формирование старта по заявкам, выгрузка в Lynx, экраны секретаря."""
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import Organization, Region
+from apps.athletes.models import Athlete
+from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Discipline
+from apps.entries.models import Entry, EntryRow
+from apps.protocols.models import Heat, HeatEntry
+from apps.protocols.services.naming import event_titles
+from apps.protocols.services.start_lists import build_start, competition_evt
+
+
+@pytest.fixture
+def comp(db):
+    tz = timezone.get_current_timezone()
+    competition = Competition.objects.create(
+        name="Тест", city="Минск", season="indoor", start_date=date(2027, 1, 14), end_date=date(2027, 1, 16),
+        entries_deadline=timezone.now() + timedelta(days=1),
+    )
+    sen = AgeGroup.objects.create(competition=competition, category="SEN", birth_year_to=2007)
+    run60 = CompetitionEvent.objects.create(competition=competition, discipline=Discipline.objects.get(code="run-60"),
+                                            age_group=sen, sex="M", start_at=datetime(2027, 1, 14, 10, 0, tzinfo=tz))
+    lj = CompetitionEvent.objects.create(competition=competition, discipline=Discipline.objects.get(code="long-jump"),
+                                         age_group=sen, sex="M", start_at=datetime(2027, 1, 14, 11, 0, tzinfo=tz))
+    regions = {r.name: r for r in Region.objects.all()}
+    entries = {}
+    for i in range(11):
+        region = "Брестская" if i % 2 else "Витебская"
+        org = Organization.objects.get(name=f"{region} область")
+        entry = entries.get(region) or Entry.objects.create(competition=competition, organization=org,
+                                                            status=Entry.Status.SUBMITTED)
+        entries[region] = entry
+        athlete = Athlete.objects.create(last_name=f"Спринтер{i:02d}", first_name="Иван", sex="M",
+                                         birth_date=date(2000, 1, 1 + i), region=regions[region])
+        EntryRow.objects.create(entry=entry, athlete=athlete, event=run60, seed_result=f"{6.8 + i / 100:.2f}",
+                                seed_value=Decimal(f"{6.8 + i / 100:.2f}"))
+        if i < 5:
+            EntryRow.objects.create(entry=entry, athlete=athlete, event=lj, seed_result="7.00", seed_value=Decimal("7"))
+    # черновик в старт не идёт
+    draft = Entry.objects.create(competition=competition, organization=Organization.objects.get(name="г.Минск"))
+    lone = Athlete.objects.create(last_name="Черновой", first_name="Пётр", sex="M", birth_date=date(1999, 1, 1),
+                                  region=regions["г.Минск"])
+    EntryRow.objects.create(entry=draft, athlete=lone, event=run60)
+    return competition
+
+
+def test_build_start(comp):
+    assert build_start(comp, seed=1) == 3  # 60 м: 11 человек на 8 дорожках = 2 забега; длина: 1 поток
+    run60 = comp.events.get(discipline__code="run-60")
+    heats = list(run60.heats.all())
+    assert [h.round for h in heats] == [1, 1]
+    assert sorted(h.entries.count() for h in heats) == [5, 6]
+    assert heats[1].start_at - heats[0].start_at == timedelta(minutes=5)
+    assert not HeatEntry.objects.filter(athlete__last_name="Черновой").exists()
+
+    lj = comp.events.get(discipline__code="long-jump")
+    assert lj.heats.get().round == 3
+    assert sorted(lj.heats.get().entries.values_list("position", flat=True)) == [1, 2, 3, 4, 5]
+
+    # номера: по алфавиту внутри области (Брестская раньше Витебской), один на все виды
+    rows = EntryRow.objects.filter(entry__competition=comp).exclude(entry__status="draft")
+    bib = {r.athlete.last_name: r.bib for r in rows}
+    assert bib["Спринтер01"] == 1 and bib["Спринтер00"] == 6
+    assert len({(r.athlete_id, r.bib) for r in rows}) == 11
+    assert [e.lynx_number for e in comp.events.order_by("start_at")] == [1, 2]
+
+
+def test_rebuild_keeps_bibs(comp):
+    build_start(comp, seed=1)
+    first = dict(EntryRow.objects.filter(entry__competition=comp).values_list("id", "bib"))
+    build_start(comp, seed=2)
+    assert dict(EntryRow.objects.filter(entry__competition=comp).values_list("id", "bib")) == first
+    assert Heat.objects.filter(event__competition=comp).count() == 3
+
+
+def test_competition_evt(comp):
+    build_start(comp, seed=1)
+    lines = competition_evt(comp).split("\n")
+    assert lines[0].startswith(f"1,1,1,Бег 60 Мужчины,14.01.2027 10.00,,,,,{comp.pk},1-1-1,")
+    field_header = next(line for line in lines if "#L" in line)
+    assert field_header.startswith(f"2,3,1,#L{comp.pk} Прыжок в длину Мужчины,LJ1,1,14.01.2027 11.00")
+    athlete = lines[1].split(",")
+    assert len(athlete) == 18 and athlete[12].endswith(".2000")
+
+
+def test_titles():
+    class G:
+        category = "U20"
+
+    class D:
+        group, name, distance_m = "run", "10000 м", 10000
+
+    class E:
+        discipline, age_group, sex = D, G, "F"
+
+    assert event_titles(E) == ("Бег 10 000 метров. Юниорки", "Бег 10000 Юниорки")
+
+
+def test_secretary_pages(admin_client, comp):
+    response = admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    assert response.status_code == 302
+    page = admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()
+    assert "Бег 60 метров. Мужчины" in page
+    run60 = comp.events.get(discipline__code="run-60")
+    assert admin_client.get(reverse("protocols:event", args=[run60.pk])).status_code == 200
+    evt = admin_client.get(reverse("protocols:lynx_evt", args=[comp.pk]))
+    assert evt.content.decode("utf-8").startswith("1,1,1,")
+
+    # перенос в другой забег
+    item = HeatEntry.objects.filter(heat__event=run60, heat__number=2).first()
+    admin_client.post(reverse("protocols:move", args=[run60.pk]), {f"heat-{item.pk}": "1", f"pos-{item.pk}": "9"})
+    item.refresh_from_db()
+    assert (item.heat.number, item.position) == (1, 9)
+
+    pdf = admin_client.get(reverse("protocols:event_pdf", args=[run60.pk]))
+    assert pdf.status_code == 200
+    if pdf["Content-Type"] == "application/pdf":
+        assert pdf.content[:4] == b"%PDF"
+    else:  # без WeasyPrint отдаётся страница для печати
+        assert "Забег 1" in pdf.content.decode()
+
+
+def test_secretary_pages_closed_for_representative(client, comp):
+    from django.contrib.auth import get_user_model
+
+    from apps.accounts.models import Profile
+
+    user = get_user_model().objects.create_user("rep", password="x-test-123")
+    Profile.objects.create(user=user, organization=Organization.objects.get(name="Брестская область"))
+    client.force_login(user)
+    assert client.get(reverse("protocols:start", args=[comp.pk])).status_code == 403
+    assert client.get(reverse("protocols:lynx_evt", args=[comp.pk])).status_code == 403
+
+
+def test_athlete_entered_twice_starts_once(comp):
+    run60 = comp.events.get(discipline__code="run-60")
+    athlete = Athlete.objects.get(last_name="Спринтер00")
+    other = Entry.objects.create(competition=comp, organization=Organization.objects.get(name="Гомельская область"),
+                                 status=Entry.Status.SUBMITTED)
+    EntryRow.objects.create(entry=other, athlete=athlete, event=run60)
+    build_start(comp, seed=3)
+    assert HeatEntry.objects.filter(heat__event=run60, athlete=athlete).count() == 1

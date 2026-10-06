@@ -1,0 +1,163 @@
+import random
+from datetime import timedelta
+from urllib.parse import quote
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.accounts.roles import is_organizer
+from apps.competitions.models import Competition, CompetitionEvent
+
+from .models import Heat, HeatEntry
+from .services import start_lists
+from .services.naming import event_titles
+from .services.pdf import PdfUnavailable, render_pdf
+
+
+def _organizer(request):
+    if not is_organizer(request.user):
+        raise PermissionDenied("Только для организатора")
+
+
+def _event_block(event: CompetitionEvent) -> dict:
+    title, _ = event_titles(event)
+    heats = list(
+        event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
+                                     "entries__athlete__department", "entries__entry_row")
+    )
+    return {"event": event, "title": title, "heats": heats, "is_field": event.discipline.group in
+            ("jump_h", "jump_v", "throw"), "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
+
+
+@login_required
+def start_overview(request, competition_id):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    events = (
+        competition.events.select_related("discipline", "age_group")
+        .prefetch_related("heats__entries")
+        .order_by("start_at", "lynx_number", "discipline__sort_order")
+    )
+    rows_count: dict[int, int] = {}
+    for row in start_lists.start_rows(competition):
+        rows_count[row.event_id] = rows_count.get(row.event_id, 0) + 1
+    days: dict = {}
+    for event in events:
+        event.title = event_titles(event)[0]
+        event.n_entered = rows_count.get(event.id, 0)
+        event.n_started = sum(h.entries.count() for h in event.heats.all())
+        key = timezone.localtime(event.start_at).date() if event.start_at else None
+        days.setdefault(key, []).append(event)
+    return render(request, "protocols/start_overview.html", {"competition": competition, "days": days})
+
+
+@login_required
+@require_POST
+def build(request, competition_id):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    total = start_lists.build_start(competition)
+    messages.success(request, f"Старт сформирован: забегов и потоков {total}. Нагрудные номера выданы.")
+    return redirect("protocols:start", competition_id=competition.pk)
+
+
+@login_required
+def event_start(request, event_id):
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id)
+    context = _event_block(event)
+    context["competition"] = event.competition
+    return render(request, "protocols/event_start.html", context)
+
+
+@login_required
+@require_POST
+def redraw_event(request, event_id):
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
+    rows = [r for r in start_lists.start_rows(event.competition) if r.event_id == event.id]
+    start_lists.build_event(event, rows, random.Random())
+    messages.success(request, "Жеребьёвка вида проведена заново.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def move_entries(request, event_id):
+    """Ручная правка: забег и дорожка (порядок) для каждого участника."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id)
+    heats = {h.number: h for h in event.heats.all()}
+    round_ = next(iter(heats.values())).round if heats else Heat.Round.FINAL
+    with transaction.atomic():
+        for item in HeatEntry.objects.filter(heat__event=event):
+            heat_no = request.POST.get(f"heat-{item.pk}", "")
+            pos = request.POST.get(f"pos-{item.pk}", "")
+            if heat_no.isdigit() and int(heat_no) > 0:
+                number = int(heat_no)
+                if number not in heats:
+                    start_at = event.start_at + timedelta(minutes=event.heat_interval * (number - 1)) \
+                        if event.start_at else None
+                    heats[number] = Heat.objects.create(event=event, round=round_, number=number, start_at=start_at)
+                item.heat = heats[number]
+            if pos.isdigit() and int(pos) > 0:
+                item.position = int(pos)
+            item.save(update_fields=["heat", "position"])
+        Heat.objects.filter(event=event, entries__isnull=True).delete()
+        if event.heats.count() > 1:
+            event.heats.update(round=Heat.Round.HEATS)
+    messages.success(request, "Изменения сохранены.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+def lynx_evt(request, competition_id):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    content = start_lists.competition_evt(competition).encode("utf-8")
+    response = HttpResponse(content, content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="lynx.evt"'
+    return response
+
+
+def _pdf_response(request, blocks, competition, filename):
+    context = {"competition": competition, "blocks": blocks, "pdf": True}
+    try:
+        content = render_pdf("protocols/start_pdf.html", context, base_url=request.build_absolute_uri("/"))
+    except PdfUnavailable:
+        # Без WeasyPrint (локально на Windows) отдаём ту же страницу для печати из браузера
+        context["pdf"] = False
+        return render(request, "protocols/start_pdf.html", context)
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(filename)}"
+    return response
+
+
+@login_required
+def event_pdf(request, event_id):
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id)
+    return _pdf_response(request, [_event_block(event)], event.competition, f"start_{event.lynx_number or event.pk}.pdf")
+
+
+@login_required
+def competition_pdf(request, competition_id):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    events = (
+        competition.events.select_related("discipline", "age_group")
+        .filter(heats__isnull=False).distinct()
+        .order_by("start_at", "lynx_number")
+    )
+    day = request.GET.get("day")
+    blocks = [_event_block(e) for e in events
+              if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)]
+    return _pdf_response(request, blocks, competition, f"start_{competition.pk}{'_' + day if day else ''}.pdf")

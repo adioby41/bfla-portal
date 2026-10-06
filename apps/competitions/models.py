@@ -190,6 +190,12 @@ class CompetitionEvent(models.Model):
     start_at = models.DateTimeField("старт", null=True, blank=True)
     team_limit = models.PositiveSmallIntegerField("лимит «к», если не как в соревновании", null=True, blank=True)
     standard = models.CharField("норматив допуска", max_length=20, blank=True)
+    # Стартовый протокол
+    lynx_number = models.PositiveIntegerField("номер вида в Lynx", null=True, blank=True)
+    lanes = models.PositiveSmallIntegerField("дорожек", null=True, blank=True,
+                                             help_text="Пусто: по умолчанию для дисциплины и сезона")
+    per_heat = models.PositiveSmallIntegerField("человек в забеге без дорожек", null=True, blank=True)
+    heat_interval = models.PositiveSmallIntegerField("минут между забегами", default=5)
 
     class Meta:
         ordering = ["competition", "start_at", "discipline__sort_order"]

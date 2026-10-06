@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Стартовые протоколы · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Секретарь · стартовые протоколы</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}</div>
+    <div class="row-gap small"><a href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a> · <a href="{% url 'admin:competitions_competition_change' competition.pk %}">Настройки и программа</a></div>
+  </div>
+  <div class="comp-side">
+    <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт заново? Ручные правки забегов будут потеряны, нагрудные номера сохранятся.')">
+      {% csrf_token %}<button class="btn primary small">Сформировать старт</button>
+    </form>
+    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}">Скачать lynx.evt</a>
+    <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">PDF всех стартовых</a>
+  </div>
+</section>
+
+{% for day, events in days.items %}
+<section class="card stack">
+  <div class="comp">
+    <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
+    {% if day %}<a class="small" href="{% url 'protocols:competition_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">PDF дня</a>{% endif %}
+  </div>
+  <div class="table-scroll"><table class="list">
+    <tr><th>№ Lynx</th><th>Время</th><th>Вид</th><th>Заявлено</th><th>В старте</th><th>Забегов</th><th></th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="mono">{{ e.lynx_number|default:"—" }}</td>
+      <td class="mono">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% endif %}</td>
+      <td><a href="{% url 'protocols:event' e.pk %}">{{ e.title }}</a></td>
+      <td class="mono">{{ e.n_entered }}</td>
+      <td class="mono">{{ e.n_started }}{% if e.n_started != e.n_entered %} <span class="issue warning">≠</span>{% endif %}</td>
+      <td class="mono">{{ e.heats.all|length }}</td>
+      <td>{% if e.heats.all %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">PDF</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% empty %}
+<section class="card">В программе нет видов. Добавьте их в настройках соревнования.</section>
+{% endfor %}
+{% endblock %}

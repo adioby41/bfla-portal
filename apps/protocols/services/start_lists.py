@@ -1,0 +1,146 @@
+"""Формирование стартовых протоколов по заявкам и выгрузка в Lynx."""
+
+import random
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.competitions.models import Competition, CompetitionEvent, Discipline
+from apps.entries.models import Entry, EntryRow
+from apps.lynx.services.evt import FIELD_PREFIX, EvtAthlete, EvtHeat, render_evt
+
+from ..models import Heat, HeatEntry
+from .naming import event_titles
+from .seeding import BibPerson, Starter, assign_bibs, plan_event
+
+def default_lanes(event: CompetitionEvent) -> int | None:
+    """Дорожки по умолчанию: спринт и барьеры до 400 м, 800 м на стадионе. В манеже круг на 6 дорожек."""
+    d = event.discipline
+    indoor = event.competition.season == Competition.Season.INDOOR
+    if d.group not in ("run", "hurdles") or not d.distance_m:
+        return None
+    if indoor:
+        if d.distance_m == 60:
+            return 8
+        return 6 if d.distance_m <= 400 else None
+    return 8 if d.distance_m <= 800 else None
+
+
+def default_per_heat(event: CompetitionEvent) -> int | None:
+    d = event.discipline
+    if d.group in ("run", "steeple") and d.distance_m and d.distance_m <= 1500:
+        return 12 if d.distance_m <= 1000 else 15
+    return None
+
+
+def start_rows(competition: Competition):
+    """Строки, которые идут в старт: отправленные заявки, не отклонённые и не снятые."""
+    return (
+        EntryRow.objects.filter(entry__competition=competition)
+        .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
+        .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+        .select_related("athlete__region", "event__discipline")
+    )
+
+
+def number_events(competition: Competition):
+    """Номера видов для Lynx по расписанию, если ещё не заданы."""
+    events = list(competition.events.select_related("discipline").order_by("start_at", "discipline__sort_order", "id"))
+    used = {e.lynx_number for e in events if e.lynx_number}
+    number = 1
+    for event in events:
+        if event.lynx_number:
+            continue
+        while number in used:
+            number += 1
+        event.lynx_number = number
+        used.add(number)
+        event.save(update_fields=["lynx_number"])
+
+
+def give_bibs(competition: Competition, start: int = 1):
+    rows = list(start_rows(competition))
+    taken = {r.athlete_id: r.bib for r in rows if r.bib}
+    people = [BibPerson(r.athlete_id, r.athlete.region.sort_order, r.athlete.region.name, r.athlete.last_name,
+                        r.athlete.first_name) for r in rows]
+    bibs = assign_bibs(people, start=start, taken=taken)
+    for row in rows:
+        if row.bib != bibs[row.athlete_id]:
+            row.bib = bibs[row.athlete_id]
+            row.save(update_fields=["bib"])
+
+
+@transaction.atomic
+def build_event(event: CompetitionEvent, rows: list[EntryRow], rng: random.Random) -> list[Heat]:
+    """Пересобирает старт вида: забеги, дорожки или порядок выступления."""
+    event.heats.all().delete()
+    if not rows:
+        return []
+    discipline = event.discipline
+    lanes = event.lanes or default_lanes(event)
+    per_heat = event.per_heat or default_per_heat(event)
+    by_key = {r.id: r for r in rows}
+    plans = plan_event([Starter(key=r.id, seed=r.seed_value, athlete_id=r.athlete_id) for r in rows],
+                       lower_is_better=discipline.lower_is_better, lanes=lanes, per_heat=per_heat, rng=rng)
+    round_ = Heat.Round.HEATS if len(plans) > 1 else Heat.Round.FINAL
+    heats = []
+    for plan in plans:
+        start_at = event.start_at + timedelta(minutes=event.heat_interval * (plan.number - 1)) if event.start_at else None
+        heat = Heat.objects.create(event=event, round=round_, number=plan.number, start_at=start_at)
+        HeatEntry.objects.bulk_create([
+            HeatEntry(heat=heat, entry_row=by_key[key], athlete_id=by_key[key].athlete_id, position=position)
+            for key, position in plan.positions.items()
+        ])
+        heats.append(heat)
+    return heats
+
+
+def build_start(competition: Competition, seed: int | None = None) -> int:
+    """«Сформировать старт»: номера видов, нагрудные номера, забеги по всем видам. Возвращает число забегов."""
+    rng = random.Random(seed)
+    number_events(competition)
+    give_bibs(competition)
+    rows_by_event: dict[int, list[EntryRow]] = {}
+    seen: set[tuple[int, int]] = set()
+    for row in start_rows(competition).order_by("entry__submitted_at", "id"):
+        # Спортсмен в виде один раз, даже если его по ошибке заявили две организации
+        if (row.athlete_id, row.event_id) in seen:
+            continue
+        seen.add((row.athlete_id, row.event_id))
+        rows_by_event.setdefault(row.event_id, []).append(row)
+    total = 0
+    for event in competition.events.select_related("discipline", "competition"):
+        if event.discipline.group == Discipline.Group.RELAY:
+            continue
+        total += len(build_event(event, rows_by_event.get(event.id, []), rng))
+    return total
+
+
+def evt_heats(competition: Competition) -> list[EvtHeat]:
+    heats = (
+        Heat.objects.filter(event__competition=competition)
+        .select_related("event__discipline", "event__age_group")
+        .prefetch_related("entries__athlete__region", "entries__athlete__region2", "entries__entry_row")
+        .order_by("start_at", "event__lynx_number", "round", "number")
+    )
+    result = []
+    for heat in heats:
+        event = heat.event
+        _, name = event_titles(event)
+        prefix = FIELD_PREFIX.get(event.discipline.group, "")
+        code = event.discipline.lynx_code.rstrip("0123456789")
+        evt = EvtHeat(event_number=event.lynx_number or event.id, round=heat.round, heat=heat.number, name=name,
+                      start=timezone.localtime(heat.start_at) if heat.start_at else None,
+                      competition_id=competition.id, field_prefix=prefix, field_code=code)
+        for item in heat.entries.all():
+            a = item.athlete
+            evt.athletes.append(EvtAthlete(bib=item.entry_row.bib, position=item.position, last_name=a.last_name,
+                                           first_name=a.first_name, affiliation=a.affiliation,
+                                           birth_date=a.birth_date))
+        result.append(evt)
+    return result
+
+
+def competition_evt(competition: Competition) -> str:
+    return render_evt(evt_heats(competition))

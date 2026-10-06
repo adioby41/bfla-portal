@@ -1,0 +1,16 @@
+from django.urls import path
+
+from . import views
+
+app_name = "protocols"
+
+urlpatterns = [
+    path("competitions/<int:competition_id>/start/", views.start_overview, name="start"),
+    path("competitions/<int:competition_id>/start/build/", views.build, name="build"),
+    path("competitions/<int:competition_id>/start/lynx.evt", views.lynx_evt, name="lynx_evt"),
+    path("competitions/<int:competition_id>/start/pdf/", views.competition_pdf, name="competition_pdf"),
+    path("start/event/<int:event_id>/", views.event_start, name="event"),
+    path("start/event/<int:event_id>/redraw/", views.redraw_event, name="redraw"),
+    path("start/event/<int:event_id>/move/", views.move_entries, name="move"),
+    path("start/event/<int:event_id>/pdf/", views.event_pdf, name="event_pdf"),
+]
