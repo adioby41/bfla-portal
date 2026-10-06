@@ -48,6 +48,10 @@ def link_coaches(athlete: Athlete) -> int:
         if not first and last in linked_surnames:
             continue  # фамилия без инициалов: тренер с такой фамилией уже привязан
         coach = Coach.objects.filter(last_name=last, first_name=first, middle_name=middle).first()
+        if coach is None and first:
+            # В заявке инициалы, в справочнике полное имя: «Тихон И.Г.» = «Тихон Иван Григорьевич»
+            coach = Coach.objects.filter(last_name=last, first_name__startswith=first,
+                                         middle_name__startswith=middle).first()
         if coach is None and not first:
             # Фамилия без инициалов: если такой тренер в регионе один, это он
             same = list(Coach.objects.filter(last_name=last, region=athlete.region)[:2])

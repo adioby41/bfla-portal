@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Начало</a> ›
+  <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › Загрузка списком
+</div>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  <p>{{ hint }}</p>
+  <p>Если в файле есть ошибка хотя бы в одной строке, ничего не загружается: исправьте строки и загрузите снова.</p>
+  <p><a class="button" href="{{ template_url }}">Скачать шаблон Excel</a></p>
+  {% if errors %}
+  <div class="errornote">Файл не загружен, исправьте ошибки:</div>
+  <ul class="errorlist">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <p><input type="file" name="file" accept=".xlsx" required></p>
+    <p><input type="submit" class="default" value="Загрузить"></p>
+  </form>
+</div>
+{% endblock %}

@@ -4,6 +4,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
+from .admin_import import AthleteImport, CoachImport, SchoolImport
 from .models import Athlete, AthleteDocument, Coach, PersonalBest, SeasonBest, SportsSchool
 from .services.athletes_db import find_duplicate
 
@@ -47,7 +48,7 @@ class AthleteForm(forms.ModelForm):
 
 
 @admin.register(Athlete)
-class AthleteAdmin(admin.ModelAdmin):
+class AthleteAdmin(AthleteImport, admin.ModelAdmin):
     form = AthleteForm
     list_per_page = 100
     list_display = ["id", "last_name", "first_name", "birth_year", "sex", "affiliation_display", "school", "rank",
@@ -137,7 +138,7 @@ class AthleteDocumentAdmin(admin.ModelAdmin):
 
 
 @admin.register(Coach)
-class CoachAdmin(admin.ModelAdmin):
+class CoachAdmin(CoachImport, admin.ModelAdmin):
     list_display = ["last_name", "first_name", "middle_name", "school", "region", "category"]
     list_filter = ["region"]
     search_fields = ["last_name", "first_name"]
@@ -145,7 +146,7 @@ class CoachAdmin(admin.ModelAdmin):
 
 
 @admin.register(SportsSchool)
-class SportsSchoolAdmin(admin.ModelAdmin):
+class SportsSchoolAdmin(SchoolImport, admin.ModelAdmin):
     list_display = ["name", "kind", "region"]
     list_filter = ["region", "kind"]
     search_fields = ["name"]
