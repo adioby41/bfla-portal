@@ -1,1 +1,244 @@
-from django.db import models  # noqa: F401
+from datetime import date
+
+from django.db import models
+
+from apps.accounts.models import Organization, Region
+from apps.competitions.models import Discipline
+
+from .services.documents import document_valid_on
+
+
+class Sex(models.TextChoices):
+    MALE = "M", "М"
+    FEMALE = "F", "Ж"
+
+
+class SportsRank(models.TextChoices):
+    MSMK = "МСМК", "МСМК"
+    MS = "МС", "МС"
+    KMS = "КМС", "КМС"
+    R1 = "1", "I разряд"
+    R2 = "2", "II разряд"
+    R3 = "3", "III разряд"
+    J1 = "1юн", "I юношеский"
+    J2 = "2юн", "II юношеский"
+    J3 = "3юн", "III юношеский"
+
+
+class SportsSchool(models.Model):
+    """Спортивное учреждение: ДЮСШ, СДЮШОР, ЦОР, клуб."""
+
+    name = models.CharField("название", max_length=200)
+    kind = models.CharField("тип", max_length=30, blank=True, help_text="ДЮСШ, СДЮШОР, ЦОР, УОР, клуб")
+    region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["region", "name"]
+        unique_together = [("name", "region")]
+        verbose_name = "спортивное учреждение"
+        verbose_name_plural = "спортивные учреждения"
+
+    def __str__(self):
+        return self.name
+
+
+class Coach(models.Model):
+    last_name = models.CharField("фамилия", max_length=100)
+    first_name = models.CharField("имя", max_length=100, blank=True)
+    middle_name = models.CharField("отчество", max_length=100, blank=True)
+    organization = models.ForeignKey(
+        Organization, verbose_name="организация", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    category = models.CharField("категория", max_length=50, blank=True)
+
+    class Meta:
+        ordering = ["last_name", "first_name"]
+        verbose_name = "тренер"
+        verbose_name_plural = "тренеры"
+
+    def __str__(self):
+        initials = "".join(f"{p[0]}." for p in (self.first_name, self.middle_name) if p)
+        return f"{self.last_name} {initials}".strip()
+
+
+class Athlete(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Активен"
+        DISQUALIFIED = "disqualified", "Дисквалифицирован"
+        ARCHIVED = "archived", "Архив"
+
+    last_name = models.CharField("фамилия", max_length=100)
+    first_name = models.CharField("имя", max_length=100)
+    middle_name = models.CharField("отчество", max_length=100, blank=True)
+    last_name_lat = models.CharField("фамилия латиницей", max_length=100, blank=True)
+    first_name_lat = models.CharField("имя латиницей", max_length=100, blank=True)
+    sex = models.CharField("пол", max_length=1, choices=Sex.choices)
+    birth_date = models.DateField("дата рождения")
+    citizenship = models.ForeignKey(
+        Region,
+        verbose_name="гражданство",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        limit_choices_to={"kind": Region.Kind.COUNTRY},
+        related_name="citizens",
+    )
+
+    # Принадлежность: область или г.Минск, у иностранцев страна.
+    region = models.ForeignKey(Region, verbose_name="принадлежность", on_delete=models.PROTECT, related_name="athletes")
+    # Вторая область только по договору о сотрудничестве, очки x0.5.
+    region2 = models.ForeignKey(
+        Region,
+        verbose_name="вторая принадлежность",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="athletes_second",
+    )
+    region2_contract = models.FileField("договор о сотрудничестве", upload_to="contracts/", blank=True)
+    # Ведомственная принадлежность (МС, СК ФПБ, РЦФВиС), у иностранцев город или клуб.
+    department = models.ForeignKey(
+        Organization,
+        verbose_name="ведомство / клуб",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="athletes",
+    )
+
+    school = models.ForeignKey(
+        SportsSchool, verbose_name="учреждение", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes"
+    )
+    school2 = models.ForeignKey(
+        SportsSchool,
+        verbose_name="доп. учреждение",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="athletes_second",
+    )
+    coach = models.ForeignKey(
+        Coach, verbose_name="тренер", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes"
+    )
+    coach2 = models.ForeignKey(
+        Coach, verbose_name="второй тренер", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes_second"
+    )
+    # Тренеры строкой, как в заявке. Остаётся, пока тренеры не разобраны по справочнику.
+    coaches_text = models.CharField("тренеры (как в заявке)", max_length=255, blank=True)
+
+    rank = models.CharField("разряд / звание", max_length=5, choices=SportsRank.choices, blank=True)
+    rank_date = models.DateField("дата присвоения", null=True, blank=True)
+    main_disciplines = models.ManyToManyField(Discipline, verbose_name="основные дисциплины", blank=True)
+    photo = models.ImageField("фото", upload_to="athletes/", blank=True)
+    id_document = models.CharField("паспорт / свидетельство", max_length=50, blank=True)
+    status = models.CharField("статус", max_length=15, choices=Status.choices, default=Status.ACTIVE)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["last_name", "first_name"]
+        indexes = [models.Index(fields=["last_name", "first_name", "birth_date"])]
+        verbose_name = "спортсмен"
+        verbose_name_plural = "спортсмены"
+
+    def __str__(self):
+        return self.full_name
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.last_name} {self.first_name}"
+
+    @property
+    def affiliation(self) -> str:
+        """Строка принадлежности для протоколов и Lynx: «Гродненская-г.Минск»."""
+        if self.region2_id:
+            return f"{self.region.name}-{self.region2.name}"
+        return self.region.name
+
+    def valid_document(self, kind: str, on_date: date) -> "AthleteDocument | None":
+        for doc in self.documents.filter(kind=kind):
+            if doc.valid_on(on_date):
+                return doc
+        return None
+
+
+class AthleteDocument(models.Model):
+    class Kind(models.TextChoices):
+        LICENSE = "license", "Лицензия БФЛА (членство)"
+        NADA = "nada", "Антидопинг NADA"
+        ADEL = "adel", "Антидопинг ADeL"
+        IRUNCLEAN = "irunclean", "Антидопинг I Run Clean"
+        RUSADA = "rusada", "Антидопинг RUSADA"
+        MEDICAL = "medical", "Медсправка 1 здр/у-10"
+        INSURANCE = "insurance", "Страховка"
+
+    ANTIDOPING = (Kind.NADA, Kind.ADEL, Kind.IRUNCLEAN, Kind.RUSADA)
+
+    athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE, related_name="documents")
+    kind = models.CharField("вид", max_length=10, choices=Kind.choices)
+    number = models.CharField("номер", max_length=50, blank=True)
+    issued_on = models.DateField("выдан / пройден", null=True, blank=True)
+    valid_until = models.DateField("действует до")
+    file = models.FileField("файл", upload_to="documents/", blank=True)
+
+    class Meta:
+        ordering = ["athlete", "kind", "-valid_until"]
+        verbose_name = "документ спортсмена"
+        verbose_name_plural = "документы спортсменов"
+
+    def __str__(self):
+        return f"{self.get_kind_display()} до {self.valid_until:%d.%m.%Y}"
+
+    def valid_on(self, on_date: date) -> bool:
+        return document_valid_on(self.issued_on, self.valid_until, on_date)
+
+
+class BestResult(models.Model):
+    """Общие поля ЛР и СБ. Результат хранится строкой как в протоколе и числом для сравнения."""
+
+    athlete = models.ForeignKey(
+        Athlete, verbose_name="спортсмен", on_delete=models.CASCADE, related_name="%(class)ss"
+    )
+    discipline = models.ForeignKey(
+        Discipline, verbose_name="дисциплина", on_delete=models.PROTECT, related_name="%(class)ss"
+    )
+    indoor = models.BooleanField("манеж", default=False)
+    result = models.CharField("результат", max_length=20)
+    # Секунды для бега, метры для прыжков и метаний, очки для многоборий
+    value = models.DecimalField("значение", max_digits=10, decimal_places=3)
+    wind = models.DecimalField("ветер, м/с", max_digits=3, decimal_places=1, null=True, blank=True)
+    date = models.DateField("дата")
+    competition = models.CharField("соревнование", max_length=200, blank=True)
+    source = models.URLField("источник", blank=True)
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return f"{self.discipline}: {self.result}"
+
+    @property
+    def wind_assisted(self) -> bool:
+        """Попутный ветер больше +2,0: в рекорды не идёт, помечается «*»."""
+        return self.wind is not None and self.wind > 2
+
+
+class PersonalBest(BestResult):
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["athlete", "discipline", "indoor"], name="unique_personal_best")
+        ]
+        verbose_name = "личный рекорд"
+        verbose_name_plural = "личные рекорды"
+
+
+class SeasonBest(BestResult):
+    season = models.PositiveSmallIntegerField("сезон (год)")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["athlete", "discipline", "indoor", "season"], name="unique_season_best")
+        ]
+        verbose_name = "лучший в сезоне"
+        verbose_name_plural = "лучшие в сезоне"

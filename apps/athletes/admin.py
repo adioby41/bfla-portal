@@ -1,0 +1,107 @@
+from datetime import date
+
+from django import forms
+from django.contrib import admin
+from django.utils.html import format_html
+
+from .models import Athlete, AthleteDocument, Coach, PersonalBest, SeasonBest, SportsSchool
+from .services.athletes_db import find_duplicate
+
+
+class AthleteDocumentInline(admin.TabularInline):
+    model = AthleteDocument
+    extra = 0
+    fields = ["kind", "number", "issued_on", "valid_until", "file"]
+
+
+class PersonalBestInline(admin.TabularInline):
+    model = PersonalBest
+    extra = 0
+    autocomplete_fields = ["discipline"]
+    fields = ["discipline", "indoor", "result", "value", "wind", "date", "competition", "source"]
+
+
+class SeasonBestInline(PersonalBestInline):
+    model = SeasonBest
+    fields = ["season", *PersonalBestInline.fields]
+
+
+class AthleteForm(forms.ModelForm):
+    class Meta:
+        model = Athlete
+        fields = "__all__"
+
+    def clean(self):
+        data = super().clean()
+        last, first, birth = data.get("last_name"), data.get("first_name"), data.get("birth_date")
+        if last and first and birth and not self.instance.pk:
+            dup = find_duplicate(last, first, birth)
+            if dup:
+                raise forms.ValidationError(
+                    f"Такой спортсмен уже есть: {dup} ({dup.birth_date:%d.%m.%Y}, {dup.affiliation}), № {dup.pk}. "
+                    "Откройте его карточку вместо создания нового."
+                )
+        if data.get("region2") and data.get("region2") == data.get("region"):
+            self.add_error("region2", "Вторая принадлежность совпадает с первой.")
+        return data
+
+
+@admin.register(Athlete)
+class AthleteAdmin(admin.ModelAdmin):
+    form = AthleteForm
+    list_display = ["id", "last_name", "first_name", "birth_year", "sex", "affiliation_display", "department", "rank",
+                    "license_status", "status"]
+    list_display_links = ["id", "last_name"]
+    list_filter = ["sex", "status", "rank", "region", "department"]
+    search_fields = ["last_name", "first_name", "last_name_lat", "id"]
+    autocomplete_fields = ["citizenship", "region", "region2", "department", "school", "school2", "coach", "coach2",
+                           "main_disciplines"]
+    inlines = [AthleteDocumentInline, PersonalBestInline, SeasonBestInline]
+    fieldsets = [
+        (None, {"fields": [("last_name", "first_name", "middle_name"), ("last_name_lat", "first_name_lat"),
+                           ("sex", "birth_date"), "status"]}),
+        ("Принадлежность", {"fields": [("region", "region2"), "region2_contract", "citizenship", "department"]}),
+        ("Учреждение и тренеры", {"fields": [("school", "school2"), ("coach", "coach2"), "coaches_text"]}),
+        ("Спорт", {"fields": [("rank", "rank_date"), "main_disciplines", "photo"]}),
+        ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
+    ]
+
+    @admin.display(description="г.р.", ordering="birth_date")
+    def birth_year(self, obj):
+        return obj.birth_date.year
+
+    @admin.display(description="принадлежность", ordering="region__name")
+    def affiliation_display(self, obj):
+        return obj.affiliation
+
+    @admin.display(description="лицензия")
+    def license_status(self, obj):
+        ok = obj.valid_document(AthleteDocument.Kind.LICENSE, date.today())
+        color, text = ("#1d6b3a", "действует") if ok else ("#8f1c13", "нет")
+        return format_html('<span style="color:{}">{}</span>', color, text)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("region", "region2", "department")
+
+
+@admin.register(AthleteDocument)
+class AthleteDocumentAdmin(admin.ModelAdmin):
+    list_display = ["athlete", "kind", "number", "issued_on", "valid_until"]
+    list_filter = ["kind"]
+    search_fields = ["athlete__last_name", "number"]
+    autocomplete_fields = ["athlete"]
+    date_hierarchy = "valid_until"
+
+
+@admin.register(Coach)
+class CoachAdmin(admin.ModelAdmin):
+    list_display = ["last_name", "first_name", "middle_name", "organization", "category"]
+    search_fields = ["last_name", "first_name"]
+    autocomplete_fields = ["organization"]
+
+
+@admin.register(SportsSchool)
+class SportsSchoolAdmin(admin.ModelAdmin):
+    list_display = ["name", "kind", "region"]
+    list_filter = ["region", "kind"]
+    search_fields = ["name"]
