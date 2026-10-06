@@ -108,6 +108,8 @@ class Competition(models.Model):
         help_text="Одна графа «Принадлежность» в стартовых, Lynx и выгрузке Excel",
     )
 
+    image = models.ImageField("картинка", upload_to="competitions/images/", blank=True,
+                              help_text="Обложка в календаре и в шапке соревнования, лучше 16:9, от 1200×675")
     regulations = models.FileField("положение", upload_to="competitions/", blank=True)
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True)
     contacts = models.TextField("контакты организатора", blank=True)

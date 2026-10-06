@@ -48,6 +48,8 @@
   <section class="card stack">
     <h2>Документы и контакты</h2>
     <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.image %}
+      {% if competition.image %}<img src="{{ competition.image.url }}" alt="" class="comp-thumb">{% endif %}
       {% include "competitions/manage/_field.html" with field=form.regulations %}
       {% include "competitions/manage/_field.html" with field=form.schedule_file %}
       {% include "competitions/manage/_field.html" with field=form.contacts wide=True %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Мероприятия · Портал БФЛА{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
@@ -28,22 +29,24 @@
   </form>
 </section>
 
-<section class="comp-list">
+<section class="comp-grid">
   {% for c in competitions %}
-  <article class="card comp">
-    <div class="comp-info">
-      <h2><a href="{% url 'competitions:detail' c.pk %}" style="color:inherit;text-decoration:none">{{ c.name }}</a></h2>
-      <div class="muted">{{ c.age_groups_label }}</div>
-      <div class="comp-meta">{{ c.start_date|date:"d.m" }}-{{ c.end_date|date:"d.m.Y" }} · {{ c.city }}{% if c.venue %}, {{ c.venue }}{% endif %}</div>
-    </div>
-    <div class="comp-side">
-      {% with st=c.status %}
+  {% with st=c.status %}
+  <article class="comp-card">
+    <a href="{% url 'competitions:detail' c.pk %}" class="comp-cover">
+      {% if c.image %}<img src="{{ c.image.url }}" alt="{{ c.name }}" loading="lazy">
+      {% else %}<span class="comp-cover-empty"><img src="{% static 'img/logo-bfla.svg' %}" alt=""></span>{% endif %}
       <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ c.status_label }}</span>
-      {% if st == 'open' or st == 'soon' %}<div>Приём до <span class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
+    </a>
+    <div class="comp-card-body">
+      <a href="{% url 'competitions:detail' c.pk %}" class="comp-card-title">{{ c.name }}</a>
+      <div class="muted">{% if c.start_date == c.end_date %}{{ c.start_date|date:"d.m.Y" }}{% else %}С {{ c.start_date|date:"d.m" }} по {{ c.end_date|date:"d.m.Y" }}{% endif %} · {{ c.city }}</div>
+      <div class="muted small">{{ c.get_season_display }} · {{ c.age_groups_label }}</div>
+      {% if st == 'open' or st == 'soon' %}<div class="small">Приём до <span class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
       {% if st == 'open' and organization %}<a class="btn primary small" href="{% url 'entries:start' c.pk %}">Заявить</a>{% endif %}
-      {% endwith %}
     </div>
   </article>
+  {% endwith %}
   {% empty %}
   <div class="card">Ближайших соревнований нет.</div>
   {% endfor %}

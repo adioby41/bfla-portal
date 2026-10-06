@@ -94,3 +94,26 @@ def test_federation_rejects(client, users):
     athlete.refresh_from_db()
     req.refresh_from_db()
     assert athlete.last_name == "Петров" and (req.status, req.review_comment) == ("rejected", "в паспорте Петров")
+
+
+def test_competition_image_in_calendar_and_header(client, users, settings, tmp_path):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    settings.MEDIA_ROOT = tmp_path
+    buf = BytesIO()
+    Image.new("RGB", (32, 18), "red").save(buf, "PNG")
+    comp = Competition.objects.create(name="Кубок с картинкой", city="Минск", start_date=date(2027, 2, 20),
+                                      end_date=date(2027, 2, 20), entries_deadline="2027-02-17T18:00+03:00")
+    client.force_login(users["sec"])
+    data = {"name": comp.name, "level": "cup", "season": "outdoor", "city": "Минск", "start_date": "2027-02-20",
+            "end_date": "2027-02-20", "entries_deadline": "2027-02-17T18:00", "published": "on", "team_limit": 3,
+            "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region",
+            "image": SimpleUploadedFile("cover.png", buf.getvalue(), content_type="image/png")}
+    client.post(reverse("competitions:manage_edit", args=[comp.pk]), data)
+    comp.refresh_from_db()
+    assert comp.image.name.startswith("competitions/images/cover")
+    assert comp.image.url in client.get(reverse("competitions:home")).content.decode()
+    assert 'class="comp-head-img"' in client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
