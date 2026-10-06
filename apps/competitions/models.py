@@ -171,6 +171,8 @@ class AgeGroup(models.Model):
 
     def __str__(self):
         title = self.get_category_display()
+        if self.category == self.Category.SEN:
+            return title
         if self.birth_year_from and self.birth_year_to:
             return f"{title} ({self.birth_year_from}-{self.birth_year_to})"
         if self.birth_year_to:
