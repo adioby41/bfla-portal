@@ -146,6 +146,38 @@ class Competition(models.Model):
         """Количество участников фиксируется за 1 день до старта."""
         return self.start_date - timedelta(days=1)
 
+    MONTHS_SHORT = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
+
+    @property
+    def days_label(self) -> str:
+        """Числа для карточки: «9–11», «30.09–07.10» если месяцы разные, «10» если один день."""
+        s, e = self.start_date, self.end_date
+        if s == e:
+            return str(s.day)
+        if s.month == e.month:
+            return f"{s.day}–{e.day}"
+        return f"{s.day} {self.MONTHS_SHORT[s.month - 1]} – {e.day}"
+
+    @property
+    def month_label(self) -> str:
+        return self.MONTHS_SHORT[self.end_date.month - 1]
+
+    @property
+    def duration_label(self) -> str:
+        n = (self.end_date - self.start_date).days + 1
+        if n % 10 == 1 and n % 100 != 11:
+            word = "день"
+        elif n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+            word = "дня"
+        else:
+            word = "дней"
+        return f"{n} {word}"
+
+    def deadline_urgent(self, now: datetime | None = None) -> bool:
+        """Меньше 3 суток до конца приёма: метка красная."""
+        now = now or timezone.now()
+        return self.status(now) == "open" and self.entries_deadline - now <= timedelta(days=3)
+
     def sorted_age_groups(self) -> list["AgeGroup"]:
         order = [c for c, _ in AgeGroup.Category.choices]
         return sorted(self.age_groups.all(), key=lambda g: order.index(g.category))

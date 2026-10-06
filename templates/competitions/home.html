@@ -33,17 +33,22 @@
   {% for c in competitions %}
   {% with st=c.status %}
   <article class="comp-card">
-    <a href="{% url 'competitions:detail' c.pk %}" class="comp-cover">
-      {% if c.image %}<img src="{{ c.image.url }}" alt="{{ c.name }}" loading="lazy">
-      {% else %}<span class="comp-cover-empty"><img src="{% static 'img/logo-bfla.svg' %}" alt=""></span>{% endif %}
-      <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ c.status_label }}</span>
-    </a>
+    {% if c.image %}<a href="{% url 'competitions:detail' c.pk %}" class="comp-cover"><img src="{{ c.image.url }}" alt="{{ c.name }}" loading="lazy"></a>{% endif %}
     <div class="comp-card-body">
+      <div class="comp-card-top">
+        {% if st == "open" %}<span class="deadline{% if c.deadline_urgent %} urgent{% endif %}">Заявка до {{ c.entries_deadline|date:"d.m.Y H:i" }}</span>
+        {% elif st == "soon" %}<span class="deadline">Приём с {{ c.entries_open_at|date:"d.m.Y H:i" }}</span>
+        {% else %}<span class="deadline done">{{ c.status_label }}</span>{% endif %}
+        <span class="muted">{{ c.duration_label }}</span>
+      </div>
+      <div class="comp-date"><span class="mono">{{ c.days_label }}</span> <span>{{ c.month_label }}</span></div>
       <a href="{% url 'competitions:detail' c.pk %}" class="comp-card-title">{{ c.name }}</a>
-      <div class="muted">{% if c.start_date == c.end_date %}{{ c.start_date|date:"d.m.Y" }}{% else %}С {{ c.start_date|date:"d.m" }} по {{ c.end_date|date:"d.m.Y" }}{% endif %} · {{ c.city }}</div>
-      <div class="muted small">{{ c.get_season_display }} · {{ c.age_groups_label }}</div>
-      {% if st == 'open' or st == 'soon' %}<div class="small">Приём до <span class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
-      {% if st == 'open' and organization %}<a class="btn primary small" href="{% url 'entries:start' c.pk %}">Заявить</a>{% endif %}
+      <div class="comp-place"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>{{ c.city }}{% if c.venue %}, {{ c.venue }}{% endif %}</div>
+      <div class="chips">{% for g in c.sorted_age_groups %}<span class="tag">{{ g.get_category_display }}</span>{% endfor %}<span class="tag">{{ c.get_season_display }}</span></div>
+      <div class="comp-card-foot">
+        {% if st == 'open' and organization %}<a class="btn primary" href="{% url 'entries:start' c.pk %}">Подать заявку →</a>
+        {% else %}<a class="btn" href="{% url 'competitions:detail' c.pk %}">Подробнее →</a>{% endif %}
+      </div>
     </div>
   </article>
   {% endwith %}

@@ -145,18 +145,26 @@ details.entered-event summary > span:first-child { flex: 1; }
 .brand-logo { height: 40px; width: auto; display: block; filter: brightness(0) invert(1); }
 .brand span { font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: 19px; letter-spacing: 0.02em; color: #fff; text-transform: uppercase; display: inline-block; transform: skewX(-12deg); line-height: 1; padding-top: 6px; }
 
-/* Календарь карточками с обложкой */
-.comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
-.comp-card { background: #fff; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
-.comp-cover { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--navy); }
+/* Календарь карточками: метка приёма, крупная дата, название, место, группы, кнопка; картинка сверху, если есть */
+.comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+.comp-card { background: #fff; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
+.comp-card:hover { border-color: var(--link); box-shadow: 0 6px 24px rgba(35,35,87,.08); }
+.comp-cover { display: block; aspect-ratio: 16 / 9; background: var(--navy); }
 .comp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.comp-cover .badge { position: absolute; left: 12px; top: 12px; }
-.comp-cover-empty { display: flex; align-items: center; justify-content: center; height: 100%;
-  background: linear-gradient(115deg, var(--navy) 0%, var(--navy) 45%, var(--navy-stripe) 45%, var(--navy-stripe) 60%, var(--navy) 60%); }
-.comp-cover-empty img { width: 45%; height: auto; filter: brightness(0) invert(1); opacity: .9; }
-.comp-card-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.comp-card-body .btn { align-self: flex-start; margin-top: 4px; }
-.comp-card-title { font-weight: 700; font-size: 16px; color: var(--text); text-decoration: none; line-height: 1.3; }
+.comp-card-body { padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.comp-card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+.deadline { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #E4E6FB; color: var(--link); font-weight: 500; font-size: 13px; }
+.deadline::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.deadline.urgent { background: #FDECEA; color: #c62828; }
+.deadline.done { background: #EEEFF2; color: var(--muted); }
+.comp-date { display: flex; align-items: baseline; gap: 8px; }
+.comp-date .mono { font-size: 30px; font-weight: 600; color: var(--text); font-family: 'Golos Text', sans-serif; }
+.comp-date span:last-child { text-transform: uppercase; color: var(--muted); font-size: 14px; }
+.comp-card-title { font-weight: 600; font-size: 19px; color: var(--text); text-decoration: none; line-height: 1.3; }
 .comp-card-title:hover { color: var(--link); }
+.comp-place { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 15px; }
+.comp-place svg { color: #EC602F; flex: none; }
+.tag { display: inline-block; padding: 5px 12px; border-radius: 999px; background: #F1F1F4; font-size: 13px; }
+.comp-card-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid #EAEAEA; }
 .comp-head-img { width: 220px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
 .comp-thumb { width: 220px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
