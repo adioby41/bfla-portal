@@ -38,8 +38,9 @@ def test_license_and_nada_submission_accepted_with_date(client, world):
     client.force_login(world["rep"])
     url = reverse("athletes:submit_document", args=[a.pk])
     assert client.get(url).status_code == 200
-    client.post(url, {"kind": "license", "file": _pdf("kvitancia.pdf")})
-    client.post(url, {"kind": "nada", "file": _pdf("nada.pdf"), "valid_until": "2028-05-01", "number": "N-77"})
+    # членский и НАДА одной отправкой
+    client.post(url, {"license_file": _pdf("kvitancia.pdf"), "nada_file": _pdf("nada.pdf"),
+                      "nada_valid_until": "2028-05-01", "nada_number": "N-77"})
     assert DocumentSubmission.objects.count() == 2
     assert not a.documents.exists()  # пока не одобрено, документа у спортсмена нет
 
@@ -71,11 +72,11 @@ def test_contract_enables_second_region_until_expiry(client, world):
     client.force_login(world["rep"])
     url = reverse("athletes:submit_document", args=[a.pk])
     # договор без срока и без области не принимается формой
-    bad = client.post(url, {"kind": "contract", "file": _pdf("dogovor.pdf")})
+    bad = client.post(url, {"contract_file": _pdf("dogovor.pdf")})
     assert bad.status_code == 200 and not DocumentSubmission.objects.exists()
     until = date.today() + timedelta(days=60)
-    client.post(url, {"kind": "contract", "file": _pdf("dogovor.pdf"), "region2": brest.pk,
-                      "valid_until": until.isoformat()})
+    client.post(url, {"contract_file": _pdf("dogovor.pdf"), "contract_region2": brest.pk,
+                      "contract_valid_until": until.isoformat()})
     item = DocumentSubmission.objects.get()
     a.refresh_from_db()
     assert a.affiliation == "Гродненская"  # до одобрения только первая область
@@ -121,7 +122,7 @@ def test_private_files_need_permission_but_public_folders_do_not(client, world, 
 def test_wrong_file_type_rejected(client, world):
     client.force_login(world["rep"])
     response = client.post(reverse("athletes:submit_document", args=[world["athlete"].pk]),
-                           {"kind": "license", "file": SimpleUploadedFile("virus.exe", b"MZ")})
+                           {"license_file": SimpleUploadedFile("virus.exe", b"MZ")})
     assert response.status_code == 200 and "PDF или фото" in response.content.decode()
     assert not DocumentSubmission.objects.exists()
 
@@ -129,3 +130,16 @@ def test_wrong_file_type_rejected(client, world):
 def test_representative_cannot_submit_for_foreign_athlete(client, world):
     client.force_login(world["other"])
     assert client.get(reverse("athletes:submit_document", args=[world["athlete"].pk])).status_code == 404
+
+
+def test_all_three_documents_at_once_and_contract_fields_hidden_until_file(client, world):
+    client.force_login(world["rep"])
+    url = reverse("athletes:submit_document", args=[world["athlete"].pk])
+    page = client.get(url).content.decode()
+    assert 'id="contract-details"' in page and "hidden" in page.split('id="contract-details"')[1][:200]
+    until = (date.today() + timedelta(days=90)).isoformat()
+    client.post(url, {"license_file": _pdf("a.pdf"), "nada_file": _pdf("b.pdf"), "contract_file": _pdf("c.pdf"),
+                      "contract_region2": world["brest"].pk, "contract_valid_until": until})
+    assert sorted(DocumentSubmission.objects.values_list("kind", flat=True)) == ["contract", "license", "nada"]
+    empty = client.post(url, {"comment": "без файлов"})
+    assert "хотя бы один документ" in empty.content.decode()

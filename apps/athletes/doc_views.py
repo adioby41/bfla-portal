@@ -27,45 +27,77 @@ ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".heic"}
 PUBLIC_PREFIXES = ("competitions/", "athletes/")
 
 
-class SubmissionForm(forms.ModelForm):
-    class Meta:
-        model = DocumentSubmission
-        fields = ["kind", "file", "number", "issued_on", "valid_until", "region2", "comment"]
-        widgets = {
-            "issued_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "valid_until": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "comment": forms.Textarea(attrs={"rows": 2}),
-        }
-        labels = {"valid_until": "Действует до", "region2": "Вторая область по договору"}
+def _check_file(f):
+    if Path(f.name).suffix.lower() not in ALLOWED_EXT:
+        raise forms.ValidationError("Нужен файл PDF или фото (JPG, PNG).")
+    if f.size > MAX_FILE_MB * 1024 * 1024:
+        raise forms.ValidationError(f"Файл больше {MAX_FILE_MB} МБ.")
+    return f
+
+
+class SubmissionForm(forms.Form):
+    """Три независимых блока. Можно прислать любой набор сразу: членский, НАДА и договор одним письмом."""
+
+    DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+
+    license_file = forms.FileField(label="Оплата членского взноса (файл)", required=False)
+    license_valid_until = forms.DateField(label="Действует до", required=False, widget=DATE,
+                                          help_text="Если знаете. Иначе проставит федерация")
+    nada_file = forms.FileField(label="Сертификат НАДА (файл)", required=False)
+    nada_number = forms.CharField(label="Номер сертификата", required=False, max_length=50)
+    nada_valid_until = forms.DateField(label="Действует до", required=False, widget=DATE)
+    contract_file = forms.FileField(label="Договор о сотрудничестве (файл)", required=False)
+    contract_region2 = forms.ModelChoiceField(Region.objects.none(), label="Вторая область по договору",
+                                              required=False)
+    contract_valid_until = forms.DateField(label="Договор действует до", required=False, widget=DATE)
+    comment = forms.CharField(label="Комментарий для федерации", required=False,
+                              widget=forms.Textarea(attrs={"rows": 2}))
 
     def __init__(self, athlete, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.athlete = athlete
-        self.fields["region2"].queryset = Region.objects.exclude(kind=Region.Kind.COUNTRY).exclude(
+        self.fields["contract_region2"].queryset = Region.objects.exclude(kind=Region.Kind.COUNTRY).exclude(
             pk=athlete.region_id)
-        self.fields["region2"].required = False
-        self.fields["valid_until"].help_text = "Для договора обязательно. Для членского и НАДА можно оставить пустым"
-
-    def clean_file(self):
-        f = self.cleaned_data["file"]
-        if Path(f.name).suffix.lower() not in ALLOWED_EXT:
-            raise forms.ValidationError("Нужен файл PDF или фото (JPG, PNG).")
-        if f.size > MAX_FILE_MB * 1024 * 1024:
-            raise forms.ValidationError(f"Файл больше {MAX_FILE_MB} МБ.")
-        return f
 
     def clean(self):
         data = super().clean()
-        if data.get("kind") == DocumentSubmission.Kind.CONTRACT:
-            if not data.get("region2"):
-                self.add_error("region2", "Укажите вторую область из договора.")
-            if not data.get("valid_until"):
-                self.add_error("valid_until", "У договора есть срок действия, укажите дату.")
-            elif data["valid_until"] < date.today():
-                self.add_error("valid_until", "Договор уже истёк.")
-        elif data.get("valid_until") and data["valid_until"] < date.today():
-            self.add_error("valid_until", "Срок уже истёк.")
+        today = date.today()
+        if not any(data.get(k) for k in ("license_file", "nada_file", "contract_file")):
+            raise forms.ValidationError("Приложите хотя бы один документ.")
+        for key in ("license_file", "nada_file", "contract_file"):
+            if data.get(key):
+                try:
+                    _check_file(data[key])
+                except forms.ValidationError as exc:
+                    self.add_error(key, exc)
+        for key in ("license_valid_until", "nada_valid_until"):
+            if data.get(key) and data[key] < today:
+                self.add_error(key, "Срок уже истёк.")
+        if data.get("contract_file"):
+            if not data.get("contract_region2"):
+                self.add_error("contract_region2", "Укажите вторую область из договора.")
+            if not data.get("contract_valid_until"):
+                self.add_error("contract_valid_until", "У договора есть срок действия, укажите дату.")
+            elif data["contract_valid_until"] < today:
+                self.add_error("contract_valid_until", "Договор уже истёк.")
         return data
+
+    def items(self) -> list[DocumentSubmission]:
+        """Заявки на документы по заполненным блокам (не сохранённые)."""
+        d = self.cleaned_data
+        K = DocumentSubmission.Kind
+        result = []
+        if d.get("license_file"):
+            result.append(DocumentSubmission(kind=K.LICENSE, file=d["license_file"],
+                                             valid_until=d.get("license_valid_until"), comment=d["comment"]))
+        if d.get("nada_file"):
+            result.append(DocumentSubmission(kind=K.NADA, file=d["nada_file"], number=d.get("nada_number", ""),
+                                             valid_until=d.get("nada_valid_until"), comment=d["comment"]))
+        if d.get("contract_file"):
+            result.append(DocumentSubmission(kind=K.CONTRACT, file=d["contract_file"],
+                                             region2=d["contract_region2"],
+                                             valid_until=d["contract_valid_until"], comment=d["comment"]))
+        return result
 
 
 @login_required
@@ -76,12 +108,11 @@ def submit(request, pk):
     athlete = get_object_or_404(organization_athletes(organization), pk=pk)
     form = SubmissionForm(athlete, request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
-        item = form.save(commit=False)
-        item.athlete, item.organization, item.submitted_by = athlete, organization, request.user
-        if item.kind != DocumentSubmission.Kind.CONTRACT:
-            item.region2 = None
-        item.save()
-        messages.success(request, "Документ отправлен в федерацию. Он вступит в силу после проверки.")
+        items = form.items()
+        for item in items:
+            item.athlete, item.organization, item.submitted_by = athlete, organization, request.user
+            item.save()
+        messages.success(request, f"Отправлено в федерацию документов: {len(items)}. Они вступят в силу после проверки.")
         return redirect("athletes:my")
     history = athlete.submissions.select_related("region2")[:20]
     return render(request, "athletes/submit_document.html", {"athlete": athlete, "form": form, "history": history})
