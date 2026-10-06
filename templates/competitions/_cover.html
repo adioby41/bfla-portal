@@ -1,0 +1,1 @@
+{% load static %}{% if c.image %}<img src="{{ c.image.url }}" alt="{{ c.name }}" loading="lazy">{% else %}<span class="cover-stub"><img src="{% static 'img/logo-bfla.svg' %}" alt="БФЛА"></span>{% endif %}

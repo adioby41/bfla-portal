@@ -116,4 +116,9 @@ def test_competition_image_in_calendar_and_header(client, users, settings, tmp_p
     comp.refresh_from_db()
     assert comp.image.name.startswith("competitions/images/cover")
     assert comp.image.url in client.get(reverse("competitions:home")).content.decode()
-    assert 'class="comp-head-img"' in client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
+    assert comp.image.url in client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
+    # у соревнования без картинки в календаре и в шапке заглушка с логотипом
+    plain = Competition.objects.create(name="Без картинки", city="Гомель", start_date=date(2027, 3, 1),
+                                       end_date=date(2027, 3, 1), entries_deadline="2027-02-25T18:00+03:00")
+    assert "cover-stub" in client.get(reverse("competitions:home")).content.decode()
+    assert "cover-stub" in client.get(reverse("competitions:detail", args=[plain.pk])).content.decode()

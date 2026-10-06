@@ -2,7 +2,8 @@
 {% block title %}{{ competition.name }} · Портал БФЛА{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
-<section class="card comp">
+<section class="card comp-row">
+  <div class="comp-row-img">{% include "competitions/_cover.html" with c=competition %}</div>
   <div class="comp-info">
     <div class="muted">{{ competition.get_level_display }} · {{ competition.get_season_display }}</div>
     <h1>{{ competition.name }}</h1>
@@ -18,7 +19,6 @@
     {% elif st == 'open' and organization %}
       <a class="btn primary small" href="{% url 'entries:start' competition.pk %}">Заявить</a>
     {% endif %}
-    {% if competition.image %}<img src="{{ competition.image.url }}" alt="{{ competition.name }}" class="comp-head-img">{% endif %}
     {% if is_organizer %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>
     <a class="btn small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
     <a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки и программа</a>{% endif %}

@@ -158,3 +158,9 @@ details.entered-event summary > span:first-child { flex: 1; }
 }
 .comp-head-img { width: 220px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
 .comp-thumb { width: 220px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+
+/* Заглушка вместо картинки: логотип БФЛА на фирменном фоне. У каждого соревнования есть картинка */
+.cover-stub { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  background: linear-gradient(115deg, var(--navy) 0%, var(--navy) 38%, var(--navy-stripe) 38%, var(--navy-stripe) 58%, var(--navy) 58%); }
+.cover-stub img { width: 55%; height: auto; object-fit: contain; filter: brightness(0) invert(1); opacity: .92; }
+.comp-row-img .cover-stub img { width: 55%; height: auto; }
