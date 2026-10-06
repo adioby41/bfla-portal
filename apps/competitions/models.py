@@ -102,6 +102,11 @@ class Competition(models.Model):
     max_team_relays = models.PositiveSmallIntegerField("эстафет на спортсмена в командном зачёте", default=1)
     antidoping_blocks = models.BooleanField("антидопинг блокирует заявку", default=True)
     school_required = models.BooleanField("учреждение обязательно", default=False)
+    affiliation_mode = models.CharField(
+        "принадлежность в протоколах", max_length=10,
+        choices=[("region", "Область или страна"), ("school", "Спортивная школа")], default="region",
+        help_text="Одна графа «Принадлежность» в стартовых, Lynx и выгрузке Excel",
+    )
 
     regulations = models.FileField("положение", upload_to="competitions/", blank=True)
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True)

@@ -156,6 +156,12 @@ class Athlete(models.Model):
             return f"{self.region.name}-{self.region2.name}"
         return self.region.name
 
+    def affiliation_for(self, mode: str = "region") -> str:
+        """Одна графа «Принадлежность»: область или страна, на соревнованиях школ спортивная школа."""
+        if mode == "school" and self.school_id:
+            return self.school.name
+        return self.affiliation
+
     def valid_document(self, kind: str, on_date: date) -> "AthleteDocument | None":
         for doc in self.documents.filter(kind=kind):
             if doc.valid_on(on_date):

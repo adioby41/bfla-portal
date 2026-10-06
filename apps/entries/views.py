@@ -339,7 +339,7 @@ def withdraw(request, pk):
 @login_required
 def export_entry(request, pk):
     entry = _entry_for(request, pk)
-    content = entry_rows_xlsx(entry.active_rows())
+    content = entry_rows_xlsx(entry.active_rows(), entry.competition.affiliation_mode)
     return _xlsx_response(content, f"zayavka_{entry.organization.name}.xlsx")
 
 
@@ -413,7 +413,7 @@ def organizer_export(request, competition_id):
         .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
         .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
     )
-    return _xlsx_response(entry_rows_xlsx(rows), f"zayavki_{competition.pk}_{date.today():%Y%m%d}.xlsx")
+    return _xlsx_response(entry_rows_xlsx(rows, competition.affiliation_mode), f"zayavki_{competition.pk}_{date.today():%Y%m%d}.xlsx")
 
 
 def _xlsx_response(content: bytes, filename: str) -> HttpResponse:

@@ -29,8 +29,12 @@ def _event_block(event: CompetitionEvent) -> dict:
     title, _ = event_titles(event)
     heats = list(
         event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
-                                     "entries__athlete__department", "entries__entry_row")
+                                     "entries__athlete__school", "entries__entry_row")
     )
+    mode = event.competition.affiliation_mode
+    for heat in heats:
+        for item in heat.entries.all():
+            item.affiliation = item.athlete.affiliation_for(mode)
     return {"event": event, "title": title, "heats": heats, "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
 

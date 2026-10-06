@@ -121,7 +121,8 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
     heats = (
         Heat.objects.filter(event__competition=competition)
         .select_related("event__discipline", "event__age_group")
-        .prefetch_related("entries__athlete__region", "entries__athlete__region2", "entries__entry_row")
+        .prefetch_related("entries__athlete__region", "entries__athlete__region2", "entries__athlete__school",
+                          "entries__entry_row")
         .order_by("start_at", "event__lynx_number", "round", "number")
     )
     result = []
@@ -136,7 +137,8 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
         for item in heat.entries.all():
             a = item.athlete
             evt.athletes.append(EvtAthlete(bib=item.entry_row.bib, position=item.position, last_name=a.last_name,
-                                           first_name=a.first_name, affiliation=a.affiliation,
+                                           first_name=a.first_name,
+                                           affiliation=a.affiliation_for(competition.affiliation_mode),
                                            birth_date=a.birth_date))
         result.append(evt)
     return result

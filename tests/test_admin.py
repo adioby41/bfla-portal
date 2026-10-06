@@ -28,3 +28,19 @@ def test_admin_blocks_duplicate_athlete(admin_client):
     assert response.status_code == 200
     assert "Такой спортсмен уже есть" in response.content.decode()
     assert Athlete.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_admin_action_issues_license_for_next_year(admin_client):
+    from datetime import date
+
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete, AthleteDocument
+
+    region = Region.objects.get(name="Брестская")
+    a = Athlete.objects.create(last_name="Иванов", first_name="Иван", sex="M", birth_date="2005-03-01", region=region)
+    url = reverse("admin:athletes_athlete_changelist")
+    for _ in range(2):  # повторное нажатие не дублирует
+        admin_client.post(url, {"action": "license_next_year", "_selected_action": [a.pk]})
+    doc = AthleteDocument.objects.get(athlete=a)
+    assert (doc.kind, doc.valid_until) == ("license", date(date.today().year + 1, 12, 31))

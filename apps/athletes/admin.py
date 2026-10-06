@@ -1,7 +1,7 @@
 from datetime import date
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from .models import Athlete, AthleteDocument, Coach, PersonalBest, SeasonBest, SportsSchool
@@ -65,6 +65,35 @@ class AthleteAdmin(admin.ModelAdmin):
         ("Спорт", {"fields": [("rank", "rank_date"), "main_disciplines", "photo"]}),
         ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
     ]
+
+    actions = ["license_this_year", "license_next_year", "nada_this_year", "nada_next_year"]
+
+    def _issue(self, request, queryset, kind, year):
+        """Выдать документ выбранным спортсменам до 31.12 указанного года (если такого ещё нет)."""
+        until = date(year, 12, 31)
+        created = 0
+        for athlete in queryset:
+            _, new = AthleteDocument.objects.get_or_create(athlete=athlete, kind=kind, valid_until=until)
+            created += new
+        label = AthleteDocument.Kind(kind).label
+        self.message_user(request, f"{label} до {until:%d.%m.%Y}: выдано {created}, уже было {queryset.count() - created}.",
+                          messages.SUCCESS)
+
+    @admin.action(description="Лицензия БФЛА до конца текущего года")
+    def license_this_year(self, request, queryset):
+        self._issue(request, queryset, AthleteDocument.Kind.LICENSE, date.today().year)
+
+    @admin.action(description="Лицензия БФЛА до конца следующего года")
+    def license_next_year(self, request, queryset):
+        self._issue(request, queryset, AthleteDocument.Kind.LICENSE, date.today().year + 1)
+
+    @admin.action(description="Сертификат НАДА до конца текущего года")
+    def nada_this_year(self, request, queryset):
+        self._issue(request, queryset, AthleteDocument.Kind.NADA, date.today().year)
+
+    @admin.action(description="Сертификат НАДА до конца следующего года")
+    def nada_next_year(self, request, queryset):
+        self._issue(request, queryset, AthleteDocument.Kind.NADA, date.today().year + 1)
 
     @admin.display(description="г.р.", ordering="birth_date")
     def birth_year(self, obj):

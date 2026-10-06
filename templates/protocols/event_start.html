@@ -20,14 +20,14 @@
   <section class="card stack">
     <h2>{% if is_field %}Поток{% else %}Забег{% endif %} {{ heat.number }} <span class="muted">{{ heat.get_round_display }}{% if heat.start_at %}, {{ heat.start_at|time:"H:i" }}{% endif %}</span></h2>
     <div class="table-scroll"><table class="list">
-      <tr><th>{% if has_lanes %}Дор.{% else %}№ п/п{% endif %}</th><th>Нагр. №</th><th>Спортсмен</th><th>Дата рожд.</th><th>Область</th><th>Заявочный</th><th>Участие</th><th>Перенести: забег / {% if has_lanes %}дорожка{% else %}порядок{% endif %}</th></tr>
+      <tr><th>{% if has_lanes %}Дор.{% else %}№ п/п{% endif %}</th><th>Нагр. №</th><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Заявочный</th><th>Участие</th><th>Перенести: забег / {% if has_lanes %}дорожка{% else %}порядок{% endif %}</th></tr>
       {% for item in heat.entries.all %}
       <tr>
         <td class="mono">{{ item.position }}</td>
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
         <td>{{ item.athlete.full_name }}</td>
         <td class="mono">{{ item.athlete.birth_date|date:"d.m.Y" }}</td>
-        <td>{{ item.athlete.affiliation }}</td>
+        <td>{{ item.affiliation }}</td>
         <td class="mono">{{ item.entry_row.seed_result }}</td>
         <td>{{ item.entry_row.get_participation_display }}</td>
         <td class="row-gap">

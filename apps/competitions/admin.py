@@ -41,6 +41,6 @@ class CompetitionAdmin(admin.ModelAdmin):
         (None, {"fields": ["name", ("level", "season"), ("city", "venue"), ("start_date", "end_date"),
                            ("entries_open_at", "entries_deadline"), ("published", "entries_public")]}),
         ("По положению", {"fields": [("team_limit", "max_team_disciplines", "max_team_relays"),
-                                     ("antidoping_blocks", "school_required")]}),
+                                     ("antidoping_blocks", "school_required"), "affiliation_mode"]}),
         ("Документы и контакты", {"fields": ["regulations", "schedule_file", "contacts"]}),
     ]

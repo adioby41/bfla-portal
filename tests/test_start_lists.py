@@ -146,3 +146,19 @@ def test_athlete_entered_twice_starts_once(comp):
     EntryRow.objects.create(entry=other, athlete=athlete, event=run60)
     build_start(comp, seed=3)
     assert HeatEntry.objects.filter(heat__event=run60, athlete=athlete).count() == 1
+
+
+def test_affiliation_single_column_region_or_school(comp):
+    from apps.athletes.models import SportsSchool
+
+    build_start(comp, seed=1)
+    athlete = Athlete.objects.get(last_name="Спринтер01")
+    assert f",Спринтер01,Иван,Брестская," in competition_evt(comp)
+    school = SportsSchool.objects.create(name="СДЮШОР №1", region=athlete.region)
+    athlete.school = school
+    athlete.save()
+    comp.affiliation_mode = "school"
+    comp.save()
+    assert f",Спринтер01,Иван,СДЮШОР №1," in competition_evt(comp)
+    # у кого школы нет, остаётся область
+    assert f",Спринтер00,Иван,Витебская," in competition_evt(comp)
