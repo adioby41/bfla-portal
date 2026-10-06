@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Страница не найдена · Портал БФЛА{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="5;url={% url 'competitions:home' %}">{% endblock %}
+{% block content %}
+<section class="card stack" style="text-align:center;padding:48px 24px">
+  <h1>Такой страницы нет</h1>
+  <p class="muted">Возможно, ссылка устарела или в адресе опечатка. Через несколько секунд откроется главная.</p>
+  <div><a class="btn primary" href="{% url 'competitions:home' %}">На главную</a></div>
+</section>
+{% endblock %}

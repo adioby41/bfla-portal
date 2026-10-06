@@ -27,3 +27,12 @@ def test_age_group_labels():
     AgeGroup.objects.create(competition=comp, category="SEN", birth_year_to=2007)
     AgeGroup.objects.create(competition=comp, category="U18", birth_year_from=2010, birth_year_to=2011)
     assert comp.age_groups_label() == "U18 (2010-2011), Взрослые"
+
+
+@pytest.mark.django_db
+def test_missing_page_shows_stub_and_redirects(client, settings):
+    settings.DEBUG = False
+    response = client.get("/net-takoy-stranicy/")
+    assert response.status_code == 404
+    html = response.content.decode()
+    assert "Такой страницы нет" in html and 'http-equiv="refresh"' in html
