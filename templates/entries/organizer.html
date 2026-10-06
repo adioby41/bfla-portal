@@ -19,7 +19,7 @@
   <div class="comp">
     <div class="comp-info">
       <h2>{{ entry.organization }}</h2>
-      <div class="muted">Стартов: {{ entry.n_active }}{% if entry.submitted_at %} · отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}{% endif %}</div>
+      <div class="muted">Стартов: {{ entry.n_active }}{% if entry.submitted_at %} · отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}{% endif %}{% if entry.n_unsent %} · у команды есть неотправленные строки ({{ entry.n_unsent }}){% endif %}</div>
     </div>
     <form method="post" action="{% url 'entries:organizer_entry' entry.pk %}" class="row-gap">
       {% csrf_token %}

@@ -86,6 +86,9 @@ class RowInfo:
     # Замена: (id заменяемой строки, её дисциплина, её участие)
     replaces: tuple[int, int, str] | None = None
     organization_name: str = ""
+    # Личный рекорд в этой дисциплине (заявочный не может быть лучше)
+    pb: Decimal | None = None
+    pb_text: str = ""
 
 
 @dataclass
@@ -272,6 +275,8 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
             too_high = event.max_value is not None and value > event.max_value
             if too_low or too_high:
                 add(ERROR, "result_range", f"Проверьте результат: {hint}")
+            elif row.pb is not None and (value < row.pb if event.unit == "time" else value > row.pb):
+                add(ERROR, "better_than_pb", f"Заявочный результат лучше личного рекорда ({row.pb_text or row.pb})")
             elif event.standard is not None:
                 worse = value > event.standard if event.unit == "time" else value < event.standard
                 if worse:

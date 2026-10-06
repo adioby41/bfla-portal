@@ -1,6 +1,6 @@
 """Заявка через Excel: шаблон с выпадающими списками и загрузка заполненного файла обратно.
 
-Шаблон: лист «Заявка» (Пол, Вид, Спортсмен, Принадлежность, Заявочный результат, Участие) и
+Шаблон: лист «Заявка» (Пол, Вид, Спортсмен, Заявочный результат, Участие) и
 скрытый лист «Списки», откуда берутся значения выпадающих списков. Спортсмен выбирается из базы
 организации в виде «Фамилия Имя, дд.мм.гггг», поэтому опечатки в ФИО исключены.
 """
@@ -13,7 +13,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-HEADER = ["Пол", "Вид", "Спортсмен", "Принадлежность", "Заявочный результат", "Участие"]
+HEADER = ["Пол", "Вид", "Спортсмен", "Заявочный результат", "Участие"]
 SEX_LABELS = {"M": "м", "F": "ж"}
 PARTICIPATION_LABELS = {"k": "к", "l": "л", "vk": "в/к"}
 MAX_ROWS = 500
@@ -28,13 +28,11 @@ class TemplateRow:
     sex: str
     event: str
     athlete: str
-    affiliation: str
     result: str
     participation: str
 
 
-def build_template(title: str, events: list[str], athletes: list[str], affiliations: list[str],
-                   rows: list[TemplateRow]) -> bytes:
+def build_template(title: str, events: list[str], athletes: list[str], rows: list[TemplateRow]) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Заявка"
@@ -43,15 +41,15 @@ def build_template(title: str, events: list[str], athletes: list[str], affiliati
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="EDC168")
     for row in rows:
-        ws.append([row.sex, row.event, row.athlete, row.affiliation, row.result, row.participation])
+        ws.append([row.sex, row.event, row.athlete, row.result, row.participation])
     for r in range(2, MAX_ROWS + 1):
-        ws.cell(r, 5).number_format = "@"  # результат текстом, чтобы Excel не превращал его во время
-    for col, width in zip("ABCDEF", [6, 30, 40, 24, 20, 10]):
+        ws.cell(r, 4).number_format = "@"  # результат текстом, чтобы Excel не превращал его во время
+    for col, width in zip("ABCDE", [6, 30, 40, 20, 10]):
         ws.column_dimensions[col].width = width
     ws.freeze_panes = "A2"
 
     lists = wb.create_sheet("Списки")
-    columns = {"A": events, "B": athletes, "C": affiliations, "D": ["м", "ж"], "E": ["к", "л", "в/к"]}
+    columns = {"A": events, "B": athletes, "D": ["м", "ж"], "E": ["к", "л", "в/к"]}
     for col, values in columns.items():
         for i, value in enumerate(values, start=1):
             lists[f"{col}{i}"] = value
@@ -67,15 +65,14 @@ def build_template(title: str, events: list[str], athletes: list[str], affiliati
     dropdown("A", "D", 2, "Пол: м или ж")
     dropdown("B", "A", len(events), "Выберите вид из программы соревнования")
     dropdown("C", "B", len(athletes), "Выберите спортсмена из базы вашей организации")
-    dropdown("D", "C", len(affiliations), "Принадлежность вашей организации")
-    dropdown("F", "E", 3, "Участие: к, л или в/к")
+    dropdown("E", "E", 3, "Участие: к, л или в/к")
 
     info = wb.create_sheet("Как заполнять")
     for line in [
         title,
         "Одна строка = спортсмен в одном виде. Значения выбираются из выпадающих списков.",
         "Заявочный результат: бег 7.25 или 1:58.40, прыжки и метания 6.80, многоборье очками.",
-        "Участие: к командный зачёт, л лично, в/к вне конкурса.",
+        "Участие: к командный зачёт, л лично, в/к вне конкурса. Принадлежность берётся из карточки спортсмена.",
         "Спортсмена нет в списке? Его нужно сначала добавить в базу через федерацию.",
         "Загрузите файл на странице заявки кнопкой «Загрузить из Excel», затем проверьте и отправьте заявку.",
     ]:
@@ -92,7 +89,6 @@ class UploadRow:
     sex: str
     event: str
     athlete: str
-    affiliation: str
     result: str
     participation: str
 

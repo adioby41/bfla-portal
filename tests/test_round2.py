@@ -90,22 +90,22 @@ def test_entry_excel_template_roundtrip(client, world):
     lists = wb["Списки"]
     assert lists["A1"].value == "60 м М Взрослые"
     assert lists["B1"].value == "Иванов Пётр, 01.05.2000"
-    assert lists["C1"].value == "Брестская"
-    assert len(wb["Заявка"].data_validations.dataValidation) == 5
+    assert [c.value for c in wb["Заявка"][1]] == ["Пол", "Вид", "Спортсмен", "Заявочный результат", "Участие"]
+    assert len(wb["Заявка"].data_validations.dataValidation) == 4
 
     response = _upload(client, entry, [
-        ["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "Брестская", "7,1", "к"],
-        ["м", "60 м М Взрослые", "Петров Олег, 01.01.2001", "Брестская", "7.2", "к"],
-        ["ж", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "Гомельская", "7.2", "х"],
+        ["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "7,1", "к"],
+        ["м", "60 м М Взрослые", "Петров Олег, 01.01.2001", "7.2", "к"],
+        ["ж", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "7.2", "х"],
     ])
     page = response.content.decode()
     row = entry.rows.get()
     assert (row.seed_result, row.participation, row.status) == ("7.10", "k", "draft")
     assert "Строка 3: спортсмена «Петров Олег, 01.01.2001» нет в базе организации" in page
-    assert "Строка 4:" in page and "пол не совпадает" in page and "принадлежность должна быть «Брестская»" in page
+    assert "Строка 4:" in page and "пол не совпадает" in page and "участие должно быть" in page
 
     # повторная загрузка обновляет, а не дублирует
-    _upload(client, entry, [["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "Брестская", "7.05", "л"]])
+    _upload(client, entry, [["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "7.05", "л"]])
     row = entry.rows.get()
     assert (row.seed_result, row.participation) == ("7.05", "l")
 
@@ -178,3 +178,35 @@ def test_admin_two_stage_import(admin_client):
                              {"file": SimpleUploadedFile("p.xlsx", bad)}).content.decode()
     assert "Бег в мешках" in page and "нет на листе" in page
     assert comp.events.count() == 2
+
+
+def test_seed_from_season_best_and_not_better_than_pb(client, world):
+    from apps.athletes.models import SeasonBest
+
+    a, run60 = world["athlete"], world["run60"]
+    SeasonBest.objects.create(athlete=a, discipline=run60.discipline, indoor=True, season=2027, result="7.02",
+                              value="7.02", date=date(2027, 1, 5))
+    client.force_login(world["user"])
+    client.get(reverse("entries:start", args=[world["comp"].pk]))
+    entry = Entry.objects.get()
+    pick = client.get(reverse("entries:pick", args=[entry.pk, a.pk])).content.decode()
+    assert 'hx-target="#sheet" hx-swap="innerHTML"' in pick  # чип не должен заменять саму таблицу
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a.pk, "event": run60.pk})
+    row = entry.rows.get()
+    assert row.seed_result == "7.02"  # SB текущего сезона
+    response = client.post(reverse("entries:update_row", args=[entry.pk, row.pk]), {"seed_result": "6.80"})
+    assert "лучше личного рекорда (6.95)" in response.content.decode()
+
+
+def test_drafts_hidden_from_organizer_and_team_excel(client, admin_client, world):
+    client.force_login(world["user"])
+    client.get(reverse("entries:start", args=[world["comp"].pk]))
+    entry = Entry.objects.get()
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": world["athlete"].pk,
+                                                              "event": world["run60"].pk})
+    entry.status, entry.submitted_at = "submitted", timezone.now()
+    entry.save()
+    page = admin_client.get(reverse("entries:organizer", args=[world["comp"].pk])).content.decode()
+    assert "Иванов Пётр" not in page and "неотправленные строки (1)" in page
+    ws = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:export", args=[entry.pk])).content)).active
+    assert ws.max_row == 1

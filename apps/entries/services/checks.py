@@ -88,6 +88,20 @@ def event_info(event: CompetitionEvent) -> v.EventInfo:
     )
 
 
+def _indoor(event: CompetitionEvent) -> bool:
+    return event.competition.season == Competition.Season.INDOOR
+
+
+def season_best(athlete: Athlete, event: CompetitionEvent):
+    """SB текущего сезона (манеж или стадион, как у соревнования)."""
+    return athlete.seasonbests.filter(discipline=event.discipline, indoor=_indoor(event),
+                                      season=event.competition.start_date.year).first()
+
+
+def personal_best(athlete: Athlete, event: CompetitionEvent):
+    return athlete.personalbests.filter(discipline=event.discipline, indoor=_indoor(event)).first()
+
+
 def row_info(row: EntryRow) -> v.RowInfo:
     replaces = None
     if row.replaces_id:
@@ -102,6 +116,8 @@ def row_info(row: EntryRow) -> v.RowInfo:
         new=row.added_after_submit,
         replaces=replaces,
         organization_name=row.entry.organization.name,
+        pb=getattr(row, "pb_value", None),
+        pb_text=getattr(row, "pb_text", ""),
     )
 
 
@@ -109,9 +125,15 @@ def entry_issues(entry: Entry, now: datetime | None = None) -> dict[int, list[v.
     """Замечания по строкам заявки: {id строки: [замечания]}."""
     rows = list(
         entry.active_rows()
-        .select_related("athlete__region", "event__discipline", "event__age_group", "entry__organization", "replaces")
-        .prefetch_related("athlete__documents")
+        .select_related("athlete__region", "event__discipline", "event__age_group", "event__competition",
+                        "entry__organization", "replaces")
+        .prefetch_related("athlete__documents", "athlete__personalbests")
     )
+    indoor = entry.competition.season == Competition.Season.INDOOR
+    for r in rows:
+        pb = next((p for p in r.athlete.personalbests.all() if p.discipline_id == r.event.discipline_id
+                   and p.indoor == indoor), None)
+        r.pb_value, r.pb_text = (pb.value, pb.result) if pb else (None, "")
     other_rows = [
         row_info(r)
         for r in EntryRow.objects.filter(entry__competition=entry.competition, athlete__in=[r.athlete_id for r in rows])
