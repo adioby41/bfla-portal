@@ -33,7 +33,7 @@ def upgrade_names(coach: Coach, first: str, middle: str) -> None:
 def duplicate_groups() -> list[dict]:
     """Фамилии, у которых есть минимум два совместимых тренера: кандидаты на объединение.
     Тренеры с разными инициалами (Кунац Л.В. и Кунац Д.А.) вместе не показываются, пока нет третьего «без инициалов»."""
-    coaches = list(Coach.objects.annotate(n_athletes=Count("athletes")).select_related("school", "region")
+    coaches = list(Coach.objects.annotate(n_athletes=Count("athletes")).select_related("school")
                    .order_by("last_name", "first_name", "middle_name"))
     by_surname: dict[str, list[Coach]] = defaultdict(list)
     for coach in coaches:

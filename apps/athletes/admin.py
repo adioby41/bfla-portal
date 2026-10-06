@@ -141,8 +141,8 @@ class AthleteDocumentAdmin(admin.ModelAdmin):
 
 @admin.register(Coach)
 class CoachAdmin(CoachImport, admin.ModelAdmin):
-    list_display = ["last_name", "first_name", "middle_name", "school", "region", "category"]
-    list_filter = ["region"]
+    list_display = ["last_name", "first_name", "middle_name", "school", "category"]
+    exclude = ["region"]
     search_fields = ["last_name", "first_name"]
     autocomplete_fields = ["school"]
     actions = ["merge_selected"]

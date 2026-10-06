@@ -37,7 +37,7 @@ def test_bulk_import_schools_coaches_athletes(admin_client):
     assert SportsSchool.objects.count() == 2
 
     admin_client.post(reverse("admin:athletes_coach_import"), {"file": _file(bulk_import.COACH_HEADER, [
-        ["Тихон", "Иван", "Григорьевич", "г.Минск", "РЦОП по легкой атлетике", "высшая"],
+        ["Тихон", "Иван", "Григорьевич", "РЦОП по легкой атлетике", "высшая"],
     ])})
     coach = Coach.objects.get(last_name="Тихон")
     assert coach.school.name == "РЦОП по легкой атлетике"

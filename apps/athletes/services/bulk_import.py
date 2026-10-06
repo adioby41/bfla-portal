@@ -13,7 +13,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
 SCHOOL_HEADER = ["Название", "Тип", "Регион", "Адрес"]
-COACH_HEADER = ["Фамилия", "Имя", "Отчество", "Регион", "Место работы", "Категория"]
+COACH_HEADER = ["Фамилия", "Имя", "Отчество", "Место работы", "Категория"]
 ATHLETE_HEADER = ["Фамилия", "Имя", "Отчество", "Фамилия латиницей", "Имя латиницей", "Пол", "Дата рождения",
                   "Регион", "Второй регион", "Учреждение", "Тренеры"]
 SEX = {"м": "M", "ж": "F"}
@@ -83,26 +83,23 @@ def parse_schools(content: bytes, regions: dict[str, int]) -> Parsed:
     return result
 
 
-def parse_coaches(content: bytes, regions: dict[str, int], schools: dict[str, int]) -> Parsed:
+def parse_coaches(content: bytes, schools: dict[str, int]) -> Parsed:
     """schools: нормализованное название учреждения → id."""
     result = Parsed()
     for idx, raw in _rows(content, COACH_HEADER):
         last = _text(raw["Фамилия"])
-        region_name, school_name = _text(raw["Регион"]), _text(raw["Место работы"])
-        region = regions.get(_norm(region_name)) if region_name else None
+        school_name = _text(raw["Место работы"])
         school = schools.get(_norm(school_name)) if school_name else None
         errors = []
         if not last:
             errors.append("нет фамилии")
-        if region_name and region is None:
-            errors.append(f"регион «{region_name}» не найден")
         if school_name and school is None:
             errors.append(f"учреждения «{school_name}» нет в справочнике, сначала загрузите учреждения")
         if errors:
             result.errors.append(f"Строка {idx}: " + "; ".join(errors))
             continue
         result.rows.append({"last_name": last, "first_name": _text(raw["Имя"]), "middle_name": _text(raw["Отчество"]),
-                            "region_id": region, "school_id": school, "category": _text(raw["Категория"])})
+                            "school_id": school, "category": _text(raw["Категория"])})
     return result
 
 

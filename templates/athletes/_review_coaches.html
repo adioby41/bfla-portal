@@ -4,13 +4,13 @@
   <form method="post" action="{% url 'athletes:merge_coaches' %}" class="stack">
     {% csrf_token %}
     <div class="table-scroll"><table class="list">
-      <tr><th>Объединить</th><th>Оставить</th><th>Тренер</th><th>Регион</th><th>Место работы</th><th>Учеников</th></tr>
+      <tr><th>Объединить</th><th>Оставить</th><th>Тренер</th><th>Место работы</th><th>Учеников</th></tr>
       {% for c in g.coaches %}
       <tr>
         <td><input type="checkbox" name="coach" value="{{ c.pk }}" checked></td>
         <td><input type="radio" name="keep" value="{{ c.pk }}" {% if c.pk == g.keep.pk %}checked{% endif %}></td>
         <td><a href="{% url 'athletes:coach' c.pk %}" target="_blank">{{ c.last_name }} {{ c.first_name }} {{ c.middle_name }}</a> <span class="muted small">({{ c }})</span></td>
-        <td>{{ c.region|default:"" }}</td><td>{{ c.school|default:"" }}</td><td class="mono">{{ c.n_athletes }}</td>
+        <td>{{ c.school|default:"" }}</td><td class="mono">{{ c.n_athletes }}</td>
       </tr>
       {% endfor %}
     </table></div>

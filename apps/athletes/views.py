@@ -62,14 +62,14 @@ def detail(request, pk):
 
 
 def coach(request, pk):
-    coach = get_object_or_404(Coach.objects.select_related("school__region", "region"), pk=pk)
+    coach = get_object_or_404(Coach.objects.select_related("school__region"), pk=pk)
     athletes = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
     return render(request, "athletes/coach.html", {"coach": coach, "athletes": athletes})
 
 
 def coaches(request):
     q = request.GET.get("q", "").strip()
-    qs = Coach.objects.select_related("school", "region")
+    qs = Coach.objects.select_related("school")
     if q:
         qs = qs.filter(Q(last_name__icontains=q) | Q(last_name__icontains=q.capitalize()))
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
