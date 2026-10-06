@@ -1,12 +1,3 @@
-{% extends "base.html" %}
-{% block title %}Документы от команд · Портал БФЛА{% endblock %}
-{% block nav_review_docs %}active{% endblock %}
-{% block content %}
-<section class="card stack">
-  <h1>Документы от команд</h1>
-  <div class="muted">Оплата членского, сертификаты НАДА и договоры о второй области. «Принять» создаёт документ спортсмена до указанной даты. Договор включает вторую область до даты окончания, потом спортсмен выступает только за первую.</div>
-  <nav class="tabs">{% for v, label in statuses %}<a href="?status={{ v }}" class="{% if status == v %}on{% endif %}">{{ label }}</a>{% endfor %}</nav>
-</section>
 {% for item in items %}
 <section class="card stack">
   <div class="comp">
@@ -34,4 +25,3 @@
 {% empty %}
 <section class="card muted">Документов нет.</section>
 {% endfor %}
-{% endblock %}

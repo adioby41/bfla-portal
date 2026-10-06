@@ -45,7 +45,7 @@ def test_license_and_nada_submission_accepted_with_date(client, world):
     assert not a.documents.exists()  # пока не одобрено, документа у спортсмена нет
 
     client.force_login(world["fed"])
-    page = client.get(reverse("athletes:review_documents")).content.decode()
+    page = client.get(reverse("athletes:review"), {"tab": "documents"}).content.decode()
     assert "Иванов Пётр" in page and "Оплата членского" in page and "Сертификат" in page
     lic, nada = DocumentSubmission.objects.order_by("id")
     client.post(reverse("athletes:review_document_decide", args=[lic.pk]),

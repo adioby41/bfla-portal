@@ -15,5 +15,6 @@ urlpatterns = [
     path("federation/documents/", doc_views.review_documents, name="review_documents"),
     path("federation/documents/<int:pk>/", doc_views.review_document_decide, name="review_document_decide"),
     path("federation/changes/", change_views.review_list, name="review"),
+    path("federation/coaches/merge/", change_views.merge_coaches, name="merge_coaches"),
     path("federation/changes/<int:pk>/", change_views.review_decide, name="review_decide"),
 ]

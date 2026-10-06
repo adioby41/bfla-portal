@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from .admin_import import AthleteImport, CoachImport, SchoolImport
 from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission, PersonalBest,
                      SeasonBest, SportsSchool)
+from .services import coach_tools
 from .services.athletes_db import find_duplicate
 
 
@@ -144,6 +145,17 @@ class CoachAdmin(CoachImport, admin.ModelAdmin):
     list_filter = ["region"]
     search_fields = ["last_name", "first_name"]
     autocomplete_fields = ["school"]
+    actions = ["merge_selected"]
+
+    @admin.action(description="Объединить выбранных тренеров в одного (с самым полным ФИО)")
+    def merge_selected(self, request, queryset):
+        coaches = list(queryset)
+        if len({c.last_name.casefold() for c in coaches}) != 1 or len(coaches) < 2:
+            self.message_user(request, "Выберите минимум двух тренеров с одной фамилией.", messages.ERROR)
+            return
+        keep = max(coaches, key=lambda c: (len(c.first_name) + len(c.middle_name), c.athletes.count()))
+        merged = coach_tools.merge_coaches(keep, coaches)
+        self.message_user(request, f"Объединено записей: {merged + 1} → «{keep}».", messages.SUCCESS)
 
 
 @admin.register(SportsSchool)

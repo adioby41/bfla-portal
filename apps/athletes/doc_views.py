@@ -126,14 +126,9 @@ def _federation(request):
 
 @login_required
 def review_documents(request):
+    """Старый адрес: документы теперь вкладка раздела «Правки»."""
     _federation(request)
-    status = request.GET.get("status", DocumentSubmission.Status.PENDING)
-    items = list(DocumentSubmission.objects.filter(status=status).select_related(
-        "athlete__region", "athlete__region2", "organization", "submitted_by", "region2", "reviewed_by")[:200])
-    for item in items:
-        item.default_until = item.valid_until or submissions.default_valid_until(item.kind)
-    return render(request, "athletes/review_documents.html", {
-        "items": items, "status": status, "statuses": DocumentSubmission.Status.choices})
+    return redirect(reverse("athletes:review") + "?tab=documents")
 
 
 @login_required
@@ -147,16 +142,16 @@ def review_document_decide(request, pk):
             until = date.fromisoformat(request.POST.get("valid_until", ""))
         except ValueError:
             messages.error(request, "Укажите, до какой даты действует документ.")
-            return redirect("athletes:review_documents")
+            return redirect(reverse("athletes:review") + "?tab=documents")
         if until < date.today():
             messages.error(request, "Дата окончания уже прошла: такой документ принять нельзя.")
-            return redirect("athletes:review_documents")
+            return redirect(reverse("athletes:review") + "?tab=documents")
         submissions.accept(item, request.user, until, comment)
         messages.success(request, f"Принято: {item}. Действует до {until:%d.%m.%Y}.")
     else:
         submissions.reject(item, request.user, comment)
         messages.success(request, f"Отклонено: {item}.")
-    return redirect("athletes:review_documents")
+    return redirect(reverse("athletes:review") + "?tab=documents")
 
 
 def protected_media(request, path: str):

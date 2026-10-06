@@ -11,5 +11,5 @@ def roles(request):
         pending = AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count()
         pending_docs = DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count()
     return {"is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
-            "pending_docs": pending_docs,
+            "pending_docs": pending_docs, "pending_total": pending + pending_docs,
             "my_organization": user_organization(request.user)}

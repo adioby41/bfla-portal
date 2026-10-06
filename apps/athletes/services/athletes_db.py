@@ -8,6 +8,7 @@ from apps.accounts.models import Region
 from apps.competitions.models import Discipline
 
 from ..models import Athlete, Coach
+from .coach_tools import find_matching, upgrade_names
 from .coaches import split_coaches
 from .entries_import import ParsedAthlete
 
@@ -47,11 +48,7 @@ def link_coaches(athlete: Athlete) -> int:
     for last, first, middle in split_coaches(athlete.coaches_text):
         if not first and last in linked_surnames:
             continue  # фамилия без инициалов: тренер с такой фамилией уже привязан
-        coach = Coach.objects.filter(last_name=last, first_name=first, middle_name=middle).first()
-        if coach is None and first:
-            # В заявке инициалы, в справочнике полное имя: «Тихон И.Г.» = «Тихон Иван Григорьевич»
-            coach = Coach.objects.filter(last_name=last, first_name__startswith=first,
-                                         middle_name__startswith=middle).first()
+        coach = find_matching(last, first, middle) if first else None
         if coach is None and not first:
             # Фамилия без инициалов: если такой тренер в регионе один, это он
             same = list(Coach.objects.filter(last_name=last, region=athlete.region)[:2])
@@ -59,6 +56,8 @@ def link_coaches(athlete: Athlete) -> int:
         if coach is None:
             coach = Coach.objects.create(last_name=last, first_name=first, middle_name=middle,
                                          region=athlete.region if athlete.region.kind != Region.Kind.COUNTRY else None)
+        else:
+            upgrade_names(coach, first, middle)
         if coach.id not in known:
             athlete.coaches.add(coach)
             known.add(coach.id)

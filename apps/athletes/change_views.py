@@ -13,8 +13,9 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import is_federation_admin, user_organization
 from apps.entries.services.checks import organization_athletes
 
-from .models import Athlete, AthleteChangeRequest, AthleteDocument, DocumentSubmission
+from .models import Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission
 from .services import changes as change_service
+from .services import coach_tools, submissions
 from .services.documents import expires_soon
 
 
@@ -104,12 +105,48 @@ def _federation(request):
 
 @login_required
 def review_list(request):
+    """Раздел «Правки» для администратора федерации: вкладки «Спортсмены», «Документы», «Тренеры»."""
     _federation(request)
-    status = request.GET.get("status", AthleteChangeRequest.Status.PENDING)
-    items = AthleteChangeRequest.objects.filter(status=status).select_related(
-        "athlete", "organization", "proposed_by", "reviewed_by")[:200]
-    return render(request, "athletes/review.html", {"items": items, "status": status,
-                                                    "statuses": AthleteChangeRequest.Status.choices})
+    tab = request.GET.get("tab")
+    tab = tab if tab in ("documents", "coaches") else "athletes"
+    context = {"tab": tab}
+    if tab == "athletes":
+        status = request.GET.get("status", AthleteChangeRequest.Status.PENDING)
+        context.update(status=status, statuses=AthleteChangeRequest.Status.choices,
+                       items=AthleteChangeRequest.objects.filter(status=status).select_related(
+                           "athlete", "organization", "proposed_by", "reviewed_by")[:200])
+    elif tab == "documents":
+        status = request.GET.get("status", DocumentSubmission.Status.PENDING)
+        items = list(DocumentSubmission.objects.filter(status=status).select_related(
+            "athlete__region", "athlete__region2", "organization", "submitted_by", "region2", "reviewed_by")[:200])
+        for item in items:
+            item.default_until = item.valid_until or submissions.default_valid_until(item.kind)
+        context.update(status=status, statuses=DocumentSubmission.Status.choices, items=items)
+    else:
+        context["groups"] = coach_tools.duplicate_groups()
+    context["counts"] = {
+        "athletes": AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count(),
+        "documents": DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count(),
+    }
+    return render(request, "athletes/review.html", context)
+
+
+@login_required
+@require_POST
+def merge_coaches(request):
+    _federation(request)
+    ids = [int(x) for x in request.POST.getlist("coach") if x.isdigit()]
+    keep_id = request.POST.get("keep", "")
+    coaches = {c.pk: c for c in Coach.objects.filter(pk__in=ids)}
+    if not keep_id.isdigit() or int(keep_id) not in coaches or len(coaches) < 2:
+        messages.error(request, "Отметьте минимум двух тренеров и выберите, какого оставить.")
+        return redirect(reverse("athletes:review") + "?tab=coaches")
+    keep = coaches[int(keep_id)]
+    merged = coach_tools.merge_coaches(
+        keep, [c for c in coaches.values() if c.pk != keep.pk], request.POST.get("last", ""),
+        request.POST.get("first", ""), request.POST.get("middle", ""))
+    messages.success(request, f"Объединено записей: {merged + 1} → «{keep}». Ученики перенесены.")
+    return redirect(reverse("athletes:review") + "?tab=coaches")
 
 
 @login_required
@@ -124,4 +161,4 @@ def review_decide(request, pk):
     else:
         change_service.reject(item, request.user, comment)
         messages.success(request, f"Правка для «{item.athlete}» отклонена.")
-    return redirect("athletes:review")
+    return redirect(reverse("athletes:review") + "?tab=athletes")
