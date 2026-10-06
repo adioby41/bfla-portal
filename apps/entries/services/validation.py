@@ -19,7 +19,7 @@ ERROR, WARNING = "error", "warning"
 # Возрастные категории по возрасту в год соревнования (World Athletics)
 CATEGORIES = ["U14", "U16", "U18", "U20", "U23", "SEN"]
 CATEGORY_MAX_AGE = {"U14": 13, "U16": 15, "U18": 17, "U20": 19, "U23": 22}
-CATEGORY_LABELS = {"U14": "до 14", "U16": "до 16", "U18": "до 18", "U20": "до 20", "U23": "до 23", "SEN": "взрослые"}
+CATEGORY_LABELS = {"U14": "U14", "U16": "U16", "U18": "U18", "U20": "U20", "U23": "U23", "SEN": "Взрослые"}
 
 FOREIGN_ANTIDOPING = {"adel", "irunclean", "rusada", "nada"}
 

@@ -151,12 +151,12 @@ class AgeGroup(models.Model):
     """Возрастная группа соревнования с годами рождения на этот сезон."""
 
     class Category(models.TextChoices):
-        U14 = "U14", "до 14"
-        U16 = "U16", "до 16"
-        U18 = "U18", "до 18"
-        U20 = "U20", "до 20"
-        U23 = "U23", "до 23"
-        SEN = "SEN", "взрослые"
+        U14 = "U14", "U14"
+        U16 = "U16", "U16"
+        U18 = "U18", "U18"
+        U20 = "U20", "U20"
+        U23 = "U23", "U23"
+        SEN = "SEN", "Взрослые"
 
     competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="age_groups")
     category = models.CharField("категория", max_length=3, choices=Category.choices)

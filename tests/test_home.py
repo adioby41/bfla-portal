@@ -26,4 +26,4 @@ def test_age_group_labels():
                                       entries_deadline=datetime(2027, 1, 12, tzinfo=timezone.utc))
     AgeGroup.objects.create(competition=comp, category="SEN", birth_year_to=2007)
     AgeGroup.objects.create(competition=comp, category="U18", birth_year_from=2010, birth_year_to=2011)
-    assert comp.age_groups_label() == "до 18 (2010-2011), взрослые"
+    assert comp.age_groups_label() == "U18 (2010-2011), Взрослые"
