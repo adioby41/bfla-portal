@@ -66,6 +66,11 @@ class EventInfo:
     standard: Decimal | None = None
     team_limit: int | None = None
     relay: bool = False
+    # Шаблон ввода и разумные пределы результата для этой дисциплины
+    mask: str = "10.85 или 1:52.30, метры 7.45"
+    example: str = ""
+    min_value: Decimal | None = None
+    max_value: Decimal | None = None
 
 
 @dataclass
@@ -254,13 +259,20 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
     if not athlete.has_school:
         add(ERROR if rules.school_required else WARNING, "no_school", "Укажите учреждение в карточке спортсмена")
 
-    if row.seed_result.strip():
+    hint = f"формат {event.mask}" + (f", например {event.example}" if event.example else "")
+    if not row.seed_result.strip():
+        add(ERROR, "result_missing", f"Укажите заявочный результат: {hint}")
+    else:
         try:
             value = parse_result(row.seed_result, event.unit)
         except ValueError:
-            add(ERROR, "result_format", "Неверный формат результата: время 10.85 или 1:52.30, метры 7.45")
+            add(ERROR, "result_format", f"Неверный формат результата: {hint}")
         else:
-            if event.standard is not None:
+            too_low = event.min_value is not None and value < event.min_value
+            too_high = event.max_value is not None and value > event.max_value
+            if too_low or too_high:
+                add(ERROR, "result_range", f"Проверьте результат: {hint}")
+            elif event.standard is not None:
                 worse = value > event.standard if event.unit == "time" else value < event.standard
                 if worse:
                     add(WARNING, "standard", "Результат ниже норматива допуска")

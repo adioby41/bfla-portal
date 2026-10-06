@@ -249,9 +249,23 @@ def test_parse_result_rejects(text, unit):
         parse_result(text, unit)
 
 
-def test_bad_result_format_blocks_and_empty_is_ok():
+def test_bad_or_missing_result_blocks():
     assert codes(run([row(1, result="7,2,5")], [athlete()], [event()])) == ["result_format"]
-    assert codes(run([row(1, result="")], [athlete()], [event()])) == []
+    issues = run([row(1, result="")], [athlete()], [event(mask="сс.сс", example="7.25")])
+    assert codes(issues) == ["result_missing"]
+    assert "сс.сс" in issues[0].message and "7.25" in issues[0].message
+
+
+def test_result_out_of_range_blocks():
+    from apps.competitions.services.results import result_spec
+
+    spec = result_spec("run", "run-3000", 3000, "time")
+    ev = event(name="3000 м", mask=spec.mask, example=spec.example, min_value=spec.min_value,
+               max_value=spec.max_value)
+    issues = run([row(1, result="67")], [athlete()], [ev])
+    assert codes(issues) == ["result_range"]
+    assert "м:сс.сс" in issues[0].message
+    assert codes(run([row(1, result="9:45.20")], [athlete()], [ev])) == []
 
 
 def test_standard_warning():

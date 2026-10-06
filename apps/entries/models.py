@@ -60,6 +60,7 @@ class EntryRow(models.Model):
         OUT_OF_COMPETITION = "vk", "вне конкурса"
 
     class Status(models.TextChoices):
+        DRAFT = "draft", "Не отправлена"
         PENDING = "pending", "Ожидает"
         ACCEPTED = "accepted", "Принята"
         REJECTED = "rejected", "Отклонена"
@@ -77,7 +78,7 @@ class EntryRow(models.Model):
                                      blank=True)
     relay_team = models.PositiveSmallIntegerField("номер команды в эстафете", null=True, blank=True)
     relay_leg = models.PositiveSmallIntegerField("этап эстафеты", null=True, blank=True)
-    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.DRAFT)
     reject_reason = models.CharField("причина отклонения", max_length=255, blank=True)
     # Добавлена после отправки заявки: после дедлайна это допустимо только как замена
     added_after_submit = models.BooleanField(default=False)
@@ -93,3 +94,15 @@ class EntryRow(models.Model):
 
     def __str__(self):
         return f"{self.athlete} — {self.event}"
+
+    # Не идут в заявленные, выгрузку и старт: не отправлены, сняты, заменены, отклонены
+    NOT_ENTERED = (Status.DRAFT, Status.REPLACED, Status.REMOVED, Status.REJECTED)
+
+    @classmethod
+    def entered(cls, competition):
+        """Строки, которые видны как заявленные: только отправленные."""
+        return (
+            cls.objects.filter(entry__competition=competition)
+            .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
+            .exclude(status__in=cls.NOT_ENTERED)
+        )

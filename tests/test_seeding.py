@@ -79,3 +79,17 @@ def test_assign_bibs_alphabetical_within_region_and_keeps_existing():
     ]
     assert assign_bibs(people) == {3: 1, 2: 2, 1: 3}
     assert assign_bibs(people, start=100, taken={1: 101}) == {1: 101, 3: 100, 2: 102}
+
+
+def test_result_format_and_spec():
+    from apps.competitions.services.results import format_result, result_spec
+
+    sprint = result_spec("run", "run-60", 60, "time")
+    assert (sprint.mask, sprint.minutes) == ("сс.сс", False)
+    assert format_result(Decimal("7.251"), "time", sprint) == "7.26"  # округление вверх
+    middle = result_spec("run", "run-1500", 1500, "time")
+    assert format_result(Decimal("238.4"), "time", middle) == "3:58.40"
+    walk = result_spec("walk", "walk-20km", 20000, "time")
+    assert (walk.mask, format_result(Decimal("5130.2"), "time", walk)) == ("ч:мм:сс", "1:25:31")
+    jump = result_spec("jump_h", "long-jump", None, "distance")
+    assert (jump.mask, format_result(Decimal("7.4"), "distance", jump)) == ("м.см", "7.40")

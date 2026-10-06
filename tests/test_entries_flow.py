@@ -71,8 +71,15 @@ def test_representative_builds_and_submits_entry(client, setup):
 
     response = client.post(reverse("entries:update_row", args=[entry.pk, rows[0].pk]), {"seed_result": "7,1,2"})
     assert "Неверный формат результата" in response.content.decode()
-    client.post(reverse("entries:update_row", args=[entry.pk, rows[0].pk]), {"seed_result": "7.12"})
+    response = client.post(reverse("entries:update_row", args=[entry.pk, rows[0].pk]), {"seed_result": "67"})
+    assert "Проверьте результат" in response.content.decode()
+    client.post(reverse("entries:update_row", args=[entry.pk, rows[0].pk]), {"seed_result": "7,12"})
+    response = client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
+    assert response.status_code == 200  # у остальных строк нет заявочного результата
+    for row in rows[1:]:
+        client.post(reverse("entries:update_row", args=[entry.pk, row.pk]), {"seed_result": "7.30"})
     rows[0].refresh_from_db()
+    assert rows[0].seed_result == "7.12"
     assert str(rows[0].seed_value) == "7.120"
 
     response = client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
@@ -116,7 +123,10 @@ def test_after_deadline_only_substitution(client, setup):
     entry = Entry.objects.get()
     a0, a1 = setup["athletes"][:2]
     client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a0.pk, "event": setup["run60"].pk})
+    client.post(reverse("entries:update_row", args=[entry.pk, entry.rows.get().pk]), {"seed_result": "7.20"})
     client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
+    entry.refresh_from_db()
+    assert entry.was_submitted
     comp.entries_deadline = timezone.now() - timedelta(hours=1)
     comp.save()
 
@@ -139,6 +149,7 @@ def test_organizer_sees_entries_and_exports_excel(admin_client, client, setup):
     entry = Entry.objects.get()
     client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": setup["athletes"][0].pk,
                                                               "event": setup["run60"].pk})
+    client.post(reverse("entries:update_row", args=[entry.pk, entry.rows.get().pk]), {"seed_result": "7.20"})
     client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
 
     page = admin_client.get(reverse("entries:organizer", args=[setup["comp"].pk]))
@@ -158,3 +169,21 @@ def test_organizer_sees_entries_and_exports_excel(admin_client, client, setup):
     assert ws["G1"].value == "Принадлежность" and ws["G2"].value == "Брестская"
     assert "Область" not in [c.value for c in ws[1]]
     assert ws["J2"].value == "к"
+
+
+def test_rows_added_after_submit_are_not_entered_until_resent(client, setup):
+    client.force_login(setup["rep"])
+    client.get(reverse("entries:start", args=[setup["comp"].pk]))
+    entry = Entry.objects.get()
+    a0, a1 = setup["athletes"][:2]
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a0.pk, "event": setup["run60"].pk})
+    client.post(reverse("entries:update_row", args=[entry.pk, entry.rows.get().pk]), {"seed_result": "7.20"})
+    client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a1.pk, "event": setup["run60"].pk})
+    assert [r.athlete for r in EntryRow.entered(setup["comp"])] == [a0]
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "Не отправлена" in page
+    new = entry.rows.get(athlete=a1)
+    client.post(reverse("entries:update_row", args=[entry.pk, new.pk]), {"seed_result": "7.40"})
+    client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
+    assert EntryRow.entered(setup["comp"]).count() == 2

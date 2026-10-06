@@ -22,9 +22,10 @@
   </div>
   <div>{{ r.event.discipline.name }}<div class="muted small">{{ r.event.get_sex_display }}, {{ r.event.age_group.get_category_display }}</div></div>
   <div>
-    <input class="field mono" name="seed_result" value="{{ r.seed_result }}" placeholder="{{ r.event.discipline.result_hint }}" aria-label="Заявочный результат"
+    <input class="field mono{% if r.result_bad %} bad{% endif %}" name="seed_result" value="{{ r.seed_result }}" placeholder="{{ r.spec.mask }}" title="Например {{ r.spec.example }}" aria-label="Заявочный результат"
            {% if r.inactive %}disabled{% elif not can_edit and not r.added_after_submit %}disabled{% endif %}
            hx-post="{% url 'entries:update_row' entry.pk r.pk %}" hx-trigger="change" hx-target="#sheet">
+    <div class="muted small">{{ r.spec.mask }}{% if r.spec.example %}, напр. {{ r.spec.example }}{% endif %}</div>
     {% if r.pb %}<div class="muted small">ЛР {{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}</div>{% endif %}
   </div>
   <div>
@@ -39,6 +40,7 @@
       {% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}
       {% for i in r.warnings %}<div class="issue warning">{{ i.message }}</div>{% endfor %}
       {% if not r.issues %}<div class="issue ok">Готово</div>{% endif %}
+      {% if r.status == "draft" and entry.was_submitted %}<div class="issue warning">Не отправлена</div>{% endif %}
       {% if r.status == "rejected" %}<div class="issue error">Отклонено: {{ r.reject_reason }}</div>{% elif r.status == "accepted" %}<div class="issue ok">Принято</div>{% endif %}
       {% if after_deadline and entry.was_submitted %}
         <button type="button" class="btn small" hx-get="{% url 'entries:replace_options' entry.pk r.pk %}" hx-target="#replace-{{ r.pk }}">Заменить</button>
@@ -54,6 +56,7 @@
 <div class="sheet-foot">
   {% if n_errors %}<span class="issue error">Исправьте ошибки, чтобы отправить</span>{% endif %}
   {% if entry.was_submitted %}<span class="muted">Отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}</span>{% endif %}
+  {% if n_unsent and entry.was_submitted %}<span class="issue warning">Новые строки ({{ n_unsent }}) не отправлены</span>{% endif %}
   <span class="muted">Изменения сохраняются сразу</span>
   {% if n_errors or not n_starts %}
     <button class="btn primary" disabled>{% if entry.was_submitted %}Отправить изменения{% else %}Отправить заявку{% endif %}</button>

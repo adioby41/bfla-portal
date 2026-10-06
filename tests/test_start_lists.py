@@ -38,15 +38,15 @@ def comp(db):
         entries[region] = entry
         athlete = Athlete.objects.create(last_name=f"Спринтер{i:02d}", first_name="Иван", sex="M",
                                          birth_date=date(2000, 1, 1 + i), region=regions[region])
-        EntryRow.objects.create(entry=entry, athlete=athlete, event=run60, seed_result=f"{6.8 + i / 100:.2f}",
+        EntryRow.objects.create(status="pending", entry=entry, athlete=athlete, event=run60, seed_result=f"{6.8 + i / 100:.2f}",
                                 seed_value=Decimal(f"{6.8 + i / 100:.2f}"))
         if i < 5:
-            EntryRow.objects.create(entry=entry, athlete=athlete, event=lj, seed_result="7.00", seed_value=Decimal("7"))
+            EntryRow.objects.create(status="pending", entry=entry, athlete=athlete, event=lj, seed_result="7.00", seed_value=Decimal("7"))
     # черновик в старт не идёт
     draft = Entry.objects.create(competition=competition, organization=Organization.objects.get(name="г.Минск"))
     lone = Athlete.objects.create(last_name="Черновой", first_name="Пётр", sex="M", birth_date=date(1999, 1, 1),
                                   region=regions["г.Минск"])
-    EntryRow.objects.create(entry=draft, athlete=lone, event=run60)
+    EntryRow.objects.create(status="pending", entry=draft, athlete=lone, event=run60)
     return competition
 
 
@@ -143,7 +143,7 @@ def test_athlete_entered_twice_starts_once(comp):
     athlete = Athlete.objects.get(last_name="Спринтер00")
     other = Entry.objects.create(competition=comp, organization=Organization.objects.get(name="Гомельская область"),
                                  status=Entry.Status.SUBMITTED)
-    EntryRow.objects.create(entry=other, athlete=athlete, event=run60)
+    EntryRow.objects.create(status="pending", entry=other, athlete=athlete, event=run60)
     build_start(comp, seed=3)
     assert HeatEntry.objects.filter(heat__event=run60, athlete=athlete).count() == 1
 

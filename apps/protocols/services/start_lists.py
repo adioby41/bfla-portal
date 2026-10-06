@@ -37,9 +37,7 @@ def default_per_heat(event: CompetitionEvent) -> int | None:
 def start_rows(competition: Competition):
     """Строки, которые идут в старт: отправленные заявки, не отклонённые и не снятые."""
     return (
-        EntryRow.objects.filter(entry__competition=competition)
-        .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
-        .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+        EntryRow.entered(competition)
         .select_related("athlete__region", "event__discipline")
     )
 

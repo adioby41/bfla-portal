@@ -103,6 +103,8 @@ def _rows_context(request, entry: Entry) -> dict:
         row.warnings = [i for i in row.issues if i.level == v.WARNING]
         errors += len(row.errors)
         row.allowed, _ = v.age_participations(row.athlete.birth_date, checks.age_group_info(row.event.age_group), year)
+        row.spec = checks.event_spec(row.event)
+        row.result_bad = any(i.code.startswith("result") for i in row.errors)
         row.pb = next((pb for pb in row.athlete.personalbests.all() if pb.discipline_id == row.event.discipline_id), None)
         row.inactive = row.status in (EntryRow.Status.REPLACED, EntryRow.Status.REMOVED)
 
@@ -125,6 +127,7 @@ def _rows_context(request, entry: Entry) -> dict:
         "n_athletes": len({r.athlete_id for r in active}),
         "n_starts": len(active),
         "n_errors": errors,
+        "n_unsent": sum(r.status == EntryRow.Status.DRAFT for r in active),
         "limits": limits,
         "can_edit": _can_edit(request, entry),
         "after_deadline": _after_deadline(entry),
@@ -236,12 +239,11 @@ def _remove_row(entry: Entry, row: EntryRow):
 @require_POST
 def update_row(request, pk, row_id):
     entry = _entry_for(request, pk)
-    row = get_object_or_404(entry.rows.select_related("event__discipline"), pk=row_id)
+    row = get_object_or_404(entry.rows.select_related("event__discipline", "event__age_group"), pk=row_id)
     after = _after_deadline(entry) and not is_organizer(request.user)
     if _can_edit(request, entry) or (after and row.added_after_submit):
         if "seed_result" in request.POST:
-            row.seed_result = request.POST["seed_result"].strip()[:20]
-            row.seed_value = checks.seed_value(row.seed_result, row.event.discipline.unit)
+            row.seed_result, row.seed_value = checks.normalize_seed(request.POST["seed_result"], row.event)
         part = request.POST.get("participation")
         # После дедлайна перезаявка из личного в командное закрыта
         if part in dict(EntryRow.Participation.choices) and not after:
@@ -314,6 +316,7 @@ def confirm(request, pk):
             entry.submitted_at = timezone.now()
             entry.submitted_by = request.user
             entry.save(update_fields=["status", "submitted_at", "submitted_by", "updated_at"])
+            entry.rows.filter(status=EntryRow.Status.DRAFT).update(status=EntryRow.Status.PENDING)
             return redirect("entries:sent", pk=entry.pk)
     return render(request, "entries/confirm.html", context)
 
@@ -384,7 +387,7 @@ def organizer_row(request, pk, row_id):
     elif action == "reject":
         row.status, row.reject_reason = EntryRow.Status.REJECTED, request.POST.get("reason", "")[:255]
     elif action == "reset":
-        row.status, row.reject_reason = EntryRow.Status.PENDING, ""
+        row.status, row.reject_reason = EntryRow.Status.PENDING, ""  # вернуть на рассмотрение
     row.save(update_fields=["status", "reject_reason"])
     return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}")
 
@@ -409,9 +412,7 @@ def organizer_export(request, competition_id):
     _organizer_only(request)
     competition = get_object_or_404(Competition, pk=competition_id)
     rows = (
-        EntryRow.objects.filter(entry__competition=competition)
-        .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
-        .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+        EntryRow.entered(competition)
     )
     return _xlsx_response(entry_rows_xlsx(rows, competition.affiliation_mode), f"zayavki_{competition.pk}_{date.today():%Y%m%d}.xlsx")
 

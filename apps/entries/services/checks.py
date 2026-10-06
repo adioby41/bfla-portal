@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.accounts.models import Organization, Region
 from apps.athletes.models import Athlete
 from apps.competitions.models import Competition, CompetitionEvent
+from apps.competitions.services.results import format_result, result_spec
 
 from ..models import Entry, EntryRow
 from . import validation as v
@@ -62,8 +63,18 @@ def _standard(event: CompetitionEvent) -> Decimal | None:
         return None
 
 
+def event_spec(event: CompetitionEvent):
+    d = event.discipline
+    return result_spec(d.group, d.code, d.distance_m, d.unit)
+
+
 def event_info(event: CompetitionEvent) -> v.EventInfo:
+    spec = event_spec(event)
     return v.EventInfo(
+        mask=spec.mask,
+        example=spec.example,
+        min_value=spec.min_value,
+        max_value=spec.max_value,
         id=event.id,
         name=event.short_label,
         sex=event.sex,
@@ -105,7 +116,7 @@ def entry_issues(entry: Entry, now: datetime | None = None) -> dict[int, list[v.
         for r in EntryRow.objects.filter(entry__competition=entry.competition, athlete__in=[r.athlete_id for r in rows])
         .exclude(entry=entry)
         .exclude(entry__status__in=[Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
-        .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+        .exclude(status__in=EntryRow.NOT_ENTERED)
         .select_related("entry__organization")
     ]
     issues = v.validate_entry(
@@ -131,6 +142,18 @@ def seed_value(text: str, unit: str) -> Decimal | None:
         return v.parse_result(text, unit) if text.strip() else None
     except (ValueError, InvalidOperation):
         return None
+
+
+def normalize_seed(text: str, event: CompetitionEvent) -> tuple[str, Decimal | None]:
+    """Заявочный результат как в протоколе (1.58,4 → 1:58.40) и числом. Неверный ввод оставляем как есть."""
+    text = text.strip()[:20]
+    value = seed_value(text, event.discipline.unit)
+    if value is None:
+        return text, None
+    spec = event_spec(event)
+    if (spec.min_value is not None and value < spec.min_value) or (spec.max_value is not None and value > spec.max_value):
+        return text, None
+    return format_result(value, event.discipline.unit, spec), value
 
 
 def athlete_events(athlete: Athlete, competition: Competition) -> list[tuple[CompetitionEvent, set[str], str | None]]:

@@ -126,3 +126,4 @@ table.list td { padding: 8px 10px; border-top: 1px solid #EFEFF2; vertical-align
   .erow { grid-template-columns: 1fr 1fr; }
   .erow.head { display: none; }
 }
+.field.bad { border-color: #b42318; background: #FFF5F4; }

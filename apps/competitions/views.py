@@ -50,9 +50,7 @@ def detail(request, pk):
     entered = []
     if tab == "entered" and show_entered:
         entered = (
-            EntryRow.objects.filter(entry__competition=competition)
-            .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
-            .exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED, EntryRow.Status.REJECTED])
+            EntryRow.entered(competition)
             .select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group")
             .order_by("event__start_at", "event__discipline__sort_order", "event_id", "athlete__last_name")
         )
@@ -61,7 +59,7 @@ def detail(request, pk):
     my_entry = Entry.objects.filter(competition=competition, organization=organization).first() if organization else None
     teams = (
         competition.entries.exclude(status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN])
-        .annotate(n=Count("rows", filter=~Q(rows__status__in=["replaced", "removed"])))
+        .annotate(n=Count("rows", filter=~Q(rows__status__in=["replaced", "removed", "draft"])))
         .select_related("organization")
     )
     days: dict = {}

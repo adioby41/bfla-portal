@@ -49,6 +49,7 @@ class AthleteForm(forms.ModelForm):
 @admin.register(Athlete)
 class AthleteAdmin(admin.ModelAdmin):
     form = AthleteForm
+    list_per_page = 100
     list_display = ["id", "last_name", "first_name", "birth_year", "sex", "affiliation_display", "department", "rank",
                     "license_status", "status"]
     list_display_links = ["id", "last_name"]
@@ -66,7 +67,8 @@ class AthleteAdmin(admin.ModelAdmin):
         ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
     ]
 
-    actions = ["license_this_year", "license_next_year", "nada_this_year", "nada_next_year"]
+    actions = ["both_next_year", "both_this_year", "license_this_year", "license_next_year", "nada_this_year",
+               "nada_next_year"]
 
     def _issue(self, request, queryset, kind, year):
         """Выдать документ выбранным спортсменам до 31.12 указанного года (если такого ещё нет)."""
@@ -78,6 +80,16 @@ class AthleteAdmin(admin.ModelAdmin):
         label = AthleteDocument.Kind(kind).label
         self.message_user(request, f"{label} до {until:%d.%m.%Y}: выдано {created}, уже было {queryset.count() - created}.",
                           messages.SUCCESS)
+
+    @admin.action(description="Лицензия БФЛА и НАДА до конца следующего года")
+    def both_next_year(self, request, queryset):
+        self._issue(request, queryset, AthleteDocument.Kind.LICENSE, date.today().year + 1)
+        self._issue(request, queryset, AthleteDocument.Kind.NADA, date.today().year + 1)
+
+    @admin.action(description="Лицензия БФЛА и НАДА до конца текущего года")
+    def both_this_year(self, request, queryset):
+        self._issue(request, queryset, AthleteDocument.Kind.LICENSE, date.today().year)
+        self._issue(request, queryset, AthleteDocument.Kind.NADA, date.today().year)
 
     @admin.action(description="Лицензия БФЛА до конца текущего года")
     def license_this_year(self, request, queryset):
