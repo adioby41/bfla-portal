@@ -73,7 +73,7 @@ def entered_by_event(competition: Competition) -> list[dict]:
             continue
         seen.add((row.athlete_id, row.event_id))
         a, d = row.athlete, row.event.discipline
-        row.aff = a.affiliation_for(competition.affiliation_mode)
+        row.aff = a.affiliation_for(competition.affiliation_mode, competition.start_date)
         row.pb = next((p for p in a.personalbests.all() if p.discipline_id == d.id), None)
         row.sb = next((s for s in a.seasonbests.all()
                        if s.discipline_id == d.id and s.season == competition.start_date.year), None)

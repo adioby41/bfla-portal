@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Документ: {{ athlete }} · Портал БФЛА{% endblock %}
+{% block nav_my_athletes %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'athletes:my' %}">← Мои спортсмены</a></div>
+    <h1>{{ athlete.full_name }}</h1>
+    <div class="comp-meta">Приложите документ: федерация проверит его и проставит срок действия. {{ athlete.affiliation }}</div>
+  </div>
+</section>
+<form method="post" enctype="multipart/form-data" class="stack">
+  {% csrf_token %}
+  <section class="card stack">
+    {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.kind %}
+      {% include "competitions/manage/_field.html" with field=form.file %}
+      {% include "competitions/manage/_field.html" with field=form.valid_until %}
+      {% include "competitions/manage/_field.html" with field=form.number %}
+      {% include "competitions/manage/_field.html" with field=form.issued_on %}
+      {% include "competitions/manage/_field.html" with field=form.region2 %}
+      {% include "competitions/manage/_field.html" with field=form.comment wide=True %}
+    </div>
+    <div class="muted small">Для договора о сотрудничестве укажите вторую область и срок действия. После окончания срока спортсмен выступает только за свою первую область ({{ athlete.region }}). Файл PDF или фото до 10 МБ.</div>
+  </section>
+  <div class="row-gap"><button class="btn primary">Отправить в федерацию</button><a class="btn" href="{% url 'athletes:my' %}">Отмена</a></div>
+</form>
+
+{% if history %}
+<section class="card stack">
+  <h2>Ранее присланное</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Дата</th><th>Документ</th><th>Действует до</th><th>Статус</th><th>Ответ</th></tr>
+    {% for h in history %}
+    <tr><td class="mono">{{ h.created_at|date:"d.m.Y" }}</td><td>{{ h.get_kind_display }}{% if h.region2 %} · {{ h.region2 }}{% endif %}</td>
+        <td class="mono">{{ h.valid_until|date:"d.m.Y"|default:"—" }}</td>
+        <td><span class="badge{% if h.status == 'accepted' %} ok{% elif h.status == 'rejected' %} err{% endif %}">{{ h.get_status_display }}</span></td>
+        <td class="small">{{ h.review_comment }}</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -5,7 +5,8 @@ from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from .admin_import import AthleteImport, CoachImport, SchoolImport
-from .models import Athlete, AthleteChangeRequest, AthleteDocument, Coach, PersonalBest, SeasonBest, SportsSchool
+from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission, PersonalBest,
+                     SeasonBest, SportsSchool)
 from .services.athletes_db import find_duplicate
 
 
@@ -62,7 +63,7 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
     fieldsets = [
         (None, {"fields": [("last_name", "first_name", "middle_name"), ("last_name_lat", "first_name_lat"),
                            ("sex", "birth_date"), "status"]}),
-        ("Принадлежность", {"fields": [("region", "region2"), "region2_contract", "citizenship"]}),
+        ("Принадлежность", {"fields": [("region", "region2"), ("region2_until", "region2_contract"), "citizenship"]}),
         ("Учреждение и тренеры", {"fields": [("school", "school2"), "coaches", "coaches_text"]}),
         ("Спорт", {"fields": [("rank", "rank_date"), "main_disciplines", "photo"]}),
         ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
@@ -158,3 +159,12 @@ class AthleteChangeRequestAdmin(admin.ModelAdmin):
     list_filter = ["status", "organization"]
     search_fields = ["athlete__last_name"]
     readonly_fields = ["athlete", "organization", "proposed_by", "changes", "comment", "reviewed_by", "reviewed_at"]
+
+
+@admin.register(DocumentSubmission)
+class DocumentSubmissionAdmin(admin.ModelAdmin):
+    list_display = ["athlete", "kind", "organization", "status", "valid_until", "created_at"]
+    list_filter = ["status", "kind", "organization"]
+    search_fields = ["athlete__last_name"]
+    readonly_fields = ["athlete", "organization", "submitted_by", "kind", "file", "number", "issued_on", "region2",
+                       "comment", "reviewed_by", "reviewed_at", "created_at"]

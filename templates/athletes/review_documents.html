@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Документы от команд · Портал БФЛА{% endblock %}
+{% block nav_review_docs %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Документы от команд</h1>
+  <div class="muted">Оплата членского, сертификаты НАДА и договоры о второй области. «Принять» создаёт документ спортсмена до указанной даты. Договор включает вторую область до даты окончания, потом спортсмен выступает только за первую.</div>
+  <nav class="tabs">{% for v, label in statuses %}<a href="?status={{ v }}" class="{% if status == v %}on{% endif %}">{{ label }}</a>{% endfor %}</nav>
+</section>
+{% for item in items %}
+<section class="card stack">
+  <div class="comp">
+    <div class="comp-info">
+      <h2><a href="{% url 'athletes:detail' item.athlete.pk %}" style="color:inherit">{{ item.athlete.full_name }}</a></h2>
+      <div><b>{{ item.get_kind_display }}</b>{% if item.region2 %}: {{ item.athlete.region }}-{{ item.region2 }}{% endif %}</div>
+      <div class="muted">{{ item.organization|default:"" }} · {{ item.submitted_by|default:"" }} · {{ item.created_at|date:"d.m.Y H:i" }}{% if item.number %} · № {{ item.number }}{% endif %}</div>
+      {% if item.comment %}<div>«{{ item.comment }}»</div>{% endif %}
+      <a class="small" href="{{ item.file.url }}" target="_blank">Открыть файл</a>
+    </div>
+    {% if item.status != "pending" %}<span class="badge{% if item.status == 'accepted' %} ok{% else %} err{% endif %}">{{ item.get_status_display }}{% if item.reviewed_by %} · {{ item.reviewed_by }}{% endif %}</span>{% endif %}
+  </div>
+  {% if item.status == "pending" %}
+  <form method="post" action="{% url 'athletes:review_document_decide' item.pk %}" class="row-gap">
+    {% csrf_token %}
+    <label class="lbl">Действует до <input class="field mono" type="date" name="valid_until" value="{{ item.default_until|date:'Y-m-d' }}"></label>
+    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" style="min-width:260px">
+    <button class="btn primary small" name="action" value="accept">Принять</button>
+    <button class="btn small" name="action" value="reject">Отклонить</button>
+  </form>
+  {% else %}
+    <div class="muted">{% if item.status == "accepted" %}Действует до {{ item.valid_until|date:"d.m.Y" }}. {% endif %}{{ item.review_comment }}</div>
+  {% endif %}
+</section>
+{% empty %}
+<section class="card muted">Документов нет.</section>
+{% endfor %}
+{% endblock %}

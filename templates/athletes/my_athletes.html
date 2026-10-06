@@ -12,6 +12,22 @@
   </form>
 </section>
 
+{% if documents %}
+<section class="card stack">
+  <h2>Мои документы на проверке</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Дата</th><th>Спортсмен</th><th>Документ</th><th>Действует до</th><th>Статус</th><th>Ответ федерации</th></tr>
+    {% for d in documents %}
+    <tr><td class="mono">{{ d.created_at|date:"d.m.Y H:i" }}</td><td>{{ d.athlete }}</td>
+        <td>{{ d.get_kind_display }}{% if d.region2 %}: {{ d.region2 }}{% endif %}</td>
+        <td class="mono">{{ d.valid_until|date:"d.m.Y"|default:"—" }}</td>
+        <td><span class="badge{% if d.status == 'accepted' %} ok{% elif d.status == 'rejected' %} err{% endif %}">{{ d.get_status_display }}</span></td>
+        <td class="small">{{ d.review_comment }}</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
 {% if requests %}
 <section class="card stack">
   <h2>Мои правки</h2>
@@ -32,16 +48,16 @@
 
 <section class="card">
   <div class="table-scroll"><table class="list">
-    <tr><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Учреждение</th><th>Лицензия</th><th>НАДА</th><th></th></tr>
+    <tr><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Учреждение</th><th>Лицензия до</th><th>НАДА до</th><th></th></tr>
     {% for row in rows %}{% with a=row.athlete %}
     <tr>
       <td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td>
       <td class="mono">{{ a.birth_date|date:"d.m.Y" }}</td>
-      <td>{{ a.affiliation }}</td>
+      <td>{{ a.affiliation }}{% if a.region2_id and a.region2_until %}<div class="muted small">договор {% if a.region2_until < today %}<span class="issue error">истёк {{ a.region2_until|date:"d.m.Y" }}</span>{% else %}до {{ a.region2_until|date:"d.m.Y" }}{% endif %}</div>{% endif %}</td>
       <td>{{ a.school|default:"" }}</td>
-      <td>{% if row.license %}<span class="issue ok">есть</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
-      <td>{% if row.nada %}<span class="issue ok">есть</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
-      <td><a class="btn small" href="{% url 'athletes:propose' a.pk %}">Предложить правку</a></td>
+      <td>{% if row.license %}<span class="issue {% if row.license_soon %}warning{% else %}ok{% endif %} mono">{{ row.license|date:"d.m.Y" }}</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
+      <td>{% if row.nada %}<span class="issue {% if row.nada_soon %}warning{% else %}ok{% endif %} mono">{{ row.nada|date:"d.m.Y" }}</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
+      <td class="row-gap"><a class="btn small" href="{% url 'athletes:submit_document' a.pk %}">Документ</a><a class="small" href="{% url 'athletes:propose' a.pk %}">Правка</a></td>
     </tr>
     {% endwith %}{% empty %}<tr><td colspan="7">Спортсменов не нашли.</td></tr>{% endfor %}
   </table></div>

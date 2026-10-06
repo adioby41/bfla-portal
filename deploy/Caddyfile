@@ -1,9 +1,11 @@
 # SITE_ADDRESS в .env: домен (test.example.by) даёт HTTPS автоматически, ":80" работает по IP без HTTPS.
 {$SITE_ADDRESS::80} {
 	encode gzip
-	# Загруженные файлы (картинки соревнований, положения) отдаёт Caddy напрямую
-	handle_path /media/* {
-		root * /srv/media
+	# Картинки соревнований, положения и фото отдаёт Caddy напрямую.
+	# Сертификаты, договоры и присланные документы идут в Django: там проверяются права.
+	@public_media path /media/competitions/* /media/athletes/*
+	handle @public_media {
+		root * /srv
 		file_server
 	}
 	reverse_proxy web:8000

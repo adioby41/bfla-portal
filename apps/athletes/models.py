@@ -105,6 +105,9 @@ class Athlete(models.Model):
         related_name="athletes_second",
     )
     region2_contract = models.FileField("договор о сотрудничестве", upload_to="contracts/", blank=True)
+    # Договор действует до этой даты. После неё спортсмен выступает только за первую область.
+    # Пусто: срок не ограничен (например, перенесено из старого Excel).
+    region2_until = models.DateField("договор о второй области действует до", null=True, blank=True)
     school = models.ForeignKey(
         SportsSchool, verbose_name="учреждение", on_delete=models.SET_NULL, null=True, blank=True, related_name="athletes"
     )
@@ -143,18 +146,28 @@ class Athlete(models.Model):
     def full_name(self) -> str:
         return f"{self.last_name} {self.first_name}"
 
-    @property
-    def affiliation(self) -> str:
-        """Строка принадлежности для протоколов и Lynx: «Гродненская-г.Минск»."""
-        if self.region2_id:
+    def second_region_active(self, on: date | None = None) -> bool:
+        """Вторая область действует, пока не истёк договор. Потом только первая (очки x1 за неё одну)."""
+        if not self.region2_id:
+            return False
+        return self.region2_until is None or (on or date.today()) <= self.region2_until
+
+    def affiliation_on(self, on: date | None = None) -> str:
+        """Строка принадлежности на дату: «Гродненская-г.Минск», а после окончания договора «Гродненская»."""
+        if self.second_region_active(on):
             return f"{self.region.name}-{self.region2.name}"
         return self.region.name
 
-    def affiliation_for(self, mode: str = "region") -> str:
+    @property
+    def affiliation(self) -> str:
+        """Принадлежность на сегодня для протоколов, Lynx и списков."""
+        return self.affiliation_on()
+
+    def affiliation_for(self, mode: str = "region", on: date | None = None) -> str:
         """Одна графа «Принадлежность»: область или страна, на соревнованиях школ спортивная школа."""
         if mode == "school" and self.school_id:
             return self.school.name
-        return self.affiliation
+        return self.affiliation_on(on)
 
     def valid_document(self, kind: str, on_date: date) -> "AthleteDocument | None":
         for doc in self.documents.filter(kind=kind):
@@ -171,6 +184,7 @@ class AthleteDocument(models.Model):
         IRUNCLEAN = "irunclean", "Антидопинг I Run Clean"
         RUSADA = "rusada", "Антидопинг RUSADA"
         INSURANCE = "insurance", "Страховка"
+        CONTRACT = "contract", "Договор о сотрудничестве (вторая область)"
 
     ANTIDOPING = (Kind.NADA, Kind.ADEL, Kind.IRUNCLEAN, Kind.RUSADA)
 
@@ -278,8 +292,9 @@ class AthleteChangeRequest(models.Model):
         REJECTED = "rejected", "Отклонена"
 
     # Поля, которые представитель может предложить изменить
+    # Вторая область сюда не входит: она появляется только по договору через DocumentSubmission
     FIELDS = ["last_name", "first_name", "middle_name", "last_name_lat", "first_name_lat", "sex", "birth_date",
-              "region", "region2", "school", "school2", "coaches_text", "rank"]
+              "region", "school", "school2", "coaches_text", "rank"]
 
     athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE,
                                 related_name="change_requests")
@@ -307,3 +322,51 @@ class AthleteChangeRequest(models.Model):
 
     def field_labels(self) -> list[str]:
         return [str(Athlete._meta.get_field(name).verbose_name) for name in self.changes]
+
+
+def submission_path(instance, filename: str) -> str:
+    # Закрытая папка: Caddy её не отдаёт, файлы открываются только через проверку прав
+    return f"private/submissions/{date.today():%Y/%m}/{filename}"
+
+
+class DocumentSubmission(models.Model):
+    """Документ, который представитель команды прислал на одобрение федерации."""
+
+    class Kind(models.TextChoices):
+        LICENSE = "license", "Оплата членского взноса (лицензия БФЛА)"
+        NADA = "nada", "Сертификат антидопингового обучения НАДА"
+        CONTRACT = "contract", "Договор о сотрудничестве (вторая область)"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        ACCEPTED = "accepted", "Принят"
+        REJECTED = "rejected", "Отклонён"
+
+    athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE,
+                                related_name="submissions")
+    organization = models.ForeignKey(Organization, verbose_name="от организации", on_delete=models.SET_NULL,
+                                     null=True, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="прислал", on_delete=models.SET_NULL,
+                                     null=True, related_name="+")
+    kind = models.CharField("вид документа", max_length=10, choices=Kind.choices)
+    file = models.FileField("файл", upload_to=submission_path)
+    number = models.CharField("номер", max_length=50, blank=True)
+    issued_on = models.DateField("дата выдачи", null=True, blank=True)
+    valid_until = models.DateField("действует до", null=True, blank=True)
+    region2 = models.ForeignKey(Region, verbose_name="вторая область по договору", on_delete=models.PROTECT,
+                                null=True, blank=True, related_name="+")
+    comment = models.TextField("комментарий", blank=True)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    review_comment = models.CharField("ответ федерации", max_length=255, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="решение принял",
+                                    on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField("решение", null=True, blank=True)
+    created_at = models.DateTimeField("прислан", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "документ на проверку"
+        verbose_name_plural = "документы на проверку"
+
+    def __str__(self):
+        return f"{self.athlete}: {self.get_kind_display()}"

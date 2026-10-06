@@ -12,8 +12,9 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import is_federation_admin, user_organization
 from apps.entries.services.checks import organization_athletes
 
-from .models import Athlete, AthleteChangeRequest, AthleteDocument
+from .models import Athlete, AthleteChangeRequest, AthleteDocument, DocumentSubmission
 from .services import changes as change_service
+from .services.documents import expires_soon
 
 
 class ProposeForm(forms.ModelForm):
@@ -44,13 +45,26 @@ def my_athletes(request):
     today = date.today()
     rows = []
     for athlete in athletes.order_by("last_name", "first_name"):
-        docs = athlete.documents.all()
-        license_ok = any(d.kind == AthleteDocument.Kind.LICENSE and d.valid_on(today) for d in docs)
-        nada_ok = any(d.kind == AthleteDocument.Kind.NADA and d.valid_on(today) for d in docs)
-        rows.append({"athlete": athlete, "license": license_ok, "nada": nada_ok})
+        docs = list(athlete.documents.all())
+
+        def until(kind):
+            """До какой даты действует документ (самый поздний срок), None если действующего нет."""
+            dates = [d.valid_until for d in docs if d.kind == kind and d.valid_on(today)]
+            return max(dates) if dates else None
+
+        license_until = until(AthleteDocument.Kind.LICENSE)
+        nada_until = until(AthleteDocument.Kind.NADA)
+        rows.append({
+            "athlete": athlete, "license": license_until, "nada": nada_until,
+            "license_soon": license_until is not None and expires_soon(license_until, today),
+            "nada_soon": nada_until is not None and expires_soon(nada_until, today),
+        })
     requests_ = AthleteChangeRequest.objects.filter(organization=organization).select_related("athlete")[:50]
-    return render(request, "athletes/my_athletes.html", {"organization": organization, "rows": rows, "q": q,
-                                                         "requests": requests_})
+    documents = DocumentSubmission.objects.filter(organization=organization).select_related(
+        "athlete", "region2")[:50]
+    return render(request, "athletes/my_athletes.html", {
+        "organization": organization, "rows": rows, "q": q, "requests": requests_, "documents": documents,
+        "today": today})
 
 
 @login_required

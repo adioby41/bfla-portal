@@ -1,7 +1,7 @@
 """Связка базы с чистыми проверками из validation.py."""
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
@@ -20,7 +20,10 @@ def organization_athletes(organization: Organization):
     """Спортсмены, которых может заявить организация."""
     qs = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED)
     if organization.kind == Organization.Kind.REGION_TEAM and organization.region_id:
-        return qs.filter(Q(region=organization.region) | Q(region2=organization.region))
+        # Вторая область заявляет спортсмена, пока действует договор
+        today = date.today()
+        second = Q(region2=organization.region) & (Q(region2_until__isnull=True) | Q(region2_until__gte=today))
+        return qs.filter(Q(region=organization.region) | second)
     # Клуб или школа: спортсмены их учреждений
     return qs.filter(Q(school__organization=organization) | Q(school2__organization=organization))
 

@@ -103,7 +103,7 @@ def _rows_context(request, entry: Entry) -> dict:
         row.warnings = [i for i in row.issues if i.level == v.WARNING]
         errors += len(row.errors)
         row.allowed, _ = v.age_participations(row.athlete.birth_date, checks.age_group_info(row.event.age_group), year)
-        row.aff = row.athlete.affiliation_for(entry.competition.affiliation_mode)
+        row.aff = row.athlete.affiliation_for(entry.competition.affiliation_mode, entry.competition.start_date)
         row.spec = checks.event_spec(row.event)
         row.result_bad = any(i.code.startswith("result") for i in row.errors)
         row.pb = next((pb for pb in row.athlete.personalbests.all() if pb.discipline_id == row.event.discipline_id), None)

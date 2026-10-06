@@ -34,7 +34,7 @@ def _event_block(event: CompetitionEvent) -> dict:
     mode = event.competition.affiliation_mode
     for heat in heats:
         for item in heat.entries.all():
-            item.affiliation = item.athlete.affiliation_for(mode)
+            item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
     return {"event": event, "title": title, "heats": heats, "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
 

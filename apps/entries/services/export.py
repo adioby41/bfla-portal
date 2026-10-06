@@ -27,7 +27,7 @@ def row_values(row, mode: str = "region") -> list:
         athlete.full_name,
         latin,
         athlete.birth_date,
-        athlete.affiliation_for(mode),
+        athlete.affiliation_for(mode, row.event.competition.start_date),
         row.seed_result,
         PARTICIPATION[row.participation],
         athlete.coaches_text or ", ".join(str(c) for c in athlete.coaches.all()),
@@ -42,7 +42,7 @@ def entry_rows_xlsx(rows, mode: str = "region") -> bytes:
     for cell in ws[1]:
         cell.font = Font(bold=True)
     rows = rows.select_related("athlete__region", "athlete__region2", "athlete__school",
-                               "event__discipline").order_by("event__discipline__sort_order", "athlete__last_name")
+                               "event__discipline", "event__competition").order_by("event__discipline__sort_order", "athlete__last_name")
     for row in rows:
         ws.append(row_values(row, mode))
         ws.cell(ws.max_row, 5).number_format = "DD.MM.YYYY"
