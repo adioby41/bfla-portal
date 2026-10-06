@@ -1,8 +1,8 @@
 """Заявка через Excel: шаблон с выпадающими списками и загрузка заполненного файла обратно.
 
-Шаблон: лист «Заявка» (Пол, Вид, Спортсмен, Заявочный результат, Участие) и
-скрытый лист «Списки», откуда берутся значения выпадающих списков. Спортсмен выбирается из базы
-организации в виде «Фамилия Имя, дд.мм.гггг», поэтому опечатки в ФИО исключены.
+Шаблон: лист «Заявка» (Спортсмен, Вид, Заявочный результат, Участие) и скрытый лист «Списки».
+Спортсмен выбирается из базы организации в виде «Фамилия Имя, дд.мм.гггг», а список видов
+в соседней ячейке зависит от пола выбранного спортсмена: мужчине видны только мужские виды.
 """
 
 from dataclasses import dataclass
@@ -11,9 +11,10 @@ from io import BytesIO
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
+from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.datavalidation import DataValidation
 
-HEADER = ["Пол", "Вид", "Спортсмен", "Заявочный результат", "Участие"]
+HEADER = ["Спортсмен", "Вид", "Заявочный результат", "Участие"]
 SEX_LABELS = {"M": "м", "F": "ж"}
 PARTICIPATION_LABELS = {"k": "к", "l": "л", "vk": "в/к"}
 MAX_ROWS = 500
@@ -25,14 +26,15 @@ def athlete_label(last_name: str, first_name: str, birth_date: date) -> str:
 
 @dataclass
 class TemplateRow:
-    sex: str
-    event: str
     athlete: str
+    event: str
     result: str
     participation: str
 
 
-def build_template(title: str, events: list[str], athletes: list[str], rows: list[TemplateRow]) -> bytes:
+def build_template(title: str, events: dict[str, list[str]], athletes: list[tuple[str, str]],
+                   rows: list[TemplateRow]) -> bytes:
+    """events: {"M": [виды], "F": [виды]}; athletes: [(подпись, "M"/"F")]."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Заявка"
@@ -41,37 +43,46 @@ def build_template(title: str, events: list[str], athletes: list[str], rows: lis
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="EDC168")
     for row in rows:
-        ws.append([row.sex, row.event, row.athlete, row.result, row.participation])
+        ws.append([row.athlete, row.event, row.result, row.participation])
     for r in range(2, MAX_ROWS + 1):
-        ws.cell(r, 4).number_format = "@"  # результат текстом, чтобы Excel не превращал его во время
-    for col, width in zip("ABCDE", [6, 30, 40, 20, 10]):
+        ws.cell(r, 3).number_format = "@"  # результат текстом, чтобы Excel не превращал его во время
+    for col, width in zip("ABCD", [42, 32, 20, 10]):
         ws.column_dimensions[col].width = width
     ws.freeze_panes = "A2"
 
+    # Списки: A спортсмены, B их пол (M/F), C мужские виды, D женские виды, E участие
     lists = wb.create_sheet("Списки")
-    columns = {"A": events, "B": athletes, "D": ["м", "ж"], "E": ["к", "л", "в/к"]}
-    for col, values in columns.items():
+    for i, (label, sex) in enumerate(athletes, start=1):
+        lists[f"A{i}"] = label
+        lists[f"B{i}"] = sex
+    for col, values in (("C", events.get("M", [])), ("D", events.get("F", [])), ("E", ["к", "л", "в/к"])):
         for i, value in enumerate(values, start=1):
             lists[f"{col}{i}"] = value
     lists.sheet_state = "hidden"
+    # Именованные диапазоны видов по полу: events_M и events_F
+    for sex, col in (("M", "C"), ("F", "D")):
+        count = max(len(events.get(sex, [])), 1)
+        wb.defined_names[f"events_{sex}"] = DefinedName(f"events_{sex}", attr_text=f"Списки!${col}$1:${col}${count}")
 
-    def dropdown(column: str, source_col: str, count: int, prompt: str):
-        dv = DataValidation(type="list", formula1=f"=Списки!${source_col}$1:${source_col}${max(count, 1)}",
-                            allow_blank=True, showErrorMessage=True, errorTitle="Значение не из списка",
-                            error=prompt)
-        dv.add(f"{column}2:{column}{MAX_ROWS}")
+    def validation(formula: str, cells: str, prompt: str):
+        dv = DataValidation(type="list", formula1=formula, allow_blank=True, showErrorMessage=True,
+                            errorTitle="Значение не из списка", error=prompt)
+        dv.add(cells)
         ws.add_data_validation(dv)
 
-    dropdown("A", "D", 2, "Пол: м или ж")
-    dropdown("B", "A", len(events), "Выберите вид из программы соревнования")
-    dropdown("C", "B", len(athletes), "Выберите спортсмена из базы вашей организации")
-    dropdown("E", "E", 3, "Участие: к, л или в/к")
+    validation(f"=Списки!$A$1:$A${max(len(athletes), 1)}", f"A2:A{MAX_ROWS}",
+               "Выберите спортсмена из базы вашей организации")
+    # Вид: список зависит от пола спортсмена в той же строке
+    validation('=INDIRECT("events_"&VLOOKUP($A2,Списки!$A:$B,2,FALSE))', f"B2:B{MAX_ROWS}",
+               "Сначала выберите спортсмена, затем вид из программы для его пола")
+    validation("=Списки!$E$1:$E$3", f"D2:D{MAX_ROWS}", "Участие: к, л или в/к")
 
     info = wb.create_sheet("Как заполнять")
     for line in [
         title,
-        "Одна строка = спортсмен в одном виде. Значения выбираются из выпадающих списков.",
+        "Одна строка = спортсмен в одном виде. Сначала выберите спортсмена, затем вид: в списке только виды его пола.",
         "Заявочный результат: бег 7.25 или 1:58.40, прыжки и метания 6.80, многоборье очками.",
+        "Если у спортсмена есть SB, заявочный результат подставится из него автоматически.",
         "Участие: к командный зачёт, л лично, в/к вне конкурса. Принадлежность берётся из карточки спортсмена.",
         "Спортсмена нет в списке? Его нужно сначала добавить в базу через федерацию.",
         "Загрузите файл на странице заявки кнопкой «Загрузить из Excel», затем проверьте и отправьте заявку.",
@@ -86,9 +97,8 @@ def build_template(title: str, events: list[str], athletes: list[str], rows: lis
 @dataclass
 class UploadRow:
     row_no: int
-    sex: str
-    event: str
     athlete: str
+    event: str
     result: str
     participation: str
 

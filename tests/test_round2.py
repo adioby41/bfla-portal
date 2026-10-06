@@ -88,24 +88,26 @@ def test_entry_excel_template_roundtrip(client, world):
     entry = Entry.objects.get()
     wb = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:template", args=[entry.pk])).content))
     lists = wb["Списки"]
-    assert lists["A1"].value == "60 м М Взрослые"
-    assert lists["B1"].value == "Иванов Пётр, 01.05.2000"
-    assert [c.value for c in wb["Заявка"][1]] == ["Пол", "Вид", "Спортсмен", "Заявочный результат", "Участие"]
-    assert len(wb["Заявка"].data_validations.dataValidation) == 4
+    assert (lists["A1"].value, lists["B1"].value) == ("Иванов Пётр, 01.05.2000", "M")
+    assert lists["C1"].value == "60 м М Взрослые" and lists["D1"].value is None  # женских видов нет
+    assert [c.value for c in wb["Заявка"][1]] == ["Спортсмен", "Вид", "Заявочный результат", "Участие"]
+    formulas = [dv.formula1 for dv in wb["Заявка"].data_validations.dataValidation]
+    assert any("INDIRECT" in f and "events_" in f for f in formulas)  # вид зависит от пола спортсмена
+    assert "events_M" in wb.defined_names
 
     response = _upload(client, entry, [
-        ["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "7,1", "к"],
-        ["м", "60 м М Взрослые", "Петров Олег, 01.01.2001", "7.2", "к"],
-        ["ж", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "7.2", "х"],
+        ["Иванов Пётр, 01.05.2000", "60 м М Взрослые", "7,1", "к"],
+        ["Петров Олег, 01.01.2001", "60 м М Взрослые", "7.2", "к"],
+        ["Иванов Пётр, 01.05.2000", "60 м Ж Взрослые", "7.2", "х"],
     ])
     page = response.content.decode()
     row = entry.rows.get()
     assert (row.seed_result, row.participation, row.status) == ("7.10", "k", "draft")
     assert "Строка 3: спортсмена «Петров Олег, 01.01.2001» нет в базе организации" in page
-    assert "Строка 4:" in page and "пол не совпадает" in page and "участие должно быть" in page
+    assert "Строка 4:" in page and "участие должно быть" in page
 
     # повторная загрузка обновляет, а не дублирует
-    _upload(client, entry, [["м", "60 м М Взрослые", "Иванов Пётр, 01.05.2000", "7.05", "л"]])
+    _upload(client, entry, [["Иванов Пётр, 01.05.2000", "60 м М Взрослые", "7.05", "л"]])
     row = entry.rows.get()
     assert (row.seed_result, row.participation) == ("7.05", "l")
 

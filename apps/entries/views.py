@@ -471,9 +471,8 @@ def entry_template(request, pk):
     events, athletes = _template_lists(entry)
     rows = [
         entry_excel.TemplateRow(
-            sex=entry_excel.SEX_LABELS[r.athlete.sex],
-            event=r.event.short_label,
             athlete=entry_excel.athlete_label(r.athlete.last_name, r.athlete.first_name, r.athlete.birth_date),
+            event=r.event.short_label,
             result=r.seed_result,
             participation=entry_excel.PARTICIPATION_LABELS[r.participation],
         )
@@ -482,8 +481,8 @@ def entry_template(request, pk):
     ]
     content = entry_excel.build_template(
         title=f"{entry.competition.name}. Заявка: {entry.organization}",
-        events=[e.short_label for e in events],
-        athletes=[entry_excel.athlete_label(a.last_name, a.first_name, a.birth_date) for a in athletes],
+        events={sex: [e.short_label for e in events if e.sex == sex] for sex in ("M", "F")},
+        athletes=[(entry_excel.athlete_label(a.last_name, a.first_name, a.birth_date), a.sex) for a in athletes],
         rows=rows,
     )
     return _xlsx_response(content, f"shablon_zayavki_{entry.organization.name}.xlsx")
@@ -521,8 +520,6 @@ def entry_upload(request, pk):
             errors.append(f"вида «{row.event}» нет в программе")
         if part is None:
             errors.append("участие должно быть к, л или в/к")
-        if athlete and row.sex and entry_excel.SEX_LABELS[athlete.sex] != row.sex.lower():
-            errors.append("пол не совпадает с карточкой спортсмена")
         if athlete and event and athlete.sex != event.sex:
             errors.append("вид не для этого пола")
         if errors:
