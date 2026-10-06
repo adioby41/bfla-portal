@@ -33,7 +33,7 @@ SEN = AgeGroupInfo("SEN", None, None)
 
 
 def docs(until=date(2027, 12, 31)):
-    return [DocInfo("license", None, until), DocInfo("nada", None, until), DocInfo("medical", None, until)]
+    return [DocInfo("license", None, until), DocInfo("nada", None, until)]
 
 
 def athlete(id=1, sex="M", born=date(2010, 5, 1), **kw):
@@ -182,17 +182,17 @@ def test_expired_license_blocks():
     assert "31.12.2026" in issues[0].message
 
 
-def test_medical_and_antidoping_level_from_settings():
+def test_antidoping_level_from_settings_and_no_medical_check():
     a = athlete(documents=[DocInfo("license", None, date(2027, 12, 31))])
     issues = run([row(1)], [a], [event()])
-    assert {(i.code, i.level) for i in issues} == {("medical", "error"), ("antidoping", "error")}
-    issues = run([row(1)], [a], [event()], medical_blocks=False, antidoping_blocks=False)
-    assert {(i.code, i.level) for i in issues} == {("medical", "warning"), ("antidoping", "warning")}
+    assert {(i.code, i.level) for i in issues} == {("antidoping", "error")}
+    issues = run([row(1)], [a], [event()], antidoping_blocks=False)
+    assert {(i.code, i.level) for i in issues} == {("antidoping", "warning")}
 
 
 def test_foreigner_needs_foreign_antidoping_and_insurance_not_license():
     until = date(2027, 12, 31)
-    a = athlete(is_foreign=True, documents=[DocInfo("rusada", None, until), DocInfo("medical", None, until)])
+    a = athlete(is_foreign=True, documents=[DocInfo("rusada", None, until)])
     assert codes(run([row(1)], [a], [event()])) == ["insurance"]
     a.documents.append(DocInfo("insurance", None, until))
     assert codes(run([row(1)], [a], [event()])) == []

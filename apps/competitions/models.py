@@ -100,7 +100,6 @@ class Competition(models.Model):
     team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде (к)", default=3)
     max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена в командном зачёте", default=2)
     max_team_relays = models.PositiveSmallIntegerField("эстафет на спортсмена в командном зачёте", default=1)
-    medical_blocks = models.BooleanField("медсправка блокирует заявку", default=True)
     antidoping_blocks = models.BooleanField("антидопинг блокирует заявку", default=True)
     school_required = models.BooleanField("учреждение обязательно", default=False)
 

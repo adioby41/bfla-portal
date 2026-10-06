@@ -170,7 +170,6 @@ class AthleteDocument(models.Model):
         ADEL = "adel", "Антидопинг ADeL"
         IRUNCLEAN = "irunclean", "Антидопинг I Run Clean"
         RUSADA = "rusada", "Антидопинг RUSADA"
-        MEDICAL = "medical", "Медсправка 1 здр/у-10"
         INSURANCE = "insurance", "Страховка"
 
     ANTIDOPING = (Kind.NADA, Kind.ADEL, Kind.IRUNCLEAN, Kind.RUSADA)

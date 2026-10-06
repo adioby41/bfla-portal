@@ -33,7 +33,7 @@
 <section class="card stack">
   <h2>По положению</h2>
   <div>От команды в командный зачёт до <b>{{ competition.team_limit }}</b> спортсменов в виде, у спортсмена до <b>{{ competition.max_team_disciplines }}</b> видов и {{ competition.max_team_relays }} эстафета. Лично и вне конкурса без ограничений.</div>
-  <div>Нужны на дату старта: лицензия БФЛА, сертификат НАДА{% if not competition.antidoping_blocks %} (предупреждение){% endif %}, медсправка 1 здр/у-10{% if not competition.medical_blocks %} (предупреждение){% endif %}. Иностранцам: ADeL, I Run Clean или РУСАДА, медсправка и страховка.</div>
+  <div>Нужны на дату старта: лицензия БФЛА, сертификат НАДА{% if not competition.antidoping_blocks %} (предупреждение){% endif %}. Иностранцам: ADeL, I Run Clean или РУСАДА и страховка.</div>
   {% if competition.regulations %}<a href="{{ competition.regulations.url }}">Положение (PDF)</a>{% endif %}
   {% if competition.schedule_file %}<a href="{{ competition.schedule_file.url }}">Расписание (PDF)</a>{% endif %}
   {% if competition.contacts %}<div class="muted">{{ competition.contacts|linebreaksbr }}</div>{% endif %}

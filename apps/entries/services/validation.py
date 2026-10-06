@@ -90,7 +90,6 @@ class CompetitionRules:
     team_limit: int = 3
     max_team_disciplines: int = 2
     max_team_relays: int = 1
-    medical_blocks: bool = True
     antidoping_blocks: bool = True
     school_required: bool = False
 
@@ -220,12 +219,10 @@ def check_documents(athlete: AthleteInfo, rules: CompetitionRules, row_id: int) 
     if athlete.is_foreign:
         add(FOREIGN_ANTIDOPING, "Антидопинговый сертификат", "Нет антидопингового сертификата", "antidoping",
             rules.antidoping_blocks)
-        add({"medical"}, "Медсправка", "Нет медсправки", "medical", rules.medical_blocks)
         add({"insurance"}, "Страховка", "Нет страховки", "insurance")
     else:
         add({"license"}, "Лицензия БФЛА", "Нет лицензии БФЛА", "license")
         add({"nada"}, "Сертификат НАДА", "Нет сертификата НАДА", "antidoping", rules.antidoping_blocks)
-        add({"medical"}, "Медсправка", "Нет медсправки", "medical", rules.medical_blocks)
     return issues
 
 

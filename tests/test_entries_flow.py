@@ -34,7 +34,7 @@ def setup(db):
     for i in range(4):
         a = Athlete.objects.create(last_name=f"Бегун{i}", first_name="Иван", sex="M", birth_date=date(2010, 3, 1 + i),
                                    region=brest_region, coaches_text="Тренеров И.И.")
-        for kind in ("license", "nada", "medical"):
+        for kind in ("license", "nada"):
             AthleteDocument.objects.create(athlete=a, kind=kind, valid_until=date(2027, 12, 31))
         athletes.append(a)
     User = get_user_model()
