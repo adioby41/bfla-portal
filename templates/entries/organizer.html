@@ -48,8 +48,8 @@
           <form method="post" action="{% url 'entries:organizer_row' entry.pk r.pk %}" class="row-gap" style="margin-top:4px">
             {% csrf_token %}
             <button class="btn small" name="action" value="accept">Принять</button>
-            <input class="field" name="reason" placeholder="Причина" style="min-height:36px;width:120px">
             <button class="btn small" name="action" value="reject">Отклонить</button>
+            <input class="field" name="reason" placeholder="Причина отклонения" style="min-height:36px;width:170px">
           </form>
           {% endif %}
         </td>
