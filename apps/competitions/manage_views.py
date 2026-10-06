@@ -29,7 +29,7 @@ class CompetitionForm(forms.ModelForm):
     class Meta:
         model = Competition
         fields = ["name", "level", "season", "city", "venue", "start_date", "end_date", "entries_open_at",
-                  "entries_deadline", "published", "entries_public", "team_limit", "max_team_disciplines",
+                  "entries_deadline", "published", "entries_public", "team_scoring", "team_limit", "max_team_disciplines",
                   "max_team_relays", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
                   "image", "regulations", "schedule_file"]
         widgets = {

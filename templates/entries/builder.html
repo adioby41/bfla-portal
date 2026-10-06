@@ -7,7 +7,8 @@
     <div class="muted">Заявка: {{ entry.organization }}</div>
     <h1>{{ competition.name }}</h1>
     <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}</div>
-    <div class="muted">Группы: {{ competition.age_groups_label }}. От команды до {{ competition.team_limit }} спортсменов в виде, каждый до {{ competition.max_team_disciplines }} видов и эстафета. Лично без ограничений.</div>
+    {% if competition.team_scoring %}<div class="muted">Группы: {{ competition.age_groups_label }}. От команды до {{ competition.team_limit }} спортсменов в виде, каждый до {{ competition.max_team_disciplines }} видов и эстафета. Лично без ограничений.</div>
+    {% else %}<div class="muted">Группы: {{ competition.age_groups_label }}. Личное соревнование: без командного зачёта, число спортсменов от команды не ограничено.</div>{% endif %}
   </div>
   <div class="comp-side">
     {% if not competition.entries_open %}<span class="closed-note">Заявка закрыта</span>{% endif %}

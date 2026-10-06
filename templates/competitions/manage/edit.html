@@ -37,6 +37,7 @@
   <section class="card stack">
     <h2>По положению</h2>
     <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.team_scoring wide=True %}
       {% include "competitions/manage/_field.html" with field=form.team_limit %}
       {% include "competitions/manage/_field.html" with field=form.max_team_disciplines %}
       {% include "competitions/manage/_field.html" with field=form.max_team_relays %}

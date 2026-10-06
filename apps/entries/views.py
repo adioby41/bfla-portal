@@ -102,7 +102,8 @@ def _rows_context(request, entry: Entry) -> dict:
         row.errors = [i for i in row.issues if i.level == v.ERROR]
         row.warnings = [i for i in row.issues if i.level == v.WARNING]
         errors += len(row.errors)
-        row.allowed, _ = v.age_participations(row.athlete.birth_date, checks.age_group_info(row.event.age_group), year)
+        row.allowed, _ = v.age_participations(row.athlete.birth_date, checks.age_group_info(row.event.age_group), year,
+                                              entry.competition.team_scoring)
         row.aff = row.athlete.affiliation_for(entry.competition.affiliation_mode, entry.competition.start_date)
         row.spec = checks.event_spec(row.event)
         row.result_bad = any(i.code.startswith("result") for i in row.errors)
@@ -133,7 +134,8 @@ def _rows_context(request, entry: Entry) -> dict:
         "can_edit": _can_edit(request, entry),
         "after_deadline": _after_deadline(entry),
         "is_organizer": is_organizer(request.user),
-        "participations": EntryRow.Participation.choices,
+        "participations": [p for p in EntryRow.Participation.choices
+                           if entry.competition.team_scoring or p[0] != EntryRow.Participation.TEAM],
     }
 
 
@@ -151,7 +153,8 @@ def _athletes_context(request, entry: Entry) -> dict:
     for athlete in qs[:300]:
         fits = []
         for group in groups:
-            allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(group), competition.start_date.year)
+            allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(group),
+                                              competition.start_date.year, competition.team_scoring)
             if allowed:
                 fits.append(group)
         athlete.fits = fits
@@ -187,8 +190,9 @@ def pick(request, pk, athlete_id):
     for event, allowed, message in options:
         if has_own_group and allowed == {v.VK} and event.id not in taken:
             continue
+        full = {v.K, v.L, v.VK} if entry.competition.team_scoring else {v.L, v.VK}
         chips.append({"event": event, "allowed": bool(allowed), "selected": event.id in taken,
-                      "note": message if allowed and allowed != {v.K, v.L, v.VK} else "",
+                      "note": message if allowed and allowed != full else "",
                       "reason": message or "не подходит по возрасту"})
     chips.sort(key=lambda c: (not c["allowed"], c["event"].discipline.sort_order))
     return render(request, "entries/_pick.html", {"entry": entry, "athlete": athlete, "chips": chips,
@@ -213,7 +217,7 @@ def add_row(request, pk):
         _remove_row(entry, existing)
     else:
         allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(event.age_group),
-                                          entry.competition.start_date.year)
+                                          entry.competition.start_date.year, entry.competition.team_scoring)
         team_full = checks.team_counts(entry).get(event.id, 0) >= (event.team_limit or entry.competition.team_limit)
         # Заявочный: SB этого сезона, иначе прошлого; взятый из SB не правится
         sb = checks.season_best(athlete, event)
@@ -520,6 +524,8 @@ def entry_upload(request, pk):
             errors.append(f"вида «{row.event}» нет в программе")
         if part is None:
             errors.append("участие должно быть к, л или в/к")
+        elif part == "k" and not entry.competition.team_scoring:
+            errors.append("в этом соревновании нет командного зачёта, укажите л или в/к")
         if athlete and event and athlete.sex != event.sex:
             errors.append("вид не для этого пола")
         if errors:

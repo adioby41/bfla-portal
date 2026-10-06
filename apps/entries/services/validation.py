@@ -98,6 +98,7 @@ class CompetitionRules:
     team_limit: int = 3
     max_team_disciplines: int = 2
     max_team_relays: int = 1
+    team_scoring: bool = True
     antidoping_blocks: bool = True
     school_required: bool = False
 
@@ -175,12 +176,18 @@ def natural_category(birth_date: date, competition_year: int) -> str:
     return "SEN"
 
 
-def age_participations(birth_date: date, group: AgeGroupInfo, competition_year: int) -> tuple[set[str], str | None]:
-    """Какие виды участия доступны спортсмену в группе.
+def age_participations(birth_date: date, group: AgeGroupInfo, competition_year: int,
+                       team_scoring: bool = True) -> tuple[set[str], str | None]:
+    """Какие виды участия доступны спортсмену в группе. В личном соревновании командного «к» нет.
 
     U14 в U16, U16 в U18, U18 в U20: только лично. Юниоры и молодёжь за команду среди
     молодёжи и взрослых. Старше группы: только вне конкурса.
     """
+    allowed, message = _age_participations(birth_date, group, competition_year)
+    return (allowed if team_scoring else allowed - {K}), message
+
+
+def _age_participations(birth_date: date, group: AgeGroupInfo, competition_year: int) -> tuple[set[str], str | None]:
     year = birth_date.year
     lo, hi = group.birth_year_from, group.birth_year_to
     if (lo is not None or hi is not None) and (lo is None or year >= lo) and (hi is None or year <= hi):
@@ -249,8 +256,11 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
     if athlete.status == "disqualified":
         add(ERROR, "disqualified", "Спортсмен не может быть заявлен")
 
-    allowed, message = age_participations(athlete.birth_date, event.age_group, rules.start_date.year)
-    if not allowed:
+    allowed, message = age_participations(athlete.birth_date, event.age_group, rules.start_date.year,
+                                          rules.team_scoring)
+    if row.participation == K and not rules.team_scoring:
+        add(ERROR, "no_team", "В этом соревновании нет командного зачёта: выберите «лично» или «вне конкурса»")
+    elif not allowed:
         add(ERROR, "age", message or f"Год рождения не подходит для группы {event.age_group.label}")
     elif row.participation not in allowed:
         add(ERROR, "age_team" if allowed == {L} else "age_older", message)
@@ -319,7 +329,7 @@ def validate_entry(rows: list[RowInfo], athletes: dict[int, AthleteInfo], events
             continue
         seen_pairs.add(pair)
 
-        if row.participation == K:
+        if row.participation == K and rules.team_scoring:
             if event.relay:
                 athlete_relays[row.athlete_id] += 1
                 if athlete_relays[row.athlete_id] > rules.max_team_relays:

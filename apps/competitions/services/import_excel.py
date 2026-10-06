@@ -20,7 +20,8 @@ CATEGORIES = {"u14": "U14", "u16": "U16", "u18": "U18", "u20": "U20", "u23": "U2
 SEX = {"м": "M", "ж": "F"}
 
 COMPETITION_HEADER = ["Название", "Тип", "Формат", "Город", "Место", "Начало", "Окончание", "Приём заявок с",
-                      "Приём заявок до", "Принадлежность", "Лимит в виде", "Видов на спортсмена", "Контакты"]
+                      "Приём заявок до", "Принадлежность", "Лимит в виде", "Видов на спортсмена", "Контакты",
+                      "Командный зачёт"]
 GROUPS_HEADER = ["Группа", "Год рождения с", "Год рождения по"]
 PROGRAM_HEADER = ["Дата", "Время", "Вид", "Пол", "Группа", "Лимит в виде", "Норматив"]
 
@@ -88,7 +89,7 @@ def _int(value) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-def _sheet_rows(content: bytes, sheet: str | None, header: list[str]):
+def _sheet_rows(content: bytes, sheet: str | None, header: list[str], optional_tail: int = 0):
     try:
         wb = load_workbook(BytesIO(content), data_only=True)
     except Exception as exc:  # noqa: BLE001
@@ -100,6 +101,10 @@ def _sheet_rows(content: bytes, sheet: str | None, header: list[str]):
     else:
         ws = wb.active
     got = [_text(c.value) for c in ws[1]][: len(header)]
+    # Необязательные последние столбцы: старый файл без них тоже принимается
+    base = len(header) - optional_tail
+    if optional_tail and got == header[:base]:
+        got = header
     if got != header:
         raise ValueError(f"Лист «{ws.title}»: колонки не совпадают с шаблоном ({', '.join(header)}).")
     for idx, values in enumerate(ws.iter_rows(min_row=2, max_col=len(header), values_only=True), start=2):
@@ -109,7 +114,7 @@ def _sheet_rows(content: bytes, sheet: str | None, header: list[str]):
 
 def parse_competitions(content: bytes) -> Parsed:
     result = Parsed()
-    for idx, raw in _sheet_rows(content, None, COMPETITION_HEADER):
+    for idx, raw in _sheet_rows(content, None, COMPETITION_HEADER, optional_tail=1):
         errors = []
         name = _text(raw["Название"])
         level = LEVELS.get(_text(raw["Тип"]).lower(), "championship" if not _text(raw["Тип"]) else None)
@@ -143,6 +148,7 @@ def parse_competitions(content: bytes) -> Parsed:
             "entries_deadline": deadline, "affiliation_mode": affiliation,
             "team_limit": _int(raw["Лимит в виде"]) or 3, "max_team_disciplines": _int(raw["Видов на спортсмена"]) or 2,
             "contacts": _text(raw["Контакты"]),
+            "team_scoring": _text(raw.get("Командный зачёт")).lower() not in ("нет", "no", "0", "-", "личное"),
         })
     return result
 
@@ -204,11 +210,12 @@ def competitions_template() -> bytes:
     ws.title = "Соревнования"
     _styled(ws, COMPETITION_HEADER)
     ws.append(["Открытый чемпионат Брестской области", "Чемпионат", "Шорт-трек", "Брест", "легкоатлетический манеж",
-               "20.02.2027", "21.02.2027", "", "17.02.2027 18:00", "Область", 3, 2, "Секретарь: +375 …"])
+               "20.02.2027", "21.02.2027", "", "17.02.2027 18:00", "Область", 3, 2, "Секретарь: +375 …", "Да"])
     ws.column_dimensions["A"].width = 46
     _list(ws, "B", ["Чемпионат", "Первенство", "Кубок", "Открытые старты", "Другое"])
     _list(ws, "C", ["Стадион", "Шорт-трек", "Шоссе", "Кросс"])
     _list(ws, "J", ["Область", "Спортивная школа"])
+    _list(ws, "N", ["Да", "Нет"])
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()

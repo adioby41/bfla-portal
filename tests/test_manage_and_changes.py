@@ -145,3 +145,110 @@ def test_calendar_upcoming_and_past_tabs(client, db):
     assert "Завершено" in page
     page = client.get(home, {"tab": "past", "year": (today - timedelta(days=400)).year}).content.decode()
     assert "Прошлое Б" in page and "Прошлое А" not in page
+
+
+# --- командные и личные соревнования ---------------------------------------------------------
+
+
+@pytest.fixture
+def personal(db):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.athletes.models import Athlete, AthleteDocument
+    from apps.competitions.models import AgeGroup, CompetitionEvent
+
+    comp = Competition.objects.create(name="Личное первенство", city="Минск", start_date=date(2027, 3, 5),
+                                      end_date=date(2027, 3, 6), team_scoring=False, team_limit=1,
+                                      entries_deadline=timezone.now() + timedelta(days=10))
+    group = AgeGroup.objects.create(competition=comp, category="SEN", birth_year_to=2007)
+    event = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="run-60"),
+                                            age_group=group, sex="M")
+    brest = Region.objects.get(name="Брестская")
+    athletes = []
+    for i in range(5):  # пятеро в одном виде от одной команды, при командном лимите 1 это было бы невозможно
+        a = Athlete.objects.create(last_name=f"Бегун{i}", first_name="Иван", sex="M", birth_date=date(2000, 1, 1 + i),
+                                   region=brest, coaches_text="Иванов И.И.")
+        for kind in ("license", "nada"):
+            AthleteDocument.objects.create(athlete=a, kind=kind, valid_until=date(2027, 12, 31))
+        athletes.append(a)
+    user = get_user_model().objects.create_user("rep2", password="x-test-123")
+    Profile.objects.create(user=user, organization=Organization.objects.get(name="Брестская область"))
+    return {"comp": comp, "event": event, "athletes": athletes, "user": user}
+
+
+def test_personal_competition_has_no_limits_and_no_team_participation(client, personal):
+    from apps.entries.models import Entry
+
+    comp, event = personal["comp"], personal["event"]
+    client.force_login(personal["user"])
+    client.get(reverse("entries:start", args=[comp.pk]))
+    entry = Entry.objects.get()
+    for a in personal["athletes"]:
+        client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a.pk, "event": event.pk})
+    rows = list(entry.rows.all())
+    assert len(rows) == 5 and {r.participation for r in rows} == {"l"}  # все лично, без «к»
+    for row in rows:
+        client.post(reverse("entries:update_row", args=[entry.pk, row.pk]), {"seed_result": "7.50"})
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "Личное соревнование" in page and "из 1" not in page and "командный зачёт" not in page.split("<tbody")[0]
+    assert "Ошибок" in page
+    response = client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
+    assert response.url == reverse("entries:sent", args=[entry.pk])  # лимит 1 в личном не работает
+
+
+def test_team_participation_is_an_error_in_personal_competition(personal):
+    from apps.entries.services import validation as v
+
+    rules = v.CompetitionRules(start_date=date(2027, 3, 5), deadline=__import__("datetime").datetime(2027, 3, 1),
+                               team_scoring=False)
+    athlete = v.AthleteInfo(id=1, sex="M", birth_date=date(2000, 1, 1), documents=[
+        v.DocInfo("license", None, date(2027, 12, 31)), v.DocInfo("nada", None, date(2027, 12, 31))])
+    event = v.EventInfo(id=1, name="60 м", sex="M", age_group=v.AgeGroupInfo("SEN", None, 2007))
+    row = v.RowInfo(id=1, athlete_id=1, event_id=1, participation=v.K, organization_id=1, seed_result="7.00")
+    issues = v.validate_entry([row], {1: athlete}, {1: event}, rules, __import__("datetime").datetime(2027, 2, 1))
+    assert [i.code for i in issues] == ["no_team"]
+    row.participation = v.L
+    assert v.validate_entry([row], {1: athlete}, {1: event}, rules, __import__("datetime").datetime(2027, 2, 1)) == []
+
+
+def test_team_scoring_switch_in_organizer_form_and_excel(client, users, db):
+    from apps.competitions.services import import_excel
+    from tests.test_round2 import _xlsx
+
+    client.force_login(users["sec"])
+    page = client.get(reverse("competitions:manage_new")).content.decode()
+    assert 'name="team_scoring"' in page
+    # файл с новым столбцом и старый файл без него
+    new = import_excel.parse_competitions(_xlsx({"Соревнования": [
+        import_excel.COMPETITION_HEADER,
+        ["Личный турнир", "Кубок", "Стадион", "Гомель", "", "20.02.2027", "20.02.2027", "", "17.02.2027 18:00",
+         "Область", "", "", "", "Нет"]]}))
+    assert new.errors == [] and new.rows[0]["team_scoring"] is False
+    old = import_excel.parse_competitions(_xlsx({"Соревнования": [
+        import_excel.COMPETITION_HEADER[:-1],
+        ["Командный турнир", "Кубок", "Стадион", "Гомель", "", "20.02.2027", "20.02.2027", "", "17.02.2027 18:00",
+         "Область", "", "", ""]]}))
+    assert old.errors == [] and old.rows[0]["team_scoring"] is True
+
+
+def test_excel_upload_rejects_team_participation_in_personal(client, personal):
+    import openpyxl
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.entries.models import Entry
+
+    client.force_login(personal["user"])
+    client.get(reverse("entries:start", args=[personal["comp"].pk]))
+    entry = Entry.objects.get()
+    wb = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:template", args=[entry.pk])).content))
+    ws = wb["Заявка"]
+    ws.append(["Бегун0 Иван, 01.01.2000", "60 м М Взрослые", "7.5", "к"])
+    buf = BytesIO()
+    wb.save(buf)
+    page = client.post(reverse("entries:upload", args=[entry.pk]),
+                       {"file": SimpleUploadedFile("z.xlsx", buf.getvalue())}, follow=True).content.decode()
+    assert "нет командного зачёта" in page and not entry.rows.exists()

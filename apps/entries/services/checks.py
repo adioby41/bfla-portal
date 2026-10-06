@@ -35,6 +35,7 @@ def rules_for(competition: Competition) -> v.CompetitionRules:
         team_limit=competition.team_limit,
         max_team_disciplines=competition.max_team_disciplines,
         max_team_relays=competition.max_team_relays,
+        team_scoring=competition.team_scoring,
         antidoping_blocks=competition.antidoping_blocks,
         school_required=competition.school_required,
     )
@@ -184,7 +185,7 @@ def athlete_events(athlete: Athlete, competition: Competition) -> list[tuple[Com
     events = competition.events.filter(sex=athlete.sex).select_related("discipline", "age_group")
     for event in events:
         allowed, message = v.age_participations(athlete.birth_date, age_group_info(event.age_group),
-                                                competition.start_date.year)
+                                                competition.start_date.year, competition.team_scoring)
         result.append((event, allowed, message))
     return result
 

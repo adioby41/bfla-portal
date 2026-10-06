@@ -96,6 +96,10 @@ class Competition(models.Model):
     published = models.BooleanField("опубликовано", default=True)
     entries_public = models.BooleanField("список заявленных виден до дедлайна", default=False)
 
+    # Командное соревнование: командный зачёт, лимиты спортсменов от команды. Личное: без команд и ограничений
+    team_scoring = models.BooleanField(
+        "командный зачёт", default=True,
+        help_text="Выключите для личных соревнований: нет командного зачёта, лимитов на число спортсменов и участия «к»")
     # Числа из положения, проверки заявки берут их отсюда
     team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде (к)", default=3)
     max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена в командном зачёте", default=2)

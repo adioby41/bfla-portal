@@ -3,7 +3,7 @@
   <a href="{% url 'competitions:detail' c.pk %}" class="comp-row-img">{% include "competitions/_cover.html" %}</a>
   <div class="comp-info">
     <h2><a href="{% url 'competitions:detail' c.pk %}" style="color:inherit;text-decoration:none">{{ c.name }}</a></h2>
-    <div class="muted">{{ c.age_groups_label }}</div>
+    <div class="muted">{{ c.age_groups_label }}{% if not c.team_scoring %} · личные{% endif %}</div>
     <div class="comp-meta">{{ c.start_date|date:"d.m" }}-{{ c.end_date|date:"d.m.Y" }} · {{ c.city }}{% if c.venue %}, {{ c.venue }}{% endif %}</div>
   </div>
   <div class="comp-side">
