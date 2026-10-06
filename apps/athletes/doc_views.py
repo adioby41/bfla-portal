@@ -11,6 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils._os import safe_join
 from django.views.decorators.http import require_POST
 
@@ -113,7 +114,7 @@ def submit(request, pk):
             item.athlete, item.organization, item.submitted_by = athlete, organization, request.user
             item.save()
         messages.success(request, f"Отправлено в федерацию документов: {len(items)}. Они вступят в силу после проверки.")
-        return redirect("athletes:my")
+        return redirect(reverse("athletes:my") + "?tab=documents")
     history = athlete.submissions.select_related("region2")[:20]
     return render(request, "athletes/submit_document.html", {"athlete": athlete, "form": form, "history": history})
 

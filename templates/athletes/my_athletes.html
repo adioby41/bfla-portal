@@ -5,16 +5,24 @@
 <section class="card stack">
   <div class="muted">{{ organization }}</div>
   <h1>Мои спортсмены</h1>
-  <div class="muted">Нашли ошибку или изменения в карточке? Нажмите «Предложить правку»: карточка изменится после решения федерации.</div>
+  <div class="muted">Ошибка в карточке? Нажмите «Правка»: карточка изменится после решения федерации. Оплата членского, НАДА и договоры: кнопка «Документ».</div>
+  <nav class="tabs">
+    <a href="?tab=athletes" class="{% if tab == 'athletes' %}on{% endif %}">Спортсмены · {{ counts.athletes }}</a>
+    <a href="?tab=changes" class="{% if tab == 'changes' %}on{% endif %}">Правки · {{ counts.changes }}{% if counts.changes_pending %} (на проверке {{ counts.changes_pending }}){% endif %}</a>
+    <a href="?tab=documents" class="{% if tab == 'documents' %}on{% endif %}">Документы · {{ counts.documents }}{% if counts.documents_pending %} (на проверке {{ counts.documents_pending }}){% endif %}</a>
+  </nav>
+    {% if tab == "athletes" %}
   <form method="get" class="filters">
+    <input type="hidden" name="tab" value="athletes">
     <label class="lbl">Фамилия <input class="field" name="q" value="{{ q }}"></label>
     <button class="btn small">Найти</button>
   </form>
+  {% endif %}
 </section>
 
-{% if documents %}
+{% if tab == "documents" %}
 <section class="card stack">
-  <h2>Мои документы на проверке</h2>
+  <h2>Документы</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Дата</th><th>Спортсмен</th><th>Документ</th><th>Действует до</th><th>Статус</th><th>Ответ федерации</th></tr>
     {% for d in documents %}
@@ -23,14 +31,16 @@
         <td class="mono">{{ d.valid_until|date:"d.m.Y"|default:"—" }}</td>
         <td><span class="badge{% if d.status == 'accepted' %} ok{% elif d.status == 'rejected' %} err{% endif %}">{{ d.get_status_display }}</span></td>
         <td class="small">{{ d.review_comment }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Документов пока не присылали. Кнопка «Документ» у спортсмена на вкладке «Спортсмены».</td></tr>
     {% endfor %}
   </table></div>
 </section>
 {% endif %}
 
-{% if requests %}
+
+{% if tab == "changes" %}
 <section class="card stack">
-  <h2>Мои правки</h2>
+  <h2>Правки</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Дата</th><th>Спортсмен</th><th>Что меняется</th><th>Статус</th><th>Ответ федерации</th></tr>
     {% for r in requests %}
@@ -41,11 +51,14 @@
       <td><span class="badge{% if r.status == 'accepted' %} ok{% elif r.status == 'rejected' %} err{% endif %}">{{ r.get_status_display }}</span></td>
       <td class="small">{{ r.review_comment }}</td>
     </tr>
+    {% empty %}<tr><td colspan="5" class="muted">Правок пока нет. Кнопка «Правка» у спортсмена на вкладке «Спортсмены».</td></tr>
     {% endfor %}
   </table></div>
 </section>
 {% endif %}
 
+
+{% if tab == "athletes" %}
 <section class="card">
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Учреждение</th><th>Лицензия до</th><th>НАДА до</th><th></th></tr>
@@ -62,4 +75,5 @@
     {% endwith %}{% empty %}<tr><td colspan="7">Спортсменов не нашли.</td></tr>{% endfor %}
   </table></div>
 </section>
+{% endif %}
 {% endblock %}

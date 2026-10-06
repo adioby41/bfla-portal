@@ -143,3 +143,24 @@ def test_all_three_documents_at_once_and_contract_fields_hidden_until_file(clien
     assert sorted(DocumentSubmission.objects.values_list("kind", flat=True)) == ["contract", "license", "nada"]
     empty = client.post(url, {"comment": "без файлов"})
     assert "хотя бы один документ" in empty.content.decode()
+
+
+def test_my_athletes_three_tabs(client, world):
+    from apps.athletes.models import AthleteChangeRequest
+
+    a = world["athlete"]
+    DocumentSubmission.objects.create(athlete=a, organization=world["rep"].profile.organization, kind="license",
+                                      file="private/x.pdf")
+    AthleteChangeRequest.objects.create(athlete=a, organization=world["rep"].profile.organization, changes={
+        "last_name": {"label": "фамилия", "old": "Иванов", "new": "Иванофф", "value": "Иванофф"}})
+    client.force_login(world["rep"])
+    url = reverse("athletes:my")
+    page = client.get(url).content.decode()
+    assert "Иванов Пётр" in page and "лицензия БФЛА)" not in page and "Иванофф" not in page
+    assert "Правки · 1" in page and "Документы · 1" in page and "Спортсмены · 1" in page
+    page = client.get(url, {"tab": "changes"}).content.decode()
+    assert "Иванофф" in page and "Иванов Пётр</a>" not in page
+    page = client.get(url, {"tab": "documents"}).content.decode()
+    assert "лицензия БФЛА)" in page and "Иванофф" not in page
+    response = client.post(reverse("athletes:submit_document", args=[a.pk]), {"license_file": _pdf("z.pdf")})
+    assert response.url.endswith("?tab=documents")

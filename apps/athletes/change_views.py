@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import is_federation_admin, user_organization
@@ -59,12 +60,22 @@ def my_athletes(request):
             "license_soon": license_until is not None and expires_soon(license_until, today),
             "nada_soon": nada_until is not None and expires_soon(nada_until, today),
         })
-    requests_ = AthleteChangeRequest.objects.filter(organization=organization).select_related("athlete")[:50]
-    documents = DocumentSubmission.objects.filter(organization=organization).select_related(
-        "athlete", "region2")[:50]
+    tab = request.GET.get("tab")
+    tab = tab if tab in ("changes", "documents") else "athletes"
+    requests_qs = AthleteChangeRequest.objects.filter(organization=organization)
+    documents_qs = DocumentSubmission.objects.filter(organization=organization)
+    requests_ = requests_qs.select_related("athlete")[:50] if tab == "changes" else []
+    documents = documents_qs.select_related("athlete", "region2")[:50] if tab == "documents" else []
+    counts = {
+        "athletes": len(rows),
+        "changes": requests_qs.count(),
+        "changes_pending": requests_qs.filter(status=AthleteChangeRequest.Status.PENDING).count(),
+        "documents": documents_qs.count(),
+        "documents_pending": documents_qs.filter(status=DocumentSubmission.Status.PENDING).count(),
+    }
     return render(request, "athletes/my_athletes.html", {
         "organization": organization, "rows": rows, "q": q, "requests": requests_, "documents": documents,
-        "today": today})
+        "today": today, "tab": tab, "counts": counts})
 
 
 @login_required
@@ -82,7 +93,7 @@ def propose(request, pk):
             AthleteChangeRequest.objects.create(athlete=athlete, organization=organization, proposed_by=request.user,
                                                 changes=changes, comment=form.cleaned_data["comment"])
             messages.success(request, "Правка отправлена в федерацию. Карточка изменится после её решения.")
-            return redirect("athletes:my")
+            return redirect(reverse("athletes:my") + "?tab=changes")
     return render(request, "athletes/propose.html", {"athlete": athlete, "form": form, "pending": pending})
 
 
