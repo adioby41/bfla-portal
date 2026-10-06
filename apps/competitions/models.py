@@ -190,7 +190,7 @@ class CompetitionEvent(models.Model):
 
     competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="events")
     discipline = models.ForeignKey(Discipline, verbose_name="дисциплина", on_delete=models.PROTECT)
-    age_group = models.ForeignKey(AgeGroup, verbose_name="группа", on_delete=models.PROTECT, related_name="events")
+    age_group = models.ForeignKey(AgeGroup, verbose_name="группа", on_delete=models.RESTRICT, related_name="events")
     sex = models.CharField("пол", max_length=1, choices=Discipline.Sex.choices)
     start_at = models.DateTimeField("старт", null=True, blank=True)
     team_limit = models.PositiveSmallIntegerField("лимит «к», если не как в соревновании", null=True, blank=True)

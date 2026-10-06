@@ -69,7 +69,7 @@ class EntryRow(models.Model):
 
     entry = models.ForeignKey(Entry, on_delete=models.CASCADE, related_name="rows")
     athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.PROTECT, related_name="entry_rows")
-    event = models.ForeignKey(CompetitionEvent, verbose_name="вид", on_delete=models.PROTECT,
+    event = models.ForeignKey(CompetitionEvent, verbose_name="вид", on_delete=models.RESTRICT,
                               related_name="entry_rows")
     participation = models.CharField("участие", max_length=2, choices=Participation.choices,
                                      default=Participation.TEAM)

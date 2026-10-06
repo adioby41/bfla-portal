@@ -275,3 +275,18 @@ def test_registry_hides_foreigners_number_and_rank(client, world):
     assert "Иванов Пётр" in page and "Иностранцев" not in page
     assert "<th>№</th>" not in page and "Разряд" not in page and "Россия" not in page
     assert 'href="/coaches/"' in page  # тренеры в шапке
+
+
+def test_competition_with_entries_and_start_can_be_deleted(admin_client, world):
+    from apps.protocols.services.start_lists import build_start
+
+    entry = Entry.objects.create(competition=world["comp"],
+                                 organization=Organization.objects.get(name="Брестская область"), status="submitted")
+    EntryRow.objects.create(entry=entry, athlete=world["athlete"], event=world["run60"], seed_result="7.00",
+                            status="pending")
+    build_start(world["comp"], seed=1)
+    response = admin_client.post(reverse("admin:competitions_competition_delete", args=[world["comp"].pk]),
+                                 {"post": "yes"})
+    assert response.status_code == 302
+    assert not Competition.objects.filter(pk=world["comp"].pk).exists()
+    assert Athlete.objects.filter(pk=world["athlete"].pk).exists()  # спортсмены остаются
