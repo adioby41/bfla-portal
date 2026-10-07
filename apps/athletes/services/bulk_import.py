@@ -14,6 +14,8 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 SCHOOL_HEADER = ["Название", "Тип", "Регион", "Адрес"]
 COACH_HEADER = ["Фамилия", "Имя", "Отчество", "Место работы", "Категория"]
+# Дата рождения тренера необязательна: старые файлы без неё тоже принимаются; на сайте она не показывается
+COACH_HEADER_FULL = COACH_HEADER + ["Дата рождения"]
 ATHLETE_HEADER = ["Фамилия", "Имя", "Отчество", "Фамилия латиницей", "Имя латиницей", "Пол", "Дата рождения",
                   "Регион", "Второй регион", "Учреждение", "Тренеры"]
 SEX = {"м": "M", "ж": "F"}
@@ -47,13 +49,15 @@ def _date(value) -> date | None:
     return None
 
 
-def _rows(content: bytes, header: list[str]):
+def _rows(content: bytes, header: list[str], optional_tail: int = 0):
     try:
         wb = load_workbook(BytesIO(content), data_only=True)
     except Exception as exc:  # noqa: BLE001
         raise ValueError("Не удалось прочитать файл. Нужен .xlsx из шаблона.") from exc
     ws = wb.active
     got = [_text(c.value) for c in ws[1]][: len(header)]
+    if optional_tail and got[: len(header) - optional_tail] == header[: len(header) - optional_tail]             and all(g in ("", header[i]) for i, g in enumerate(got) if i >= len(header) - optional_tail):
+        got = header  # необязательные последние колонки могут отсутствовать
     if got != header:
         raise ValueError("Колонки не совпадают с шаблоном: " + ", ".join(header))
     for idx, values in enumerate(ws.iter_rows(min_row=2, max_col=len(header), values_only=True), start=2):
@@ -86,20 +90,24 @@ def parse_schools(content: bytes, regions: dict[str, int]) -> Parsed:
 def parse_coaches(content: bytes, schools: dict[str, int]) -> Parsed:
     """schools: нормализованное название учреждения → id."""
     result = Parsed()
-    for idx, raw in _rows(content, COACH_HEADER):
+    for idx, raw in _rows(content, COACH_HEADER_FULL, optional_tail=1):
         last = _text(raw["Фамилия"])
         school_name = _text(raw["Место работы"])
         school = schools.get(_norm(school_name)) if school_name else None
+        birth_text = _text(raw.get("Дата рождения"))
+        birth = _date(raw.get("Дата рождения")) if birth_text else None
         errors = []
         if not last:
             errors.append("нет фамилии")
+        if birth_text and birth is None:
+            errors.append("дата рождения дд.мм.гггг")
         if school_name and school is None:
             errors.append(f"учреждения «{school_name}» нет в справочнике, сначала загрузите учреждения")
         if errors:
             result.errors.append(f"Строка {idx}: " + "; ".join(errors))
             continue
         result.rows.append({"last_name": last, "first_name": _text(raw["Имя"]), "middle_name": _text(raw["Отчество"]),
-                            "school_id": school, "category": _text(raw["Категория"])})
+                            "school_id": school, "category": _text(raw["Категория"]), "birth_date": birth})
     return result
 
 

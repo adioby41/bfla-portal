@@ -68,3 +68,25 @@ def test_bulk_import_errors_load_nothing(admin_client):
     assert "Строка 3:" in page and "нужны фамилия и имя" in page and "регион «Луна» не найден" in page
     assert "учреждения «ДЮСШ-404» нет в справочнике" in page
     assert Athlete.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_coach_import_optional_birth_date_column(admin_client):
+    from datetime import date
+
+    url = reverse("admin:athletes_coach_import")
+    # с необязательной колонкой «Дата рождения»
+    admin_client.post(url, {"file": _file(bulk_import.COACH_HEADER_FULL, [
+        ["Чурило", "Андрей", "Викторович", "", "", "04.03.1975"],
+        ["Кунац", "Леонид", "", "", "", ""],
+    ])})
+    assert Coach.objects.get(last_name="Чурило").birth_date == date(1975, 3, 4)
+    assert Coach.objects.get(last_name="Кунац").birth_date is None
+    # повторная загрузка без даты её не стирает; старый файл без колонки тоже принимается
+    admin_client.post(url, {"file": _file(bulk_import.COACH_HEADER, [["Чурило", "Андрей", "Викторович", "", "высшая"]])})
+    coach = Coach.objects.get(last_name="Чурило")
+    assert coach.birth_date == date(1975, 3, 4) and coach.category == "высшая"
+    # неверная дата: ничего не загружается
+    response = admin_client.post(url, {"file": _file(bulk_import.COACH_HEADER_FULL, [
+        ["Новый", "Иван", "", "", "", "вчера"]])}, follow=True)
+    assert not Coach.objects.filter(last_name="Новый").exists() and "дата рождения" in response.content.decode()

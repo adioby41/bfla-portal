@@ -105,11 +105,12 @@ class SchoolImport(ExcelImportMixin):
 
 
 class CoachImport(ExcelImportMixin):
-    import_hint = ("Тренеры: ФИО, место работы (учреждение из справочника), категория. "
+    import_hint = ("Тренеры: ФИО, место работы (учреждение из справочника), категория, дата рождения (необязательно, "
+                   "на сайте не показывается). "
                    "Совпадение по фамилии и инициалам обновляет тренера. Учреждения загрузите заранее.")
 
     def import_template(self):
-        return bulk_import.template(bulk_import.COACH_HEADER, ["Кунац", "Леонид", "Викторович", "", ""],
+        return bulk_import.template(bulk_import.COACH_HEADER_FULL, ["Кунац", "Леонид", "Викторович", "", "", ""],
                                     {"D": _school_names()})
 
     def import_parse(self, content):
