@@ -276,3 +276,14 @@ table.list.centered td .row-gap { align-items: center; }
 .stat-chip.total { background: #DDF3E5; color: #14683A; }
 .stat-chip.men { background: #DCEEFB; color: #155A8A; }
 .stat-chip.women { background: #FBDDEA; color: #A3235F; }
+
+/* Стартовый протокол: столбцы одной ширины во всех забегах */
+.start-table { table-layout: fixed; width: 100%; min-width: 880px; }
+.start-table th:nth-child(1), .start-table td:nth-child(1) { width: 64px; }
+.start-table th:nth-child(2), .start-table td:nth-child(2) { width: 84px; }
+.start-table th:nth-child(3), .start-table td:nth-child(3) { width: 24%; }
+.start-table th:nth-child(4), .start-table td:nth-child(4) { width: 112px; }
+.start-table th:nth-child(5), .start-table td:nth-child(5) { width: 18%; }
+.start-table th:nth-child(6), .start-table td:nth-child(6) { width: 96px; }
+.start-table th:nth-child(7), .start-table td:nth-child(7) { width: 150px; }
+.start-table th:nth-child(8), .start-table td:nth-child(8) { width: 210px; }
