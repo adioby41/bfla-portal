@@ -258,15 +258,20 @@ def test_best_value_from_result_and_short_track(db):
     assert default_lanes(ev) == 8
 
 
-def test_organizer_decision_keeps_rows_open(admin_client, world):
+def test_organizer_entry_buttons_set_status_and_comment(admin_client, world):
     entry = Entry.objects.create(competition=world["comp"],
                                  organization=Organization.objects.get(name="Брестская область"), status="submitted")
-    row = EntryRow.objects.create(entry=entry, athlete=world["athlete"], event=world["run60"], seed_result="7.00",
-                                  status="pending")
-    response = admin_client.post(reverse("entries:organizer_row", args=[entry.pk, row.pk]), {"action": "accept"})
-    assert response.url.endswith(f"?open={entry.pk}#row-{row.pk}")
-    page = admin_client.get(response.url).content.decode()
-    assert "<details open>" in page.replace("  ", " ")
+    EntryRow.objects.create(entry=entry, athlete=world["athlete"], event=world["run60"], seed_result="7.00",
+                            status="pending")
+    url = reverse("entries:organizer_entry", args=[entry.pk])
+    for status, label, css in [("returned", "Возвращена на доработку", "warn"), ("rejected", "Отклонена", "err"),
+                               ("accepted", "Принята", "ok")]:
+        admin_client.post(url, {"status": status, "comment": "поправьте"})
+        entry.refresh_from_db()
+        assert (entry.status, entry.comment) == (status, "поправьте")
+        page = admin_client.get(reverse("entries:organizer", args=[world["comp"].pk])).content.decode()
+        assert f'class="badge {css}">{label}' in page
+    assert entry.rows.get().status == "accepted"  # принятая заявка принимает и строки
 
 
 def test_registry_hides_foreigners_number_and_rank(client, world):

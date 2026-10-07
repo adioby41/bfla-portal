@@ -134,3 +134,27 @@ def test_add_pool_athlete_to_extra_event(admin_client, comp):
     page = admin_client.post(url, {"action": "add", "athlete": stranger.pk, "event": lj.pk, "participation": "l"},
                              follow=True).content.decode()
     assert not entry.active_rows().filter(athlete=stranger).exists() and "предварительной заявки" in page
+
+
+def test_secretary_cannot_edit_preliminary_entry_but_admin_and_rep_can(client, comp):
+    entry = _entry(comp)
+    row = entry.rows.first()
+    User = get_user_model()
+    sec = User.objects.create_user("sec-p", password="x-test-123")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    fed = User.objects.create_user("fed-p", password="x-test-123")
+    Profile.objects.create(user=fed, role=Profile.Role.ADMIN)
+    athlete, event = row.athlete, row.event
+
+    client.force_login(sec)
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert page and "Спортсмены организации" not in page  # смотреть можно, править нельзя
+    assert client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": athlete.pk, "event": event.pk}).status_code == 403
+    assert client.post(reverse("entries:delete_row", args=[entry.pk, row.pk])).status_code in (200, 302)
+    row.refresh_from_db()
+    assert row.status != EntryRow.Status.REMOVED  # снять строку секретарь не смог
+    assert client.post(reverse("entries:replace_row", args=[entry.pk, row.pk]), {"athlete": athlete.pk}).status_code == 403
+    assert "Править" not in client.get(reverse("entries:organizer", args=[comp.pk])).content.decode()
+
+    client.force_login(fed)  # администратор федерации правит всегда
+    assert "Спортсмены организации" in client.get(reverse("entries:builder", args=[entry.pk])).content.decode()

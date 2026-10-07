@@ -167,10 +167,8 @@ def test_organizer_sees_entries_and_exports_excel(admin_client, client, setup):
     page = admin_client.get(reverse("entries:organizer", args=[setup["comp"].pk]))
     assert "Брестская область" in page.content.decode()
     row = entry.rows.get()
-    admin_client.post(reverse("entries:organizer_row", args=[entry.pk, row.pk]), {"action": "reject", "reason": "нет"})
-    row.refresh_from_db()
-    assert (row.status, row.reject_reason) == ("rejected", "нет")
-
+    assert "Причина отклонения" not in page.content.decode()  # решений по отдельным строкам больше нет
+    assert all(b in page.content.decode() for b in ("Принять", "Отклонить", "Вернуть"))
     row.status = "pending"
     row.save()
     response = admin_client.get(reverse("entries:organizer_export", args=[setup["comp"].pk]))

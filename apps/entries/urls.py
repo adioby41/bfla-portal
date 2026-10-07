@@ -26,5 +26,4 @@ urlpatterns = [
     path("entries/<int:pk>/final/", views.final_entry, name="final"),
     path("entries/<int:pk>/final/export/", views.final_export, name="final_export"),
     path("entries/<int:pk>/status/", views.organizer_entry, name="organizer_entry"),
-    path("entries/<int:pk>/rows/<int:row_id>/decision/", views.organizer_row, name="organizer_row"),
 ]

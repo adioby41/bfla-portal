@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Organization
-from apps.accounts.roles import is_organizer, user_organization
+from apps.accounts.roles import is_federation_admin, is_organizer, user_organization
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
@@ -34,9 +34,12 @@ def _entry_for(request, pk) -> Entry:
 
 
 def _can_edit(request, entry: Entry) -> bool:
-    """Команда правит до дедлайна, после дедлайна только замены. Организатор правит всегда."""
-    if is_organizer(request.user):
+    """Предварительную заявку правят представитель команды (до дедлайна) и администратор федерации (всегда).
+    Секретарь её не правит: у него окончательная заявка."""
+    if is_federation_admin(request.user):
         return True
+    if is_organizer(request.user):
+        return False
     # Когда секретарь открыл окончательную заявку, команда её больше не меняет
     if entry.final_opened_at:
         return False
@@ -243,8 +246,8 @@ def add_row(request, pk):
 
 
 def _organizer_change(request, entry: Entry) -> bool:
-    """Правка организатора в уже отправленной заявке: дозаявка и замены после приёма идут только через него."""
-    return is_organizer(request.user) and entry.was_submitted
+    """Правка администратора в уже отправленной заявке: дозаявка и замены после приёма идут только через него."""
+    return is_federation_admin(request.user) and entry.was_submitted
 
 
 def _remove_row(entry: Entry, row: EntryRow):
@@ -291,8 +294,8 @@ def delete_row(request, pk, row_id):
 @require_POST
 def replace_row(request, pk, row_id):
     """Замена после дедлайна (только организатор): другой спортсмен в том же виде с тем же участием."""
-    if not is_organizer(request.user):
-        raise PermissionDenied("После окончания приёма замены делает организатор")
+    if not is_federation_admin(request.user):
+        raise PermissionDenied("После окончания приёма замены делает администратор федерации")
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.active_rows(), pk=row_id)
     athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
@@ -306,8 +309,8 @@ def replace_row(request, pk, row_id):
 
 @login_required
 def replace_options(request, pk, row_id):
-    if not is_organizer(request.user):
-        raise PermissionDenied("После окончания приёма замены делает организатор")
+    if not is_federation_admin(request.user):
+        raise PermissionDenied("После окончания приёма замены делает администратор федерации")
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.active_rows().select_related("event__age_group"), pk=row_id)
     athletes = checks.organization_athletes(entry.organization).filter(sex=row.event.sex).exclude(
@@ -406,24 +409,6 @@ def organizer(request, competition_id):
         "competition": competition, "entries": entries, "statuses": Entry.Status.choices,
         "open_entry": int(open_entry) if open_entry.isdigit() else None,
     })
-
-
-@login_required
-@require_POST
-def organizer_row(request, pk, row_id):
-    _organizer_only(request)
-    entry = get_object_or_404(Entry, pk=pk)
-    row = get_object_or_404(entry.rows, pk=row_id)
-    action = request.POST.get("action")
-    if action == "accept":
-        row.status, row.reject_reason = EntryRow.Status.ACCEPTED, ""
-    elif action == "reject":
-        row.status, row.reject_reason = EntryRow.Status.REJECTED, request.POST.get("reason", "")[:255]
-    elif action == "reset":
-        row.status, row.reject_reason = EntryRow.Status.PENDING, ""  # вернуть на рассмотрение
-    row.save(update_fields=["status", "reject_reason"])
-    # Список строк этой заявки остаётся раскрытым, страница возвращается к строке
-    return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"?open={entry.pk}#row-{row.pk}")
 
 
 @login_required

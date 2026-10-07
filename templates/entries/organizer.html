@@ -21,20 +21,26 @@
       <h2>{{ entry.organization }}</h2>
       <div class="muted">Стартов: {{ entry.n_active }}{% if entry.submitted_at %} · отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}{% endif %}{% if entry.n_unsent %} · у команды есть неотправленные строки ({{ entry.n_unsent }}){% endif %}</div>
     </div>
-    <form method="post" action="{% url 'entries:organizer_entry' entry.pk %}" class="row-gap">
-      {% csrf_token %}
-      <select class="field" name="status">{% for v, label in statuses %}<option value="{{ v }}" {% if entry.status == v %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-      <input class="field" name="comment" value="{{ entry.comment }}" placeholder="Комментарий команде">
-      <button class="btn small">Сохранить</button>
-      <a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>
-      {% if entry.final_at %}<span class="badge ok">Окончательная сформирована</span>{% endif %}
-      <a class="btn small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>
-    </form>
+    <div class="stack" style="align-items:flex-end">
+      <div class="row-gap">
+        <span class="badge {% if entry.status == 'accepted' %}ok{% elif entry.status == 'rejected' %}err{% elif entry.status == 'returned' %}warn{% elif entry.status == 'withdrawn' or entry.status == 'draft' %}done{% else %}running{% endif %}">{{ entry.get_status_display }}</span>
+        {% if entry.final_at %}<span class="badge ok">Окончательная сформирована</span>{% endif %}
+      </div>
+      <form method="post" action="{% url 'entries:organizer_entry' entry.pk %}" class="row-gap">
+        {% csrf_token %}
+        <input class="field" name="comment" value="{{ entry.comment }}" placeholder="Комментарий команде">
+        <button class="btn small" name="status" value="accepted">Принять</button>
+        <button class="btn small" name="status" value="rejected">Отклонить</button>
+        <button class="btn small" name="status" value="returned">Вернуть</button>
+        {% if is_federation_admin %}<a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>{% else %}<a class="small" href="{% url 'entries:builder' entry.pk %}">Открыть</a>{% endif %}
+        <a class="btn small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>
+      </form>
+    </div>
   </div>
   <details {% if entry.pk == open_entry %}open{% endif %}>
     <summary>Строки заявки</summary>
     <div class="table-scroll"><table class="list">
-      <tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Результат</th><th>Участие</th><th>Проверка</th><th>Решение</th></tr>
+      <tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Результат</th><th>Участие</th><th>Проверка</th></tr>
       {% for r in entry.row_list %}
       <tr id="row-{{ r.pk }}" {% if r.status == "replaced" or r.status == "removed" %}style="opacity:.5"{% endif %}>
         <td>{{ r.event.short_label }}</td>
@@ -43,18 +49,6 @@
         <td class="mono">{{ r.seed_result }}</td>
         <td>{{ r.get_participation_display }}</td>
         <td>{% for i in r.issue_list %}<div class="issue {{ i.level }}">{{ i.message }}</div>{% empty %}<span class="issue ok">ок</span>{% endfor %}</td>
-        <td>
-          <span class="badge{% if r.status == 'accepted' %} ok{% elif r.status == 'rejected' %} err{% endif %}">{{ r.get_status_display }}</span>
-          {% if r.reject_reason %}<div class="muted small">{{ r.reject_reason }}</div>{% endif %}
-          {% if r.status != "replaced" and r.status != "removed" %}
-          <form method="post" action="{% url 'entries:organizer_row' entry.pk r.pk %}" class="row-gap" style="margin-top:4px">
-            {% csrf_token %}
-            <button class="btn small" name="action" value="accept">Принять</button>
-            <button class="btn small" name="action" value="reject">Отклонить</button>
-            <input class="field" name="reason" placeholder="Причина отклонения" style="min-height:36px;width:170px">
-          </form>
-          {% endif %}
-        </td>
       </tr>
       {% endfor %}
     </table></div>
