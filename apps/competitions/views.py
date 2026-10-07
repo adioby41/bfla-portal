@@ -1,10 +1,9 @@
 
-from apps.accounts.pagination import paginate
-from apps.accounts.pagination import paginate
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
+from apps.accounts.pagination import paginate
 from apps.accounts.roles import is_organizer, user_organization
 from apps.entries.models import Entry, EntryRow
 
