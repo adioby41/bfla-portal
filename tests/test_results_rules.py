@@ -101,3 +101,22 @@ def test_vertical_full_tie():
     b = r.HeightRecord({D("1.90"): "XO", D("1.95"): "XXX"})
     ranked = r.rank_vertical([("a", a), ("b", b)])
     assert [x.place for x in ranked] == [1, 1]
+
+
+def test_time_precision_by_timing_and_place():
+    """Правило 9 WA: стадион 0,01, ручной 0,1, больше 10 000 м 0,1, вне стадиона целая секунда."""
+    assert r.time_step("run", 100) == D("0.01") and r.time_step("run", 10000) == D("0.01")
+    assert r.time_step("run", 25000) == D("0.1")
+    assert r.time_step("run", 100, manual=True) == D("0.1")
+    assert r.time_step("walk", 20000) == D(1) and r.time_step("walk", 10000) == D("0.01")
+    assert r.time_step("walk", 50000, manual=True) == D(1)
+    assert r.format_time(D("1577.533")) == "26:17.54"                       # пример из правил
+    assert r.format_time(D("3566.322"), D("0.1")) == "59:26.4"
+    assert r.format_time(D("7784.322"), D(1)) == "2:09:45"
+    assert r.format_time(D("10.11"), D("0.1")) == "10.2"
+    assert r.format_time(D("7784.3"), D(1)) == "2:09:45"
+
+
+def test_wind_rounds_up_toward_plus():
+    assert r.round_wind(D("2.03")) == D("2.1") and r.round_wind(D("-2.03")) == D("-2.0")
+    assert r.round_wind(D("1.0")) == D("1.0") and r.round_wind(D("-0.01")) == D("0.0")

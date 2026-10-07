@@ -6,7 +6,7 @@
   <h1>Мои заявки</h1>
   {% if organization %}<div class="muted">{{ organization }}</div>{% else %}<div class="flash error">Ваш вход не привязан к организации. Обратитесь к администратору федерации.</div>{% endif %}
   <div class="table-scroll"><table class="list">
-    <tr><th>Соревнование</th><th>Даты</th><th>Отправлена</th><th>Спортсменов</th><th>Стартов</th><th>Статус</th><th>Приём заявок</th><th></th></tr>
+    <tr><th>Соревнование</th><th>Даты</th><th>Отправлена</th><th>Спортсменов</th><th>Видов</th><th>Статус</th><th>Приём заявок</th><th></th></tr>
     {% for e in entries %}
     <tr>
       <td><a href="{% url 'entries:builder' e.pk %}">{{ e.competition.name }}</a></td>

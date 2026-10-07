@@ -1,7 +1,7 @@
 <div id="sheet-top"{% if oob %} hx-swap-oob="true"{% endif %}>
 <div class="counters">
   <div class="counter"><div class="muted">Спортсменов</div><div class="n">{{ n_athletes }}</div></div>
-  <div class="counter"><div class="muted">Стартов</div><div class="n">{{ n_starts }}</div></div>
+  <div class="counter"><div class="muted">Видов</div><div class="n">{{ n_starts }}</div></div>
   <div class="counter"><div class="muted">Ошибок</div><div class="n{% if n_errors %} bad{% endif %}">{{ n_errors }}</div></div>
 </div>
 {% if limits %}

@@ -5,7 +5,7 @@
 <section class="card stack">
   <div class="muted">{{ entry.organization }} · {{ competition.name }}</div>
   <h1>Проверьте заявку перед отправкой</h1>
-  <div>Спортсменов: <span class="mono">{{ n_athletes }}</span> · стартов: <span class="mono">{{ n_starts }}</span></div>
+  <div>Спортсменов: <span class="mono">{{ n_athletes }}</span> · видов: <span class="mono">{{ n_starts }}</span></div>
 
   {% if n_errors %}<div class="flash error">В заявке {{ n_errors }} ошибок. Вернитесь к заявке и исправьте их.</div>{% endif %}
 

@@ -112,3 +112,18 @@ def test_results_closed_for_representative(client, comp):
     run60 = comp.events.get(discipline__code="run-60")
     assert client.get(reverse("protocols:results", args=[run60.pk])).status_code == 403
     assert client.post(reverse("protocols:results", args=[run60.pk]), {}).status_code == 403
+
+
+def test_manual_timing_rounds_to_tenth_and_wind_up(admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    items = _entries(run60)
+    heat1 = [i for i in items if i.heat.number == 1]
+    data = {f"wind-h{heat1[0].heat_id}": "+2,03", f"time-{heat1[0].pk}": "6.911", f"hand-{heat1[0].pk}": "on",
+            f"time-{heat1[1].pk}": "6.911"}
+    admin_client.post(reverse("protocols:results", args=[run60.pk]), data)
+    a, b = HeatEntry.objects.get(pk=heat1[0].pk), HeatEntry.objects.get(pk=heat1[1].pk)
+    assert a.manual and a.result == "7.0*" and b.result == "6.92" and not b.manual
+    assert a.wind == D("2.1")
+    page = admin_client.get(reverse("protocols:results", args=[run60.pk])).content.decode()
+    assert 'value="7.0"' in page and "Обозначения (Правила World Athletics)" in page   # звёздочка не попадает в поле ввода

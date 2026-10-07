@@ -31,7 +31,7 @@ def parse_wind(text: str) -> Decimal | None:
     if not text:
         return None
     try:
-        return Decimal(text).quantize(Decimal("0.1"))
+        return rules.round_wind(Decimal(text))
     except InvalidOperation:
         return None
 
@@ -66,13 +66,16 @@ def _valid_marks(item: HeatEntry) -> list[tuple[Decimal, Decimal | None]]:
     return marks
 
 
-def display_result(group: str, item: HeatEntry) -> str:
+def display_result(group: str, item: HeatEntry, distance_m: int | None = None) -> str:
     if item.status:
         return item.status
     if item.result_value is None:
         return ""
     if group in ("run", "hurdles", "steeple", "walk", "relay"):
-        text = rules.format_time(item.result_value)
+        step = rules.time_step(group, distance_m, item.manual)
+        text = rules.format_time(item.result_value, step)
+        if item.manual and group in ("run", "hurdles", "steeple", "relay") and step < rules.SECOND:
+            text += "*"  # ручной хронометраж
     else:
         text = f"{item.result_value:.2f}"
     if group == "jump_h" and rules.wind_not_for_records(item.wind):
@@ -80,7 +83,7 @@ def display_result(group: str, item: HeatEntry) -> str:
     return text
 
 
-def fill_entry(group: str, item: HeatEntry) -> None:
+def fill_entry(group: str, item: HeatEntry, distance_m: int | None = None) -> None:
     """Результат и ветер записи по введённым данным (время, попытки, высоты)."""
     if item.status:
         item.result_value, item.wind = None, None
@@ -92,7 +95,7 @@ def fill_entry(group: str, item: HeatEntry) -> None:
     elif group == "jump_v":
         best = _vertical_record(item).best()
         item.result_value = best
-    item.result = display_result(group, item)
+    item.result = display_result(group, item, distance_m)
     item.rank = ""
 
 
@@ -123,7 +126,7 @@ def recompute_event(event) -> None:
     heats = list(event.heats.prefetch_related("entries"))
     for heat in heats:
         for item in heat.entries.all():
-            fill_entry(group, item)
+            fill_entry(group, item, event.discipline.distance_m)
     if group in FIELD_GROUPS or group == "jump_v" or len(heats) == 1:
         _rank_group(group, [i for h in heats for i in h.entries.all()])
     else:
@@ -133,7 +136,7 @@ def recompute_event(event) -> None:
         _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():
             item.save(update_fields=["status", "status_note", "result_value", "result", "wind", "reaction",
-                                     "attempts", "place", "rank", "note", "record", "void_reason"])
+                                     "attempts", "place", "rank", "note", "record", "void_reason", "manual"])
 
 
 def read_post(event, post) -> list[str]:
@@ -162,10 +165,11 @@ def read_post(event, post) -> list[str]:
             item.result_value = seconds
             item.reaction = _reaction(post.get(f"react-{key}", ""))
             item.wind = parse_wind(post.get(f"wind-h{item.heat_id}", ""))
+            item.manual = bool(post.get(f"hand-{key}"))
         item.record = bool(post.get(f"rec-{key}"))
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
         item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind",
-                                 "record", "void_reason"])
+                                 "record", "void_reason", "manual"])
     return heights
 
 

@@ -290,3 +290,5 @@ table.list.centered td .row-gap { align-items: center; }
 
 /* hidden должен скрывать и блоки с display: grid/flex */
 [hidden] { display: none !important; }
+
+.legend { color: #62627A; line-height: 1.5; padding: 4px 2px; }

@@ -11,21 +11,55 @@ FALSE_START_BELOW = Decimal("0.100")
 WIND_LIMIT = Decimal("2.0")
 
 
-def round_time_up(seconds: Decimal) -> Decimal:
-    """10.391 → 10.40; 10.390 → 10.39."""
-    return seconds.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+HUNDREDTH, TENTH, SECOND = Decimal("0.01"), Decimal("0.1"), Decimal(1)
+STADIUM_LIMIT_M = 10000  # дистанции стадиона до 10 000 м включительно пишутся с сотыми
 
 
-def format_time(seconds: Decimal) -> str:
-    """10.39 → «10.39», 1760.86 → «29:20.86», 3723.45 → «1:02:03.45»."""
-    value = round_time_up(seconds)
+def is_road(group: str, distance_m: int | None) -> bool:
+    """Вне стадиона: ходьба по шоссе (20 км и дальше). Остальные виды программы идут на стадионе или в манеже."""
+    return group == "walk" and bool(distance_m) and distance_m > STADIUM_LIMIT_M
+
+
+def time_step(group: str = "run", distance_m: int | None = None, manual: bool = False) -> Decimal:
+    """Точность записи времени (Правило 9 WA): шаг, до которого время округляется вверх.
+
+    Автоматический хронометраж: стадион до 10 000 м 0,01 с, дальше 0,1 с, вне стадиона 1 с.
+    Ручной: на стадионе 0,1 с, вне стадиона 1 с. Транспондеры вне стадиона: 1 с."""
+    if is_road(group, distance_m):
+        return SECOND
+    if manual:
+        return TENTH
+    if distance_m and distance_m > STADIUM_LIMIT_M:
+        return TENTH
+    return HUNDREDTH
+
+
+def round_time_up(seconds: Decimal, step: Decimal = HUNDREDTH) -> Decimal:
+    """10.391 → 10.40; 10.390 → 10.39; 10.11 при шаге 0,1 → 10.2; 2:09:44.3 при шаге 1 → 2:09:45."""
+    return (seconds / step).to_integral_value(rounding=ROUND_CEILING) * step
+
+
+def format_time(seconds: Decimal, step: Decimal = HUNDREDTH) -> str:
+    """10.39 → «10.39», 1760.86 → «29:20.86», 3723.45 → «1:02:03.45»; с шагом 0,1: «59:26.4»; с шагом 1: «2:09:45»."""
+    value = round_time_up(seconds, step)
     hours, rest = divmod(value, Decimal(3600))
     minutes, secs = divmod(rest, Decimal(60))
+    if step >= SECOND:
+        s = f"{int(secs):02d}" if (hours or minutes) else f"{int(secs)}"
+    elif step >= TENTH:
+        s = f"{secs:04.1f}" if (hours or minutes) else f"{secs:.1f}"
+    else:
+        s = f"{secs:05.2f}" if (hours or minutes) else f"{secs:.2f}"
     if hours:
-        return f"{int(hours)}:{int(minutes):02d}:{secs:05.2f}"
+        return f"{int(hours)}:{int(minutes):02d}:{s}"
     if minutes:
-        return f"{int(minutes)}:{secs:05.2f}"
-    return f"{secs:.2f}"
+        return f"{int(minutes)}:{s}"
+    return s
+
+
+def round_wind(wind: Decimal) -> Decimal:
+    """Ветер округляется до десятой вверх, в сторону плюса: +2.03 → +2.1, -2.03 → -2.0."""
+    return wind.quantize(TENTH, rounding=ROUND_CEILING)
 
 
 def is_false_start(reaction: Decimal | None) -> bool:

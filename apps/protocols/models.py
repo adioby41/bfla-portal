@@ -48,6 +48,7 @@ class HeatEntry(models.Model):
     result_value = models.DecimalField("результат", max_digits=10, decimal_places=3, null=True, blank=True)
     result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
     wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
+    manual = models.BooleanField("ручной хронометраж", default=False)
     reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
     attempts = models.JSONField("попытки", default=list, blank=True)
     place = models.PositiveSmallIntegerField("место", null=True, blank=True)

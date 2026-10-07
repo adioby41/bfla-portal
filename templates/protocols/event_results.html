@@ -43,7 +43,8 @@
         {% elif is_field %}
           {% for n, a in item.slots %}<td><input class="field mono" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m }}" style="width:62px" aria-label="Попытка {{ n }}">{% if group == "jump_h" %}<input class="field mono" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w }}" style="width:62px" placeholder="ветер" aria-label="Ветер {{ n }}">{% endif %}</td>{% endfor %}
         {% else %}
-          <td><input class="field mono" name="time-{{ item.pk }}" value="{% if item.result_value is not None %}{{ item.result }}{% endif %}" style="width:92px" aria-label="Время"></td>
+          <td><input class="field mono" name="time-{{ item.pk }}" value="{% if item.result_value is not None %}{{ item.result|cut:'*' }}{% endif %}" style="width:92px" aria-label="Время">
+            <label class="small" title="Ручной хронометраж: время округляется до 0,1 с" style="white-space:nowrap"><input type="checkbox" name="hand-{{ item.pk }}" {% if item.manual %}checked{% endif %}> р/х</label></td>
           <td><input class="field mono" name="react-{{ item.pk }}" value="{{ item.reaction|default_if_none:'' }}" style="width:70px" aria-label="Реакция">{% if item.false_start %} <b style="color:#c62828">фальстарт</b>{% endif %}</td>
         {% endif %}
         <td><input type="checkbox" name="rec-{{ item.pk }}" {% if item.record %}checked{% endif %} aria-label="Рекорд РБ"></td>
@@ -58,6 +59,7 @@
     </table></div>
   </section>
   {% endfor %}
+  {% include "protocols/_legend.html" %}
   <div><button class="btn primary">Сохранить и посчитать места</button></div>
 </form>
 {% else %}
