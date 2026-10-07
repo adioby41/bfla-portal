@@ -194,6 +194,7 @@ def test_foreigner_needs_foreign_antidoping_and_insurance_not_license():
     until = date(2027, 12, 31)
     a = athlete(is_foreign=True, documents=[DocInfo("rusada", None, until)])
     assert codes(run([row(1)], [a], [event()])) == ["insurance"]
+    assert {i.level for i in run([row(1)], [a], [event()])} == {"warning"}  # страховку проверяет секретарь на месте
     a.documents.append(DocInfo("insurance", None, until))
     assert codes(run([row(1)], [a], [event()])) == []
 

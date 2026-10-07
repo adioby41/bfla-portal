@@ -237,7 +237,7 @@ def check_documents(athlete: AthleteInfo, rules: CompetitionRules, row_id: int) 
     if athlete.is_foreign:
         add(FOREIGN_ANTIDOPING, "Антидопинговый сертификат", "Нет антидопингового сертификата", "antidoping",
             rules.antidoping_blocks)
-        add({"insurance"}, "Страховка", "Нет страховки", "insurance")
+        add({"insurance"}, "Страховка", "Нет страховки", "insurance", False)
     else:
         add({"license"}, "Лицензия БФЛА", "Нет лицензии БФЛА", "license", rules.license_blocks)
         add({"nada"}, "Сертификат НАДА", "Нет сертификата НАДА", "antidoping", rules.antidoping_blocks)
