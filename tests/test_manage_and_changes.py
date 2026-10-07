@@ -24,8 +24,8 @@ def users(db):
     return {"rep": rep, "sec": sec, "fed": fed}
 
 
-def test_secretary_creates_competition_and_program_on_site(client, users):
-    client.force_login(users["sec"])
+def test_federation_admin_creates_competition_and_program_on_site(client, users):
+    client.force_login(users["fed"])
     assert client.get(reverse("competitions:manage")).status_code == 200
     response = client.post(reverse("competitions:manage_new"), {
         "name": "Кубок Бреста", "level": "cup", "season": "indoor", "city": "Брест", "start_date": "2027-02-20",
@@ -107,7 +107,7 @@ def test_competition_image_in_calendar_and_header(client, users, settings, tmp_p
     Image.new("RGB", (32, 18), "red").save(buf, "PNG")
     comp = Competition.objects.create(name="Кубок с картинкой", city="Минск", start_date=date(2027, 2, 20),
                                       end_date=date(2027, 2, 20), entries_deadline="2027-02-17T18:00+03:00")
-    client.force_login(users["sec"])
+    client.force_login(users["fed"])
     data = {"name": comp.name, "level": "cup", "season": "outdoor", "city": "Минск", "start_date": "2027-02-20",
             "end_date": "2027-02-20", "entries_deadline": "2027-02-17T18:00", "published": "on", "team_limit": 3,
             "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region",
@@ -217,7 +217,7 @@ def test_team_scoring_switch_in_organizer_form_and_excel(client, users, db):
     from apps.competitions.services import import_excel
     from tests.test_round2 import _xlsx
 
-    client.force_login(users["sec"])
+    client.force_login(users["fed"])
     page = client.get(reverse("competitions:manage_new")).content.decode()
     assert 'name="team_scoring"' in page
     # файл с новым столбцом и старый файл без него
@@ -252,3 +252,21 @@ def test_excel_upload_rejects_team_participation_in_personal(client, personal):
     page = client.post(reverse("entries:upload", args=[entry.pk]),
                        {"file": SimpleUploadedFile("z.xlsx", buf.getvalue())}, follow=True).content.decode()
     assert "нет командного зачёта" in page and not entry.rows.exists()
+
+
+def test_secretary_cannot_create_or_change_competitions(client, users):
+    from apps.competitions.models import Competition
+
+    competition = Competition.objects.create(name="Чужое", city="Минск", season="outdoor", start_date="2027-01-10",
+                                             end_date="2027-01-10", entries_deadline="2027-01-01T00:00:00Z")
+    client.force_login(users["sec"])
+    page = client.get(reverse("competitions:manage")).content.decode()
+    assert "Создать соревнование" not in page and "Загрузить мероприятия" not in page
+    assert "Настройки</a>" not in page and "Программа</a>" not in page
+    assert "Заявки</a>" in page and "Старт</a>" in page  # заявки и старт остаются
+    for name, args in [("competitions:manage_new", []), ("competitions:manage_edit", [competition.pk]),
+                       ("competitions:manage_program", [competition.pk]), ("competitions:manage_template", [])]:
+        assert client.get(reverse(name, args=args)).status_code == 403, name
+    assert client.post(reverse("competitions:manage_delete", args=[competition.pk])).status_code == 403
+    assert client.post(reverse("competitions:manage"), {"file": __import__("io").BytesIO(b"x")}).status_code in (200, 403)
+    assert Competition.objects.filter(pk=competition.pk).exists()

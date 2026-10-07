@@ -7,12 +7,12 @@
     <div class="muted">Кабинет организатора</div>
     <h1>Соревнования</h1>
   </div>
-  <div class="comp-side">
+  {% if is_federation_admin %}<div class="comp-side">
     <a class="btn primary small" href="{% url 'competitions:manage_new' %}">Создать соревнование</a>
-  </div>
+  </div>{% endif %}
 </section>
 
-<section class="card stack">
+{% if is_federation_admin %}<section class="card stack">
   <h2>Загрузить мероприятия из Excel</h2>
   <div class="muted">Название, тип, формат, город, место, даты, приём заявок, принадлежность, лимиты, контакты. Совпадение по названию и дате начала обновляет соревнование. Если хотя бы в одной строке ошибка, ничего не загружается.</div>
   {% if errors %}<div class="flash error">Файл не загружен:<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
@@ -22,7 +22,7 @@
     <input type="file" name="file" accept=".xlsx" required>
     <button class="btn small primary">Загрузить</button>
   </form>
-</section>
+</section>{% endif %}
 
 <section class="card">
   <div class="table-scroll"><table class="list">
@@ -35,8 +35,8 @@
       <td class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</td>
       <td><span class="badge {{ c.status }}{% if c.status == 'finished' %} done{% endif %}">{{ c.status_label }}</span></td>
       <td class="row-gap">
-        <a class="small" href="{% url 'competitions:manage_edit' c.pk %}">Настройки</a>
-        <a class="small" href="{% url 'competitions:manage_program' c.pk %}">Программа</a>
+        {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' c.pk %}">Настройки</a>
+        <a class="small" href="{% url 'competitions:manage_program' c.pk %}">Программа</a>{% endif %}
         <a class="small" href="{% url 'entries:organizer' c.pk %}">Заявки</a>
         <a class="small" href="{% url 'protocols:start' c.pk %}">Старт</a>
       </td>

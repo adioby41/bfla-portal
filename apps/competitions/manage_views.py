@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_organizer
+from apps.accounts.roles import is_federation_admin, is_organizer
 
 from .models import AgeGroup, Competition, CompetitionEvent, Discipline
 from .services import import_apply, import_excel
@@ -23,6 +23,13 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 def _organizer(request):
     if not is_organizer(request.user):
         raise PermissionDenied("Только для организатора")
+
+
+def _federation(request):
+    """Создавать и менять соревнования, программу и загружать их из Excel может только администратор федерации.
+    Организатор и секретарь ведут заявки и старт."""
+    if not is_federation_admin(request.user):
+        raise PermissionDenied("Соревнования создаёт и меняет администратор федерации")
 
 
 class CompetitionForm(forms.ModelForm):
@@ -73,6 +80,7 @@ def manage(request):
     competitions = Competition.objects.prefetch_related("age_groups").order_by("-start_date")
     errors = []
     if request.method == "POST" and request.FILES.get("file"):
+        _federation(request)
         try:
             parsed = import_excel.parse_competitions(request.FILES["file"].read())
         except ValueError as exc:
@@ -89,7 +97,7 @@ def manage(request):
 
 @login_required
 def competitions_template(request):
-    _organizer(request)
+    _federation(request)
     response = HttpResponse(import_excel.competitions_template(), content_type=XLSX)
     response["Content-Disposition"] = 'attachment; filename="meropriyatiya_shablon.xlsx"'
     return response
@@ -97,7 +105,7 @@ def competitions_template(request):
 
 @login_required
 def edit(request, pk=None):
-    _organizer(request)
+    _federation(request)
     competition = get_object_or_404(Competition, pk=pk) if pk else None
     form = CompetitionForm(request.POST or None, request.FILES or None, instance=competition)
     if request.method == "POST" and form.is_valid():
@@ -112,7 +120,7 @@ def edit(request, pk=None):
 @login_required
 @require_POST
 def delete(request, pk):
-    _organizer(request)
+    _federation(request)
     competition = get_object_or_404(Competition, pk=pk)
     name = competition.name
     competition.delete()
@@ -122,7 +130,7 @@ def delete(request, pk):
 
 @login_required
 def program(request, pk):
-    _organizer(request)
+    _federation(request)
     competition = get_object_or_404(Competition, pk=pk)
     groups = list(competition.sorted_age_groups())
     group_form = AgeGroupForm(prefix="group")
@@ -176,7 +184,7 @@ def program(request, pk):
 @login_required
 @require_POST
 def delete_event(request, pk, event_id):
-    _organizer(request)
+    _federation(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id, competition_id=pk)
     try:
         event.delete()
@@ -189,7 +197,7 @@ def delete_event(request, pk, event_id):
 @login_required
 @require_POST
 def delete_group(request, pk, group_id):
-    _organizer(request)
+    _federation(request)
     group = get_object_or_404(AgeGroup, pk=group_id, competition_id=pk)
     try:
         group.delete()
@@ -201,7 +209,7 @@ def delete_group(request, pk, group_id):
 
 @login_required
 def program_template(request, pk):
-    _organizer(request)
+    _federation(request)
     response = HttpResponse(import_apply.program_template(), content_type=XLSX)
     response["Content-Disposition"] = 'attachment; filename="programma_shablon.xlsx"'
     return response

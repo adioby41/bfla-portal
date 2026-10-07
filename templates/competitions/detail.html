@@ -21,7 +21,7 @@
     {% endif %}
     {% if is_organizer %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>
     <a class="btn small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
-    <a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки и программа</a>{% endif %}
+    {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки и программа</a>{% endif %}{% endif %}
     {% endwith %}
   </div>
 </section>
