@@ -183,3 +183,9 @@ details.entered-event summary > span:first-child { flex: 1; }
 .pager .pg.current { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
 .pager .pg.gap { border: 0; background: none; color: var(--muted); min-width: 20px; padding: 0; }
 .pager .pg-total { margin-left: 8px; }
+
+a.who { text-decoration: none; }
+a.who:hover { color: #fff; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px;
+  background: none; border: 0; padding: 0; color: #d6d9de; cursor: pointer; }
+.icon-btn:hover { color: #fff; background: rgba(255,255,255,.12); }
