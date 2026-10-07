@@ -136,6 +136,27 @@ def finalize(entry: Entry, user) -> str | None:
     return None
 
 
+def rollback(entry: Entry, user) -> str:
+    """Администратор откатывает заявку на шаг назад: сформирована → идёт формирование → принята → на проверке.
+    Возвращает название шага, на который вернулись."""
+    if entry.final_at:
+        reopen(entry)
+        step = "Идёт окончательное формирование"
+    elif entry.final_opened_at:
+        entry.final_opened_at = None
+        entry.save(update_fields=["final_opened_at", "updated_at"])
+        step = "Принята"
+    elif entry.status == Entry.Status.ACCEPTED:
+        entry.status = Entry.Status.SUBMITTED
+        entry.save(update_fields=["status", "updated_at"])
+        entry.rows.filter(status=EntryRow.Status.ACCEPTED).update(status=EntryRow.Status.PENDING)
+        step = "Отправлена"
+    else:
+        return ""
+    log(entry, user, f"Откат на шаг назад: {step}")
+    return step
+
+
 def reopen(entry: Entry) -> None:
     entry.final_at = None
     entry.final_by = None

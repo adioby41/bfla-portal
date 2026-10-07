@@ -45,6 +45,9 @@
       {% elif entry.stage == "forming" %}
       <a class="btn primary small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>
       {% endif %}
+      {% if is_federation_admin and entry.stage != "review" %}
+      <form method="post" action="{% url 'entries:final' entry.pk %}" onsubmit="return confirm('Откатить заявку на шаг назад?')">{% csrf_token %}<button class="btn small" name="action" value="rollback">← Откатить на шаг назад</button></form>
+      {% endif %}
     </div>
   </div>
   <details {% if entry.pk == open_entry %}open{% endif %}>

@@ -26,7 +26,7 @@
     <span class="badge {% if entry.final_at %}running{% else %}warn{% endif %}">{% if entry.final_at %}Окончательная заявка сформирована{% else %}Идёт окончательное формирование{% endif %}</span>
     <span class="muted">Спортсменов в предварительной заявке: {{ pool_count }} · ошибок проверки: {{ n_errors }}</span>
     {% if entry.final_at %}
-    <form method="post" class="inline">{% csrf_token %}<button class="btn small" name="action" value="reopen">Открыть для правок</button></form>
+    {% if is_federation_admin %}<form method="post" class="inline">{% csrf_token %}<button class="btn small" name="action" value="reopen">Открыть для правок</button></form>{% endif %}
     {% else %}
     <form method="post" class="inline">{% csrf_token %}<button class="btn primary small" name="action" value="finalize" {% if n_errors %}disabled{% endif %}>Сформировать окончательную заявку</button></form>
     {% endif %}

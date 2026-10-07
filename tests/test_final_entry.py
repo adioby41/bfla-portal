@@ -325,3 +325,38 @@ def test_manage_list_shows_requests_button_then_start(client, comp):
     page = client.get(url).content.decode()
     assert 'class="btn primary small" href="%s">Старт</a>' % reverse("protocols:start", args=[comp.pk]) in page
     assert 'href="%s">Заявки</a>' % reverse("entries:organizer", args=[comp.pk]) not in page
+
+
+def test_admin_rolls_entry_back_step_by_step(client, admin_client, comp, monkeypatch):
+    entry = _entry(comp)
+    entry.status = Entry.Status.ACCEPTED
+    entry.save()
+    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
+    url = reverse("entries:final", args=[entry.pk])
+    admin_client.post(url, {"action": "open"})
+    admin_client.post(url, {"action": "finalize"})
+    entry.refresh_from_db()
+    assert entry.final_at
+
+    # секретарь откатить не может, кнопки у него нет
+    sec = get_user_model().objects.create_user("sec-r", password="x-test-123")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    client.force_login(sec)
+    assert client.post(url, {"action": "rollback"}).status_code == 403
+    assert client.post(url, {"action": "reopen"}).status_code == 403
+    assert "Откатить на шаг назад" not in client.get(reverse("entries:organizer", args=[comp.pk])).content.decode()
+
+    page = admin_client.get(reverse("entries:organizer", args=[comp.pk])).content.decode()
+    assert "Откатить на шаг назад" in page
+    steps = []
+    for _ in range(3):
+        admin_client.post(url, {"action": "rollback"})
+        entry.refresh_from_db()
+        steps.append((bool(entry.final_at), bool(entry.final_opened_at), entry.status))
+    # сформирована → идёт формирование → принята → отправлена (на проверке у секретаря)
+    assert steps == [(False, True, "accepted"), (False, False, "accepted"), (False, False, "submitted")]
+    assert [a["text"] for a in entry.final_log][-3:] == [
+        "Откат на шаг назад: Идёт окончательное формирование", "Откат на шаг назад: Принята",
+        "Откат на шаг назад: Отправлена"]
+    admin_client.post(url, {"action": "rollback"})  # дальше откатывать нечего
+    assert Entry.objects.get(pk=entry.pk).status == "submitted"

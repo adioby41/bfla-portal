@@ -612,8 +612,16 @@ def final_entry(request, pk):
             final_entry_service.open_final(entry)
             messages.success(request, "Окончательная заявка открыта: меняйте спортсменов из предварительной заявки.")
         elif action == "reopen":
+            if not is_federation_admin(request.user):
+                raise PermissionDenied("Открыть сформированную заявку может только администратор")
             final_entry_service.reopen(entry)
             messages.success(request, "Окончательная заявка снова открыта для правок.")
+        elif action == "rollback":
+            if not is_federation_admin(request.user):
+                raise PermissionDenied("Откатить заявку может только администратор")
+            step = final_entry_service.rollback(entry, request.user)
+            messages.success(request, f"Заявка откатана на шаг назад: {step}." if step else "Откатывать нечего.")
+            return redirect(reverse("entries:organizer", args=[competition.pk]) + f"#entry-{entry.pk}")
         elif action == "finalize":
             error = final_entry_service.finalize(entry, request.user)
             if error:
