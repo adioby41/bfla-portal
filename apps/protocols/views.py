@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import is_organizer
+from apps.lynx.services.lif_apply import apply_lif
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Heat, HeatEntry, ProtocolIssue
@@ -278,3 +279,23 @@ def event_results(request, event_id):
     block.update({"competition": event.competition, "heights": heights, "group": group,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)
+
+
+@login_required
+@require_POST
+def upload_lif(request, competition_id):
+    """Результаты из файлов .lif FinishLynx: несколько файлов за раз."""
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    files = request.FILES.getlist("files")
+    if not files:
+        messages.error(request, "Выберите файлы .lif.")
+    for f in files:
+        report = apply_lif(competition, f.name, f.read())
+        if report.skipped:
+            messages.info(request, f"{f.name}: нулевая проверка или пустой файл, пропущен.")
+        elif report.errors:
+            messages.warning(request, f"{f.name}: загружено {report.applied}. " + "; ".join(report.errors[:6]))
+        else:
+            messages.success(request, f"{f.name}: загружено результатов {report.applied}.")
+    return redirect("protocols:start", competition_id=competition.pk)

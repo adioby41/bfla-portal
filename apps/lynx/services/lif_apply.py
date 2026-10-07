@@ -1,0 +1,58 @@
+"""Результаты из файла .lif (резервный канал FinishLynx) в результаты забегов.
+
+Файл привязывается к забегу по номеру вида Lynx, кругу и номеру забега (ev, rd, ht из шапки),
+спортсмены находятся по нагрудному номеру. Места и разряды считаются теми же правилами, что при ручном вводе."""
+
+from dataclasses import dataclass, field
+
+from apps.competitions.models import Competition
+from apps.protocols.models import Heat, HeatEntry
+from apps.protocols.services import results_apply
+
+from .lif import parse_lif
+
+
+@dataclass
+class LifReport:
+    name: str
+    applied: int = 0
+    errors: list[str] = field(default_factory=list)
+    skipped: bool = False
+
+
+def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
+    report = LifReport(name)
+    lif = parse_lif(content)
+    if lif is None:
+        report.skipped = True  # нулевая проверка или пустой файл
+        return report
+    heat = (Heat.objects.filter(event__competition=competition, event__lynx_number=lif.event, round=lif.round,
+                                number=lif.heat).select_related("event__discipline", "event__age_group").first())
+    if heat is None:
+        report.errors.append(f"нет забега: вид {lif.event}, круг {lif.round}, забег {lif.heat}")
+        return report
+    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row", "athlete")
+               if e.entry_row.bib}
+    changed = []
+    for row in lif.rows:
+        entry = entries.get(row.bib)
+        if entry is None:
+            report.errors.append(f"№ {row.bib} {row.last_name}: нет в забеге")
+            continue
+        if row.status:
+            entry.status = row.status if row.status in {c for c, _ in HeatEntry.Status.choices} else "DQ"
+            entry.result_value = None
+        elif row.time is not None:
+            entry.status = ""
+            entry.result_value = row.time
+        else:
+            report.errors.append(f"№ {row.bib} {row.last_name}: нет времени")
+            continue
+        entry.reaction = row.reaction if row.reaction and row.reaction > 0 else None
+        entry.wind = lif.wind
+        entry.save(update_fields=["status", "result_value", "reaction", "wind"])
+        changed.append(entry)
+        report.applied += 1
+    if changed:
+        results_apply.recompute_event(heat.event)
+    return report
