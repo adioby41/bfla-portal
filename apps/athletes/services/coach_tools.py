@@ -66,6 +66,8 @@ def merge_coaches(keep: Coach, others, last: str = "", first: str = "", middle: 
             keep.region_id = other.region_id
         if not keep.category and other.category:
             keep.category = other.category
+        if not keep.birth_date and other.birth_date:
+            keep.birth_date = other.birth_date
         keep.first_name = fuller(keep.first_name, other.first_name)
         keep.middle_name = fuller(keep.middle_name, other.middle_name)
         other.delete()

@@ -59,6 +59,8 @@ class Coach(models.Model):
         related_name="coaches",
     )
     region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.SET_NULL, null=True, blank=True)
+    birth_date = models.DateField("дата рождения", null=True, blank=True,
+                                  help_text="Только для федерации: на сайте не показывается")
 
     class Meta:
         ordering = ["last_name", "first_name"]
@@ -66,8 +68,11 @@ class Coach(models.Model):
         verbose_name_plural = "тренеры"
 
     def __str__(self):
-        initials = "".join(f"{p[0]}." for p in (self.first_name, self.middle_name) if p)
-        return f"{self.last_name} {initials}".strip()
+        """Полное ФИО там, где оно известно; инициал только у той части, где есть лишь он."""
+        names = [p for p in (self.first_name, self.middle_name) if p]
+        if all(len(p) == 1 for p in names):
+            return f"{self.last_name} {''.join(f'{p}.' for p in names)}".strip()
+        return " ".join([self.last_name, *[p if len(p) > 1 else f"{p}." for p in names]])
 
 
 class Athlete(models.Model):

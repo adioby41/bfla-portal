@@ -125,3 +125,23 @@ def test_admin_merge_action(admin_client, world):
     admin_client.post(reverse("admin:athletes_coach_changelist"),
                       {"action": "merge_selected", "_selected_action": [a.pk, b.pk]})
     assert list(Coach.objects.filter(last_name="Чурило").values_list("first_name", flat=True)) == ["Андрей"]
+
+
+def test_coach_full_name_and_private_birth_date(client, db):
+    from datetime import date
+
+    full = Coach.objects.create(last_name="Чурило", first_name="Андрей", middle_name="Викторович",
+                                birth_date=date(1975, 3, 4))
+    mixed = Coach.objects.create(last_name="Кунац", first_name="Леонид", middle_name="В")
+    initials = Coach.objects.create(last_name="Шпак", first_name="А", middle_name="Г")
+    assert (str(full), str(mixed), str(initials)) == ("Чурило Андрей Викторович", "Кунац Леонид В.", "Шпак А.Г.")
+    page = client.get(reverse("athletes:coaches")).content.decode()
+    assert "Чурило Андрей Викторович" in page and "Шпак А.Г." in page
+    page = client.get(reverse("athletes:coach", args=[full.pk])).content.decode()
+    assert "04.03.1975" not in page and "1975" not in page  # дата рождения тренера не публична
+
+    # при объединении дата рождения не теряется
+    other = Coach.objects.create(last_name="Чурило", first_name="А", middle_name="")
+    coach_tools.merge_coaches(other, [other, full])
+    other.refresh_from_db()
+    assert other.birth_date == date(1975, 3, 4)
