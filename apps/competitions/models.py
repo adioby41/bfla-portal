@@ -103,6 +103,14 @@ class Competition(models.Model):
     # Диапазон нагрудных номеров: номера выдаются по порядку при формировании окончательных заявок
     bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
     bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
+    # Командный зачёт по положению (только для командных соревнований)
+    scoring_table = models.PositiveSmallIntegerField("таблица очков", choices=[(1, "№ 1: 8-7-6-5-4-3-2-1 (с коэффициентами МС и МСМК)"), (2, "№ 2: 7-6-5-4-3-2-1")], default=1)
+    scoring_best_n = models.PositiveSmallIntegerField("в зачёт идут лучших результатов", null=True, blank=True,
+                                                      help_text="Пусто: идут все результаты")
+    scoring_relays = models.PositiveSmallIntegerField("эстафет в зачёт сверх лучших", default=0)
+    scoring_min_rank = models.CharField("минимальный разряд для очков", max_length=4, blank=True,
+                                        choices=[("", "без условия"), ("3", "не ниже 3-го"), ("2", "не ниже 2-го"),
+                                                 ("1", "не ниже 1-го"), ("КМС", "не ниже КМС")])
     # Числа из положения, проверки заявки берут их отсюда
     team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде", default=3)
     max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена", default=2)

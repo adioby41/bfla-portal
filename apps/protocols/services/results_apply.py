@@ -133,7 +133,7 @@ def recompute_event(event) -> None:
         _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():
             item.save(update_fields=["status", "status_note", "result_value", "result", "wind", "reaction",
-                                     "attempts", "place", "rank", "note"])
+                                     "attempts", "place", "rank", "note", "record", "void_reason"])
 
 
 def read_post(event, post) -> list[str]:
@@ -162,7 +162,10 @@ def read_post(event, post) -> list[str]:
             item.result_value = seconds
             item.reaction = _reaction(post.get(f"react-{key}", ""))
             item.wind = parse_wind(post.get(f"wind-h{item.heat_id}", ""))
-        item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind"])
+        item.record = bool(post.get(f"rec-{key}"))
+        item.void_reason = post.get(f"void-{key}", "").strip()[:120]
+        item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind",
+                                 "record", "void_reason"])
     return heights
 
 

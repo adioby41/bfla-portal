@@ -30,6 +30,7 @@
   <a href="?tab=info" class="{% if tab == 'info' %}on{% endif %}">Информация</a>
   <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
   <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">Заявленные</a>
+  {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
 </nav>
 
 {% if tab == 'info' %}
@@ -45,6 +46,25 @@
   <h2>Подали заявки</h2>
   <div class="row-gap">{% for t in teams %}<span class="badge">{{ t.organization }} · <span class="mono">{{ t.n }}</span></span>{% endfor %}</div>
   {% endif %}
+</section>
+{% elif tab == 'team' %}
+<section class="card stack">
+  {% if team_table %}
+  <div class="muted">Таблица № {{ competition.scoring_table }}{% if competition.scoring_best_n %}, в зачёт идут {{ competition.scoring_best_n }} лучших результатов{% if competition.scoring_relays %} плюс {{ competition.scoring_relays }} эстафеты{% endif %}{% endif %}. Очки получают старты с отметкой «к».</div>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Команда</th><th>Очки</th></tr>
+    {% for t in team_table %}<tr><td class="mono"><b>{{ t.total.rank }}</b></td><td><b>{{ t.total.team }}</b></td><td class="mono"><b>{{ t.total.total|floatformat:"-1" }}</b></td></tr>{% endfor %}
+  </table></div>
+  {% for t in team_table %}
+  <details class="entered-event">
+    <summary><span>{{ t.total.rank }}. {{ t.total.team }}</span><span class="mono">{{ t.total.total|floatformat:"-1" }}</span></summary>
+    <div class="table-scroll"><table class="list">
+      <tr><th>Спортсмен</th><th>Вид</th><th>Место</th><th>Результат</th><th>Разряд</th><th>Очки</th></tr>
+      {% for r in t.rows %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td>{{ r.event.short_label }}</td><td class="mono">{{ r.place|default_if_none:"" }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.rank }}</td><td class="mono"><b>{{ r.points|floatformat:"-1" }}</b>{% if r.record %} (рекорд РБ){% endif %}</td></tr>{% endfor %}
+    </table></div>
+  </details>
+  {% endfor %}
+  {% else %}<div>Командный зачёт появится, когда будут результаты.</div>{% endif %}
 </section>
 {% elif tab == 'program' %}
 <section class="card stack">

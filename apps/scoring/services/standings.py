@@ -1,0 +1,72 @@
+"""Командный зачёт соревнования из результатов в базе: сборка результатов, настройки, итог по командам."""
+
+from decimal import Decimal
+
+from apps.competitions.models import Competition
+from apps.protocols.models import Heat, HeatEntry
+from apps.protocols.services import results as rules
+
+from .team import Result, Scoring, TeamTotal, score
+
+
+def scoring_for(competition: Competition) -> Scoring:
+    return Scoring(table=competition.scoring_table, best_n=competition.scoring_best_n or None,
+                   relays=competition.scoring_relays, min_rank=competition.scoring_min_rank)
+
+
+def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
+    """Команды, которым идут очки спортсмена: первая с коэффициентом 1, вторая по договору с 0,5."""
+    if competition.affiliation_mode == "school" and athlete.school_id:
+        return [(athlete.school.name, Decimal(1))]
+    teams = [(athlete.region.name, Decimal(1))]
+    if athlete.second_region_active(competition.start_date):
+        teams.append((athlete.region2.name, Decimal("0.5")))
+    return teams
+
+
+def _final_items(event) -> list[HeatEntry]:
+    """Записи, по которым определены места вида: финал, а если его нет, все забеги вместе по времени."""
+    heats = list(event.heats.prefetch_related("entries__entry_row", "entries__athlete__region",
+                                              "entries__athlete__region2", "entries__athlete__school"))
+    finals = [h for h in heats if h.round == Heat.Round.FINAL]
+    items = [i for h in (finals or heats) for i in h.entries.all()]
+    if not finals and len(heats) > 1 and event.discipline.group not in ("jump_h", "jump_v", "throw"):
+        # забеги без финала: общий зачёт по времени
+        ranked = rules.rank_track([(i.pk, i.result_value if not i.status else None) for i in items])
+        places = {r.key: r.place for r in ranked}
+        for item in items:
+            item.place = places.get(item.pk)
+    return items
+
+
+def collect_results(competition: Competition) -> list[tuple[Result, HeatEntry]]:
+    out = []
+    for event in competition.events.select_related("discipline", "age_group"):
+        group = event.discipline.group
+        if group in ("relay", "combined"):
+            continue  # эстафеты и многоборья считаются отдельно
+        for item in _final_items(event):
+            if item.entry_row.participation != "k":
+                continue
+            result = Result(athlete_id=item.athlete_id, event_id=event.pk,
+                            place=None if item.status else item.place, participation="k", rank=item.rank,
+                            record=item.record, voided=bool(item.void_reason),
+                            teams=teams_of(item.athlete, competition))
+            out.append((result, item))
+    return out
+
+
+def standings(competition: Competition) -> tuple[list[TeamTotal], dict[int, HeatEntry]]:
+    pairs = collect_results(competition)
+    totals = score([r for r, _ in pairs], scoring_for(competition))
+    return totals, {id(r): item for r, item in pairs}
+
+
+def scored_rows(total: TeamTotal, items: dict[int, HeatEntry], competition: Competition):
+    """Строки разбивки команды: спортсмен, вид, место, разряд, очки."""
+    rows = []
+    for s in total.counted:
+        item = items[id(s.result)]
+        rows.append({"athlete": item.athlete, "event": item.heat.event, "place": s.result.place, "rank": s.result.rank,
+                     "points": s.points, "record": s.result.record, "result": item.result})
+    return rows

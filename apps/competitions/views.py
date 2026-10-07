@@ -105,7 +105,14 @@ def detail(request, pk):
         key = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(key, []).append(event)
 
+    team_table = []
+    if tab == "team" and competition.team_scoring:
+        from apps.scoring.services import standings as team_standings
+
+        totals, items = team_standings.standings(competition)
+        team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
     context = {
+        "team_table": team_table,
         "competition": competition,
         "tab": tab,
         "days": days,

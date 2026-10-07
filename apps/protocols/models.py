@@ -53,6 +53,8 @@ class HeatEntry(models.Model):
     place = models.PositiveSmallIntegerField("место", null=True, blank=True)
     rank = models.CharField("разряд", max_length=5, blank=True)
     note = models.CharField("примечание", max_length=120, blank=True)
+    record = models.BooleanField("рекорд РБ (+12 очков)", default=False)
+    void_reason = models.CharField("очки сняты, причина", max_length=120, blank=True)
 
     class Meta:
         ordering = ["heat", "position"]

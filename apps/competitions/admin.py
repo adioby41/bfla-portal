@@ -45,7 +45,7 @@ class CompetitionAdmin(admin.ModelAdmin):
     fieldsets = [
         (None, {"fields": ["name", ("level", "season"), ("city", "venue"), ("start_date", "end_date"),
                            ("entries_open_at", "entries_deadline"), ("published", "entries_public")]}),
-        ("По положению", {"fields": ["team_scoring", ("bib_from", "bib_to"), ("team_limit", "max_team_disciplines", "max_team_relays"),
+        ("По положению", {"fields": ["team_scoring", ("scoring_table", "scoring_best_n", "scoring_relays", "scoring_min_rank"), ("bib_from", "bib_to"), ("team_limit", "max_team_disciplines", "max_team_relays"),
                                      ("license_blocks", "antidoping_blocks", "school_required"), "affiliation_mode"]}),
         ("Документы и контакты", {"fields": ["image", "protocol_logo", "partners_image", "regulations", "schedule_file", "contacts"]}),
     ]
