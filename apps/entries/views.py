@@ -393,13 +393,13 @@ def organizer(request, competition_id):
         entry.issues = checks.entry_issues(entry)
         # Неотправленные строки команды организатор не видит: это ещё черновик
         entry.row_list = list(
-            entry.rows.exclude(status=EntryRow.Status.DRAFT)
+            entry.rows.exclude(status__in=[EntryRow.Status.DRAFT, EntryRow.Status.REPLACED, EntryRow.Status.REMOVED])
             .select_related("athlete", "event__discipline", "event__age_group")
             .order_by("event__discipline__sort_order", "athlete__last_name")
         )
         for row in entry.row_list:
             row.issue_list = entry.issues.get(row.id, [])
-        entry.n_active = sum(r.status not in ("replaced", "removed") for r in entry.row_list)
+        entry.n_active = len(entry.row_list)
         entry.n_unsent = entry.rows.filter(status=EntryRow.Status.DRAFT).count()
     open_entry = request.GET.get("open", "")
     return render(request, "entries/organizer.html", {
