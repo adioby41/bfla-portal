@@ -101,7 +101,9 @@ def _rows_context(request, entry: Entry) -> dict:
         # Администратор правит заявку и после окончания приёма: срок и «только замены» ему не мешают
         issues = {k: [i for i in val if i.code not in ("deadline", "substitution")] for k, val in issues.items()}
     rows = list(
-        entry.rows.select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group",
+        # Замененные и снятые строки в заявке не показываются, они остаются только в базе
+        entry.rows.exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED])
+        .select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group",
                                   "replaces__athlete")
         .prefetch_related("athlete__personalbests")
         .order_by("event__discipline__sort_order", "event__age_group__category", "event_id", "id")

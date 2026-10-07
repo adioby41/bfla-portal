@@ -244,3 +244,17 @@ def test_sync_pool_restores_athlete_from_log(admin_client, comp):
     admin_client.get(reverse("entries:final", args=[entry.pk]))
     entry.refresh_from_db()
     assert lost.pk in entry.final_pool
+
+
+def test_removed_and_replaced_rows_are_hidden_in_preliminary_entry(admin_client, comp):
+    entry = _entry(comp)
+    rows = list(entry.rows.all()[:2])
+    admin_client.post(reverse("entries:delete_row", args=[entry.pk, rows[0].pk]))  # отправленная: уходит в «снята»
+    rows[0].refresh_from_db()
+    assert rows[0].status == EntryRow.Status.REMOVED
+    admin_client.post(reverse("entries:replace_row", args=[entry.pk, rows[1].pk]), {"athlete": rows[0].athlete_id})
+    rows[1].refresh_from_db()
+    assert rows[1].status == EntryRow.Status.REPLACED
+    page = admin_client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "Снята" not in page and "Заменена" not in page
+    assert f'id="row-{rows[0].pk}"' not in page and f'id="row-{rows[1].pk}"' not in page
