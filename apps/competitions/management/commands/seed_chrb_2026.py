@@ -63,7 +63,8 @@ class Command(BaseCommand):
             "contacts": "Тестовое соревнование по материалам ЧРБ в помещении 2026 (Могилёв, 19–21 февраля 2026).\n"
                         "Заявки: zayavkabfla@gmail.com",
         })
-        for field, name, path in (("image", "cover.jpg", "test_chrb/cover.jpg"), ("rules_file", "reglament.pdf", "test_chrb/reglament.pdf"),
+        for field, name, path in (("image", "cover.jpg", "test_chrb/cover.jpg"), ("protocol_logo", "logo.png", "test_chrb/protocol_logo.png"),
+                                  ("partners_image", "partners.png", "test_chrb/partners.png"), ("rules_file", "reglament.pdf", "test_chrb/reglament.pdf"),
                                   ("schedule_file", "raspisanie.pdf", "test_chrb/schedule.pdf")):
             if not getattr(comp, field):
                 with open(SOURCES / path, "rb") as f:
