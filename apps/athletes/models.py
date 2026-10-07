@@ -383,9 +383,9 @@ class NationalRecord(models.Model):
     class Category(models.TextChoices):
         RB = "RB", "Рекорд РБ"
         VND = "VND", "Высшее национальное достижение"
-        U23 = "U23", "ВНД U23"
-        U20 = "U20", "ВНД U20"
-        U18 = "U18", "ВНД U18"
+        U23 = "U23", "U23"
+        U20 = "U20", "U20"
+        U18 = "U18", "U18"
 
     category = models.CharField("список", max_length=4, choices=Category.choices)
     sex = models.CharField("пол", max_length=1, choices=[("M", "Мужчины"), ("F", "Женщины"), ("X", "Микс")])
