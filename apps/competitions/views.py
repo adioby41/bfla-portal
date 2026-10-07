@@ -111,6 +111,12 @@ def detail(request, pk):
 
         totals, items = team_standings.standings(competition)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
+    stats = None
+    if tab == "info":
+        athletes = EntryRow.entered(competition).exclude(event__discipline__group="relay").values_list(
+            "athlete_id", "athlete__sex").distinct()
+        stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
+                 "women": sum(1 for _, s in athletes if s == "F")}
     wa_top, results_blocks = None, []
     if tab == "results":
         from apps.scoring.services import standings as team_standings
@@ -124,6 +130,7 @@ def detail(request, pk):
                 results_blocks.append({"event": event, "rows": rows})
     context = {
         "team_table": team_table,
+        "stats": stats,
         "wa_top": wa_top,
         "results_blocks": results_blocks,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),

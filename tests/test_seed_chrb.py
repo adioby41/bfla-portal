@@ -76,3 +76,15 @@ def test_second_copy_with_other_name_shares_athletes(db):
     assert Athlete.objects.count() == athletes                      # спортсмены общие, не дублируются
     assert second.events.count() == 30 and EntryRow.objects.filter(entry__competition=second).count() == 454
     assert Competition.objects.filter(name__startswith="ТЕСТ").count() == 2
+
+
+def test_info_tab_shows_participant_counts(db, client):
+    import re
+
+    from django.urls import reverse
+
+    call_command("seed_chrb_2026")
+    comp = Competition.objects.get(name__startswith="ТЕСТ. Открытый чемпионат")
+    page = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
+    nums = [int(n) for n in re.findall(r"(?:Всего участников|Мужчин|Женщин): <b>(\d+)</b>", page)]
+    assert len(nums) == 3 and nums[0] == nums[1] + nums[2] and nums[0] > 300

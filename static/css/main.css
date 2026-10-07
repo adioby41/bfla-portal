@@ -268,3 +268,11 @@ table.list.centered td .row-gap { align-items: center; }
 .program-table td:nth-child(4) { width: 130px; }
 .program-table td:nth-child(5) { width: 170px; }
 @media (max-width: 640px) { .program-table td:nth-child(3), .program-table td:nth-child(4) { width: 90px; } .program-table td:nth-child(5) { width: 0; padding: 0; } }
+
+/* Сводка участников в информации: всего зелёным, мужчины голубым, женщины розовым */
+.stat-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.stat-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; font-weight: 600; }
+.stat-chip b { font-family: "IBM Plex Mono", monospace; }
+.stat-chip.total { background: #DDF3E5; color: #14683A; }
+.stat-chip.men { background: #DCEEFB; color: #155A8A; }
+.stat-chip.women { background: #FBDDEA; color: #A3235F; }
