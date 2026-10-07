@@ -233,3 +233,9 @@ table.list.centered td .row-gap { align-items: center; }
 /* Недоступные поля настроек */
 .lbl.is-off { opacity: .45; }
 .lbl .field:disabled, .lbl select:disabled, .lbl input:disabled { background: #F2F2F6; cursor: not-allowed; }
+
+/* Значки скачивания: Excel зелёный, PDF красный, у PDF подпись «А–Я» (по фамилии) и «№ 1–9» (по номеру) */
+.dl-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px;
+  border: 1px solid #E3E3EA; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.dl-icon:hover { border-color: var(--navy); box-shadow: 0 2px 8px rgba(35, 35, 87, .15); }
+.dl-icon.pdf.bib { background: #FFF4F2; }

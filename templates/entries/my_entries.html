@@ -17,9 +17,10 @@
       <td><span class="badge">{{ e.get_status_display }}</span>{% if e.comment %}<div class="issue warning">{{ e.comment }}</div>{% endif %}</td>
       <td>{% if e.competition.entries_open %}<span class="badge open">Приём заявок</span>{% else %}<span class="badge closed">Заявка закрыта</span>{% endif %}</td>
       <td class="row-gap">
-        <a class="small" href="{% url 'entries:export' e.pk %}">Excel</a>
-        {% if e.final_at %}<a class="small" href="{% url 'entries:final_pdf' e.pk 'name' %}" target="_blank">PDF по фамилии</a>
-        <a class="small" href="{% url 'entries:final_pdf' e.pk 'bib' %}" target="_blank">PDF по номеру</a>{% endif %}
+        {% url 'entries:export' e.pk as excel_url %}{% include "entries/_icon_excel.html" with url=excel_url %}
+        {% if e.final_at %}
+        {% url 'entries:final_pdf' e.pk 'name' as name_url %}{% include "entries/_icon_pdf.html" with url=name_url kind="name" label="А–Я" title="Окончательная заявка PDF: по фамилии" %}
+        {% url 'entries:final_pdf' e.pk 'bib' as bib_url %}{% include "entries/_icon_pdf.html" with url=bib_url kind="bib" label="№ 1–9" title="Окончательная заявка PDF: по номеру" %}{% endif %}
         {% if e.status != "withdrawn" and e.competition.entries_open %}
         <form method="post" action="{% url 'entries:withdraw' e.pk %}" class="inline" onsubmit="return confirm('Отозвать заявку?')">{% csrf_token %}<button class="btn small">Отозвать</button></form>
         {% endif %}
