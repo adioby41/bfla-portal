@@ -17,6 +17,7 @@
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}
     <a class="small" href="{% url 'entries:export' entry.pk %}">Скачать заявку Excel</a>
+    {% if has_relays %}<a class="btn small" href="{% url 'entries:relays' entry.pk %}">Эстафеты</a>{% endif %}
     {% if entry.final_at %}<span class="badge running">Окончательная заявка сформирована</span>
     <a class="btn primary small" href="{% url 'entries:final_pdf' entry.pk 'name' %}" target="_blank">Окончательная PDF: по фамилии</a>
     <a class="btn small" href="{% url 'entries:final_pdf' entry.pk 'bib' %}" target="_blank">Окончательная PDF: по номеру</a>{% endif %}

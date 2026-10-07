@@ -38,7 +38,8 @@ def pool_ids(entry: Entry) -> set[int]:
     """Спортсмены, которые сейчас есть в предварительной заявке команды (в её действующих строках).
     Снятые и замененные из состава уходят; вернуть их или добавить новых может только администратор
     через предварительную заявку."""
-    ids = set(entry.active_rows().exclude(status=EntryRow.Status.DRAFT).values_list("athlete_id", flat=True))
+    ids = set(entry.active_rows().exclude(status=EntryRow.Status.DRAFT).exclude(event__discipline__group="relay")
+              .values_list("athlete_id", flat=True))
     # Только свои спортсмены команды
     return ids & set(checks.organization_athletes(entry.organization).values_list("pk", flat=True))
 

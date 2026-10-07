@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import relay_views, views
 
 app_name = "entries"
 
@@ -15,8 +15,11 @@ urlpatterns = [
     path("entries/<int:pk>/rows/<int:row_id>/delete/", views.delete_row, name="delete_row"),
     path("entries/<int:pk>/rows/<int:row_id>/replace/", views.replace_row, name="replace_row"),
     path("entries/<int:pk>/rows/<int:row_id>/replace-options/", views.replace_options, name="replace_options"),
-    path("entries/<int:pk>/relay/<int:event_id>/", views.relay_save, name="relay_save"),
-    path("entries/<int:pk>/relay/<int:event_id>/clear/", views.relay_clear, name="relay_clear"),
+    path("entries/<int:pk>/relays/", relay_views.relays, name="relays"),
+    path("entries/<int:pk>/relays/<int:event_id>/save/", relay_views.relay_save, name="relay_save"),
+    path("entries/<int:pk>/relays/<int:event_id>/confirm/", relay_views.relay_confirm, name="relay_confirm"),
+    path("entries/<int:pk>/relays/<int:event_id>/clear/", relay_views.relay_clear, name="relay_clear"),
+    path("competitions/<int:competition_id>/relays/", relay_views.competition_relays, name="competition_relays"),
     path("entries/<int:pk>/confirm/", views.confirm, name="confirm"),
     path("entries/<int:pk>/sent/", views.sent, name="sent"),
     path("entries/<int:pk>/withdraw/", views.withdraw, name="withdraw"),

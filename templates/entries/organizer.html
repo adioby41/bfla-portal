@@ -8,6 +8,7 @@
     <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · приём до {{ competition.entries_deadline|date:"d.m.Y H:i" }}</div>
   </div>
   <div class="comp-side">
+    <a class="btn small" href="{% url 'entries:competition_relays' competition.pk %}">Эстафетные команды</a>
     {% if competition.final_ready %}
     <a class="btn primary small" href="{% url 'entries:organizer_export' competition.pk %}">Скачать окончательную заявку в Excel</a>
     <a class="btn dark small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>

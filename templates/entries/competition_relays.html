@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Эстафетные команды · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'entries:organizer' competition.pk %}">← Заявки команд</a></div>
+    <h1>Эстафетные команды</h1>
+    <div class="comp-meta">{{ competition.name }}. Составы, которые подтвердили представители, идут в старт эстафеты.</div>
+  </div>
+</section>
+{% for b in blocks %}
+<section class="card stack">
+  <h2>{{ b.event.short_label }}</h2>
+  <div class="muted">{% if b.event.start_at %}Старт {{ b.event.start_at|date:"d.m.Y H:i" }}{% endif %}{% if b.deadline %} · подтверждение до {{ b.deadline|date:"H:i" }}{% endif %}</div>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Команда</th><th>1 этап</th><th>2 этап</th><th>3 этап</th><th>4 этап</th><th>Статус</th></tr>
+    {% for s in b.squads %}
+    <tr><td><b>{{ s.entry.organization }}</b></td>
+      {% for leg in s.legs %}<td>{% if leg %}{{ leg.athlete.full_name }}{% else %}—{% endif %}</td>{% endfor %}
+      <td>{% if s.status == "confirmed" %}<span class="badge ok">Подтверждён</span>{% else %}<span class="badge warn">Не подтверждён</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Команд пока нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% empty %}
+<section class="card">В программе нет эстафет.</section>
+{% endfor %}
+{% endblock %}

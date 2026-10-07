@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Эстафеты · {{ entry.organization }} · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'entries:builder' entry.pk %}">← Заявка команды</a> · {{ competition.name }}</div>
+    <h1>Эстафеты: {{ entry.organization }}</h1>
+    <div class="comp-meta">Эстафетную команду составляет представитель из спортсменов, заявленных в предварительной заявке, и подтверждает за час до старта эстафеты. В эстафете 4 человека, в смешанной 2 мужчины и 2 женщины.</div>
+  </div>
+</section>
+
+{% if not can_compose %}<section class="card"><div class="flash error">Эстафеты составляются после подачи предварительной заявки.</div></section>{% endif %}
+
+{% for it in items %}
+<section class="card stack relay-card">
+  <div class="comp">
+    <div class="comp-info">
+      <h2>{{ it.event.short_label }}{% if it.mixed %} <span class="badge">2 + 2</span>{% endif %}</h2>
+      <div class="muted">{% if it.event.start_at %}Старт {{ it.event.start_at|date:"d.m.Y H:i" }}{% else %}Время старта не назначено{% endif %}{% if it.deadline %} · подтвердить до <b>{{ it.deadline|date:"d.m.Y H:i" }}</b>{% endif %}</div>
+    </div>
+    <div class="comp-side">
+      {% if it.status == "confirmed" %}<span class="badge ok">Состав подтверждён</span>
+      {% elif it.status == "draft" %}<span class="badge warn">Не подтверждён</span>
+      {% else %}<span class="badge done">Состава нет</span>{% endif %}
+      {% if not it.open %}<span class="badge closed">Приём состава закрыт</span>{% endif %}
+    </div>
+  </div>
+  <form method="post" action="{% url 'entries:relay_save' entry.pk it.event.pk %}" class="stack">
+    {% csrf_token %}
+    <div class="relay-legs">
+      {% for leg in it.legs %}
+      <label class="lbl">Этап {{ forloop.counter }}
+        <select class="field" name="leg{{ forloop.counter }}" {% if not it.open or not can_compose %}disabled{% endif %}>
+          <option value="">не выбран</option>
+          {% for a in it.athletes %}<option value="{{ a.pk }}" {% if leg and leg.athlete_id == a.pk %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}{% if it.mixed %} · {{ a.sex }}{% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+    </div>
+    {% if it.error %}<div class="issue error">{{ it.error }}</div>{% endif %}
+    {% if it.open and can_compose %}
+    <div class="row-gap">
+      <button class="btn small" name="save" value="1">Сохранить состав</button>
+      <button class="btn primary small" name="confirm" value="1">Сохранить и подтвердить</button>
+      {% if it.status != "none" %}<button class="btn small" formaction="{% url 'entries:relay_clear' entry.pk it.event.pk %}" onclick="return confirm('Убрать эстафетную команду?')">Убрать</button>{% endif %}
+    </div>
+    {% endif %}
+  </form>
+</section>
+{% empty %}
+<section class="card">В программе соревнования нет эстафет.</section>
+{% endfor %}
+{% endblock %}
