@@ -21,6 +21,7 @@
   .chips { display: flex; gap: 4mm; margin-bottom: 5mm; }
   .chip { background: #F1F1F8; border-radius: 3mm; padding: 2mm 4mm; font-size: 9pt; }
   .chip b { font-size: 13pt; color: #232357; margin-left: 1.5mm; }
+  .chip.right.first { margin-left: auto; }  /* мужчины и женщины прижаты к правому краю */
   table { width: 100%; border-collapse: collapse; }
   thead { display: table-header-group; }
   th { background: #232357; color: #fff; text-align: left; font-size: 8.2pt; font-weight: bold; padding: 2mm 2mm; text-transform: uppercase; letter-spacing: .03em; }
@@ -51,9 +52,9 @@
 <div class="meta"><b>{{ entry.organization }}</b> · сформирована {{ entry.final_at|date:"d.m.Y H:i" }}{% if formed_by %}, {{ formed_by }}{% endif %}</div>
 <div class="chips">
   <span class="chip">Спортсменов<b>{{ n_athletes }}</b></span>
-  <span class="chip">Мужчин<b>{{ n_men }}</b></span>
-  <span class="chip">Женщин<b>{{ n_women }}</b></span>
-  <span class="chip">Человеко-видов<b>{{ rows|length }}</b></span>
+  <span class="chip">Видов<b>{{ rows|length }}</b></span>
+  <span class="chip right first">Мужчин<b>{{ n_men }}</b></span>
+  <span class="chip right">Женщин<b>{{ n_women }}</b></span>
 </div>
 <table>
   <thead><tr><th class="c">№</th><th>Фамилия, имя</th><th>Дата рожд.</th><th>Принадлежность</th><th>Вид</th><th class="c">Заявочный</th><th class="c">Уч.</th></tr></thead>
