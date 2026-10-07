@@ -54,7 +54,7 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
     form = AthleteForm
     list_per_page = 100
     list_display = ["id", "last_name", "first_name", "birth_year", "sex", "affiliation_display", "school", "rank",
-                    "license_status", "status"]
+                    "license_status", "antidoping_status", "status"]
     list_display_links = ["id", "last_name"]
     list_filter = ["sex", "status", "rank", "region", "school"]
     search_fields = ["last_name", "first_name", "last_name_lat", "id"]
@@ -120,12 +120,26 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
     def affiliation_display(self, obj):
         return obj.affiliation
 
+    def _document_status(self, obj, kinds):
+        """Действует ли документ сегодня: «до 31.12.2026» зелёным, иначе красным «нет» или «истёк»."""
+        today = date.today()
+        docs = [d for d in obj.documents.all() if d.kind in kinds]
+        valid = [d for d in docs if d.valid_on(today)]
+        if valid:
+            best = max(valid, key=lambda d: d.valid_until)
+            return format_html('<span style="color:#1d6b3a">до {}</span>', best.valid_until.strftime("%d.%m.%Y"))
+        if docs:
+            last = max(docs, key=lambda d: d.valid_until)
+            return format_html('<span style="color:#8f1c13">истёк {}</span>', last.valid_until.strftime("%d.%m.%Y"))
+        return format_html('<span style="color:#8f1c13">нет</span>')
+
     @admin.display(description="лицензия")
     def license_status(self, obj):
-        today = date.today()
-        ok = any(d.kind == AthleteDocument.Kind.LICENSE and d.valid_on(today) for d in obj.documents.all())
-        color, text = ("#1d6b3a", "действует") if ok else ("#8f1c13", "нет")
-        return format_html('<span style="color:{}">{}</span>', color, text)
+        return self._document_status(obj, (AthleteDocument.Kind.LICENSE,))
+
+    @admin.display(description="антидопинг")
+    def antidoping_status(self, obj):
+        return self._document_status(obj, AthleteDocument.ANTIDOPING)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("region", "region2", "school").prefetch_related(

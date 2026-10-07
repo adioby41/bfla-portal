@@ -158,3 +158,26 @@ def test_secretary_cannot_edit_preliminary_entry_but_admin_and_rep_can(client, c
 
     client.force_login(fed)  # администратор федерации правит всегда
     assert "Спортсмены организации" in client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+
+
+def test_secretary_edits_seed_result_and_sees_team_counts(admin_client, comp):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    run60 = comp.events.get(discipline__code="run-60")
+    row = entry.rows.filter(event=run60, participation="k").first()
+    page = admin_client.get(reverse("entries:final", args=[entry.pk])).content.decode()
+    assert "Командный зачёт: заполнение по видам" in page and "60 м М:" in page and "Взрослые" not in page.split("<table")[0]
+
+    data = {"action": "save", "row": row.pk, "athlete": row.athlete_id, "event": row.event_id,
+            "participation": row.participation, "seed_result": "6.55"}
+    page = admin_client.post(reverse("entries:final", args=[entry.pk]), data, follow=True).content.decode()
+    row.refresh_from_db()
+    assert row.seed_result == "6.55" and row.seed_value is not None and not row.seed_from_sb
+    assert "заявочный" in page and "6.55" in page  # правка записана в журнал действий
+
+
+def test_short_label_hides_age_for_adults(comp):
+    ev = comp.events.get(discipline__code="run-60")
+    assert ev.short_label == "60 м М" and ev.full_label == "60 м М Взрослые"
+    ev.age_group.category = "U18"
+    assert ev.short_label == "60 м М U18"

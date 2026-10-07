@@ -32,9 +32,9 @@
         <button class="btn small" name="status" value="accepted">Принять</button>
         <button class="btn small" name="status" value="rejected">Отклонить</button>
         <button class="btn small" name="status" value="returned">Вернуть</button>
-        {% if is_federation_admin %}<a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>{% else %}<a class="small" href="{% url 'entries:builder' entry.pk %}">Открыть</a>{% endif %}
-        <a class="btn small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>
+        {% if is_federation_admin %}<a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>{% endif %}
       </form>
+      <a class="btn primary small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>
     </div>
   </div>
   <details {% if entry.pk == open_entry %}open{% endif %}>

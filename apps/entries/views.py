@@ -85,7 +85,7 @@ def start_entry(request, competition_id):
         return redirect("competitions:detail", pk=competition.pk)
     entry = Entry.objects.filter(competition=competition, organization=organization).first()
     if entry is None:
-        if not competition.entries_open() and not is_organizer(request.user):
+        if not competition.entries_open() and not is_federation_admin(request.user):
             messages.error(request, "Приём заявок закрыт.")
             return redirect("competitions:detail", pk=competition.pk)
         entry = Entry.objects.create(competition=competition, organization=organization)
@@ -97,6 +97,9 @@ def start_entry(request, competition_id):
 
 def _rows_context(request, entry: Entry) -> dict:
     issues = checks.entry_issues(entry)
+    if is_federation_admin(request.user):
+        # Администратор правит заявку и после окончания приёма: срок и «только замены» ему не мешают
+        issues = {k: [i for i in val if i.code not in ("deadline", "substitution")] for k, val in issues.items()}
     rows = list(
         entry.rows.select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group",
                                   "replaces__athlete")
@@ -142,6 +145,7 @@ def _rows_context(request, entry: Entry) -> dict:
         "can_edit": _can_edit(request, entry),
         "after_deadline": _after_deadline(entry),
         "is_organizer": is_organizer(request.user),
+        "is_admin": is_federation_admin(request.user),
         "participations": [p for p in EntryRow.Participation.choices
                            if entry.competition.team_scoring or p[0] != EntryRow.Participation.TEAM],
     }
@@ -362,7 +366,7 @@ def sent(request, pk):
 @require_POST
 def withdraw(request, pk):
     entry = _entry_for(request, pk)
-    if entry.competition.entries_open() or is_organizer(request.user):
+    if entry.competition.entries_open() or is_federation_admin(request.user):
         entry.status = Entry.Status.WITHDRAWN
         entry.save(update_fields=["status", "updated_at"])
         messages.success(request, "Заявка отозвана.")
@@ -500,7 +504,8 @@ def entry_upload(request, pk):
         return redirect("entries:builder", pk=entry.pk)
 
     events, athletes = _template_lists(entry)
-    by_event = {e.short_label: e for e in events}
+    by_event = {e.full_label: e for e in events}
+    by_event.update({e.short_label: e for e in events})
     by_athlete = {entry_excel.athlete_label(a.last_name, a.first_name, a.birth_date): a for a in athletes}
     participation = {v: k for k, v in entry_excel.PARTICIPATION_LABELS.items()}
     problems, added, updated = [], 0, 0
@@ -563,10 +568,16 @@ def _final_context(entry: Entry) -> dict:
         row.pool = [a for a in pool if a.sex == row.event.sex]
         row.events = [e for e in events if e.sex == row.athlete.sex]
         row.parts = [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM]
+    fill = defaultdict(int)
+    for row in rows:
+        if row.participation == v.K and not row.event.discipline.is_relay:
+            fill[row.event] += 1
+    limits = [{"label": e.short_label, "n": n, "limit": e.team_limit or entry.competition.team_limit,
+               "full": n >= (e.team_limit or entry.competition.team_limit)} for e, n in fill.items()]
     actions = list(entry.final_log or [])
     actors = ", ".join(dict.fromkeys(a["by"] for a in actions))
     return {"entry": entry, "competition": entry.competition, "rows": rows, "actions": actions,
-            "actors": actors,
+            "actors": actors, "limits": limits if team else [],
             "pool": pool, "all_events": events,
             "parts": [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM],
             "n_errors": sum(1 for r in rows for i in r.issue_list if i.level == v.ERROR),
@@ -616,6 +627,7 @@ def final_entry(request, pk):
             participation = request.POST.get("participation", row.participation)
             error = None if decline else final_entry_service.validate_change(entry, row, athlete, event, participation)
             before = final_entry_service.label(row)
+            old_seed = row.seed_result
             if error:
                 messages.error(request, f"{row.athlete.full_name}: {error}")
             elif final_entry_service.apply_change(entry, row, athlete or row.athlete, event or row.event,
@@ -626,6 +638,12 @@ def final_entry(request, pk):
                     row.refresh_from_db()
                     final_entry_service.log(entry, request.user, f"Было: {before}. Стало: {final_entry_service.label(row)}")
                 messages.success(request, "Спортсмен снят со старта." if decline else "Правка сохранена.")
+            if not error and not decline and "seed_result" in request.POST:
+                row.refresh_from_db()
+                if final_entry_service.apply_seed(row, request.POST["seed_result"]):
+                    final_entry_service.log(entry, request.user,
+                                            f"{final_entry_service.label(row)}: заявочный {old_seed or '—'} → {row.seed_result or '—'}")
+                    messages.success(request, "Заявочный результат сохранён.")
         return redirect("entries:final", pk=entry.pk)
     context = _final_context(entry) if entry.final_opened_at else {"entry": entry, "competition": competition}
     return render(request, "entries/final.html", context)

@@ -254,6 +254,15 @@ class CompetitionEvent(models.Model):
         return f"{self.discipline.name} {self.get_sex_display().lower()}, {self.age_group.get_category_display()}"
 
     @property
-    def short_label(self) -> str:
+    def full_label(self) -> str:
+        """С возрастной группой всегда: так назывались виды в прежних файлах Excel."""
         sex = "М" if self.sex == "M" else "Ж"
         return f"{self.discipline.name} {sex} {self.age_group.get_category_display()}"
+
+    @property
+    def short_label(self) -> str:
+        """«60 м М» для взрослых, «60 м М U18» для остальных групп."""
+        if self.age_group.category == "SEN":
+            sex = "М" if self.sex == "M" else "Ж"
+            return f"{self.discipline.name} {sex}"
+        return self.full_label

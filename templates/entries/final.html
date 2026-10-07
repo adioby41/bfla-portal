@@ -33,6 +33,13 @@
   </div>
 </section>
 
+{% if limits %}
+<section class="card limits">
+  <div>Командный зачёт: заполнение по видам</div>
+  <div class="row-gap">{% for l in limits %}<span class="limit{% if l.full %} full{% endif %}">{{ l.label }}: <span class="mono">{{ l.n }} из {{ l.limit }}</span></span>{% endfor %}</div>
+</section>
+{% endif %}
+
 <section class="card">
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th></th></tr>
@@ -47,7 +54,7 @@
       <td><select class="field" form="f{{ r.pk }}" name="athlete" onchange="this.form.requestSubmit()">{% for a in r.pool %}<option value="{{ a.pk }}" {% if a.pk == r.athlete_id %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select></td>
       <td><select class="field" form="f{{ r.pk }}" name="event" onchange="this.form.requestSubmit()">{% for e in r.events %}<option value="{{ e.pk }}" {% if e.pk == r.event_id %}selected{% endif %}>{{ e.short_label }}</option>{% endfor %}</select></td>
       <td><select class="field" form="f{{ r.pk }}" name="participation" onchange="this.form.requestSubmit()">{% for c, lbl in r.parts %}<option value="{{ c }}" {% if c == r.participation %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td>
-      <td class="mono">{{ r.seed_result }}</td>
+      <td><input class="field mono" form="f{{ r.pk }}" name="seed_result" value="{{ r.seed_result }}" style="width:96px" onchange="this.form.requestSubmit()" aria-label="Заявочный результат"></td>
       <td class="row-gap">{% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}
         <button class="btn small" form="f{{ r.pk }}" name="decline" value="1" onclick="return confirm('Снять спортсмена со старта?')">Снять</button></td>
       {% endif %}

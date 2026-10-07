@@ -27,7 +27,7 @@
       {% if not r.issues %}<div class="issue ok">Готово</div>{% endif %}
       {% if r.status == "draft" and entry.was_submitted %}<div class="issue warning">Не отправлена</div>{% endif %}
       {% if r.status == "rejected" %}<div class="issue error">Отклонено: {{ r.reject_reason }}</div>{% elif r.status == "accepted" %}<div class="issue ok">Принято</div>{% endif %}
-      {% if after_deadline and entry.was_submitted and is_organizer %}
+      {% if after_deadline and entry.was_submitted and is_admin %}
         <button type="button" class="btn small" hx-get="{% url 'entries:replace_options' entry.pk r.pk %}" hx-target="#replace-{{ r.pk }}">Заменить</button>
         <div id="replace-{{ r.pk }}"></div>
       {% endif %}

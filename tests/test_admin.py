@@ -66,3 +66,22 @@ def test_admin_action_survives_duplicate_documents_and_repeat(admin_client):
         assert athlete.documents.filter(kind="license", valid_until=until).count() == 1
         assert athlete.documents.filter(kind="nada", valid_until=until).count() >= 1
     assert athletes[0].documents.filter(kind="nada", valid_until=until).count() == 2  # дубли не размножаются
+
+
+def test_admin_list_shows_license_and_antidoping_status(admin_client):
+    from datetime import date, timedelta
+
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete, AthleteDocument
+
+    region = Region.objects.get(name="Брестская")
+    ok = Athlete.objects.create(last_name="Годный", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
+    old = Athlete.objects.create(last_name="Старый", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
+    none = Athlete.objects.create(last_name="Пустой", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
+    until = date.today() + timedelta(days=90)
+    AthleteDocument.objects.create(athlete=ok, kind="license", valid_until=until)
+    AthleteDocument.objects.create(athlete=ok, kind="nada", valid_until=until)
+    AthleteDocument.objects.create(athlete=old, kind="nada", valid_until=date.today() - timedelta(days=30))
+    page = admin_client.get(reverse("admin:athletes_athlete_changelist")).content.decode()
+    assert "антидопинг" in page.lower() and f"до {until:%d.%m.%Y}" in page
+    assert "истёк" in page and ">нет<" in page

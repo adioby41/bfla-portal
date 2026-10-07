@@ -89,7 +89,7 @@ def test_entry_excel_template_roundtrip(client, world):
     wb = openpyxl.load_workbook(BytesIO(client.get(reverse("entries:template", args=[entry.pk])).content))
     lists = wb["Списки"]
     assert (lists["A1"].value, lists["B1"].value) == ("Иванов Пётр, 01.05.2000", "M")
-    assert lists["C1"].value == "60 м М Взрослые" and lists["D1"].value is None  # женских видов нет
+    assert lists["C1"].value == "60 м М" and lists["D1"].value is None  # женских видов нет
     assert [c.value for c in wb["Заявка"][1]] == ["Спортсмен", "Вид", "Заявочный результат", "Участие"]
     formulas = [dv.formula1 for dv in wb["Заявка"].data_validations.dataValidation]
     assert any("INDIRECT" in f and "events_" in f for f in formulas)  # вид зависит от пола спортсмена
@@ -121,7 +121,7 @@ def test_entered_tab_grouped_with_pb(client, world):
     comp.entries_deadline = timezone.now() - timedelta(hours=1)
     comp.save()
     page = client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "entered"}).content.decode()
-    assert "60 м М Взрослые" in page and "Иванов Пётр" in page and "6.95" in page
+    assert "60 м М" in page and "Взрослые" not in page.split("Заявленные")[-1][:600] and "Иванов Пётр" in page and "6.95" in page
 
 
 def _xlsx(sheets: dict[str, list[list]]) -> bytes:

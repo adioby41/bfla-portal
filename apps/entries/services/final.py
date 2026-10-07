@@ -45,6 +45,8 @@ def label(row: EntryRow) -> str:
 def validate_change(entry: Entry, row: EntryRow | None, athlete: Athlete | None, event: CompetitionEvent | None,
                     participation: str) -> str | None:
     """Текст ошибки или None."""
+    if row and athlete is not None and event is not None and             (athlete.pk, event.pk, participation) == (row.athlete_id, row.event_id, row.participation):
+        return None  # ничего не меняется (например, правят только заявочный результат)
     if athlete is None or athlete.pk not in entry.final_pool:
         return "Спортсмен должен быть из предварительной заявки команды"
     if event is None or event.competition_id != entry.competition_id:
@@ -66,6 +68,17 @@ def validate_change(entry: Entry, row: EntryRow | None, athlete: Athlete | None,
         if taken >= (event.team_limit or entry.competition.team_limit):
             return "В командном зачёте в этом виде уже полный состав"
     return None
+
+
+def apply_seed(row: EntryRow, text: str) -> bool:
+    """Заявочный результат правит секретарь. True, если изменился."""
+    text = text.strip()
+    if text == row.seed_result:
+        return False
+    row.seed_result, row.seed_value = checks.normalize_seed(text, row.event) if text else ("", None)
+    row.seed_from_sb = False
+    row.save(update_fields=["seed_result", "seed_value", "seed_from_sb"])
+    return True
 
 
 def apply_change(entry: Entry, row: EntryRow, athlete: Athlete, event: CompetitionEvent, participation: str,

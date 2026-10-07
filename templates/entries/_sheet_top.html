@@ -10,7 +10,9 @@
   <div class="row-gap">{% for l in limits %}<span class="limit{% if l.full %} full{% endif %}">{{ l.label }}: <span class="mono">{{ l.n }} из {{ l.limit }}</span></span>{% endfor %}</div>
 </div>
 {% endif %}
-{% if after_deadline and not is_organizer %}
-<div class="limits"><div class="issue warning">Приём заявок закрыт. Дозаявка и замены только через организатора соревнования.</div></div>
+{% if after_deadline and not is_admin %}
+<div class="limits"><div class="issue warning">Приём заявок закрыт. Дозаявка и замены только через администратора федерации.</div></div>
+{% elif after_deadline %}
+<div class="limits"><div class="issue ok">Приём заявок закрыт. Администратор федерации может вносить правки.</div></div>
 {% endif %}
 </div>
