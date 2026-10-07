@@ -41,7 +41,9 @@ def pool_ids(entry: Entry) -> set[int]:
     или заменил в предварительной заявке позже. Добавленные секретарём в окончательной в состав не входят."""
     later = (entry.rows.exclude(status=EntryRow.Status.DRAFT).exclude(final_note__startswith="Добавлен секретарём")
              .values_list("athlete_id", flat=True))
-    return set(entry.final_pool) | set(later)
+    ids = set(entry.final_pool) | set(later)
+    # Только свои спортсмены команды: чужих в окончательную заявку добавить нельзя
+    return ids & set(checks.organization_athletes(entry.organization).values_list("pk", flat=True))
 
 
 def remember(entry: Entry, athlete_ids) -> None:

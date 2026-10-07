@@ -258,3 +258,19 @@ def test_removed_and_replaced_rows_are_hidden_in_preliminary_entry(admin_client,
     page = admin_client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
     assert "Снята" not in page and "Заменена" not in page
     assert f'id="row-{rows[0].pk}"' not in page and f'id="row-{rows[1].pk}"' not in page
+
+
+def test_athlete_of_another_team_is_not_in_final_pool(admin_client, comp):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    foreign = Athlete.objects.create(last_name="Чужая", first_name="Анна", sex="F", birth_date="2005-03-22",
+                                     region=Organization.objects.get(name="Гродненская область").region)
+    entry.refresh_from_db()
+    entry.final_pool = sorted(set(entry.final_pool) | {foreign.pk})  # попала в снимок (как в старых данных)
+    entry.save()
+    page = admin_client.get(reverse("entries:final", args=[entry.pk])).content.decode()
+    assert "Чужая Анна" not in page
+    run60 = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("entries:final", args=[entry.pk]),
+                      {"action": "add", "athlete": foreign.pk, "event": run60.pk, "participation": "l"})
+    assert not entry.active_rows().filter(athlete=foreign).exists()
