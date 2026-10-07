@@ -407,5 +407,9 @@ class NationalRecord(models.Model):
         verbose_name = "рекорд РБ"
         verbose_name_plural = "рекорды РБ"
 
+    @property
+    def title(self) -> str:
+        return self.source_name.replace("(ш/т)", "(шорт-трек)")
+
     def __str__(self):
         return f"{self.get_category_display()} {self.source_name}: {self.result}"

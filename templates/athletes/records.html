@@ -14,7 +14,7 @@
 <section class="card">
   <div class="table-scroll"><table class="list">
     <tr><th>Вид</th><th>Результат</th><th>Спортсмен</th><th>Дата</th><th>Место</th></tr>
-    {% for r in rows %}<tr><td>{{ r.source_name }}</td><td class="mono"><b>{{ r.result }}</b></td><td>{{ r.athletes }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td>{{ r.place }}</td></tr>
+    {% for r in rows %}<tr><td>{{ r.title }}</td><td class="mono"><b>{{ r.result }}</b></td><td>{{ r.athletes }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td>{{ r.place }}</td></tr>
     {% empty %}<tr><td colspan="5" class="muted">Рекордов в этой группе нет.</td></tr>{% endfor %}
   </table></div>
 </section>
