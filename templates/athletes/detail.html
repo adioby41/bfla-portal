@@ -30,8 +30,8 @@
 <section class="card stack">
   <h2>Лучшие в сезоне</h2>
   <div class="table-scroll"><table class="list">
-    <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Дата</th><th>Соревнование</th></tr>
-    {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
+    <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
+    {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}{% if s.wind_assisted %}*{% endif %}</td><td class="mono">{{ s.wind|default:"" }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}
