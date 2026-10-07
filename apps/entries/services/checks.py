@@ -24,6 +24,8 @@ def organization_athletes(organization: Organization):
         today = date.today()
         second = Q(region2=organization.region) & (Q(region2_until__isnull=True) | Q(region2_until__gte=today))
         return qs.filter(Q(region=organization.region) | second)
+    if organization.kind == Organization.Kind.FOREIGN and organization.region_id:
+        return qs.filter(region=organization.region)  # иностранная команда: спортсмены её страны
     # Клуб или школа: спортсмены их учреждений
     return qs.filter(Q(school__organization=organization) | Q(school2__organization=organization))
 

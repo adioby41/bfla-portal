@@ -42,3 +42,25 @@ def test_photo_report_tile_shows_only_with_link(db, client):
     comp.save()
     page = client.get(url).content.decode()
     assert "Фотоотчёт" in page and 'href="https://example.com/album"' in page
+
+
+def test_foreign_team_final_entry_lists_its_athletes(db, admin_client):
+    """Россия: в окончательной заявке в списке спортсменов должны быть имена, а не пустые ячейки."""
+    from datetime import timedelta
+
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from apps.entries.services import final as final_service
+
+    call_command("seed_chrb_2026")
+    comp = Competition.objects.get(name__startswith="ТЕСТ. Открытый чемпионат")
+    entry = Entry.objects.get(competition=comp, organization__name="Россия")
+    assert final_service.pool_ids(entry)
+    comp.entries_deadline = timezone.now() - timedelta(hours=1)
+    comp.save()
+    entry.submitted_at = timezone.now()
+    entry.save()
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    page = admin_client.get(reverse("entries:final", args=[entry.pk])).content.decode()
+    assert "Касторных" in page
