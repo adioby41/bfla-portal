@@ -51,11 +51,15 @@ def _split_name(full: str) -> tuple[str, str]:
 class Command(BaseCommand):
     help = "Создаёт тестовое соревнование ЧРБ в помещении 2026: программа, файлы, спортсмены и предварительные заявки"
 
+    def add_arguments(self, parser):
+        parser.add_argument("--name", default=NAME, help="Название соревнования (по умолчанию «%s»)" % NAME)
+
     @transaction.atomic
     def handle(self, *args, **options):
+        name = options["name"]
         data = json.loads((SOURCES / "test_chrb_2026.json").read_text(encoding="utf-8"))["athletes"]
         tz = timezone.get_current_timezone()
-        comp, created = Competition.objects.get_or_create(name=NAME, defaults={
+        comp, created = Competition.objects.get_or_create(name=name, defaults={
             "level": Competition.Level.CHAMPIONSHIP, "season": Competition.Season.INDOOR, "city": "Могилев",
             "venue": "СК «Олимпиец», ул. 30 лет Победы, 1а", "start_date": DAY1, "end_date": DAY2,
             "entries_open_at": timezone.now(), "entries_deadline": datetime(2027, 2, 15, 18, 0, tzinfo=tz),

@@ -64,3 +64,15 @@ def test_foreign_team_final_entry_lists_its_athletes(db, admin_client):
     admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
     page = admin_client.get(reverse("entries:final", args=[entry.pk])).content.decode()
     assert "Касторных" in page
+
+
+def test_second_copy_with_other_name_shares_athletes(db):
+    from apps.athletes.models import Athlete
+
+    call_command("seed_chrb_2026")
+    athletes = Athlete.objects.count()
+    call_command("seed_chrb_2026", name="ТЕСТ-2. Открытый чемпионат РБ в помещении 2026")
+    second = Competition.objects.get(name="ТЕСТ-2. Открытый чемпионат РБ в помещении 2026")
+    assert Athlete.objects.count() == athletes                      # спортсмены общие, не дублируются
+    assert second.events.count() == 30 and EntryRow.objects.filter(entry__competition=second).count() == 454
+    assert Competition.objects.filter(name__startswith="ТЕСТ").count() == 2
