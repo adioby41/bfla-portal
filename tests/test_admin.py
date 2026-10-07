@@ -44,3 +44,25 @@ def test_admin_action_issues_license_for_next_year(admin_client):
         admin_client.post(url, {"action": "license_next_year", "_selected_action": [a.pk]})
     doc = AthleteDocument.objects.get(athlete=a)
     assert (doc.kind, doc.valid_until) == ("license", date(date.today().year + 1, 12, 31))
+
+
+def test_admin_action_survives_duplicate_documents_and_repeat(admin_client):
+    from datetime import date
+
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete, AthleteDocument
+
+    region = Region.objects.get(name="Брестская")
+    athletes = [Athlete.objects.create(last_name=f"Дубль{i}", first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
+                                       region=region) for i in range(3)]
+    until = date(date.today().year, 12, 31)
+    for _ in range(2):  # дубли в базе: два одинаковых документа
+        AthleteDocument.objects.create(athlete=athletes[0], kind="nada", valid_until=until)
+    url = reverse("admin:athletes_athlete_changelist")
+    data = {"action": "both_this_year", "_selected_action": [a.pk for a in athletes]}
+    assert admin_client.post(url, data).status_code == 302
+    assert admin_client.post(url, data).status_code == 302  # повторный запуск ничего не ломает
+    for athlete in athletes:
+        assert athlete.documents.filter(kind="license", valid_until=until).count() == 1
+        assert athlete.documents.filter(kind="nada", valid_until=until).count() >= 1
+    assert athletes[0].documents.filter(kind="nada", valid_until=until).count() == 2  # дубли не размножаются

@@ -74,15 +74,17 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
                "nada_next_year"]
 
     def _issue(self, request, queryset, kind, year):
-        """Выдать документ выбранным спортсменам до 31.12 указанного года (если такого ещё нет)."""
+        """Выдать документ выбранным спортсменам до 31.12 указанного года (если такого ещё нет).
+        Дубли в базе (несколько документов с одной датой) не мешают: смотрим только, есть ли документ."""
         until = date(year, 12, 31)
-        created = 0
-        for athlete in queryset:
-            _, new = AthleteDocument.objects.get_or_create(athlete=athlete, kind=kind, valid_until=until)
-            created += new
+        athlete_ids = list(queryset.values_list("pk", flat=True))
+        have = set(AthleteDocument.objects.filter(kind=kind, valid_until=until, athlete_id__in=athlete_ids)
+                   .values_list("athlete_id", flat=True))
+        missing = [AthleteDocument(athlete_id=pk, kind=kind, valid_until=until) for pk in athlete_ids if pk not in have]
+        AthleteDocument.objects.bulk_create(missing)
         label = AthleteDocument.Kind(kind).label
-        self.message_user(request, f"{label} до {until:%d.%m.%Y}: выдано {created}, уже было {queryset.count() - created}.",
-                          messages.SUCCESS)
+        self.message_user(request, f"{label} до {until:%d.%m.%Y}: выдано {len(missing)}, "
+                                   f"уже было {len(athlete_ids) - len(missing)}.", messages.SUCCESS)
 
     @admin.action(description="Лицензия БФЛА и НАДА до конца следующего года")
     def both_next_year(self, request, queryset):
