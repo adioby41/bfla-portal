@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <title>Окончательная заявка · {{ entry.organization }} · {{ competition.name }}</title>
 <style>
-  @page { size: A4 portrait; margin: 14mm 12mm 16mm;
-    @bottom-left { content: "{{ doc_name }}"; font: 7.5pt "Liberation Sans", Arial, sans-serif; color: #6b6b7a; }
-    @bottom-right { content: "Страница " counter(page) " из " counter(pages); font: 7.5pt "Liberation Sans", Arial, sans-serif; color: #6b6b7a; } }
+  /* Низ каждой страницы: у самого края баннер партнёров, над ним техническая строка (документ, кто и когда, страница) */
+  @page { size: A4 portrait; margin: 14mm 12mm {% if partners_uri %}40mm{% else %}18mm{% endif %};
+    @bottom-left { content: "{{ doc_name }}"; vertical-align: top; padding-top: 2mm; font: 7.5pt "Liberation Sans", Arial, sans-serif; color: #6b6b7a; border-top: 0.5pt solid #C9C9D6; }
+    @bottom-right { content: "Страница " counter(page) " из " counter(pages); vertical-align: top; padding-top: 2mm; font: 7.5pt "Liberation Sans", Arial, sans-serif; color: #6b6b7a; border-top: 0.5pt solid #C9C9D6; } }
+  .partners-fixed { position: fixed; left: 0; right: 0; bottom: -38mm; height: 24mm; text-align: center; }
+  .partners-fixed img { max-width: 100%; max-height: 24mm; }
   body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 9.5pt; color: #1b1b2b; }
   .top { display: flex; align-items: center; justify-content: space-between; border-bottom: 2.2pt solid #232357; padding-bottom: 4mm; }
   .logo { max-height: 16mm; max-width: 50mm; display: block; }
@@ -18,7 +21,6 @@
   .chips { display: flex; gap: 4mm; margin-bottom: 5mm; }
   .chip { background: #F1F1F8; border-radius: 3mm; padding: 2mm 4mm; font-size: 9pt; }
   .chip b { font-size: 13pt; color: #232357; margin-left: 1.5mm; }
-  .sortnote { float: right; font-size: 8.5pt; color: #6b6b7a; margin-top: -9mm; }
   table { width: 100%; border-collapse: collapse; }
   thead { display: table-header-group; }
   th { background: #232357; color: #fff; text-align: left; font-size: 8.2pt; font-weight: bold; padding: 2mm 2mm; text-transform: uppercase; letter-spacing: .03em; }
@@ -34,8 +36,6 @@
   .foot { margin-top: 7mm; display: flex; justify-content: space-between; font-size: 8.5pt; color: #3a3a4a; }
   .sign { margin-top: 10mm; display: flex; justify-content: space-between; font-size: 9pt; }
   .sign span { display: inline-block; border-bottom: 0.6pt solid #000; width: 55mm; }
-  .partners { margin-top: 6mm; text-align: center; }
-  .partners img { max-width: 100%; max-height: 20mm; }
   .screen-note { background: #fff4d6; padding: 8px 12px; margin-bottom: 12px; font-family: sans-serif; }
   @media print { .screen-note { display: none; } }
 </style>
@@ -50,9 +50,9 @@
 <p class="comp">{{ competition.name }}</p>
 <div class="meta"><b>{{ entry.organization }}</b> · сформирована {{ entry.final_at|date:"d.m.Y H:i" }}{% if formed_by %}, {{ formed_by }}{% endif %}</div>
 <div class="chips">
-  <span class="chip">Спортсменов<b>{{ n_athletes }}</b></span>
-  <span class="chip">Стартов<b>{{ rows|length }}</b></span>
-  <span class="sortnote">{% if sort == "bib" %}по стартовому номеру{% else %}по фамилии{% endif %}</span>
+  <span class="chip">Мужчин<b>{{ n_men }}</b></span>
+  <span class="chip">Женщин<b>{{ n_women }}</b></span>
+  <span class="chip">Человеко-видов<b>{{ rows|length }}</b></span>
 </div>
 <table>
   <thead><tr><th class="c">№</th><th>Фамилия, имя</th><th>Дата рожд.</th><th>Принадлежность</th><th>Вид</th><th class="c">Заявочный</th><th class="c">Уч.</th></tr></thead>
@@ -72,6 +72,6 @@
 </table>
 <div class="foot"><span>к — командный зачёт, л — лично, в/к — вне конкурса</span></div>
 <div class="sign"><div>Секретарь <span></span></div><div>Представитель команды <span></span></div></div>
-{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}
+{% if partners_uri %}<div class="partners-fixed"><img src="{{ partners_uri }}" alt=""></div>{% endif %}
 </body>
 </html>

@@ -721,7 +721,9 @@ def final_pdf(request, pk, sort):
     suffix = "po_nomeru" if sort == "bib" else "po_familii"
     context = {
         "entry": entry, "competition": competition, "rows": rows, "sort": sort, "pdf": True,
-        "n_athletes": len({r.athlete_id for r in rows}), "logo_uri": uri(competition.protocol_logo),
+        "n_men": len({r.athlete_id for r in rows if r.athlete.sex == "M"}),
+        "n_women": len({r.athlete_id for r in rows if r.athlete.sex == "F"}),
+        "logo_uri": uri(competition.protocol_logo),
         "partners_uri": uri(competition.partners_image),
         "formed_by": (entry.final_by.get_full_name() or entry.final_by.get_username()) if entry.final_by else "",
         # название идёт в CSS-строку колонтитула: кавычки и обратные слэши убираем
