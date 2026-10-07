@@ -18,6 +18,7 @@ from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
 from .services import checks, entry_excel
+from .services import final as final_entry_service
 from .services import validation as v
 from .services.export import entry_rows_xlsx
 
@@ -36,6 +37,9 @@ def _can_edit(request, entry: Entry) -> bool:
     """Команда правит до дедлайна, после дедлайна только замены. Организатор правит всегда."""
     if is_organizer(request.user):
         return True
+    # Когда секретарь открыл окончательную заявку, команда её больше не меняет
+    if entry.final_opened_at:
+        return False
     # Отозванную заявку можно править и подать заново, пока приём открыт
     if entry.status in (Entry.Status.REJECTED, Entry.Status.ACCEPTED):
         return False
@@ -554,3 +558,75 @@ def entry_upload(request, pk):
     for line in problems:
         messages.error(request, line)
     return redirect("entries:builder", pk=entry.pk)
+
+
+# --- окончательная заявка (секретарь) ---------------------------------------------------------
+
+
+def _final_context(entry: Entry) -> dict:
+    issues = checks.entry_issues(entry)
+    rows = list(entry.active_rows().select_related("athlete", "event__discipline", "event__age_group")
+                .order_by("event__discipline__sort_order", "event__age_group__category", "athlete__last_name"))
+    pool = list(final_entry_service.pool_athletes(entry))
+    events = list(entry.competition.events.select_related("discipline", "age_group")
+                  .order_by("discipline__sort_order", "sex", "age_group__category"))
+    team = entry.competition.team_scoring
+    for row in rows:
+        row.issue_list = [i for i in issues.get(row.id, []) if i.code != "deadline"]
+        row.pool = [a for a in pool if a.sex == row.event.sex]
+        row.events = [e for e in events if e.sex == row.athlete.sex]
+        row.parts = [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM]
+    removed = list(entry.rows.filter(status=EntryRow.Status.REMOVED, final_note__startswith="Снят")
+                   .select_related("athlete", "event__discipline", "event__age_group"))
+    return {"entry": entry, "competition": entry.competition, "rows": rows, "removed": removed,
+            "n_errors": sum(1 for r in rows for i in r.issue_list if i.level == v.ERROR),
+            "pool_count": len(pool)}
+
+
+@login_required
+def final_entry(request, pk):
+    _organizer_only(request)
+    entry = get_object_or_404(Entry.objects.select_related("competition", "organization"), pk=pk)
+    competition = entry.competition
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "open" and not entry.was_submitted:
+            messages.error(request, "Команда ещё не отправляла предварительную заявку.")
+        elif action == "open":
+            final_entry_service.open_final(entry)
+            messages.success(request, "Окончательная заявка открыта: меняйте спортсменов из предварительной заявки.")
+        elif action == "reopen":
+            final_entry_service.reopen(entry)
+            messages.success(request, "Окончательная заявка снова открыта для правок.")
+        elif action == "finalize":
+            error = final_entry_service.finalize(entry, request.user)
+            if error:
+                messages.error(request, error)
+            else:
+                messages.success(request, "Окончательная заявка сформирована.")
+        elif action == "save" and entry.final_opened_at and not entry.final_at:
+            row = get_object_or_404(entry.active_rows().select_related("event__discipline", "event__age_group"),
+                                    pk=request.POST.get("row"))
+            decline = bool(request.POST.get("decline"))
+            athlete = final_entry_service.pool_athletes(entry).filter(pk=request.POST.get("athlete") or 0).first()
+            event = competition.events.select_related("discipline", "age_group").filter(
+                pk=request.POST.get("event") or 0).first()
+            participation = request.POST.get("participation", row.participation)
+            error = None if decline else final_entry_service.validate_change(entry, row, athlete, event, participation)
+            if error:
+                messages.error(request, f"{row.athlete.full_name}: {error}")
+            elif final_entry_service.apply_change(entry, row, athlete or row.athlete, event or row.event,
+                                                  participation, decline):
+                messages.success(request, "Спортсмен снят со старта." if decline else "Правка сохранена.")
+        return redirect("entries:final", pk=entry.pk)
+    context = _final_context(entry) if entry.final_opened_at else {"entry": entry, "competition": competition}
+    return render(request, "entries/final.html", context)
+
+
+@login_required
+def final_export(request, pk):
+    _organizer_only(request)
+    entry = get_object_or_404(Entry.objects.select_related("competition", "organization"), pk=pk)
+    rows = entry.rows.exclude(status__in=EntryRow.NOT_ENTERED)
+    return _xlsx_response(entry_rows_xlsx(rows, entry.competition.affiliation_mode),
+                          f"okonchatelnaya_{entry.organization.name}.xlsx")

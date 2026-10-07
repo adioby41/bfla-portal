@@ -27,6 +27,8 @@
       <input class="field" name="comment" value="{{ entry.comment }}" placeholder="Комментарий команде">
       <button class="btn small">Сохранить</button>
       <a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>
+      {% if entry.final_at %}<span class="badge ok">Окончательная сформирована</span>{% endif %}
+      <a class="btn small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>
     </form>
   </div>
   <details {% if entry.pk == open_entry %}open{% endif %}>

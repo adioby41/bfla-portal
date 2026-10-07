@@ -29,6 +29,13 @@ class Entry(models.Model):
     submitted_at = models.DateTimeField("отправлена", null=True, blank=True)
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="отправил", on_delete=models.SET_NULL,
                                      null=True, blank=True, related_name="+")
+    # Окончательная заявка: её формирует секретарь со слов представителя за день до старта.
+    # Менять можно только спортсменов предварительной заявки (final_pool), их участие и вид.
+    final_pool = models.JSONField("спортсмены предварительной заявки", default=list, blank=True)
+    final_opened_at = models.DateTimeField("окончательная заявка открыта", null=True, blank=True)
+    final_at = models.DateTimeField("окончательная заявка сформирована", null=True, blank=True)
+    final_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="сформировал окончательную",
+                                 on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -87,6 +94,8 @@ class EntryRow(models.Model):
     replaces = models.OneToOneField("self", verbose_name="замена для", on_delete=models.SET_NULL, null=True,
                                     blank=True, related_name="replaced_by")
     bib = models.PositiveIntegerField("нагрудный номер", null=True, blank=True)
+    # Что поменял секретарь в окончательной заявке: «Было: …»
+    final_note = models.CharField("правка в окончательной заявке", max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

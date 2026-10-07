@@ -1,0 +1,107 @@
+"""Окончательная заявка секретаря: замены только из предварительной заявки, участие, вид, блокировка команды."""
+
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import Organization, Profile
+from apps.athletes.models import Athlete
+from apps.entries.models import Entry, EntryRow
+from tests.test_start_lists import comp  # noqa: F401
+
+
+def _entry(comp):
+    entry = Entry.objects.get(competition=comp, organization=Organization.objects.get(name="Брестская область"))
+    entry.submitted_at = timezone.now()  # предварительная заявка отправлена
+    entry.save(update_fields=["submitted_at"])
+    return entry
+
+
+def _save(client, entry, row, **fields):
+    data = {"action": "save", "row": row.pk, "athlete": row.athlete_id, "event": row.event_id,
+            "participation": row.participation}
+    data.update({k: v for k, v in fields.items()})
+    return client.post(reverse("entries:final", args=[entry.pk]), data, follow=True).content.decode()
+
+
+def test_open_and_replace_from_preliminary_pool(admin_client, comp):
+    entry = _entry(comp)
+    assert admin_client.get(reverse("entries:final", args=[entry.pk])).status_code == 200
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    entry.refresh_from_db()
+    assert entry.final_opened_at and len(entry.final_pool) >= 3
+
+    run60 = comp.events.get(discipline__code="run-60")
+    lj = comp.events.get(discipline__code="long-jump")
+    rows = list(entry.rows.filter(event=lj))
+    other = entry.rows.filter(event=run60).exclude(athlete__in=[r.athlete for r in rows]).first().athlete
+    row = rows[0]
+
+    # замена на спортсмена из предварительной заявки
+    _save(admin_client, entry, row, athlete=other.pk)
+    row.refresh_from_db()
+    assert row.athlete_id == other.pk and row.final_note.startswith("Было:") and row.bib is None
+
+    # участие и вид
+    _save(admin_client, entry, row, participation="l")
+    row.refresh_from_db()
+    assert row.participation == "l"
+    page = _save(admin_client, entry, row, event=run60.pk)
+    row.refresh_from_db()
+    assert row.event_id == lj.id and "уже заявлен" in page  # этот спортсмен уже бежит 60 м
+
+    # спортсмен вне предварительной заявки не допускается
+    stranger = Athlete.objects.create(last_name="Чужой", first_name="Иван", sex="M", birth_date="2000-01-01",
+                                      region=other.region)
+    page = _save(admin_client, entry, row, athlete=stranger.pk)
+    row.refresh_from_db()
+    assert row.athlete_id == other.pk and "предварительной заявки" in page
+
+
+def test_decline_and_finalize_and_lock(client, admin_client, comp, monkeypatch):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    row = entry.rows.first()
+    page = _save(admin_client, entry, row, decline="on")
+    row.refresh_from_db()
+    assert row.status == EntryRow.Status.REMOVED and "Снят секретарём" in row.final_note and "Сняты со старта" in page
+
+    # пока в заявке есть ошибки проверки (у спортсменов нет документов), сформировать нельзя
+    page = admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"}, follow=True).content.decode()
+    entry.refresh_from_db()
+    assert entry.final_at is None and "остались ошибки" in page
+    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
+    page = admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"}, follow=True).content.decode()
+    entry.refresh_from_db()
+    assert entry.final_at and "Сформирована" in page
+    # сформированную заявку правки не меняют
+    other = entry.rows.exclude(status=EntryRow.Status.REMOVED).first()
+    _save(admin_client, entry, other, participation="vk")
+    other.refresh_from_db()
+    assert other.participation != "vk"
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "reopen"})
+    entry.refresh_from_db()
+    assert entry.final_at is None
+
+    # команда после открытия окончательной заявки её не меняет
+    rep = get_user_model().objects.create_user("rep-f", password="x-test-123")
+    Profile.objects.create(user=rep, organization=entry.organization)
+    client.force_login(rep)
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "Спортсмены организации" not in page
+    assert client.get(reverse("entries:final", args=[entry.pk])).status_code == 403
+
+
+def test_team_limit_blocks_team_participation(admin_client, comp):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    run60 = comp.events.get(discipline__code="run-60")
+    comp.team_limit = 1
+    comp.save()
+    rows = list(entry.rows.filter(event=run60, participation="k")[:2])
+    assert len(rows) == 2
+    # у первого «к», второго переводим в «л» и обратно в «к»: места нет
+    _save(admin_client, entry, rows[1], participation="l")
+    page = _save(admin_client, entry, rows[1], participation="k")
+    rows[1].refresh_from_db()
+    assert rows[1].participation == "l" and "полный состав" in page

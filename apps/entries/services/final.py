@@ -1,0 +1,98 @@
+"""Окончательная заявка: секретарь правит заявку команды перед стартом.
+
+Допустимо только то, что нужно со слов представителя: заменить спортсмена на другого из предварительной
+заявки той же команды, поменять участие (к, л, в/к) и вид. Снять спортсмена со старта тоже можно.
+Нового спортсмена вне предварительной заявки добавить нельзя."""
+
+from django.utils import timezone
+
+from apps.athletes.models import Athlete
+from apps.competitions.models import CompetitionEvent
+
+from ..models import Entry, EntryRow
+from . import checks
+from . import validation as v
+
+
+def open_final(entry: Entry) -> None:
+    """Запоминает состав предварительной заявки: из него потом выбираются замены."""
+    if entry.final_opened_at:
+        return
+    entry.final_pool = sorted({r.athlete_id for r in entry.rows.exclude(status=EntryRow.Status.DRAFT)})
+    entry.final_opened_at = timezone.now()
+    entry.save(update_fields=["final_pool", "final_opened_at", "updated_at"])
+
+
+def pool_athletes(entry: Entry):
+    return Athlete.objects.filter(pk__in=entry.final_pool).select_related("region", "region2", "school")
+
+
+def label(row: EntryRow) -> str:
+    return f"{row.athlete.full_name}, {row.event.short_label}, {row.get_participation_display()}"
+
+
+def validate_change(entry: Entry, row: EntryRow, athlete: Athlete | None, event: CompetitionEvent | None,
+                    participation: str) -> str | None:
+    """Текст ошибки или None."""
+    if athlete is None or athlete.pk not in entry.final_pool:
+        return "Спортсмен должен быть из предварительной заявки команды"
+    if event is None or event.competition_id != entry.competition_id:
+        return "Вид не из программы соревнования"
+    if athlete.sex != event.sex:
+        return "Пол спортсмена не подходит для этого вида"
+    allowed, message = v.age_participations(athlete.birth_date, checks.age_group_info(event.age_group),
+                                            entry.competition.start_date.year, entry.competition.team_scoring)
+    if not allowed:
+        return message or "Возраст не подходит для этой группы"
+    if participation not in allowed:
+        return "Это участие недоступно спортсмену в этом виде"
+    clash = entry.active_rows().filter(athlete=athlete, event=event).exclude(pk=row.pk).exists()
+    if clash:
+        return "Этот спортсмен уже заявлен в этом виде"
+    if participation == v.K and not event.discipline.is_relay:
+        taken = entry.active_rows().filter(event=event, participation=v.K).exclude(pk=row.pk).count()
+        if taken >= (event.team_limit or entry.competition.team_limit):
+            return "В командном зачёте в этом виде уже полный состав"
+    return None
+
+
+def apply_change(entry: Entry, row: EntryRow, athlete: Athlete, event: CompetitionEvent, participation: str,
+                 decline: bool = False) -> bool:
+    """Записывает правку, запоминает «Было». True, если что-то изменилось."""
+    before = label(row)
+    if decline:
+        row.status = EntryRow.Status.REMOVED
+        row.final_note = f"Снят секретарём. Было: {before}"[:255]
+        row.save(update_fields=["status", "final_note"])
+        return True
+    changed = (athlete.pk, event.pk, participation) != (row.athlete_id, row.event_id, row.participation)
+    if not changed:
+        return False
+    if athlete.pk != row.athlete_id or event.pk != row.event_id:
+        sb = checks.season_best(athlete, event)
+        row.seed_result, row.seed_value, row.seed_from_sb = (sb.result, sb.value, True) if sb else ("", None, False)
+        row.bib = None
+    row.athlete, row.event, row.participation = athlete, event, participation
+    note = row.final_note.split(" → ")[0] if row.final_note.startswith("Было:") else f"Было: {before}"
+    row.final_note = note[:255]
+    row.save()
+    return True
+
+
+def finalize(entry: Entry, user) -> str | None:
+    """Окончательная заявка сформирована. Возвращает текст ошибки, если в заявке остались ошибки проверки."""
+    issues = checks.entry_issues(entry)
+    if checks.has_errors({k: [i for i in val if i.code != "deadline"] for k, val in issues.items()}):
+        return "В заявке остались ошибки проверки, исправьте их"
+    entry.final_at = timezone.now()
+    entry.final_by = user
+    entry.status = Entry.Status.ACCEPTED
+    entry.save(update_fields=["final_at", "final_by", "status", "updated_at"])
+    entry.rows.filter(status=EntryRow.Status.PENDING).update(status=EntryRow.Status.ACCEPTED)
+    return None
+
+
+def reopen(entry: Entry) -> None:
+    entry.final_at = None
+    entry.final_by = None
+    entry.save(update_fields=["final_at", "final_by", "updated_at"])

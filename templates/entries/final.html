@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Окончательная заявка · {{ entry.organization }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'entries:organizer' competition.pk %}?open={{ entry.pk }}">← Заявки команд</a> · {{ competition.name }}</div>
+    <h1>Окончательная заявка: {{ entry.organization }}</h1>
+    <div class="comp-meta">Предварительная заявка{% if entry.submitted_at %} отправлена {{ entry.submitted_at|date:"d.m.Y H:i" }}{% else %} не отправлена{% endif %}.
+      {% if entry.final_at %}Окончательная сформирована {{ entry.final_at|date:"d.m.Y H:i" }}{% if entry.final_by %}, {{ entry.final_by.get_full_name|default:entry.final_by.get_username }}{% endif %}.{% endif %}</div>
+  </div>
+  <div class="comp-side">
+    {% if entry.final_opened_at %}<a class="btn small" href="{% url 'entries:final_export' entry.pk %}">Excel окончательной</a>{% endif %}
+    <a class="small" href="{% url 'entries:builder' entry.pk %}">Предварительная заявка</a>
+  </div>
+</section>
+
+{% if not entry.final_opened_at %}
+<section class="card stack">
+  <h2>Как это работает</h2>
+  <div>За день до старта представитель команды приезжает к секретарю и называет, кто точно участвует. Секретарь открывает окончательную заявку и вносит правки только в пределах предварительной заявки:</div>
+  <ul>
+    <li>заменить спортсмена на другого из предварительной заявки команды;</li>
+    <li>поменять участие: в командный зачёт, лично или вне конкурса;</li>
+    <li>поменять вид, в котором выступает спортсмен, или снять его со старта.</li>
+  </ul>
+  <div class="muted">После открытия команда свою заявку уже не меняет. Новых спортсменов добавить нельзя.</div>
+  {% if entry.was_submitted %}
+  <form method="post">{% csrf_token %}<button class="btn primary" name="action" value="open">Открыть окончательную заявку</button></form>
+  {% else %}<div class="flash error">Команда ещё не отправляла предварительную заявку.</div>{% endif %}
+</section>
+{% else %}
+<section class="card stack">
+  <div class="row-gap">
+    <span class="badge {% if entry.final_at %}ok{% else %}warn{% endif %}">{% if entry.final_at %}Сформирована{% else %}Правки идут{% endif %}</span>
+    <span class="muted">Спортсменов в предварительной заявке: {{ pool_count }} · ошибок проверки: {{ n_errors }}</span>
+    {% if entry.final_at %}
+    <form method="post" class="inline">{% csrf_token %}<button class="btn small" name="action" value="reopen">Открыть для правок</button></form>
+    {% else %}
+    <form method="post" class="inline">{% csrf_token %}<button class="btn primary small" name="action" value="finalize" {% if n_errors %}disabled{% endif %}>Сформировать окончательную заявку</button></form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="table-scroll"><table class="list">
+    <tr><th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th>Проверка</th><th></th></tr>
+    {% for r in rows %}
+    <tr id="row-{{ r.pk }}">
+      {% if entry.final_at %}
+      <td>{{ r.athlete.full_name }}<div class="muted small">{{ r.athlete.birth_date.year }}</div></td>
+      <td>{{ r.event.short_label }}</td><td>{{ r.get_participation_display }}</td>
+      <td class="mono">{{ r.seed_result }}</td>
+      <td>{% for i in r.issue_list %}<div class="issue {{ i.level }}">{{ i.message }}</div>{% empty %}<span class="issue ok">ок</span>{% endfor %}</td>
+      <td class="muted small">{{ r.final_note }}</td>
+      {% else %}
+      <td><select class="field" form="f{{ r.pk }}" name="athlete">{% for a in r.pool %}<option value="{{ a.pk }}" {% if a.pk == r.athlete_id %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="event">{% for e in r.events %}<option value="{{ e.pk }}" {% if e.pk == r.event_id %}selected{% endif %}>{{ e.short_label }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="participation">{% for c, lbl in r.parts %}<option value="{{ c }}" {% if c == r.participation %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td>
+      <td class="mono">{{ r.seed_result }}</td>
+      <td>{% for i in r.issue_list %}<div class="issue {{ i.level }}">{{ i.message }}</div>{% empty %}<span class="issue ok">ок</span>{% endfor %}{% if r.final_note %}<div class="muted small">{{ r.final_note }}</div>{% endif %}</td>
+      <td class="row-gap"><button class="btn small" form="f{{ r.pk }}">Сохранить</button>
+        <label class="small"><input type="checkbox" form="f{{ r.pk }}" name="decline"> снять</label></td>
+      {% endif %}
+    </tr>
+    {% empty %}<tr><td colspan="6">В заявке не осталось стартов.</td></tr>{% endfor %}
+  </table></div>
+  {% if not entry.final_at %}{% for r in rows %}<form method="post" id="f{{ r.pk }}">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="row" value="{{ r.pk }}"></form>{% endfor %}{% endif %}
+</section>
+
+{% if removed %}
+<section class="card stack">
+  <h2>Сняты со старта</h2>
+  {% for r in removed %}<div class="muted">{{ r.final_note }}</div>{% endfor %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
