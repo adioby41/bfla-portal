@@ -4,6 +4,9 @@
 Листы «разряды общие» (бег, ходьба, прыжки), «разряды взрослые / юниоры / юноши / мл юноши»
 (барьеры и метания). Блок мужчин с первой строки, блок женщин со строки 17.
 
+Затем МСМК и МС подменяются нормами из проекта ЕСК 2026 (docs/sources/esk_2026_draft_mcmk_ms.json,
+собирается tools/parse_esk_draft.py): они же дают виды, которых нет в xlsm (60 м, шорт-трек, марафон, многоборья).
+
 Устройство листа: на каждый вид две колонки (значение, разряд).
 Бег и ходьба: разряд стоит на строку выше своего значения (МСМК у 10.25, а не у 9).
 Прыжки и метания: значение и разряд в одной строке, по возрастанию. Высота и шест в сантиметрах,
@@ -25,11 +28,14 @@ SHEETS = {"general": "разряды общие", "adult": "разряды вз�
 FIELD = {"высота", "шест", "длина", "тройной", "ядро", "диск", "копье", "молот"}
 CM = {"высота", "шест"}
 SKIP = {"4х100", "4х400", "100+200+300+400"}
+DRAFT = ROOT / "docs" / "sources" / "esk_2026_draft_mcmk_ms.json"
+AGE_DEPENDENT = {"ядро", "диск", "копье", "молот"}
 RANK_CODES = {"МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"}
 
 
 def norm_event(name) -> str:
-    return re.sub(r"[\s/]", "", str(name)).lower().replace("100б", "100сб")
+    key = re.sub(r"[\s/]", "", str(name)).lower().replace("100б", "100сб")
+    return re.sub(r"^(\d+)кмсх$", lambda m: f"{int(m.group(1)) * 1000}сх", key)  # 20кмсх → 20000сх
 
 
 def norm_rank(value) -> str:
@@ -95,6 +101,29 @@ def read_block(rows, header_row: int) -> dict[str, list[list]]:
     return result
 
 
+def is_higher_better(key: str) -> bool:
+    return key in FIELD or "борье" in key
+
+
+def merge_draft(data: dict) -> None:
+    """МСМК и МС по проекту ЕСК 2026 заменяют старые, недостающие виды добавляются."""
+    draft = json.loads(DRAFT.read_text(encoding="utf-8"))
+    for sex, events in draft.items():
+        for key, norms in events.items():
+            age_dependent = key in AGE_DEPENDENT or "сб" in key
+            sheet = data["adult" if age_dependent else "general"][sex]
+            rows = {rank: value for rank, value in sheet.get(key, [])}
+            for rank, value in norms.items():
+                if value is None:
+                    rows.pop(rank, None)
+                else:
+                    rows[rank] = value
+            order = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"]
+            ranked = [[rank, rows[rank]] for rank in order if rank in rows]
+            if ranked:
+                sheet[key] = ranked
+
+
 def main():
     wb = openpyxl.load_workbook(SOURCE, read_only=True, data_only=True)
     data = {}
@@ -103,6 +132,7 @@ def main():
         men_header = 0
         women_header = next(i for i in range(14, len(rows)) if rows[i][0] not in (None, "Женщины"))
         data[key] = {"M": read_block(rows, men_header), "F": read_block(rows, women_header)}
+    merge_draft(data)
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     print("ok", {k: {s: len(v) for s, v in d.items()} for k, d in data.items()})
