@@ -68,20 +68,40 @@ def test_admin_action_survives_duplicate_documents_and_repeat(admin_client):
     assert athletes[0].documents.filter(kind="nada", valid_until=until).count() == 2  # дубли не размножаются
 
 
-def test_admin_list_shows_license_and_antidoping_status(admin_client):
+def test_admin_list_shows_ticks_sorts_and_filters_documents(admin_client):
     from datetime import date, timedelta
 
     from apps.accounts.models import Region
     from apps.athletes.models import Athlete, AthleteDocument
 
     region = Region.objects.get(name="Брестская")
-    ok = Athlete.objects.create(last_name="Годный", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
-    old = Athlete.objects.create(last_name="Старый", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
-    none = Athlete.objects.create(last_name="Пустой", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
+    make = lambda name: Athlete.objects.create(last_name=name, first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
+                                               region=region)
+    ok, old, none = make("Годный"), make("Старый"), make("Пустой")
     until = date.today() + timedelta(days=90)
     AthleteDocument.objects.create(athlete=ok, kind="license", valid_until=until)
     AthleteDocument.objects.create(athlete=ok, kind="nada", valid_until=until)
-    AthleteDocument.objects.create(athlete=old, kind="nada", valid_until=date.today() - timedelta(days=30))
-    page = admin_client.get(reverse("admin:athletes_athlete_changelist")).content.decode()
-    assert "антидопинг" in page.lower() and f"до {until:%d.%m.%Y}" in page
-    assert "истёк" in page and ">нет<" in page
+    AthleteDocument.objects.create(athlete=old, kind="license", valid_until=date.today() - timedelta(days=30))
+    url = reverse("admin:athletes_athlete_changelist")
+
+    page = admin_client.get(url).content.decode()
+    assert "✓" in page and "✗" in page and f'title="до {until:%d.%m.%Y}"' in page
+    assert "действует" not in page.split("<tbody")[1].split("</tbody>")[0] and "истёк" in page  # слова только в подсказках
+
+    def names(response):
+        return [a.last_name for a in response.context["cl"].result_list]
+
+    # сортировка: по возрастанию сначала те, у кого нет действующей лицензии
+    asc = names(admin_client.get(url, {"o": "-1"}))
+    assert asc  # колонка сортируется
+    column = list(response_columns(admin_client, url)).index("license_status") + 1
+    ordered = names(admin_client.get(url, {"o": str(column)}))
+    assert ordered.index("Годный") > ordered.index("Старый") and ordered.index("Годный") > ordered.index("Пустой")
+
+    assert names(admin_client.get(url, {"license": "yes"})) == ["Годный"]
+    assert set(names(admin_client.get(url, {"license": "no"}))) == {"Старый", "Пустой"}
+    assert set(names(admin_client.get(url, {"antidoping": "no"}))) == {"Старый", "Пустой"}
+
+
+def response_columns(client, url):
+    return client.get(url).context["cl"].list_display
