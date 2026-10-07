@@ -4,8 +4,6 @@
 заявки той же команды, поменять участие (к, л, в/к) и вид. Снять спортсмена со старта тоже можно.
 Нового спортсмена вне предварительной заявки добавить нельзя."""
 
-import re
-
 from django.utils import timezone
 
 from apps.athletes.models import Athlete
@@ -37,35 +35,12 @@ def log(entry: Entry, user, text: str) -> None:
 
 
 def pool_ids(entry: Entry) -> set[int]:
-    """Спортсмены предварительной заявки: состав на момент открытия плюс тех, кого администратор добавил
-    или заменил в предварительной заявке позже. Добавленные секретарём в окончательной в состав не входят."""
-    later = (entry.rows.exclude(status=EntryRow.Status.DRAFT).exclude(final_note__startswith="Добавлен секретарём")
-             .values_list("athlete_id", flat=True))
-    ids = set(entry.final_pool) | set(later)
-    # Только свои спортсмены команды: чужих в окончательную заявку добавить нельзя
+    """Спортсмены, которые сейчас есть в предварительной заявке команды (в её действующих строках).
+    Снятые и замененные из состава уходят; вернуть их или добавить новых может только администратор
+    через предварительную заявку."""
+    ids = set(entry.active_rows().exclude(status=EntryRow.Status.DRAFT).values_list("athlete_id", flat=True))
+    # Только свои спортсмены команды
     return ids & set(checks.organization_athletes(entry.organization).values_list("pk", flat=True))
-
-
-def remember(entry: Entry, athlete_ids) -> None:
-    """Спортсмен предварительной заявки остаётся в составе навсегда, даже если его заменили или сняли."""
-    missing = set(athlete_ids) - set(entry.final_pool)
-    if missing:
-        entry.final_pool = sorted(set(entry.final_pool) | missing)
-        entry.save(update_fields=["final_pool", "updated_at"])
-
-
-def sync_pool(entry: Entry) -> None:
-    """Состав дополняется всеми, кто сейчас в строках предварительной заявки, и теми, кого журнал называет
-    замененными или снятыми (так возвращаются те, кто пропал до этой правки)."""
-    ids = set(pool_ids(entry))
-    names = set()
-    for item in entry.final_log or []:
-        names.update(re.findall(r"(?:Было|Снят|Добавлен): ([^,.]+?)(?:,|\.| →)", item.get("text", "")))
-    if names:
-        for athlete in checks.organization_athletes(entry.organization):
-            if athlete.full_name in names:
-                ids.add(athlete.pk)
-    remember(entry, ids)
 
 
 def pool_athletes(entry: Entry):
@@ -119,8 +94,6 @@ def apply_change(entry: Entry, row: EntryRow, athlete: Athlete, event: Competiti
                  decline: bool = False) -> bool:
     """Записывает правку, запоминает «Было». True, если что-то изменилось."""
     before = label(row)
-    if not row.final_note.startswith("Добавлен секретарём"):
-        remember(entry, [row.athlete_id])  # заменённый или снятый спортсмен остаётся в составе
     if decline:
         row.status = EntryRow.Status.REMOVED
         row.final_note = f"Снят секретарём. Было: {before}"[:255]

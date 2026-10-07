@@ -207,43 +207,27 @@ def test_admin_changes_after_final_opened_appear_in_final(admin_client, comp):
     assert entry.active_rows().filter(athlete=newcomer, event=lj).exists()
 
 
-def test_replaced_or_removed_athlete_stays_available_in_final(admin_client, comp):
+def test_removed_athlete_leaves_final_pool(admin_client, comp):
     entry = _entry(comp)
     admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
-    run60 = comp.events.get(discipline__code="run-60")
     lj = comp.events.get(discipline__code="long-jump")
-    # администратор дозаявляет новую спортсменку, секретарь заменяет её в строке другим спортсменом из заявки
-    newcomer = Athlete.objects.create(last_name="Бойко", first_name="Пётр", sex="M", birth_date="2001-02-03",
-                                      region=entry.organization.region)
-    admin_client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": newcomer.pk, "event": run60.pk})
-    row = entry.active_rows().get(athlete=newcomer, event=run60)
-    other = entry.rows.exclude(athlete=newcomer).exclude(event=run60).first().athlete
-    _save(admin_client, entry, row, athlete=other.pk) if other.sex == "M" else None
-    row.refresh_from_db()
-    if row.athlete_id != other.pk:  # на случай, если в заявке нет другого мужчины вне 60 м
-        other = entry.rows.filter(event=run60).exclude(athlete=newcomer).first().athlete
-        row.athlete = other
-        row.save()
-    # её сняли: в заявке строки нет, но в составе она осталась и её можно заявить на другой вид
+    run60 = comp.events.get(discipline__code="run-60")
+    # у спортсмена одна строка (60 м): после снятия его нет в предварительной и добавить его нельзя
+    row = entry.rows.filter(event=run60).exclude(athlete__in=entry.rows.filter(event=lj).values("athlete")).first()
+    athlete = row.athlete
+    assert entry.active_rows().filter(athlete=athlete).count() == 1
+    page = _save(admin_client, entry, row, decline="on")
+    assert not entry.active_rows().filter(athlete=athlete).exists()
     page = admin_client.post(reverse("entries:final", args=[entry.pk]),
-                             {"action": "add", "athlete": newcomer.pk, "event": lj.pk, "participation": "l"},
+                             {"action": "add", "athlete": athlete.pk, "event": lj.pk, "participation": "l"},
                              follow=True).content.decode()
-    assert entry.active_rows().filter(athlete=newcomer, event=lj).exists(), page[:200]
-
-
-def test_sync_pool_restores_athlete_from_log(admin_client, comp):
-    entry = _entry(comp)
-    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
-    lost = Athlete.objects.create(last_name="Потеряшка", first_name="Анна", sex="F", birth_date="2002-02-02",
-                                  region=entry.organization.region)
-    entry.refresh_from_db()
-    assert lost.pk not in entry.final_pool
-    entry.final_log = [{"at": "07.10.2026 12:38", "by": "secretutka",
-                        "text": "Было: Потеряшка Анна, 60 м Ж, командный зачёт. Стало: Иванова Мария, 60 м Ж, командный зачёт"}]
-    entry.save()
-    admin_client.get(reverse("entries:final", args=[entry.pk]))
-    entry.refresh_from_db()
-    assert lost.pk in entry.final_pool
+    assert not entry.active_rows().filter(athlete=athlete).exists() and "предварительной заявки" in page
+    # администратор возвращает его через предварительную заявку: и в окончательной он снова доступен
+    admin_client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": athlete.pk, "event": lj.pk})
+    assert entry.active_rows().filter(athlete=athlete, event=lj).exists()
+    admin_client.post(reverse("entries:final", args=[entry.pk]),
+                      {"action": "add", "athlete": athlete.pk, "event": run60.pk, "participation": "l"})
+    assert entry.active_rows().filter(athlete=athlete, event=run60).exists()
 
 
 def test_removed_and_replaced_rows_are_hidden_in_preliminary_entry(admin_client, comp):
