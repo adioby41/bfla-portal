@@ -99,6 +99,19 @@
     a.addEventListener("change", sync); sync();
   })();
 </script>
+<script>
+  // после правки в таблице страница перезагружается: возвращаем на то же место
+  (function () {
+    var key = "final-scroll-{{ entry.pk }}";
+    try {
+      var saved = sessionStorage.getItem(key);
+      if (saved !== null) { sessionStorage.removeItem(key); window.scrollTo(0, parseInt(saved, 10) || 0); }
+    } catch (e) {}
+    document.addEventListener("submit", function () {
+      try { sessionStorage.setItem(key, String(window.scrollY)); } catch (e) {}
+    }, true);
+  })();
+</script>
 {% endif %}
 
 {% if actions %}

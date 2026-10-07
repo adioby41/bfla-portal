@@ -526,3 +526,11 @@ def test_final_page_has_two_sorts_by_event_and_by_name(admin_client, comp):
                                                       "event": row.event_id, "participation": row.participation,
                                                       "seed_result": "7.77"})
     assert response.url.endswith("?sort=name")
+
+
+def test_final_page_keeps_scroll_position_script(admin_client, comp):
+    """Правка ячейки перезагружает страницу: скрипт запоминает прокрутку и возвращает на то же место."""
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    page = admin_client.get(reverse("entries:final", args=[entry.pk])).content.decode()
+    assert f"final-scroll-{entry.pk}" in page and "sessionStorage" in page and "scrollTo" in page
