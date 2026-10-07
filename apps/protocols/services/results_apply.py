@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 
 from apps.lynx.services.lif import parse_time
+from apps.scoring.services import ranks
 
 from ..models import HeatEntry
 from . import results as rules
@@ -92,6 +93,14 @@ def fill_entry(group: str, item: HeatEntry) -> None:
         best = _vertical_record(item).best()
         item.result_value = best
     item.result = display_result(group, item)
+    item.rank = ""
+
+
+def _assign_ranks(event, items: list[HeatEntry]) -> None:
+    d = event.discipline
+    key = ranks.event_key(d.code, d.group, d.distance_m, getattr(d, "short_track", False))
+    for item in items:
+        item.rank = "" if item.status else ranks.rank_for(key, event.sex, event.age_group.category, item.result_value)
 
 
 def _rank_group(group: str, items: list[HeatEntry]) -> None:
@@ -121,9 +130,10 @@ def recompute_event(event) -> None:
         for heat in heats:
             _rank_group(group, list(heat.entries.all()))
     for heat in heats:
+        _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():
             item.save(update_fields=["status", "status_note", "result_value", "result", "wind", "reaction",
-                                     "attempts", "place", "note"])
+                                     "attempts", "place", "rank", "note"])
 
 
 def read_post(event, post) -> list[str]:

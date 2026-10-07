@@ -51,6 +51,7 @@ class HeatEntry(models.Model):
     reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
     attempts = models.JSONField("попытки", default=list, blank=True)
     place = models.PositiveSmallIntegerField("место", null=True, blank=True)
+    rank = models.CharField("разряд", max_length=5, blank=True)
     note = models.CharField("примечание", max_length=120, blank=True)
 
     class Meta:
