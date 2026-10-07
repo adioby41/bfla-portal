@@ -49,6 +49,14 @@ services:
       - caddy_config:/config
     depends_on:
       - web
+    # Общая сеть с соседними проектами на сервере (runin.by), см. RUNIN_ADDRESS в Caddyfile
+    networks:
+      - default
+      - edge
+
+networks:
+  edge:
+    external: true
 
 volumes:
   pgdata:
