@@ -589,6 +589,8 @@ def final_entry(request, pk):
     _organizer_only(request)
     entry = get_object_or_404(Entry.objects.select_related("competition", "organization"), pk=pk)
     competition = entry.competition
+    if entry.final_opened_at:
+        final_entry_service.sync_pool(entry)
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "open" and not entry.was_submitted:
