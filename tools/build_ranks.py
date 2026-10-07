@@ -29,6 +29,10 @@ FIELD = {"высота", "шест", "длина", "тройной", "ядро",
 CM = {"высота", "шест"}
 SKIP = {"4х100", "4х400", "100+200+300+400"}
 DRAFT = ROOT / "docs" / "sources" / "esk_2026_draft_mcmk_ms.json"
+DRAFT_KMS = ROOT / "docs" / "sources" / "esk_2026_draft_kms_ranks.json"
+LOWER_RANKS = ["КМС", "1", "2", "3", "1юн", "2юн", "3юн"]
+RANK_ORDER = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"]
+AGE_SHEETS = ["adult", "junior", "youth", "youth_young"]
 AGE_DEPENDENT = {"ядро", "диск", "копье", "молот"}
 RANK_CODES = {"МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"}
 
@@ -124,6 +128,19 @@ def merge_draft(data: dict) -> None:
                 sheet[key] = ranked
 
 
+def merge_kms(data: dict) -> None:
+    """КМС, I-III и юношеские по проекту ЕСК заменяют старые. Одна таблица для всех возрастов."""
+    draft = json.loads(DRAFT_KMS.read_text(encoding="utf-8"))["ranks"]
+    for sex, events in draft.items():
+        for key, norms in events.items():
+            age_dependent = key in AGE_DEPENDENT or "сб" in key
+            for sheet_name in (AGE_SHEETS if age_dependent else ["general"]):
+                sheet = data[sheet_name][sex]
+                rows = {rank: value for rank, value in sheet.get(key, []) if rank not in LOWER_RANKS}
+                rows.update(norms)
+                sheet[key] = [[rank, rows[rank]] for rank in RANK_ORDER if rank in rows]
+
+
 def main():
     wb = openpyxl.load_workbook(SOURCE, read_only=True, data_only=True)
     data = {}
@@ -133,6 +150,7 @@ def main():
         women_header = next(i for i in range(14, len(rows)) if rows[i][0] not in (None, "Женщины"))
         data[key] = {"M": read_block(rows, men_header), "F": read_block(rows, women_header)}
     merge_draft(data)
+    merge_kms(data)
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     print("ok", {k: {s: len(v) for s, v in d.items()} for k, d in data.items()})

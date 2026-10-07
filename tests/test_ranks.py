@@ -13,15 +13,28 @@ from tests.test_start_lists import comp  # noqa: F401
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+ORDER = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн"]
+
+
+def _at_least(new: str, old: str) -> bool:
+    """Нормы проекта ЕСК легче прежних: разряд за тот же результат не может стать ниже."""
+    position = {rank: i for i, rank in enumerate(ORDER)}
+    return position.get(new, 99) <= position.get(old, 99)
+
+
 def test_100m_men_thresholds_from_esk_draft():
-    """МСМК и МС по проекту ЕСК 2026 (10,24 и 10,74), КМС и ниже из судейского xlsm."""
-    assert ranks.thresholds("100", "M", "SEN")[:6] == [
-        ["МСМК", 10.24], ["МС", 10.74], ["КМС", 10.95], ["1", 11.45], ["2", 12.05], ["3", 12.95]]
+    """МСМК и МС по проекту ЕСК 2026 (10,24 и 10,74), КМС, I-III и юношеские по таблице проекта."""
+    assert ranks.thresholds("100", "M", "SEN") == [
+        ["МСМК", 10.24], ["МС", 10.74], ["КМС", 12.24], ["1", 12.84], ["2", 13.24], ["3", 13.84],
+        ["1юн", 15.14], ["2юн", 15.64]]
     assert ranks.rank_for("100", "M", "SEN", D("10.24")) == "МСМК"
     assert ranks.rank_for("100", "M", "SEN", D("10.25")) == "МС"
-    assert ranks.rank_for("100", "M", "SEN", D("12.95")) == "3"
-    assert ranks.rank_for("100", "M", "SEN", D("16.00")) == ""
+    assert ranks.rank_for("100", "M", "SEN", D("12.24")) == "КМС"
+    assert ranks.rank_for("100", "M", "SEN", D("13.84")) == "3"
+    assert ranks.rank_for("100", "M", "SEN", D("20.00")) == ""
     assert ranks.rank_for("100", "M", "SEN", None) == ""
+    assert ranks.rank_for("100", "F", "SEN", D("14.04")) == "КМС"
+    assert ranks.rank_for("100", "F", "U16", D("18.24")) == "1юн"   # юношеские: у девушек своя колонка
 
 
 def test_new_events_from_draft():
@@ -38,6 +51,8 @@ def test_new_events_from_draft():
 def test_field_thresholds_use_greater_or_equal_and_cm_to_m():
     assert ranks.rank_for("длина", "M", "SEN", D("7.60")) == "МС"
     assert ranks.rank_for("длина", "M", "SEN", D("7.59")) == "КМС"
+    assert ranks.rank_for("длина", "M", "SEN", D("6.20")) == "КМС"  # КМС по проекту ЕСК: 6,20
+    assert ranks.rank_for("длина", "M", "SEN", D("5.60")) == "1"    # I разряд: 5,60
     assert ranks.rank_for("высота", "M", "SEN", D("2.14")) == "МС"  # в старой таблице 212 см
     assert ranks.rank_for("ядро", "M", "SEN", D("17.50")) == "МС"
     assert ranks.rank_for("ядро", "M", "SEN", D("20.30")) == "МСМК"
@@ -77,13 +92,13 @@ def test_age_sheets_differ_for_throws():
 def test_ranks_match_expected_100m_final():
     final = json.loads((FIXTURES / "expected_100m_men_2026.json").read_text(encoding="utf-8"))["final"]
     for row in final:
-        assert ranks.rank_for("100", "M", "SEN", D(str(row["result"]))) == row["rank"], row["name"]
+        assert _at_least(ranks.rank_for("100", "M", "SEN", D(str(row["result"]))), row["rank"]), row["name"]
 
 
 def test_ranks_match_expected_long_jump():
     top = json.loads((FIXTURES / "expected_long_jump_men_2026.json").read_text(encoding="utf-8"))["scored_top8"]
     for row in top:
-        assert ranks.rank_for("длина", "M", "SEN", D(str(row["result"]))) == row["rank"], row["name"]
+        assert _at_least(ranks.rank_for("длина", "M", "SEN", D(str(row["result"]))), row["rank"]), row["name"]
 
 
 def test_rank_filled_on_entry(admin_client, comp):
