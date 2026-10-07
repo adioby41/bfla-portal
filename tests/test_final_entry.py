@@ -496,3 +496,31 @@ def test_team_downloads_final_entry_pdf_sorted_by_name_and_by_bib(client, admin_
     client.force_login(rep)
     assert name_url in client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
     assert bib_url in client.get(reverse("entries:my")).content.decode()
+
+
+def test_final_page_has_two_sorts_by_event_and_by_name(admin_client, comp):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    url = reverse("entries:final", args=[entry.pk])
+
+    def order(page):
+        import re
+
+        return [int(x) for x in re.findall(r'id="row-(\d+)"', page)]
+
+    by_event = order(admin_client.get(url).content.decode())
+    page = admin_client.get(url, {"sort": "name"}).content.decode()
+    by_name = order(page)
+    assert sorted(by_event) == sorted(by_name) and len(by_name) >= 4
+    surnames = [entry.rows.get(pk=pk).athlete.last_name for pk in by_name]
+    assert surnames == sorted(surnames)                         # по фамилии
+    events = [entry.rows.get(pk=pk).event_id for pk in by_event]
+    runs = [e for i, e in enumerate(events) if i == 0 or e != events[i - 1]]
+    assert len(runs) == len(set(events))  # по виду: строки одного вида идут подряд
+    assert "По фамилии" in page and "По виду" in page
+    # после правки в режиме «по фамилии» остаёмся в нём
+    row = entry.rows.get(pk=by_name[0])
+    response = admin_client.post(url + "?sort=name", {"action": "save", "row": row.pk, "athlete": row.athlete_id,
+                                                      "event": row.event_id, "participation": row.participation,
+                                                      "seed_result": "7.77"})
+    assert response.url.endswith("?sort=name")

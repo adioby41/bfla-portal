@@ -570,11 +570,13 @@ def entry_upload(request, pk):
 # --- окончательная заявка (секретарь) ---------------------------------------------------------
 
 
-def _final_context(entry: Entry) -> dict:
+def _final_context(entry: Entry, sort: str = "event") -> dict:
+    """sort: «event» (по виду, внутри вида по фамилии) или «name» (по фамилии, внутри спортсмена по виду)."""
     issues = checks.entry_issues(entry)
-    rows = list(entry.active_rows().select_related("athlete", "event__discipline", "event__age_group")
-                .order_by("event__discipline__sort_order", "event__sex", "event__age_group__category", "event_id",
-                          "athlete__last_name", "athlete__first_name"))
+    event_order = ("event__discipline__sort_order", "event__sex", "event__age_group__category", "event_id")
+    name_order = ("athlete__last_name", "athlete__first_name", "athlete_id")
+    order = (*name_order, *event_order) if sort == "name" else (*event_order, *name_order)
+    rows = list(entry.active_rows().select_related("athlete", "event__discipline", "event__age_group").order_by(*order))
     pool = list(final_entry_service.pool_athletes(entry))
     events = list(entry.competition.events.select_related("discipline", "age_group")
                   .order_by("discipline__sort_order", "sex", "age_group__category"))
@@ -593,7 +595,7 @@ def _final_context(entry: Entry) -> dict:
                "full": n >= (e.team_limit or entry.competition.team_limit)} for e, n in fill.items()]
     actions = list(entry.final_log or [])
     actors = ", ".join(dict.fromkeys(a["by"] for a in actions))
-    return {"entry": entry, "competition": entry.competition, "rows": rows, "actions": actions,
+    return {"entry": entry, "competition": entry.competition, "rows": rows, "actions": actions, "sort": sort,
             "actors": actors, "limits": limits if team else [],
             "pool": pool, "all_events": events,
             "parts": [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM],
@@ -671,8 +673,10 @@ def final_entry(request, pk):
                     final_entry_service.log(entry, request.user,
                                             f"{final_entry_service.label(row)}: заявочный {old_seed or '—'} → {row.seed_result or '—'}")
                     messages.success(request, "Заявочный результат сохранён.")
-        return redirect("entries:final", pk=entry.pk)
-    context = _final_context(entry) if entry.final_opened_at else {"entry": entry, "competition": competition}
+        url = reverse("entries:final", args=[entry.pk])
+        return redirect(f"{url}?sort=name" if request.GET.get("sort") == "name" else url)  # сортировка сохраняется
+    sort = "name" if request.GET.get("sort") == "name" else "event"
+    context = _final_context(entry, sort) if entry.final_opened_at else {"entry": entry, "competition": competition}
     return render(request, "entries/final.html", context)
 
 

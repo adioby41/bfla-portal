@@ -41,6 +41,11 @@
 {% endif %}
 
 <section class="card">
+  <div class="row-gap" style="margin-bottom:10px">
+    <span class="muted">Сортировка:</span>
+    <a class="btn small {% if sort == 'event' %}dark{% endif %}" href="{% url 'entries:final' entry.pk %}">По виду</a>
+    <a class="btn small {% if sort == 'name' %}dark{% endif %}" href="{% url 'entries:final' entry.pk %}?sort=name">По фамилии</a>
+  </div>
   <div class="table-scroll"><table class="list">
     <tr>{% if entry.final_at %}<th>№</th>{% endif %}<th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th></th></tr>
     {% for r in rows %}
