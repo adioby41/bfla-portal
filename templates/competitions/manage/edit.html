@@ -26,6 +26,18 @@
       {% include "competitions/manage/_field.html" with field=form.season %}
       {% include "competitions/manage/_field.html" with field=form.city %}
       {% include "competitions/manage/_field.html" with field=form.arena %}
+      <details class="lbl wide" id="new-arena">
+        <summary>Объекта нет в списке? Описать новый (<a href="{% url 'competitions:manage_venues' %}">все объекты</a>)</summary>
+        <div class="form-grid" style="margin-top:10px">
+          {% include "competitions/manage/_field.html" with field=form.new_arena_name wide=True %}
+          {% include "competitions/manage/_field.html" with field=form.new_arena_kind %}
+          <div id="na-stadium">{% include "competitions/manage/_field.html" with field=form.new_arena_lanes %}</div>
+          <div id="na-indoor" class="form-grid wide">
+            {% include "competitions/manage/_field.html" with field=form.new_arena_straight %}
+            {% include "competitions/manage/_field.html" with field=form.new_arena_oval %}
+          </div>
+        </div>
+      </details>
       {% include "competitions/manage/_field.html" with field=form.venue %}
       {% include "competitions/manage/_field.html" with field=form.start_date %}
       {% include "competitions/manage/_field.html" with field=form.end_date %}
@@ -116,6 +128,14 @@
       custom.closest("label").classList.toggle("is-off", !customOn);
     }
     team.addEventListener("change", sync); system.addEventListener("change", sync); sync();
+  })();
+</script>
+<script>
+  (function () {
+    var kind = document.getElementById("id_new_arena_kind"), st = document.getElementById("na-stadium"), ind = document.getElementById("na-indoor");
+    if (!kind) return;
+    function sync() { var indoor = kind.value === "indoor"; st.hidden = indoor; ind.hidden = !indoor; }
+    kind.addEventListener("change", sync); sync();
   })();
 </script>
 {% endblock %}

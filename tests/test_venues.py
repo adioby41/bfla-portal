@@ -72,3 +72,17 @@ def test_seeded_test_competitions_use_olimpiec_with_four_lane_oval(db):
     assert comp.arena.straight_lanes == 8 and comp.arena.oval_lanes == 4
     event = comp.events.get(discipline__code="run-400-sh", sex="M")
     assert start_lists.default_lanes(event) == 4
+
+
+def test_competition_form_creates_new_venue_inline(admin_client, comp):
+    """Объекта нет в базе: название и число дорожек пишутся прямо в настройках соревнования."""
+    data = {"name": comp.name, "level": "cup", "season": "indoor", "city": "Бобруйск", "start_date": "2027-01-14",
+            "end_date": "2027-01-16", "entries_deadline": "2027-01-12T18:00", "published": "on", "team_limit": 3,
+            "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region",
+            "new_arena_name": "Манеж Бобруйск", "new_arena_kind": "indoor", "new_arena_straight": 6,
+            "new_arena_oval": 4}
+    admin_client.post(reverse("competitions:manage_edit", args=[comp.pk]), data)
+    comp.refresh_from_db()
+    assert comp.arena.name == "Манеж Бобруйск" and (comp.arena.straight_lanes, comp.arena.oval_lanes) == (6, 4)
+    assert comp.venue == "Манеж Бобруйск" and Venue.objects.filter(name="Манеж Бобруйск").count() == 1
+    assert start_lists.default_lanes(_event(comp, "run-60")) == 6

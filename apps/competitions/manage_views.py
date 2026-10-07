@@ -33,6 +33,15 @@ def _federation(request):
 
 
 class CompetitionForm(forms.ModelForm):
+    # Объекта нет в базе: его можно описать прямо здесь, он сохранится в базу и выберется
+    new_arena_name = forms.CharField(label="Название нового объекта", required=False, max_length=200)
+    new_arena_kind = forms.ChoiceField(label="Тип", required=False, choices=Venue.Kind.choices, initial="stadium")
+    new_arena_lanes = forms.IntegerField(label="Дорожек на стадионе", required=False, min_value=1, max_value=12,
+                                         initial=8)
+    new_arena_straight = forms.IntegerField(label="Дорожек в спринте по прямой", required=False, min_value=1,
+                                            max_value=12, initial=8)
+    new_arena_oval = forms.IntegerField(label="Дорожек по кругу", required=False, min_value=1, max_value=12, initial=6)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
@@ -56,6 +65,13 @@ class CompetitionForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        new_name = (data.get("new_arena_name") or "").strip()
+        if new_name:
+            kind = data.get("new_arena_kind") or "stadium"
+            venue, _ = Venue.objects.get_or_create(name=new_name, defaults={
+                "city": data.get("city") or "", "kind": kind, "lanes": data.get("new_arena_lanes") or 8,
+                "straight_lanes": data.get("new_arena_straight") or 8, "oval_lanes": data.get("new_arena_oval") or 6})
+            data["arena"] = self.instance.arena = venue
         if data.get("arena") and not data.get("venue"):
             data["venue"] = data["arena"].name  # место проведения берётся из объекта
         keep = self.instance if self.instance and self.instance.pk else None
