@@ -10,7 +10,8 @@ from .team import Result, Scoring, TeamTotal, score
 
 
 def scoring_for(competition: Competition) -> Scoring:
-    return Scoring(table=competition.scoring_table, best_n=competition.scoring_best_n or None,
+    custom = [int(x) for x in competition.scoring_custom.split(",") if x.strip().isdigit()]
+    return Scoring(system=competition.scoring_system, custom_points=custom, best_n=competition.scoring_best_n or None,
                    relays=competition.scoring_relays, min_rank=competition.scoring_min_rank)
 
 
@@ -45,11 +46,14 @@ def collect_results(competition: Competition) -> list[tuple[Result, HeatEntry]]:
         group = event.discipline.group
         if group in ("relay", "combined"):
             continue  # эстафеты и многоборья считаются отдельно
-        for item in _final_items(event):
+        items = _final_items(event)
+        last = max((i.place or 0 for i in items), default=0)  # последнее место вида: нужно для штрафов по местам
+        for item in items:
             if item.entry_row.participation != "k":
                 continue
             result = Result(athlete_id=item.athlete_id, event_id=event.pk,
                             place=None if item.status else item.place, participation="k", rank=item.rank,
+                            status=item.status, event_last=last,
                             record=item.record, voided=bool(item.void_reason),
                             teams=teams_of(item.athlete, competition))
             out.append((result, item))

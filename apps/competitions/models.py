@@ -104,7 +104,14 @@ class Competition(models.Model):
     bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
     bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
     # Командный зачёт по положению (только для командных соревнований)
-    scoring_table = models.PositiveSmallIntegerField("таблица очков", choices=[(1, "№ 1: 8-7-6-5-4-3-2-1 (с коэффициентами МС и МСМК)"), (2, "№ 2: 7-6-5-4-3-2-1")], default=1)
+    scoring_system = models.CharField(
+        "система подсчёта очков", max_length=10, default="table1",
+        choices=[("table1", "Таблица № 1: 8-7-6-5-4-3-2-1, коэффициенты МС и МСМК"),
+                 ("table2", "Таблица № 2: 7-6-5-4-3-2-1"),
+                 ("custom", "Своя таблица очков по местам"),
+                 ("places", "По местам: 1 место = 1 очко, меньше лучше")])
+    scoring_custom = models.CharField("своя таблица очков", max_length=120, blank=True,
+                                      help_text="Очки за 1, 2, 3... место через запятую, например 10,8,6,5,4,3,2,1")
     scoring_best_n = models.PositiveSmallIntegerField("в зачёт идут лучших результатов", null=True, blank=True,
                                                       help_text="Пусто: идут все результаты")
     scoring_relays = models.PositiveSmallIntegerField("эстафет в зачёт сверх лучших", default=0)

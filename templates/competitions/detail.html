@@ -50,7 +50,7 @@
 {% elif tab == 'team' %}
 <section class="card stack">
   {% if team_table %}
-  <div class="muted">Таблица № {{ competition.scoring_table }}{% if competition.scoring_best_n %}, в зачёт идут {{ competition.scoring_best_n }} лучших результатов{% if competition.scoring_relays %} плюс {{ competition.scoring_relays }} эстафеты{% endif %}{% endif %}. Очки получают старты с отметкой «к».</div>
+  <div class="muted">{{ competition.get_scoring_system_display }}{% if competition.scoring_best_n %}, в зачёт идут {{ competition.scoring_best_n }} лучших результатов{% if competition.scoring_relays %} плюс {{ competition.scoring_relays }} эстафеты{% endif %}{% endif %}. Очки получают старты с отметкой «к».</div>
   <div class="table-scroll"><table class="list">
     <tr><th>Место</th><th>Команда</th><th>Очки</th></tr>
     {% for t in team_table %}<tr><td class="mono"><b>{{ t.total.rank }}</b></td><td><b>{{ t.total.team }}</b></td><td class="mono"><b>{{ t.total.total|floatformat:"-1" }}</b></td></tr>{% endfor %}

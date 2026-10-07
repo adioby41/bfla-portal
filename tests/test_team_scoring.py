@@ -139,3 +139,58 @@ def test_standings_record_void_min_rank_and_personal(admin_client, comp):
     comp.save()
     page = admin_client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
     assert "tab=team" not in page
+
+
+# --- выбор системы подсчёта ---------------------------------------------------------------
+
+
+def test_places_system_lowest_sum_wins_with_penalties():
+    a, b = [("А", D(1))], [("Б", D(1))]
+    s = Scoring(system="places")
+    last = 10
+    assert base_points(Result(1, 1, 4, event_last=last, teams=a), s) == 4
+    assert base_points(Result(1, 1, None, status="DNS", event_last=last, teams=a), s) == 15   # последнее место + 5
+    assert base_points(Result(1, 1, None, status="DNF", event_last=last, teams=a), s) == 12   # последнее место + 2
+    assert base_points(Result(1, 1, 3, relay=True, event_last=6, teams=a), s) == 5            # эстафета 1, 3, 5...
+    assert base_points(Result(1, 1, 1, participation="l", event_last=last, teams=a), s) == 0  # только «к»
+    results = [Result(1, 1, 1, event_last=last, teams=a), Result(2, 2, 2, event_last=last, teams=a),
+               Result(3, 1, 3, event_last=last, teams=b), Result(4, 2, None, status="DNS", event_last=last, teams=b)]
+    totals = score(results, s)
+    assert [(t.team, t.total) for t in totals] == [("А", D(3)), ("Б", D(3 + 15))]   # меньше очков лучше
+    best_one = score(results, Scoring(system="places", best_n=1))
+    assert {t.team: t.total for t in best_one} == {"А": D(1), "Б": D(3)}            # берётся наименьшее
+
+
+def test_custom_table_and_table_systems():
+    team = [("Брест", D(1))]
+    custom = Scoring(system="custom", custom_points=[10, 8, 6, 5])
+    assert [base_points(Result(1, 1, p, teams=team), custom) for p in (1, 2, 4, 5)] == [10, 8, 5, 0]
+    assert base_points(Result(1, 1, 1, rank="МС", teams=team), custom) == 10           # коэффициентов нет
+    assert base_points(Result(1, 1, 1, teams=team), Scoring(system="table2")) == 7
+    assert base_points(Result(1, 1, 1, rank="МС", teams=team), Scoring(system="table1")) == 12
+
+
+def test_settings_form_validates_custom_table_and_standings_use_system(admin_client, comp):
+    from apps.competitions.manage_views import CompetitionForm
+
+    base = {"name": "X", "city": "Y", "start_date": "2027-01-01", "end_date": "2027-01-01",
+            "entries_deadline": "2026-12-01 00:00", "season": "outdoor", "level": comp.level, "team_limit": 3,
+            "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region"}
+    assert "scoring_custom" in CompetitionForm({**base, "scoring_system": "custom", "scoring_custom": "5,9,1"}, instance=comp).errors
+    assert "scoring_custom" in CompetitionForm({**base, "scoring_system": "custom", "scoring_custom": ""}, instance=comp).errors
+    ok = CompetitionForm({**base, "scoring_system": "custom", "scoring_custom": "10, 8; 6"}, instance=comp)
+    assert ok.is_valid() and ok.cleaned_data["scoring_custom"] == "10,8,6"
+    assert CompetitionForm({**base, "scoring_system": "places"}, instance=comp).is_valid()
+
+    comp.refresh_from_db()  # проверки формы меняют объект в памяти (флажок «командный зачёт» не передан)
+    run60, items = _enter_times(admin_client, comp)
+    comp.scoring_system = "places"
+    comp.save()
+    totals, _ = standings.standings(comp)
+    # по местам: у всех 11 бегунов места 1-11, сумма всех команд 66, лучшая команда с наименьшей суммой
+    assert sum(t.total for t in totals) == D(66) and totals[0].total <= totals[-1].total
+    page = admin_client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "team"}).content.decode()
+    assert "По местам" in page
+    comp.scoring_system, comp.scoring_custom = "custom", "5,4,3,2,1"
+    comp.save()
+    assert sum(t.total for t in standings.standings(comp)[0]) == D(15)

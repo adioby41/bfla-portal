@@ -1,9 +1,14 @@
 """Командный зачёт по положению БФЛА: чистые функции, без обращения к базе.
 
-Очки получают только старты с отметкой «к». Таблица № 1 (8-7-6-5-4-3-2-1) или № 2 (7-6-5-4-3-2-1),
-коэффициенты за звание МС ×1,5 и МСМК ×2 (только таблица № 1), рекорд РБ +12, многоборье ×2 одним результатом,
-минимальный разряд для очков, N лучших результатов плюс эстафеты, двойная принадлежность 1 и 0,5,
-участник эстафеты национальной команды даёт области 4 очка. Равенство очков по числу 1-х, 2-х и далее мест."""
+Системы подсчёта (выбираются в настройках соревнования):
+  table1  таблица № 1: 8-7-6-5-4-3-2-1, коэффициенты МС ×1,5 и МСМК ×2; побеждает наибольшая сумма;
+  table2  таблица № 2: 7-6-5-4-3-2-1; побеждает наибольшая сумма;
+  custom  своя таблица очков по местам; побеждает наибольшая сумма;
+  places  по местам: 1 место = 1 очко и т.д., в эстафете 1, 3, 5, 7...; неучастие: последнее место + 5,
+          сход: последнее место + 2; побеждает наименьшая сумма.
+Очки получают только старты с отметкой «к». Рекорд РБ +12, многоборье ×2 одним результатом, минимальный разряд
+для очков, N лучших результатов плюс эстафеты, двойная принадлежность 1 и 0,5, участник эстафеты национальной
+команды даёт области 4 очка. Равенство очков по числу 1-х, 2-х и далее мест."""
 
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -15,12 +20,24 @@ RANK_COEFFICIENT = {"МСМК": Decimal(2), "МС": Decimal("1.5")}
 TEAM = "k"
 
 
+SYSTEMS = {
+    "table1": "Таблица № 1: 8-7-6-5-4-3-2-1, коэффициенты МС и МСМК, больше очков лучше",
+    "table2": "Таблица № 2: 7-6-5-4-3-2-1, больше очков лучше",
+    "custom": "Своя таблица очков по местам, больше очков лучше",
+    "places": "По местам: 1 место = 1 очко, меньше очков лучше (неучастие и сход со штрафом)",
+}
+
+
 @dataclass
 class Scoring:
-    table: int = 1
+    system: str = "table1"
+    custom_points: list[int] = field(default_factory=list)  # для системы custom: очки за 1, 2, 3... место
+    table: int = 1  # устаревший способ выбрать таблицу № 1 или № 2: system важнее
     best_n: int | None = None     # None: идут все результаты
     relays: int = 0               # сколько эстафет добавляется к N лучшим
     min_rank: str = ""            # «» без условия, иначе не ниже этого разряда
+    dns_penalty: int = 5          # по местам: неучастие = последнее место + 5
+    dnf_penalty: int = 2          # по местам: сход = последнее место + 2
     record_bonus: int = 12
     combined_coefficient: int = 2
     national_relay_points: int = 4
@@ -38,6 +55,8 @@ class Result:
     combined: bool = False
     national_relay: bool = False  # участник эстафеты национальной команды
     voided: bool = False          # очки сняты вручную или аннулированы (с причиной)
+    status: str = ""              # DNS, DNF, DQ, NM или пусто
+    event_last: int = 0           # последнее занятое место в виде (для штрафов по местам)
     # (команда, коэффициент): одна команда с 1, при двойной принадлежности вторая с 0,5
     teams: list[tuple[str, Decimal]] = field(default_factory=list)
 
@@ -58,8 +77,32 @@ class TeamTotal:
     rank: int = 0
 
 
+def lower_wins(scoring: Scoring) -> bool:
+    return scoring.system == "places"
+
+
+def _table(scoring: Scoring) -> list[int]:
+    if scoring.system == "custom":
+        return list(scoring.custom_points)
+    if scoring.system == "table2" or (scoring.system == "table1" and scoring.table == 2):
+        return TABLES[2]
+    return TABLES[1]
+
+
 def rank_index(rank: str) -> int:
     return RANK_ORDER.index(rank) if rank in RANK_ORDER else len(RANK_ORDER)
+
+
+def places_points(result: Result, scoring: Scoring) -> Decimal:
+    """Система «по местам»: очки это место, у эстафеты 1, 3, 5...; неучастие и сход со штрафом."""
+    last = result.event_last
+    if result.status == "DNS":
+        return Decimal(last + scoring.dns_penalty)
+    if result.status in ("DNF", "DQ", "NM"):
+        return Decimal(last + scoring.dnf_penalty)
+    if result.place is None:
+        return Decimal(0)
+    return Decimal(2 * result.place - 1 if result.relay else result.place)
 
 
 def base_points(result: Result, scoring: Scoring) -> Decimal:
@@ -68,13 +111,15 @@ def base_points(result: Result, scoring: Scoring) -> Decimal:
         return Decimal(0)
     if result.national_relay:
         return Decimal(scoring.national_relay_points)
+    if lower_wins(scoring):
+        return places_points(result, scoring)
     if result.place is None:
         return Decimal(0)
-    table = TABLES[scoring.table]
+    table = _table(scoring)
     points = Decimal(table[result.place - 1]) if 1 <= result.place <= len(table) else Decimal(0)
     if points and scoring.min_rank and rank_index(result.rank) > rank_index(scoring.min_rank):
         points = Decimal(0)  # нужного разряда нет: очков нет
-    if scoring.table == 1:
+    if scoring.system == "table1" and scoring.table == 1:
         points *= RANK_COEFFICIENT.get(result.rank, Decimal(1))
     if points and result.record:
         points += scoring.record_bonus
@@ -92,15 +137,16 @@ def score(results: list[Result], scoring: Scoring) -> list[TeamTotal]:
         if result.athlete_id in combined_athletes and not result.combined:
             continue
         points = base_points(result, scoring)
-        if points <= 0:
+        if points <= 0 and not (lower_wins(scoring) and result.participation == TEAM and not result.voided):
             continue
         for team, coefficient in result.teams:
             scored[team].append(Scored(result, team, points * coefficient))
 
     totals = []
     for team, items in scored.items():
-        regular = sorted((s for s in items if not s.result.relay), key=lambda s: -s.points)
-        relays = sorted((s for s in items if s.result.relay), key=lambda s: -s.points)
+        sign = 1 if lower_wins(scoring) else -1  # по местам берутся наименьшие суммы, по таблицам наибольшие
+        regular = sorted((s for s in items if not s.result.relay), key=lambda s: sign * s.points)
+        relays = sorted((s for s in items if s.result.relay), key=lambda s: sign * s.points)
         if scoring.best_n is not None:
             regular, relays = regular[: scoring.best_n], relays[: scoring.relays]
         counted = regular + relays
@@ -111,7 +157,8 @@ def score(results: list[Result], scoring: Scoring) -> list[TeamTotal]:
         totals.append(TeamTotal(team, sum((s.points for s in counted), Decimal(0)), counted, dict(places)))
 
     def key(t: TeamTotal):
-        return (-t.total, *[-t.places.get(p, 0) for p in range(1, 9)])
+        # по таблицам побеждает наибольшая сумма, по местам наименьшая; при равенстве больше 1-х, 2-х и далее мест
+        return ((t.total if lower_wins(scoring) else -t.total), *[-t.places.get(p, 0) for p in range(1, 9)])
 
     totals.sort(key=key)
     for i, t in enumerate(totals):

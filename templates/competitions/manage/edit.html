@@ -39,7 +39,8 @@
     <div class="sub">Командный зачёт</div>
     {% include "competitions/manage/_field.html" with field=form.team_scoring %}
     <div class="form-grid cols-3">
-      {% include "competitions/manage/_field.html" with field=form.scoring_table %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_system %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_custom %}
       {% include "competitions/manage/_field.html" with field=form.scoring_best_n %}
       {% include "competitions/manage/_field.html" with field=form.scoring_relays %}
       {% include "competitions/manage/_field.html" with field=form.scoring_min_rank %}
