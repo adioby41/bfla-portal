@@ -579,6 +579,8 @@ def _final_context(entry: Entry) -> dict:
     removed = list(entry.rows.filter(status=EntryRow.Status.REMOVED, final_note__startswith="Снят")
                    .select_related("athlete", "event__discipline", "event__age_group"))
     return {"entry": entry, "competition": entry.competition, "rows": rows, "removed": removed,
+            "pool": pool, "all_events": events,
+            "parts": [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM],
             "n_errors": sum(1 for r in rows for i in r.issue_list if i.level == v.ERROR),
             "pool_count": len(pool)}
 
@@ -604,6 +606,17 @@ def final_entry(request, pk):
                 messages.error(request, error)
             else:
                 messages.success(request, "Окончательная заявка сформирована.")
+        elif action == "add" and entry.final_opened_at and not entry.final_at:
+            athlete = final_entry_service.pool_athletes(entry).filter(pk=request.POST.get("athlete") or 0).first()
+            event = competition.events.select_related("discipline", "age_group").filter(
+                pk=request.POST.get("event") or 0).first()
+            participation = request.POST.get("participation", EntryRow.Participation.PERSONAL)
+            error = final_entry_service.validate_change(entry, None, athlete, event, participation)
+            if error:
+                messages.error(request, f"Добавить не удалось: {error}")
+            else:
+                final_entry_service.add_row(entry, athlete, event, participation)
+                messages.success(request, "Спортсмен добавлен на дополнительный вид.")
         elif action == "save" and entry.final_opened_at and not entry.final_at:
             row = get_object_or_404(entry.active_rows().select_related("event__discipline", "event__age_group"),
                                     pk=request.POST.get("row"))

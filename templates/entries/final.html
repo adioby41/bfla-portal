@@ -21,7 +21,8 @@
   <ul>
     <li>заменить спортсмена на другого из предварительной заявки команды;</li>
     <li>поменять участие: в командный зачёт, лично или вне конкурса;</li>
-    <li>поменять вид, в котором выступает спортсмен, или снять его со старта.</li>
+    <li>поменять вид, в котором выступает спортсмен, или снять его со старта;</li>
+    <li>добавить спортсмена из предварительной заявки на дополнительный вид.</li>
   </ul>
   <div class="muted">После открытия команда свою заявку уже не меняет. Новых спортсменов добавить нельзя.</div>
   {% if entry.was_submitted %}
@@ -66,6 +67,20 @@
   </table></div>
   {% if not entry.final_at %}{% for r in rows %}<form method="post" id="f{{ r.pk }}">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="row" value="{{ r.pk }}"></form>{% endfor %}{% endif %}
 </section>
+
+{% if not entry.final_at %}
+<section class="card stack">
+  <h2>Добавить спортсмена на дополнительный вид</h2>
+  <div class="muted">Только спортсмены из предварительной заявки команды.</div>
+  <form method="post" class="row-gap">
+    {% csrf_token %}<input type="hidden" name="action" value="add">
+    <select class="field" name="athlete" required>{% for a in pool %}<option value="{{ a.pk }}">{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select>
+    <select class="field" name="event" required>{% for e in all_events %}<option value="{{ e.pk }}">{{ e.short_label }}</option>{% endfor %}</select>
+    <select class="field" name="participation">{% for c, lbl in parts %}<option value="{{ c }}">{{ lbl }}</option>{% endfor %}</select>
+    <button class="btn primary small">Добавить</button>
+  </form>
+</section>
+{% endif %}
 
 {% if removed %}
 <section class="card stack">

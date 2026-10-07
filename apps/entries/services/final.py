@@ -31,7 +31,7 @@ def label(row: EntryRow) -> str:
     return f"{row.athlete.full_name}, {row.event.short_label}, {row.get_participation_display()}"
 
 
-def validate_change(entry: Entry, row: EntryRow, athlete: Athlete | None, event: CompetitionEvent | None,
+def validate_change(entry: Entry, row: EntryRow | None, athlete: Athlete | None, event: CompetitionEvent | None,
                     participation: str) -> str | None:
     """Текст ошибки или None."""
     if athlete is None or athlete.pk not in entry.final_pool:
@@ -46,11 +46,12 @@ def validate_change(entry: Entry, row: EntryRow, athlete: Athlete | None, event:
         return message or "Возраст не подходит для этой группы"
     if participation not in allowed:
         return "Это участие недоступно спортсмену в этом виде"
-    clash = entry.active_rows().filter(athlete=athlete, event=event).exclude(pk=row.pk).exists()
+    others = entry.active_rows().exclude(pk=row.pk) if row else entry.active_rows()
+    clash = others.filter(athlete=athlete, event=event).exists()
     if clash:
         return "Этот спортсмен уже заявлен в этом виде"
     if participation == v.K and not event.discipline.is_relay:
-        taken = entry.active_rows().filter(event=event, participation=v.K).exclude(pk=row.pk).count()
+        taken = others.filter(event=event, participation=v.K).count()
         if taken >= (event.team_limit or entry.competition.team_limit):
             return "В командном зачёте в этом виде уже полный состав"
     return None
@@ -77,6 +78,16 @@ def apply_change(entry: Entry, row: EntryRow, athlete: Athlete, event: Competiti
     row.final_note = note[:255]
     row.save()
     return True
+
+
+def add_row(entry: Entry, athlete: Athlete, event: CompetitionEvent, participation: str) -> EntryRow:
+    """Спортсмен из предварительной заявки на дополнительный вид."""
+    sb = checks.season_best(athlete, event)
+    return EntryRow.objects.create(
+        entry=entry, athlete=athlete, event=event, participation=participation,
+        seed_result=sb.result if sb else "", seed_value=sb.value if sb else None, seed_from_sb=bool(sb),
+        status=EntryRow.Status.PENDING, added_after_submit=True,
+        final_note=f"Добавлен секретарём: {athlete.full_name}, {event.short_label}"[:255])
 
 
 def finalize(entry: Entry, user) -> str | None:

@@ -105,3 +105,32 @@ def test_team_limit_blocks_team_participation(admin_client, comp):
     page = _save(admin_client, entry, rows[1], participation="k")
     rows[1].refresh_from_db()
     assert rows[1].participation == "l" and "полный состав" in page
+
+
+def test_add_pool_athlete_to_extra_event(admin_client, comp):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    entry.refresh_from_db()
+    lj = comp.events.get(discipline__code="long-jump")
+    run60 = comp.events.get(discipline__code="run-60")
+    athlete = entry.rows.filter(event=run60).exclude(athlete__in=entry.rows.filter(event=lj).values("athlete")).first().athlete
+    before = entry.active_rows().count()
+
+    url = reverse("entries:final", args=[entry.pk])
+    page = admin_client.post(url, {"action": "add", "athlete": athlete.pk, "event": lj.pk, "participation": "l"},
+                             follow=True).content.decode()
+    assert entry.active_rows().count() == before + 1 and "добавлен на дополнительный вид" in page
+    row = entry.active_rows().get(athlete=athlete, event=lj)
+    assert row.participation == "l" and row.final_note.startswith("Добавлен секретарём")
+
+    # второй раз тот же вид: дубль
+    page = admin_client.post(url, {"action": "add", "athlete": athlete.pk, "event": lj.pk, "participation": "l"},
+                             follow=True).content.decode()
+    assert entry.active_rows().count() == before + 1 and "уже заявлен" in page
+
+    # вне предварительной заявки: нельзя
+    stranger = Athlete.objects.create(last_name="Чужой", first_name="Иван", sex="M", birth_date="2000-01-01",
+                                      region=athlete.region)
+    page = admin_client.post(url, {"action": "add", "athlete": stranger.pk, "event": lj.pk, "participation": "l"},
+                             follow=True).content.decode()
+    assert not entry.active_rows().filter(athlete=stranger).exists() and "предварительной заявки" in page
