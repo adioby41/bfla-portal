@@ -9,7 +9,7 @@ from apps.entries.models import Entry, EntryRow
 def test_seed_chrb_2026_creates_program_and_entries_and_is_repeatable(db):
     call_command("seed_chrb_2026")
     comp = Competition.objects.get(name__startswith="ТЕСТ. Открытый чемпионат")
-    assert comp.events.count() == 30 and comp.rules_file and comp.schedule_file and comp.published
+    assert comp.events.count() == 30 and comp.rules_file and comp.schedule_file and comp.image and comp.published
     assert comp.entries_deadline > comp.entries_open_at
     entries = Entry.objects.filter(competition=comp)
     assert entries.count() == 8 and all(e.status == "submitted" for e in entries)

@@ -88,8 +88,8 @@
 <section class="card stack">
   {% for day, events in days.items %}
     <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
-    <table class="list">
-      {% for e in events %}<tr><td class="mono" style="width:70px">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% endif %}</td><td>{{ e.discipline.name }}</td><td>{{ e.get_sex_display }}</td><td>{{ e.age_group }}</td><td class="muted">{% if e.standard %}норматив {{ e.standard }}{% endif %}</td></tr>{% endfor %}
+    <table class="list program-table">
+      {% for e in events %}<tr><td class="mono">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% endif %}</td><td>{{ e.discipline.name }}</td><td>{{ e.get_sex_display }}</td><td>{{ e.age_group }}</td><td class="muted">{% if e.standard %}норматив {{ e.standard }}{% endif %}</td></tr>{% endfor %}
     </table>
   {% empty %}
     <div>Программа пока не опубликована.</div>
