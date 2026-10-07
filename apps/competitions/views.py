@@ -111,14 +111,21 @@ def detail(request, pk):
 
         totals, items = team_standings.standings(competition)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
-    wa_top = None
-    if tab == "wa":
+    wa_top, results_blocks = None, []
+    if tab == "results":
+        from apps.scoring.services import standings as team_standings
         from apps.scoring.services import wa_top as wa_top_service
 
         wa_top = wa_top_service.top10(competition)
+        for event in events.order_by("start_at", "pk"):
+            rows = [i for i in team_standings._final_items(event) if i.result]
+            rows.sort(key=lambda i: (i.place is None, i.place or 0))
+            if rows:
+                results_blocks.append({"event": event, "rows": rows})
     context = {
         "team_table": team_table,
         "wa_top": wa_top,
+        "results_blocks": results_blocks,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
         "competition": competition,
         "tab": tab,

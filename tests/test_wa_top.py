@@ -12,7 +12,7 @@ from tests.test_start_lists import comp  # noqa: F401
 def test_top10_waits_for_all_adult_events_then_ranks(admin_client, client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     assert wa_top.top10(comp)["done"] is False
-    page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=wa").content.decode()
+    page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
     assert "Таблица появится" in page
 
     run60 = comp.events.get(discipline__code="run-60")
@@ -28,5 +28,5 @@ def test_top10_waits_for_all_adult_events_then_ranks(admin_client, client, comp)
     data = wa_top.top10(comp)
     assert data["done"] is True and len(data["men"]) == 2 and data["women"] == []
     assert data["men"][0].points >= data["men"][1].points > 0
-    page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=wa").content.decode()
+    page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
     assert "Мужчины" in page and "Спринтер" in page

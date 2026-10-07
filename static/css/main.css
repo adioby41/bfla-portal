@@ -251,3 +251,11 @@ table.list.centered td .row-gap { align-items: center; }
 .imgfield-controls input[type=file] { font-size: 13px; max-width: 100%; }
 .imgfield-clear { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 6px; color: #8f1c13; }
 @media (max-width: 520px) { .imgfield-body { grid-template-columns: 1fr; } }
+
+/* Документы соревнования: положение, регламент, расписание */
+.doc-tiles { display: flex; flex-wrap: wrap; gap: 12px; }
+.doc-tile { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 14px; border: 1px solid #E3E3EA;
+  background: #fff; color: var(--navy); text-decoration: none; font-weight: 600; transition: border-color .15s, box-shadow .15s; }
+.doc-tile:hover { border-color: var(--navy); box-shadow: 0 2px 8px rgba(35, 35, 87, .15); }
+.doc-tile small { display: block; font-weight: 400; color: #777; font-size: 12px; }
+.doc-tile.reg { background: #EEF2FD; } .doc-tile.rules { background: #EAF6EE; } .doc-tile.sched { background: #FDF1E7; }
