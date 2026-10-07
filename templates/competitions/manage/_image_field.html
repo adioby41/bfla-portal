@@ -1,0 +1,14 @@
+<div class="imgfield">
+  <div class="imgfield-head"><b>{{ field.label }}</b></div>
+  <div class="imgfield-body">
+    <div class="imgfield-preview{% if wide %} wide{% endif %}">{% if current %}<img src="{{ current.url }}" alt="">{% else %}<span class="muted small">Файла нет</span>{% endif %}</div>
+    <div class="imgfield-controls">
+      <ul class="imgfield-spec">
+        {% for line in specs %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+      <input type="file" name="{{ field.html_name }}" id="{{ field.id_for_label }}" accept="image/*">
+      {% if current %}<label class="imgfield-clear"><input type="checkbox" name="{{ field.html_name }}-clear"> Удалить файл</label>{% endif %}
+      {% for e in field.errors %}<span class="issue error">{{ e }}</span>{% endfor %}
+    </div>
+  </div>
+</div>

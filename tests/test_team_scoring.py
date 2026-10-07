@@ -212,3 +212,10 @@ def test_form_without_team_scoring_ignores_missing_team_fields_and_page_has_togg
     assert not on.is_valid() and "scoring_custom" in on.errors
     page = admin_client.get(reverse("competitions:manage_edit", args=[comp.pk])).content.decode()
     assert "team_scoring" in page and "is-off" in page and "scoring_custom" in page
+
+
+def test_settings_image_blocks_describe_sizes(admin_client, comp):
+    page = admin_client.get(reverse("competitions:manage_edit", args=[comp.pk])).content.decode()
+    for text in ("1200 × 675 px", "650 × 215 px", "55 × 18 мм", "2200 × 280 px", "до 22 мм"):
+        assert text in page
+    assert page.count('type="file"') >= 5 and 'class="imgfield"' in page      # три блока картинок и два файла документов

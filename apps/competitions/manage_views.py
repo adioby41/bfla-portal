@@ -148,7 +148,16 @@ def edit(request, pk=None):
         if not pk:
             return redirect("competitions:manage_program", pk=competition.pk)
         return redirect("competitions:manage_edit", pk=competition.pk)
-    return render(request, "competitions/manage/edit.html", {"form": form, "competition": competition})
+    return render(request, "competitions/manage/edit.html", {
+        "form": form, "competition": competition,
+        "cover_specs": ["Обложка в календаре и в шапке соревнования", "Размер 1200 × 675 px (16 : 9), JPG или PNG",
+                        "Если не загружать, ставится заглушка с логотипом БФЛА"],
+        "logo_specs": ["Печатается сверху стартовых, итоговых и технических протоколов и окончательной заявки",
+                       "Размер около 650 × 215 px (3 : 1), PNG с прозрачным фоном",
+                       "В протоколе вписывается в рамку 55 × 18 мм (в окончательной заявке 50 × 16 мм)"],
+        "partners_specs": ["Одна картинка-полоса с логотипами партнёров, печатается внизу каждого листа протокола на всю ширину",
+                           "Размер 2200 × 280 px (8 : 1), PNG или JPG, до 2 МБ",
+                           "Высота в протоколе до 22 мм (в окончательной заявке до 24 мм), выше уменьшится"]})
 
 
 @login_required

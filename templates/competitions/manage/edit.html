@@ -69,12 +69,13 @@
   <section class="card stack">
     <h2>Документы и контакты</h2>
     <div class="form-grid">
-      {% include "competitions/manage/_field.html" with field=form.image %}
-      {% if competition.image %}<img src="{{ competition.image.url }}" alt="" class="comp-thumb">{% endif %}
-      {% include "competitions/manage/_field.html" with field=form.protocol_logo %}
-      {% if competition.protocol_logo %}<img src="{{ competition.protocol_logo.url }}" alt="" class="comp-thumb" style="object-fit:contain">{% endif %}
-      {% include "competitions/manage/_field.html" with field=form.partners_image %}
-      {% if competition.partners_image %}<img src="{{ competition.partners_image.url }}" alt="" class="comp-thumb" style="object-fit:contain">{% endif %}
+    </div>
+    <div class="imgfields">
+      {% include "competitions/manage/_image_field.html" with field=form.image current=competition.image specs=cover_specs %}
+      {% include "competitions/manage/_image_field.html" with field=form.protocol_logo current=competition.protocol_logo specs=logo_specs %}
+      {% include "competitions/manage/_image_field.html" with field=form.partners_image current=competition.partners_image specs=partners_specs wide=True %}
+    </div>
+    <div class="form-grid">
       {% include "competitions/manage/_field.html" with field=form.regulations %}
       {% include "competitions/manage/_field.html" with field=form.schedule_file %}
       {% include "competitions/manage/_field.html" with field=form.contacts wide=True %}
