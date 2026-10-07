@@ -113,8 +113,8 @@ def detail(request, pk):
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
     stats = None
     if tab == "info":
-        athletes = EntryRow.entered(competition).exclude(event__discipline__group="relay").values_list(
-            "athlete_id", "athlete__sex").distinct()
+        athletes = set(EntryRow.entered(competition).exclude(event__discipline__group="relay").order_by()
+                       .values_list("athlete_id", "athlete__sex"))  # без order_by distinct считал бы строки заявок
         stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
                  "women": sum(1 for _, s in athletes if s == "F")}
     wa_top, results_blocks = None, []

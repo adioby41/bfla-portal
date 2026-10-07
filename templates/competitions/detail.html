@@ -36,11 +36,6 @@
 
 {% if tab == 'info' %}
 <section class="card stack">
-  {% if stats.total %}<div class="stat-chips">
-    <span class="stat-chip total">Всего участников: <b>{{ stats.total }}</b></span>
-    <span class="stat-chip men">Мужчин: <b>{{ stats.men }}</b></span>
-    <span class="stat-chip women">Женщин: <b>{{ stats.women }}</b></span>
-  </div>{% endif %}
   {% if competition.regulations or competition.rules_file or competition.schedule_file or competition.photo_report_url %}
   <div class="doc-tiles">
     {% if competition.regulations %}<a class="doc-tile reg" href="{{ competition.regulations.url }}" target="_blank"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M7 3h13l7 7v19H7z" fill="#2347B0"/><path d="M20 3v7h7" fill="#fff" fill-opacity=".35"/><path d="M11 15h11M11 19h11M11 23h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Положение<small>PDF</small></span></a>{% endif %}
@@ -52,6 +47,11 @@
   {% if competition.contacts %}<div class="muted">{{ competition.contacts|linebreaksbr }}</div>{% endif %}
   {% if teams %}
   <h2>Подали заявки</h2>
+  {% if stats.total %}<div class="stat-chips">
+    <span class="stat-chip total">Всего участников: <b>{{ stats.total }}</b></span>
+    <span class="stat-chip men">Мужчин: <b>{{ stats.men }}</b></span>
+    <span class="stat-chip women">Женщин: <b>{{ stats.women }}</b></span>
+  </div>{% endif %}
   <div class="row-gap">{% for t in teams %}<span class="badge">{{ t.organization }} · <span class="mono">{{ t.n }}</span></span>{% endfor %}</div>
   {% endif %}
 </section>

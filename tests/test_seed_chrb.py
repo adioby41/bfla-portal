@@ -87,4 +87,4 @@ def test_info_tab_shows_participant_counts(db, client):
     comp = Competition.objects.get(name__startswith="ТЕСТ. Открытый чемпионат")
     page = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
     nums = [int(n) for n in re.findall(r"(?:Всего участников|Мужчин|Женщин): <b>(\d+)</b>", page)]
-    assert len(nums) == 3 and nums[0] == nums[1] + nums[2] and nums[0] > 300
+    assert len(nums) == 3 and nums[0] == nums[1] + nums[2] == 334  # 339 минус 5 только эстафетных
