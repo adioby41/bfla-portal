@@ -181,3 +181,27 @@ def test_short_label_hides_age_for_adults(comp):
     assert ev.short_label == "60 м М" and ev.full_label == "60 м М Взрослые"
     ev.age_group.category = "U18"
     assert ev.short_label == "60 м М U18"
+
+
+def test_admin_changes_after_final_opened_appear_in_final(admin_client, comp):
+    entry = _entry(comp)
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    entry.refresh_from_db()
+    pool_before = set(entry.final_pool)
+    lj = comp.events.get(discipline__code="long-jump")
+    run60 = comp.events.get(discipline__code="run-60")
+    # администратор дозаявляет в предварительную заявку спортсмена организации, которого там не было
+    newcomer = Athlete.objects.create(last_name="Новичок", first_name="Пётр", sex="M", birth_date="2001-02-03",
+                                      region=entry.organization.region)
+    assert newcomer.pk not in pool_before
+    response = admin_client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": newcomer.pk, "event": run60.pk})
+    assert response.status_code == 200
+    assert entry.active_rows().filter(athlete=newcomer, event=run60).exists()
+
+    page = admin_client.get(reverse("entries:final", args=[entry.pk])).content.decode()
+    assert "Новичок Пётр" in page  # строка и спортсмен в списках окончательной заявки
+    # и его можно поставить на дополнительный вид
+    page = admin_client.post(reverse("entries:final", args=[entry.pk]),
+                             {"action": "add", "athlete": newcomer.pk, "event": lj.pk, "participation": "l"},
+                             follow=True).content.decode()
+    assert entry.active_rows().filter(athlete=newcomer, event=lj).exists()

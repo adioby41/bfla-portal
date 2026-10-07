@@ -34,8 +34,16 @@ def log(entry: Entry, user, text: str) -> None:
     entry.save(update_fields=["final_log", "updated_at"])
 
 
+def pool_ids(entry: Entry) -> set[int]:
+    """Спортсмены предварительной заявки: состав на момент открытия плюс тех, кого администратор добавил
+    или заменил в предварительной заявке позже. Добавленные секретарём в окончательной в состав не входят."""
+    later = (entry.rows.exclude(status=EntryRow.Status.DRAFT).exclude(final_note__startswith="Добавлен секретарём")
+             .values_list("athlete_id", flat=True))
+    return set(entry.final_pool) | set(later)
+
+
 def pool_athletes(entry: Entry):
-    return Athlete.objects.filter(pk__in=entry.final_pool).select_related("region", "region2", "school")
+    return Athlete.objects.filter(pk__in=pool_ids(entry)).select_related("region", "region2", "school")
 
 
 def label(row: EntryRow) -> str:
@@ -47,7 +55,7 @@ def validate_change(entry: Entry, row: EntryRow | None, athlete: Athlete | None,
     """Текст ошибки или None."""
     if row and athlete is not None and event is not None and             (athlete.pk, event.pk, participation) == (row.athlete_id, row.event_id, row.participation):
         return None  # ничего не меняется (например, правят только заявочный результат)
-    if athlete is None or athlete.pk not in entry.final_pool:
+    if athlete is None or athlete.pk not in pool_ids(entry):
         return "Спортсмен должен быть из предварительной заявки команды"
     if event is None or event.competition_id != entry.competition_id:
         return "Вид не из программы соревнования"
