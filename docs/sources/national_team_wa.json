@@ -1152,330 +1152,6685 @@
   "bfla_id": 334,
   "name": "Дубицкая Алёна",
   "birth_date": "25.01.1990",
-  "wa_url": "https://worldathletics.org/athletes/belarus/aliona-dubitskaya-014269885",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliona-dubitskaya-014269885"
  },
  {
   "bfla_id": 335,
   "name": "Трус Елена",
   "birth_date": "17.04.1995",
   "wa_url": "https://worldathletics.org/athletes/belarus/alena-trus-14475483",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "TRUS",
+  "wa_given": "Alena",
+  "wa_birth": "17 APR 1995",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Shot Put",
+    "mark": "18.28",
+    "wind": null,
+    "date": "17 JUL 2020",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (3kg)",
+    "mark": "16.48",
+    "wind": null,
+    "date": "13 MAY 2012",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw",
+    "mark": "45.91",
+    "wind": null,
+    "date": "09 FEB 2019",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Shot Put",
+    "mark": "17.79",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 336,
   "name": "Холодович Татьяна",
   "birth_date": "21.06.1991",
   "wa_url": "https://worldathletics.org/athletes/belarus/tatsiana-khaladovich-14269852",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KHALADOVICH",
+  "wa_given": "Tatsiana",
+  "wa_birth": "21 JUN 1991",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Shot Put",
+    "mark": "14.91",
+    "wind": null,
+    "date": "12 MAY 2016",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "67.47",
+    "wind": null,
+    "date": "07 JUN 2018",
+    "venue": "Bislett Stadion, Oslo (NOR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "60.43",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 337,
   "name": "Котковец Юлия",
   "birth_date": "05.11.2000",
   "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-makeyeva-14751889",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KATKAVETS",
+  "wa_given": "Yuliya",
+  "wa_birth": "05 NOV 2000",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "61.45",
+    "wind": null,
+    "date": "23 AUG 2025",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw (500g)",
+    "mark": "56.47",
+    "wind": null,
+    "date": "15 JUL 2017",
+    "venue": "Kasarani, Nairobi (KEN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "61.45",
+    "wind": null,
+    "date": "23 AUG 2025",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "Final of the Queen of Sports",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2025
  },
  {
   "bfla_id": 338,
   "name": "Богуцкая Виктория",
   "birth_date": "18.01.1995",
   "wa_url": "https://worldathletics.org/athletes/belarus/viktoryia-bahutskaya-14470791",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "BAHUTSKAYA",
+  "wa_given": "Viktoryia",
+  "wa_birth": "18 JAN 1995",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Shot Put",
+    "mark": "11.79",
+    "wind": null,
+    "date": "11 MAY 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "61.65",
+    "wind": null,
+    "date": "09 JUN 2022",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "50.31",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 342,
   "name": "Маслова Анастасия",
   "birth_date": "16.10.1997",
   "wa_url": "https://worldathletics.org/athletes/belarus/anastasiya-maslova-14677647",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "MASLOVA",
+  "wa_given": "Anastasiya",
+  "wa_birth": "16 OCT 1997",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "77.67",
+    "wind": null,
+    "date": "07 MAY 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Hammer Throw (3kg)",
+    "mark": "67.92",
+    "wind": null,
+    "date": "27 APR 2013",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "77.67",
+    "wind": null,
+    "date": "07 MAY 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Shukevich Memorial",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 343,
   "name": "Томашевич Елена",
   "birth_date": "11.05.1993",
   "wa_url": "https://worldathletics.org/athletes/belarus/alena-sobaleva-14335975",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "TAMASHEVICH",
+  "wa_given": "Alena",
+  "wa_birth": "11 MAY 1993",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "73.94",
+    "wind": null,
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "73.67",
+    "wind": null,
+    "date": "05 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 344,
   "name": "Коломоец Анастасия",
   "birth_date": "11.05.1993",
   "wa_url": "https://worldathletics.org/athletes/belarus/anastasiya-kalamoyets-14427839",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KALAMOYETS",
+  "wa_given": "Anastasiya",
+  "wa_birth": "15 JUL 1994",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "72.58",
+    "wind": null,
+    "date": "29 MAY 2021",
+    "venue": "Dinamo Stadium, Chisinau (MDA)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "69.11",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 346,
   "name": "Коляда Никита",
   "birth_date": "15.07.2000",
   "wa_url": "https://worldathletics.org/athletes/belarus/mikita-kaliada-14723505",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KALIADA",
+  "wa_given": "Mikita",
+  "wa_birth": "15 JUL 2000",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "3000 Metres Race Walk",
+    "mark": "11:17.38",
+    "wind": null,
+    "date": "22 JAN 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Race Walk Short Track",
+    "mark": "11:17.38",
+    "wind": null,
+    "date": "22 JAN 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk",
+    "mark": "19:13.29",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5 Kilometres Race Walk",
+    "mark": "22:24",
+    "wind": null,
+    "date": "11 APR 2015",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk Short Track",
+    "mark": "19:13.29",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "39:23.55",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "39:23.55",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10 Kilometres Race Walk",
+    "mark": "40:39",
+    "wind": null,
+    "date": "04 APR 2018",
+    "venue": "Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "20 Kilometres Race Walk",
+    "mark": "1:22:43",
+    "wind": null,
+    "date": "23 APR 2022",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "35 Kilometres Race Walk",
+    "mark": "2:32:26",
+    "wind": null,
+    "date": "24 FEB 2025",
+    "venue": "Avtodrom, Sochi (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "39:23.55",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "39:23.55",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 347,
   "name": "Ющенко Алина",
   "birth_date": "29.07.1990",
   "wa_url": "https://worldathletics.org/athletes/belarus/alina-yushchanka-14367634",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "YUSHCHANKA",
+  "wa_given": "Alina",
+  "wa_birth": "29 JUL 1990",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "3000 Metres Race Walk",
+    "mark": "13:00.36",
+    "wind": null,
+    "date": "22 FEB 2010",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Race Walk Short Track",
+    "mark": "13:00.36",
+    "wind": null,
+    "date": "22 FEB 2010",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk",
+    "mark": "21:18.83",
+    "wind": null,
+    "date": "18 AUG 2022",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5 Kilometres Race Walk",
+    "mark": "22:14",
+    "wind": null,
+    "date": "02 MAY 2010",
+    "venue": "Gorodeya (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk Short Track",
+    "mark": "22:46.64",
+    "wind": null,
+    "date": "20 FEB 2010",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "43:39.27",
+    "wind": null,
+    "date": "29 JUL 2022",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "43:49.69",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10 Kilometres Race Walk",
+    "mark": "48:12",
+    "wind": null,
+    "date": "11 APR 2009",
+    "venue": "Nesvizh (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "20 Kilometres Race Walk",
+    "mark": "1:29:29",
+    "wind": null,
+    "date": "16 JUL 2022",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Half Marathon Race Walk",
+    "mark": "1:33:43",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "43:49.69",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "43:49.69",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Half Marathon Race Walk",
+    "mark": "1:33:43",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 348,
   "name": "Терлюкевич Анна",
   "birth_date": "15.08.1987",
   "wa_url": "https://worldathletics.org/athletes/belarus/anna-terlyukevich-14269934",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "TERLYUKEVICH",
+  "wa_given": "Anna",
+  "wa_birth": "15 AUG 1987",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Half Marathon",
+    "mark": "1:24:18",
+    "wind": null,
+    "date": "12 SEP 2021",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Race Walk",
+    "mark": "12:35.8h",
+    "wind": null,
+    "date": "02 JUN 2013",
+    "venue": "Yerino (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Race Walk Short Track",
+    "mark": "12:55.97",
+    "wind": null,
+    "date": "22 FEB 2010",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk",
+    "mark": "20:55.80",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5 Kilometres Race Walk",
+    "mark": "21:32",
+    "wind": null,
+    "date": "21 SEP 2019",
+    "venue": "Lazdijai (LTU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk Short Track",
+    "mark": "20:55.80",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "43:13.0h",
+    "wind": null,
+    "date": "22 JAN 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "43:13.0h",
+    "wind": null,
+    "date": "22 JAN 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10 Kilometres Race Walk",
+    "mark": "45:31",
+    "wind": null,
+    "date": "30 JUN 2019",
+    "venue": "Lutsk (UKR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "20,000 Metres Race Walk",
+    "mark": "1:37:50.3h",
+    "wind": null,
+    "date": "31 MAY 2008",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "20 Kilometres Race Walk",
+    "mark": "1:28:44",
+    "wind": null,
+    "date": "16 JUL 2022",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Half Marathon Race Walk",
+    "mark": "1:38:59",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "43:40.33",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Half Marathon Race Walk",
+    "mark": "1:38:59",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 350,
   "name": "Карнаухов Илья",
   "birth_date": "03.07.1999",
-  "wa_url": "https://worldathletics.org/athletes/belarus/illia-karnavukhau-014795759",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/illia-karnavukhau-014795759"
  },
  {
   "bfla_id": 351,
   "name": "Савин Дмитрий",
   "birth_date": "08.03.2002",
   "wa_url": "https://worldathletics.org/athletes/belarus/dzmitry-savin-14848077",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "SAVIN",
+  "wa_given": "Dzmitry",
+  "wa_birth": "08 MAR 2002",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "48.76",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "49.54",
+    "wind": null,
+    "date": "06 MAR 2025",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres",
+    "mark": "1:20.66",
+    "wind": null,
+    "date": "25 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres Short Track",
+    "mark": "1:20.66",
+    "wind": null,
+    "date": "25 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "1:47.25",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Luzhniki Stadion, Moskva (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "1:47.86",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:22.28",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:22.28",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "3:41.06",
+    "wind": null,
+    "date": "03 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "3:45.75",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres",
+    "mark": "8:07.14",
+    "wind": null,
+    "date": "14 JUL 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Short Track",
+    "mark": "8:36.65",
+    "wind": null,
+    "date": "05 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "14:37.13",
+    "wind": null,
+    "date": "28 JUL 2022",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres Steeplechase",
+    "mark": "5:57.05",
+    "wind": null,
+    "date": "27 JUL 2019",
+    "venue": "Baku (AZE)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase",
+    "mark": "8:37.55",
+    "wind": null,
+    "date": "17 AUG 2022",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase Short Track",
+    "mark": "8:42.96",
+    "wind": null,
+    "date": "11 FEB 2022",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:13.88",
+    "wind": null,
+    "date": "02 AUG 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:15.29",
+    "wind": null,
+    "date": "04 MAR 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:36.79",
+    "wind": null,
+    "date": "29 JUN 2024",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:37.35",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "48.76",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "1:47.25",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Luzhniki Stadion, Moskva (RUS)",
+    "competition": "Znamensky Memorial",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "1:47.86",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "3:41.06",
+    "wind": null,
+    "date": "03 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "3:50.53",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:15.53",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:18.25",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:37.35",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 352,
   "name": "Скудный Вячеслав",
   "birth_date": "09.11.1998",
   "wa_url": "https://worldathletics.org/athletes/belarus/viachaslau-skudny-14826890",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "SKUDNY",
+  "wa_given": "Viachaslau",
+  "wa_birth": "09 NOV 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "800 Metres",
+    "mark": "1:46.99",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "1:48.34",
+    "wind": null,
+    "date": "23 FEB 2024",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:20.92",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:20.92",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "3:37.05",
+    "wind": null,
+    "date": "12 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "3:44.33",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Mile",
+    "mark": "4:01.91",
+    "wind": null,
+    "date": "25 JAN 2025",
+    "venue": "IFKiS OGPU Arena, Orenburg (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Mile Short Track",
+    "mark": "4:01.91",
+    "wind": null,
+    "date": "25 JAN 2025",
+    "venue": "IFKiS OGPU Arena, Orenburg (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres",
+    "mark": "8:01.68",
+    "wind": null,
+    "date": "19 JAN 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Short Track",
+    "mark": "8:01.68",
+    "wind": null,
+    "date": "19 JAN 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "14:07.44",
+    "wind": null,
+    "date": "18 AUG 2022",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres Steeplechase Short Track",
+    "mark": "5:43.56",
+    "wind": null,
+    "date": "20 JAN 2021",
+    "venue": "BGUFK Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase",
+    "mark": "8:39.94",
+    "wind": null,
+    "date": "20 JUN 2021",
+    "venue": "Cluj Arena, Cluj-Napoca (ROU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase Short Track",
+    "mark": "8:36.26",
+    "wind": null,
+    "date": "21 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:41.34",
+    "wind": null,
+    "date": "30 JAN 2022",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "1500 Metres",
+    "mark": "3:43.33",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Luzhniki Stadion, Moskva (RUS)",
+    "competition": "Znamensky Memorial",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Mile",
+    "mark": "4:08.29",
+    "wind": null,
+    "date": "24 JAN 2026",
+    "venue": "IFKiS OGPU Arena, Orenburg (RUS) (i)",
+    "competition": "Orenburg Mile",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Mile Short Track",
+    "mark": "4:08.29",
+    "wind": null,
+    "date": "24 JAN 2026",
+    "venue": "IFKiS OGPU Arena, Orenburg (RUS) (i)",
+    "competition": "Orenburg Mile",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 353,
   "name": "Иваненко Дмитрий",
   "birth_date": "07.01.1994",
   "wa_url": "https://worldathletics.org/athletes/belarus/dzmitry-ivanenka-14534137",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "IVANENKA",
+  "wa_given": "Dzmitry",
+  "wa_birth": "07 JAN 1994",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "800 Metres",
+    "mark": "1:54.1h",
+    "wind": null,
+    "date": "07 MAR 2025",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "1:54.1h",
+    "wind": null,
+    "date": "07 MAR 2025",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:24.47",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:24.47",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "3:42.94",
+    "wind": null,
+    "date": "01 JUL 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "3:46.88",
+    "wind": null,
+    "date": "25 FEB 2024",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres",
+    "mark": "7:56.72",
+    "wind": null,
+    "date": "19 JAN 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Short Track",
+    "mark": "7:56.72",
+    "wind": null,
+    "date": "19 JAN 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "14:01.28",
+    "wind": null,
+    "date": "15 AUG 2024",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres",
+    "mark": "32:55.80",
+    "wind": null,
+    "date": "21 JUL 2018",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres Steeplechase Short Track",
+    "mark": "5:41.38",
+    "wind": null,
+    "date": "25 JAN 2018",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase",
+    "mark": "8:32.93",
+    "wind": null,
+    "date": "23 AUG 2025",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase Short Track",
+    "mark": "8:37.05",
+    "wind": null,
+    "date": "14 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5 Kilometres Road",
+    "mark": "14:43",
+    "wind": null,
+    "date": "05 AUG 2017",
+    "venue": "Gdansk (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10 Kilometres Road",
+    "mark": "29:59",
+    "wind": null,
+    "date": "20 SEP 2025",
+    "venue": "Moskva (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "3000 Metres",
+    "mark": "8:08.63",
+    "wind": null,
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "14:08.67",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase",
+    "mark": "8:48.32",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 355,
   "name": "Равич Ангелина",
   "birth_date": "19.12.2002",
   "wa_url": "https://worldathletics.org/athletes/belarus/anhelina-ravich-14848078",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "RAVICH",
+  "wa_given": "Anhelina",
+  "wa_birth": "19 DEC 2002",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "300 Metres",
+    "mark": "43.32",
+    "wind": null,
+    "date": "10 JAN 2020",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "43.32",
+    "wind": null,
+    "date": "10 JAN 2020",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:01.68",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:02.66",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:55.80",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:55.80",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:34.49",
+    "wind": null,
+    "date": "17 MAY 2022",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "4:35.73",
+    "wind": null,
+    "date": "21 JAN 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:35.60",
+    "wind": null,
+    "date": "25 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:33.79",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "800 Metres",
+    "mark": "2:01.68",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:02.66",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:37.65",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:33.79",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 356,
   "name": "Шабанова Татьяна",
   "birth_date": "20.03.1998",
   "wa_url": "https://worldathletics.org/athletes/belarus/tatsiana-shabanava-14635707",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "SHABANAVA",
+  "wa_given": "Tatsiana",
+  "wa_birth": "20 MAR 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "600 Metres",
+    "mark": "1:31.26",
+    "wind": null,
+    "date": "31 JAN 2025",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres Short Track",
+    "mark": "1:31.26",
+    "wind": null,
+    "date": "31 JAN 2025",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:03.78",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:04.45",
+    "wind": null,
+    "date": "14 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:42.88",
+    "wind": null,
+    "date": "18 JAN 2020",
+    "venue": "Vieglatlētikas manēža, Kuldiga (LAT) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:42.88",
+    "wind": null,
+    "date": "18 JAN 2020",
+    "venue": "Vieglatlētikas manēža, Kuldiga (LAT) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:11.18",
+    "wind": null,
+    "date": "18 AUG 2024",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "4:13.21",
+    "wind": null,
+    "date": "07 MAR 2025",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Mile",
+    "mark": "4:34.39",
+    "wind": null,
+    "date": "25 JAN 2025",
+    "venue": "IFKiS OGPU Arena, Orenburg (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Mile Short Track",
+    "mark": "4:34.39",
+    "wind": null,
+    "date": "25 JAN 2025",
+    "venue": "IFKiS OGPU Arena, Orenburg (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres",
+    "mark": "9:02.95",
+    "wind": null,
+    "date": "08 FEB 2025",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Short Track",
+    "mark": "9:02.95",
+    "wind": null,
+    "date": "08 FEB 2025",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "17:23.36",
+    "wind": null,
+    "date": "09 JUN 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres Steeplechase",
+    "mark": "6:39.47",
+    "wind": null,
+    "date": "17 JUN 2015",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres Steeplechase Short Track",
+    "mark": "6:24.43",
+    "wind": null,
+    "date": "25 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase",
+    "mark": "9:33.32",
+    "wind": null,
+    "date": "08 AUG 2025",
+    "venue": "Central Stadium, Kazan (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase Short Track",
+    "mark": "9:46.84",
+    "wind": null,
+    "date": "14 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Half Marathon",
+    "mark": "1:13:45",
+    "wind": null,
+    "date": "06 SEP 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "800 Metres",
+    "mark": "2:03.78",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:14.04",
+    "wind": null,
+    "date": "07 FEB 2026",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "Russian Winter",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "4:14.04",
+    "wind": null,
+    "date": "07 FEB 2026",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "Russian Winter",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres",
+    "mark": "9:12.24",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Short Track",
+    "mark": "9:12.24",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Steeplechase",
+    "mark": "9:39.03",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Luzhniki Stadion, Moskva (RUS)",
+    "competition": "Znamensky Memorial",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Half Marathon",
+    "mark": "1:13:45",
+    "wind": null,
+    "date": "06 SEP 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Minsk Half Marathon",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 358,
   "name": "Андралойть Максим",
   "birth_date": "17.06.1997",
   "wa_url": "https://worldathletics.org/athletes/belarus/maksim-andraloits-14594807",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "ANDRALOITS",
+  "wa_given": "Maksim",
+  "wa_birth": "17 JUN 1997",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.02",
+    "wind": null,
+    "date": "28 FEB 2025",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.88",
+    "wind": "+1.4",
+    "date": "08 JUN 2021",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.88=",
+    "wind": "+1.7",
+    "date": "28 MAY 2025",
+    "venue": "Yunost Stadium, Adler, Sochi (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.84",
+    "wind": "+2.8",
+    "date": "23 JUL 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "48.56",
+    "wind": null,
+    "date": "07 AUG 2018",
+    "venue": "Olympiastadion, Berlin (GER)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:48.36",
+    "wind": null,
+    "date": "03 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:48.36",
+    "wind": null,
+    "date": "03 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:43.65",
+    "wind": null,
+    "date": "20 JUL 2016",
+    "venue": "Zdzisław Krzyszkowiak Stadium, Bydgoszcz (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "7.91",
+    "wind": null,
+    "date": "14 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles (99.0cm)",
+    "mark": "7.83",
+    "wind": null,
+    "date": "27 FEB 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles",
+    "mark": "14.22",
+    "wind": "+1.1",
+    "date": "24 JUL 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles",
+    "mark": "14.22=",
+    "wind": "+0.3",
+    "date": "16 AUG 2024",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles (99.0cm)",
+    "mark": "13.95",
+    "wind": "+0.4",
+    "date": "20 JUL 2016",
+    "venue": "Zdzisław Krzyszkowiak Stadium, Bydgoszcz (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles (91.4cm)",
+    "mark": "13.75",
+    "wind": "-1.2",
+    "date": "01 JUN 2014",
+    "venue": "Baku (AZE)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "2.12",
+    "wind": null,
+    "date": "27 JAN 2021",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.00",
+    "wind": null,
+    "date": "21 JUL 2018",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.00=",
+    "wind": null,
+    "date": "21 JAN 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.00=",
+    "wind": null,
+    "date": "03 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.00=",
+    "wind": null,
+    "date": "13 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "7.53",
+    "wind": "+1.3",
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put",
+    "mark": "16.44",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (6kg)",
+    "mark": "15.51",
+    "wind": null,
+    "date": "22 MAY 2016",
+    "venue": "Jékabpils (LAT)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (5kg)",
+    "mark": "14.91",
+    "wind": null,
+    "date": "10 JUL 2013",
+    "venue": "Donetsk (UKR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw",
+    "mark": "48.33",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw (1,75kg)",
+    "mark": "48.62",
+    "wind": null,
+    "date": "20 JUL 2016",
+    "venue": "Zdzisław Krzyszkowiak Stadium, Bydgoszcz (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "58.44",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw (700g)",
+    "mark": "49.20",
+    "wind": null,
+    "date": "11 JUL 2013",
+    "venue": "Donetsk (UKR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Decathlon",
+    "mark": "8310",
+    "wind": "",
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Decathlon U20",
+    "mark": "8046",
+    "wind": "",
+    "date": "20 JUL 2016",
+    "venue": "Zdzisław Krzyszkowiak Stadium, Bydgoszcz (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon Short Track",
+    "mark": "6157",
+    "wind": null,
+    "date": "03 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon U20 Short Track",
+    "mark": "5450",
+    "wind": null,
+    "date": "04 FEB 2015",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Octathlon Boys",
+    "mark": "6157",
+    "wind": "",
+    "date": "11 JUL 2013",
+    "venue": "Donetsk (UKR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:16.96",
+    "wind": null,
+    "date": "17 JUL 2020",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.05",
+    "wind": null,
+    "date": "26 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.09",
+    "wind": "-1.1",
+    "date": "03 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "48.69",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:57.96",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:57.96",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:45.80",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "7.98",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles",
+    "mark": "14.24",
+    "wind": "+0.5",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "2.06",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "4.80",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "7.53",
+    "wind": "+1.3",
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put",
+    "mark": "16.44",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw",
+    "mark": "48.33",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "56.23",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Decathlon",
+    "mark": "8310",
+    "wind": "",
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Combined Events Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon Short Track",
+    "mark": "5885",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 359,
   "name": "Жук Виталий",
   "birth_date": "10.09.1996",
   "wa_url": "https://worldathletics.org/athletes/belarus/vitaliy-zhuk-14646669",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "ZHUK",
+  "wa_given": "Vitaliy",
+  "wa_birth": "10 SEP 1996",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.04",
+    "wind": null,
+    "date": "06 FEB 2021",
+    "venue": "Lasnamäe Kergejõustikuhall, Tallinn (EST) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.94",
+    "wind": "+0.7",
+    "date": "25 MAY 2019",
+    "venue": "Mösle-Stadium, Götzis (AUT)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "22.42",
+    "wind": "-0.7",
+    "date": "31 AUG 2019",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "47.81",
+    "wind": null,
+    "date": "22 JUN 2019",
+    "venue": "Stade Pierre Paul Bernard, Talence (FRA)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:45.89",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:45.89",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:28.83",
+    "wind": null,
+    "date": "01 AUG 2020",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.16",
+    "wind": null,
+    "date": "07 FEB 2021",
+    "venue": "Lasnamäe Kergejõustikuhall, Tallinn (EST) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles",
+    "mark": "14.48",
+    "wind": "+1.7",
+    "date": "16 JUL 2017",
+    "venue": "Zdzisław Krzyszkowiak Stadium, Bydgoszcz (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles (99.0cm)",
+    "mark": "15.16",
+    "wind": "+1.4",
+    "date": "27 SEP 2015",
+    "venue": "Łódź (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles (99.0cm)",
+    "mark": "14.58",
+    "wind": "+2.1",
+    "date": "19 JUL 2015",
+    "venue": "Ekängens Friidrottsarena, Eskilstuna (SWE)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "2.05",
+    "wind": null,
+    "date": "25 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.10",
+    "wind": null,
+    "date": "05 AUG 2021",
+    "venue": "National Stadium, Tokyo (JPN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.10=",
+    "wind": null,
+    "date": "10 FEB 2022",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "7.29",
+    "wind": "+1.0",
+    "date": "29 MAY 2021",
+    "venue": "Mösle-Stadium, Götzis (AUT)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put",
+    "mark": "16.86",
+    "wind": null,
+    "date": "29 MAY 2021",
+    "venue": "Mösle-Stadium, Götzis (AUT)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (6kg)",
+    "mark": "16.29",
+    "wind": null,
+    "date": "26 SEP 2015",
+    "venue": "Łódź (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw",
+    "mark": "50.90",
+    "wind": null,
+    "date": "30 JUL 2023",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw (1,75kg)",
+    "mark": "44.10",
+    "wind": null,
+    "date": "19 JUL 2015",
+    "venue": "Ekängens Friidrottsarena, Eskilstuna (SWE)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "66.19",
+    "wind": null,
+    "date": "08 AUG 2018",
+    "venue": "Olympiastadion, Berlin (GER)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Decathlon",
+    "mark": "8331",
+    "wind": "",
+    "date": "30 MAY 2021",
+    "venue": "Mösle-Stadium, Götzis (AUT)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Decathlon U20",
+    "mark": "7315",
+    "wind": "",
+    "date": "19 JUL 2015",
+    "venue": "Ekängens Friidrottsarena, Eskilstuna (SWE)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon Short Track",
+    "mark": "6010",
+    "wind": null,
+    "date": "07 FEB 2021",
+    "venue": "Lasnamäe Kergejõustikuhall, Tallinn (EST) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon U20 Short Track",
+    "mark": "4883",
+    "wind": null,
+    "date": "04 FEB 2015",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.15",
+    "wind": null,
+    "date": "26 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.32",
+    "wind": "+0.4",
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "50.63",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:45.89",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:45.89",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "4:48.12",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.37",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "110 Metres Hurdles",
+    "mark": "15.10",
+    "wind": "-0.4",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "1.92",
+    "wind": null,
+    "date": "26 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "4.85",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "6.66",
+    "wind": null,
+    "date": "26 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put",
+    "mark": "15.59",
+    "wind": null,
+    "date": "03 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw",
+    "mark": "48.17",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "60.42",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Decathlon",
+    "mark": "7711",
+    "wind": "",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon Short Track",
+    "mark": "5607",
+    "wind": null,
+    "date": "27 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Combined Events Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 360,
   "name": "Еремич Шарлота",
   "birth_date": "20.11.1998",
-  "wa_url": "https://worldathletics.org/athletes/belarus/sharlota-paehlitse-014676659",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/sharlota-paehlitse-014676659"
  },
  {
   "bfla_id": 361,
   "name": "Нецветаева Екатерина",
   "birth_date": "28.06.1989",
-  "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-netsviatayeva-014269712",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-netsviatayeva-014269712"
  },
  {
   "bfla_id": 362,
   "name": "Роут Юлия",
   "birth_date": "22.01.1995",
-  "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-rout-014631995",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-rout-014631995"
  },
  {
   "bfla_id": 363,
   "name": "Жигар Никита",
   "birth_date": "16.05.2003",
   "wa_url": "https://worldathletics.org/athletes/belarus/mikita-zhyhar-14926954",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "ZHYHAR",
+  "wa_given": "Mikita",
+  "wa_birth": "16 MAY 2003",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.67",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.32",
+    "wind": "+1.7",
+    "date": "21 JUN 2025",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.29",
+    "wind": "+2.3",
+    "date": "01 AUG 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "20.40",
+    "wind": "+1.5",
+    "date": "25 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.18",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "36.20",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "36.20",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "39.46",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.05",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.67",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.35",
+    "wind": "+0.8",
+    "date": "03 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "21.18",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.18",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "40.64",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.05",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 364,
   "name": "Граборенко Максим",
   "birth_date": "28.03.1998",
-  "wa_url": "https://worldathletics.org/athletes/belarus/maksim-hrabarenka-014703767",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/maksim-hrabarenka-014703767"
  },
  {
   "bfla_id": 366,
   "name": "Глузд Данила",
   "birth_date": "29.01.2004",
   "wa_url": "https://worldathletics.org/athletes/belarus/danila-hluzd-14974125",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "HLUZD",
+  "wa_given": "Danila",
+  "wa_birth": "29 JAN 2004",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.72",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.32",
+    "wind": "+1.3",
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "150 Metres",
+    "mark": "16.43",
+    "wind": null,
+    "date": "27 DEC 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "21.17",
+    "wind": "+0.6",
+    "date": "29 JUN 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.66",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "35.15",
+    "wind": null,
+    "date": "22 DEC 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "35.15",
+    "wind": null,
+    "date": "22 DEC 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "51.49",
+    "wind": null,
+    "date": "15 JUL 2021",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "39.46",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.72",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "21.66",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.66",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 367,
   "name": "Парахонько Виталий",
   "birth_date": "18.08.1993",
-  "wa_url": "https://worldathletics.org/athletes/belarus/vitali-parakhonka-014509923",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/vitali-parakhonka-014509923"
  },
  {
   "bfla_id": 368,
   "name": "Володькин Роман",
   "birth_date": "16.08.2003",
   "wa_url": "https://worldathletics.org/athletes/belarus/raman-valodzkin-14892969",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "VALODZKIN",
+  "wa_given": "Raman",
+  "wa_birth": "16 AUG 2003",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "21.39",
+    "wind": "+0.3",
+    "date": "30 JUN 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.99",
+    "wind": null,
+    "date": "05 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "45.94",
+    "wind": null,
+    "date": "17 AUG 2024",
+    "venue": "Kalininets Stadium, Yekaterinburg (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "47.48",
+    "wind": null,
+    "date": "25 FEB 2022",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:07.96",
+    "wind": null,
+    "date": "23 JUL 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:13.06",
+    "wind": null,
+    "date": "29 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:16.65",
+    "wind": null,
+    "date": "13 JUN 2021",
+    "venue": "Erzurum (TUR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:40.4h",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "46.21",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "47.93",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:15.53",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:18.25",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:17.97",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 369,
   "name": "Михновский Михаил",
   "birth_date": "23.01.2003",
   "wa_url": "https://worldathletics.org/athletes/belarus/mikhail-mikhnovskiy-14984036",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "MIKHNOVSKIY",
+  "wa_given": "Mikhail",
+  "wa_birth": "23 JAN 2003",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "21.81",
+    "wind": "-0.1",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "23.22",
+    "wind": null,
+    "date": "18 FEB 2022",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "34.58",
+    "wind": null,
+    "date": "22 DEC 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "34.58",
+    "wind": null,
+    "date": "22 DEC 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "46.45",
+    "wind": null,
+    "date": "01 JUL 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "47.81",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:07.96",
+    "wind": null,
+    "date": "23 JUL 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:15.29",
+    "wind": null,
+    "date": "04 MAR 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:17.50",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:29.55",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "21.81",
+    "wind": "-0.1",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "47.17",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "47.81",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:12.49",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:36.21",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:29.55",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 371,
   "name": "Зубко Игорь",
   "birth_date": "14.01.1999",
   "wa_url": "https://worldathletics.org/athletes/belarus/ihar-zubko-14624519",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "ZUBKO",
+  "wa_given": "Ihar",
+  "wa_birth": "14 JAN 1999",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.33",
+    "wind": null,
+    "date": "25 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres",
+    "mark": "6.8h",
+    "wind": null,
+    "date": "25 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.37",
+    "wind": "-0.4",
+    "date": "25 AUG 2023",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "21.80",
+    "wind": "+1.8",
+    "date": "27 JUN 2018",
+    "venue": "Vilnius (LTU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "21.4h",
+    "wind": "-0.9",
+    "date": "06 JUN 2015",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "22.32",
+    "wind": null,
+    "date": "24 JAN 2016",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "35.26",
+    "wind": null,
+    "date": "27 FEB 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "35.26",
+    "wind": null,
+    "date": "27 FEB 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "46.73",
+    "wind": null,
+    "date": "29 JUL 2023",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "47.74",
+    "wind": null,
+    "date": "18 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres",
+    "mark": "1:24.15",
+    "wind": null,
+    "date": "20 DEC 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres Short Track",
+    "mark": "1:24.15",
+    "wind": null,
+    "date": "20 DEC 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:08.45",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:13.06",
+    "wind": null,
+    "date": "29 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "45.99",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:19.73",
+    "wind": null,
+    "date": "01 MAY 2021",
+    "venue": "Stadion Śląski, Chorzów (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:28.5h",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "46.93",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "48.48",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:15.95",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "45.99",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:22.79",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 372,
   "name": "Луценко Янина",
   "birth_date": "02.04.2000",
-  "wa_url": "https://worldathletics.org/athletes/belarus/yanina-lutsenka-014773398",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/yanina-lutsenka-014773398"
  },
  {
   "bfla_id": 373,
   "name": "Третяк Елизавета",
   "birth_date": "03.01.2002",
   "wa_url": "https://worldathletics.org/athletes/belarus/lizaveta-tratsiak-14796274",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "TRATSIAK",
+  "wa_given": "Lizaveta",
+  "wa_birth": "03 JAN 2002",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.25",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.44",
+    "wind": "+0.8",
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "23.41",
+    "wind": "+1.8",
+    "date": "29 JUN 2025",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "23.92",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "42.20",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "42.20",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.21",
+    "wind": null,
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:41.65",
+    "wind": null,
+    "date": "28 JAN 2024",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.05",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.25",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.72",
+    "wind": "-0.5",
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "23.92",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "23.92",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.05",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 374,
   "name": "Живаева Екатерина",
   "birth_date": "14.02.2000",
   "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-zhyvayeva-14751428",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "ZHYVAYEVA",
+  "wa_given": "Katsiaryna",
+  "wa_birth": "14 FEB 2000",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.50",
+    "wind": null,
+    "date": "25 FEB 2022",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.51",
+    "wind": "+1.3",
+    "date": "20 MAY 2021",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "23.19",
+    "wind": "+1.5",
+    "date": "29 JUN 2025",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.28",
+    "wind": null,
+    "date": "19 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "39.22",
+    "wind": null,
+    "date": "25 FEB 2017",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "39.22",
+    "wind": null,
+    "date": "25 FEB 2017",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "51.53",
+    "wind": null,
+    "date": "09 AUG 2025",
+    "venue": "Central Stadium, Kazan (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "1:02.21",
+    "wind": null,
+    "date": "12 MAY 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "44.67",
+    "wind": null,
+    "date": "19 JUN 2021",
+    "venue": "Cluj Arena, Cluj-Napoca (ROU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:41.65",
+    "wind": null,
+    "date": "28 JAN 2024",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Sprint Medley 1000m",
+    "mark": "2:09.61",
+    "wind": null,
+    "date": "17 JUL 2016",
+    "venue": "New District Stadium, Tbilisi (GEO)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:27.37",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:42.07",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:17.50",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "23.23",
+    "wind": "+0.1",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.37",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "51.91",
+    "wind": null,
+    "date": "03 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.57",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:42.07",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:17.97",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 375,
   "name": "Граборенко Эльвира",
   "birth_date": "09.01.1997",
   "wa_url": "https://worldathletics.org/athletes/belarus/elvira-hrabarenka-14579406",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "HRABARENKA",
+  "wa_given": "Elvira",
+  "wa_birth": "09 JAN 1997",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.43",
+    "wind": null,
+    "date": "18 FEB 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.69",
+    "wind": "-0.2",
+    "date": "16 JUN 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "23.14",
+    "wind": "+0.8",
+    "date": "10 JUN 2022",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "23.97",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "38.75",
+    "wind": null,
+    "date": "22 DEC 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "38.75",
+    "wind": null,
+    "date": "22 DEC 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "59.45",
+    "wind": null,
+    "date": "23 JAN 2015",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "59.45",
+    "wind": null,
+    "date": "23 JAN 2015",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "50 Metres Hurdles",
+    "mark": "7.18",
+    "wind": null,
+    "date": "19 DEC 2014",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "7.91",
+    "wind": null,
+    "date": "12 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles (76.2cm)",
+    "mark": "8.51",
+    "wind": null,
+    "date": "18 FEB 2014",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles (76.2cm)",
+    "mark": "8.2h",
+    "wind": null,
+    "date": "29 NOV 2013",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "12.62",
+    "wind": "+1.3",
+    "date": "20 JUN 2021",
+    "venue": "Cluj Arena, Cluj-Napoca (ROU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "12.44",
+    "wind": "+3.8",
+    "date": "13 JUL 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "100 Metres Hurdles (76.2cm)",
+    "mark": "13.31",
+    "wind": "+1.9",
+    "date": "27 JUN 2014",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "44.67",
+    "wind": null,
+    "date": "19 JUN 2021",
+    "venue": "Cluj Arena, Cluj-Napoca (ROU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:33.00",
+    "wind": null,
+    "date": "05 AUG 2021",
+    "venue": "National Stadium, Tokyo (JPN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.57",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 377,
   "name": "Парахонько Светлана",
   "birth_date": "12.06.1997",
   "wa_url": "https://worldathletics.org/athletes/belarus/sviatlana-parakhonka-14579408",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "PARAKHONKA",
+  "wa_given": "Sviatlana",
+  "wa_birth": "12 JUN 1997",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.54",
+    "wind": null,
+    "date": "20 JAN 2021",
+    "venue": "BGUFK Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.46",
+    "wind": "+1.2",
+    "date": "15 MAY 2015",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.89",
+    "wind": "+2.5",
+    "date": "21 AUG 2021",
+    "venue": "Rannastaadion, Pärnu (EST)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.08",
+    "wind": "+1.0",
+    "date": "26 JUN 2020",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "23.96",
+    "wind": "+2.4",
+    "date": "14 JUL 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.44",
+    "wind": null,
+    "date": "22 JAN 2022",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "50 Metres Hurdles",
+    "mark": "7.47",
+    "wind": null,
+    "date": "19 DEC 2014",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.03",
+    "wind": null,
+    "date": "12 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles (76.2cm)",
+    "mark": "8.81",
+    "wind": null,
+    "date": "17 FEB 2013",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "12.86",
+    "wind": "-0.3",
+    "date": "29 JUL 2023",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles (76.2cm)",
+    "mark": "14.46",
+    "wind": "+1.5",
+    "date": "29 NOV 2013",
+    "venue": "Brasilia (BRA)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "44.67",
+    "wind": null,
+    "date": "19 JUN 2021",
+    "venue": "Cluj Arena, Cluj-Napoca (ROU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "13.42",
+    "wind": "-0.8",
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 378,
   "name": "Романовская Руслана",
   "birth_date": "18.03.1997",
   "wa_url": "https://worldathletics.org/athletes/belarus/ruslana-ramanouskaya-14579407",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "RAMANOUSKAYA",
+  "wa_given": "Ruslana",
+  "wa_birth": "18 MAR 1997",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.49",
+    "wind": null,
+    "date": "25 FEB 2022",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.30",
+    "wind": "+0.8",
+    "date": "11 MAY 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.02",
+    "wind": "NWI",
+    "date": "17 MAY 2022",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.41",
+    "wind": "+0.2",
+    "date": "17 JUL 2020",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.67",
+    "wind": null,
+    "date": "13 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "40.67",
+    "wind": null,
+    "date": "21 DEC 2018",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "40.67",
+    "wind": null,
+    "date": "21 DEC 2018",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.05",
+    "wind": null,
+    "date": "12 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles (76.2cm)",
+    "mark": "8.45",
+    "wind": null,
+    "date": "18 FEB 2014",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "12.94",
+    "wind": "-0.3",
+    "date": "29 JUL 2023",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles (76.2cm)",
+    "mark": "13.46",
+    "wind": "+1.9",
+    "date": "27 JUN 2014",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.44",
+    "wind": null,
+    "date": "10 AUG 2019",
+    "venue": "Sandnes Stadion, Sandnes (NOR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:44.44",
+    "wind": null,
+    "date": "25 JAN 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.18",
+    "wind": null,
+    "date": "07 MAR 2025",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "Snow Queen Final",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "13.28",
+    "wind": "+1.8",
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "46.47",
+    "wind": null,
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2025
  },
  {
   "bfla_id": 379,
   "name": "Михайлова Анна",
   "birth_date": "29.03.1998",
   "wa_url": "https://worldathletics.org/athletes/belarus/hanna-mikhailava-14595576",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "MIKHAILAVA",
+  "wa_given": "Hanna",
+  "wa_birth": "29 MAR 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.7h",
+    "wind": null,
+    "date": "29 NOV 2013",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.51",
+    "wind": "-0.8",
+    "date": "15 MAY 2015",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "25.10",
+    "wind": "-1.1",
+    "date": "18 JUN 2015",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "25.45",
+    "wind": null,
+    "date": "26 JAN 2018",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "38.33",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "38.33",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "51.20",
+    "wind": null,
+    "date": "01 AUG 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "52.39",
+    "wind": null,
+    "date": "12 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "52.39=",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:11.20",
+    "wind": null,
+    "date": "30 JAN 2022",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:11.20",
+    "wind": null,
+    "date": "30 JAN 2022",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "57.75",
+    "wind": null,
+    "date": "31 AUG 2019",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "57.75=",
+    "wind": null,
+    "date": "02 AUG 2020",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "47.01",
+    "wind": null,
+    "date": "05 JUL 2017",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:41.65",
+    "wind": null,
+    "date": "28 JAN 2024",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:28.14",
+    "wind": null,
+    "date": "20 JUN 2021",
+    "venue": "Cluj Arena, Cluj-Napoca (ROU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:34.34",
+    "wind": null,
+    "date": "03 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:16.65",
+    "wind": null,
+    "date": "13 JUN 2021",
+    "venue": "Erzurum (TUR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:33.79",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "52.98",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "54.30",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:37.65",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:42.07",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:17.97",
+    "wind": null,
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:33.79",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 380,
   "name": "Мулярчик Кристина",
   "birth_date": "23.12.1997",
   "wa_url": "https://worldathletics.org/athletes/belarus/krystsina-muliarchyk-14595579",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "MULIARCHYK",
+  "wa_given": "Krystsina",
+  "wa_birth": "23 DEC 1997",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "8.20",
+    "wind": null,
+    "date": "24 JAN 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "25.47",
+    "wind": "+0.9",
+    "date": "12 MAY 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "25.54",
+    "wind": null,
+    "date": "05 FEB 2015",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "38.45",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "38.45",
+    "wind": null,
+    "date": "08 JAN 2021",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "51.87",
+    "wind": null,
+    "date": "17 AUG 2022",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "53.63",
+    "wind": null,
+    "date": "03 FEB 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:12.59",
+    "wind": null,
+    "date": "25 AUG 2023",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:13.57",
+    "wind": null,
+    "date": "21 JAN 2021",
+    "venue": "BGUFK Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "46.12",
+    "wind": null,
+    "date": "13 JUL 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:44.44",
+    "wind": null,
+    "date": "25 JAN 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:27.37",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:34.34",
+    "wind": null,
+    "date": "03 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:19.91",
+    "wind": null,
+    "date": "26 JUN 2019",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "52.42",
+    "wind": null,
+    "date": "12 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "The Cup of the Strongest Athletes",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:27.37",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "The Cup of the Strongest Athletes",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:22.12",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "The Cup of the Strongest Athletes",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2025
  },
  {
   "bfla_id": 384,
   "name": "Близнец Юлия",
   "birth_date": "05.11.1994",
   "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-bliznets-14421819",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "BLIZNETS",
+  "wa_given": "Yuliya",
+  "wa_birth": "05 NOV 1994",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.82",
+    "wind": null,
+    "date": "07 FEB 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.43",
+    "wind": "+0.9",
+    "date": "07 JUL 2010",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.15",
+    "wind": "NWI",
+    "date": "28 MAY 2010",
+    "venue": "Vitebsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.19",
+    "wind": "+2.2",
+    "date": "26 JUN 2010",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.07",
+    "wind": "+0.6",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.50",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "40.63",
+    "wind": null,
+    "date": "19 JAN 2013",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "40.63",
+    "wind": null,
+    "date": "19 JAN 2013",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "52.44",
+    "wind": null,
+    "date": "01 JUN 2021",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "53.82",
+    "wind": null,
+    "date": "21 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres",
+    "mark": "1:45.84",
+    "wind": null,
+    "date": "24 JAN 2014",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres Short Track",
+    "mark": "1:45.84",
+    "wind": null,
+    "date": "24 JAN 2014",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "47.39",
+    "wind": null,
+    "date": "26 JUN 2010",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:39.36",
+    "wind": null,
+    "date": "23 FEB 2013",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:27.37",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:35.67",
+    "wind": null,
+    "date": "29 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:16.65",
+    "wind": null,
+    "date": "13 JUN 2021",
+    "venue": "Erzurum (TUR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:29.69",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:28.3h",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "24.07",
+    "wind": "+0.6",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "53.86",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "53.96",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:26.72",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:29.69",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 385,
   "name": "Михан Марина",
   "birth_date": "02.11.1988",
   "wa_url": "https://worldathletics.org/athletes/belarus/maryna-mikhan-14804648",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "MIKHAN",
+  "wa_given": "Maryna",
+  "wa_birth": "02 NOV 1988",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "50 Metres",
+    "mark": "6.81",
+    "wind": null,
+    "date": "21 DEC 2012",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres",
+    "mark": "7.62",
+    "wind": null,
+    "date": "18 JAN 2012",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "11.80",
+    "wind": "+0.9",
+    "date": "24 MAY 2013",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.31",
+    "wind": "-0.2",
+    "date": "29 JUN 2024",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.21",
+    "wind": "+2.6",
+    "date": "17 MAY 2012",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.62=",
+    "wind": null,
+    "date": "11 FEB 2012",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.62",
+    "wind": null,
+    "date": "11 FEB 2012",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "40.09",
+    "wind": null,
+    "date": "11 JAN 2019",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "40.09",
+    "wind": null,
+    "date": "11 JAN 2019",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "53.59",
+    "wind": null,
+    "date": "12 JUN 2012",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "54.76",
+    "wind": null,
+    "date": "29 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres",
+    "mark": "1:33.21",
+    "wind": null,
+    "date": "19 JAN 2008",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres Short Track",
+    "mark": "1:33.21",
+    "wind": null,
+    "date": "19 JAN 2008",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:12.56",
+    "wind": null,
+    "date": "23 FEB 2008",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:12.56",
+    "wind": null,
+    "date": "23 FEB 2008",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "58.52",
+    "wind": null,
+    "date": "02 JUN 2012",
+    "venue": "Yerino (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.21",
+    "wind": null,
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:40.32",
+    "wind": null,
+    "date": "13 JAN 2007",
+    "venue": "Spala (POL) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:31.50",
+    "wind": null,
+    "date": "30 JUN 2012",
+    "venue": "Olympiastadion, Helsinki (FIN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:37.27",
+    "wind": null,
+    "date": "11 FEB 2012",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:19.91",
+    "wind": null,
+    "date": "26 JUN 2019",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "100 Metres",
+    "mark": "12.35",
+    "wind": "-0.1",
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "55.93",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "55.93",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "47.81",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:42.07",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 387,
   "name": "Беланович Екатерина",
   "birth_date": "14.10.1991",
   "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-belanovich-14372925",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "BELANOVICH",
+  "wa_given": "Katsiaryna",
+  "wa_birth": "14 OCT 1991",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.94",
+    "wind": null,
+    "date": "21 FEB 2014",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.54",
+    "wind": "+0.2",
+    "date": "15 MAY 2015",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "25.45",
+    "wind": null,
+    "date": "13 FEB 2014",
+    "venue": "Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.6h",
+    "wind": "NWI",
+    "date": "12 JUN 2015",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "25.45",
+    "wind": null,
+    "date": "13 FEB 2014",
+    "venue": "Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "39.98",
+    "wind": null,
+    "date": "10 JAN 2015",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "39.98",
+    "wind": null,
+    "date": "10 JAN 2015",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "54.51",
+    "wind": null,
+    "date": "08 JUN 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "54.78",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres",
+    "mark": "1:35.28",
+    "wind": null,
+    "date": "11 JAN 2019",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "600 Metres Short Track",
+    "mark": "1:35.28",
+    "wind": null,
+    "date": "11 JAN 2019",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:11.29",
+    "wind": null,
+    "date": "07 FEB 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:11.29",
+    "wind": null,
+    "date": "07 FEB 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.45",
+    "wind": null,
+    "date": "07 FEB 2015",
+    "venue": "Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "13.46",
+    "wind": "+0.1",
+    "date": "24 JUL 2014",
+    "venue": "Grodno (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Hurdles",
+    "mark": "40.49",
+    "wind": null,
+    "date": "08 JUN 2025",
+    "venue": "Luzhniki, South Arena, Moskva (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "55.59",
+    "wind": null,
+    "date": "28 MAY 2016",
+    "venue": "Warszawa (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:35.27",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:41.98",
+    "wind": null,
+    "date": "21 FEB 2016",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "56.34",
+    "wind": null,
+    "date": "13 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "56.34",
+    "wind": null,
+    "date": "13 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:13.00",
+    "wind": null,
+    "date": "15 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:13.00",
+    "wind": null,
+    "date": "15 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Hurdles",
+    "mark": "40.49",
+    "wind": null,
+    "date": "08 JUN 2025",
+    "venue": "Luzhniki, South Arena, Moskva (RUS)",
+    "competition": "Znamensky Brothers Memorial",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "56.20",
+    "wind": null,
+    "date": "29 JUN 2025",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:35.27",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "The Cup of the Strongest Athletes",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:42.17",
+    "wind": null,
+    "date": "15 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2025
  },
  {
   "bfla_id": 388,
   "name": "Хильманович Александра",
   "birth_date": "14.12.1996",
   "wa_url": "https://worldathletics.org/athletes/belarus/aliaksandra-khilmanovich-14534146",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KHILMANOVICH",
+  "wa_given": "Aliaksandra",
+  "wa_birth": "14 DEC 1996",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.85",
+    "wind": null,
+    "date": "03 FEB 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.61",
+    "wind": null,
+    "date": "03 FEB 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "24.23",
+    "wind": "+3.3",
+    "date": "14 JUL 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "24.61",
+    "wind": null,
+    "date": "03 FEB 2024",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres",
+    "mark": "38.73",
+    "wind": null,
+    "date": "23 DEC 2020",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "300 Metres Short Track",
+    "mark": "38.73",
+    "wind": null,
+    "date": "23 DEC 2020",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "52.22",
+    "wind": null,
+    "date": "09 JUN 2022",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "53.55",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:14.46",
+    "wind": null,
+    "date": "16 MAY 2015",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:15.56",
+    "wind": null,
+    "date": "26 JAN 2018",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "9.52",
+    "wind": null,
+    "date": "29 JAN 2021",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "55.93",
+    "wind": null,
+    "date": "24 JUN 2021",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "47.04",
+    "wind": null,
+    "date": "14 JUL 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:27.37",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:34.34",
+    "wind": null,
+    "date": "03 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "45.99",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:17.50",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:28.5h",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "400 Metres",
+    "mark": "53.57",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "53.93",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Hurdles",
+    "mark": "58.32",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:43.33",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:46.40",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "45.99",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed",
+    "mark": "3:22.79",
+    "wind": null,
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 395,
   "name": "Дудинский Алексей",
   "birth_date": "08.12.2002",
-  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksei-dudzinski-014882755",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksei-dudzinski-014882755"
  },
  {
   "bfla_id": 765,
   "name": "Савоневская Алеся",
   "birth_date": "12.09.2005",
   "wa_url": "https://worldathletics.org/athletes/belarus/alesia-savaneuskaya-14896639",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "SAVANEUSKAYA",
+  "wa_given": "Alesia",
+  "wa_birth": "12 SEP 2005",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "3000 Metres Race Walk",
+    "mark": "13:28.03",
+    "wind": null,
+    "date": "23 FEB 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Race Walk Short Track",
+    "mark": "13:28.03",
+    "wind": null,
+    "date": "23 FEB 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk",
+    "mark": "21:51.51",
+    "wind": null,
+    "date": "22 JUN 2025",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Race Walk Short Track",
+    "mark": "22:26.77",
+    "wind": null,
+    "date": "27 DEC 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "44:44.92",
+    "wind": null,
+    "date": "21 JUN 2025",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "45:14.71",
+    "wind": null,
+    "date": "14 FEB 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10 Kilometres Race Walk",
+    "mark": "45:57",
+    "wind": null,
+    "date": "27 FEB 2024",
+    "venue": "Avtodrom, Sochi (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "20 Kilometres Race Walk",
+    "mark": "1:31:27",
+    "wind": null,
+    "date": "24 FEB 2025",
+    "venue": "Avtodrom, Sochi (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "10,000 Metres Race Walk",
+    "mark": "45:40.38",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "10,000 Metres Race Walk Short Track",
+    "mark": "45:40.38",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 887,
   "name": "Небыт Павел",
   "birth_date": "07.03.1996",
   "wa_url": "https://worldathletics.org/athletes/belarus/pavel-nebyt-14647945",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "NEBYT",
+  "wa_given": "Pavel",
+  "wa_birth": "07 MAR 1996",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "800 Metres",
+    "mark": "1:55.09",
+    "wind": null,
+    "date": "21 MAY 2021",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres",
+    "mark": "2:23.92",
+    "wind": null,
+    "date": "10 AUG 2019",
+    "venue": "Warszawa (POL)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1000 Metres Short Track",
+    "mark": "2:24.37",
+    "wind": null,
+    "date": "30 JAN 2025",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres",
+    "mark": "3:44.65",
+    "wind": null,
+    "date": "29 MAY 2025",
+    "venue": "Slava Metreveli Stadium, Sochi (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "1500 Metres Short Track",
+    "mark": "3:49.14",
+    "wind": null,
+    "date": "25 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres",
+    "mark": "5:19.8h",
+    "wind": null,
+    "date": "11 JAN 2019",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "2000 Metres Short Track",
+    "mark": "5:19.8h",
+    "wind": null,
+    "date": "11 JAN 2019",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres",
+    "mark": "7:57.22",
+    "wind": null,
+    "date": "14 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "3000 Metres Short Track",
+    "mark": "7:57.22",
+    "wind": null,
+    "date": "14 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "13:47.44",
+    "wind": null,
+    "date": "08 JUN 2025",
+    "venue": "Luzhniki, South Arena, Moskva (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres Short Track",
+    "mark": "14:07.19",
+    "wind": null,
+    "date": "02 MAR 2025",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "3000 Metres",
+    "mark": "8:03.78",
+    "wind": null,
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "5000 Metres",
+    "mark": "14:02.26",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 993,
   "name": "Соловьева Карина",
   "birth_date": "19.04.2005",
   "wa_url": "https://worldathletics.org/athletes/belarus/karyna-salauyova-14919708",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "SALAUYOVA",
+  "wa_given": "Karyna",
+  "wa_birth": "19 APR 2005",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "100 Metres",
+    "mark": "11.97",
+    "wind": "+0.4",
+    "date": "23 JUL 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "23.17",
+    "wind": "+1.5",
+    "date": "29 JUN 2025",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "23.81",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres",
+    "mark": "59.10",
+    "wind": null,
+    "date": "25 JAN 2022",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "400 Metres Short Track",
+    "mark": "59.10",
+    "wind": null,
+    "date": "25 JAN 2022",
+    "venue": "Athletics Hall, Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.21",
+    "wind": null,
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:43.32",
+    "wind": null,
+    "date": "23 FEB 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay",
+    "mark": "3:48.06",
+    "wind": null,
+    "date": "25 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:44.49",
+    "wind": null,
+    "date": "29 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.64",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "23.27",
+    "wind": "+0.1",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "23.81",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "45.57",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.64",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 1684,
   "name": "Дрозд Анастасия",
   "birth_date": "19.12.2004",
   "wa_url": "https://worldathletics.org/athletes/belarus/nastassia-drozd-14883057",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "DROZD",
+  "wa_given": "Nastassia",
+  "wa_birth": "19 DEC 2004",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "26.08",
+    "wind": null,
+    "date": "04 MAR 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "26.08",
+    "wind": null,
+    "date": "04 MAR 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:29.63",
+    "wind": null,
+    "date": "07 FEB 2020",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:29.63",
+    "wind": null,
+    "date": "07 FEB 2020",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles (76.2cm)",
+    "mark": "9.66",
+    "wind": null,
+    "date": "07 FEB 2020",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "1.66",
+    "wind": null,
+    "date": "27 JAN 2021",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "6.56",
+    "wind": "+0.5",
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "14.19",
+    "wind": "+1.8",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (3kg)",
+    "mark": "10.10",
+    "wind": null,
+    "date": "27 JAN 2021",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pentathlon Girls Short Track",
+    "mark": "3529",
+    "wind": null,
+    "date": "27 JAN 2021",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:43.73",
+    "wind": null,
+    "date": "05 FEB 2021",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Long Jump",
+    "mark": "6.56",
+    "wind": "+0.5",
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "14.19",
+    "wind": "+1.8",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 1750,
   "name": "Климов Ярослав",
   "birth_date": "24.04.2004",
   "wa_url": "https://worldathletics.org/athletes/belarus/yaraslau-klimau-14927004",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KLIMAU",
+  "wa_given": "Yaraslau",
+  "wa_birth": "04 JUL 2004",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.24",
+    "wind": null,
+    "date": "13 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.20",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  },
  {
   "bfla_id": 1784,
@@ -1627,6 +7982,44 @@
   "name": "Калиновская Анна",
   "birth_date": "19.08.1999",
   "wa_url": "https://worldathletics.org/athletes/belarus/hanna-kalinouskaya-14703717",
-  "error": "'NoneType' object has no attribute 'group'"
+  "wa_family": "KALINOUSKAYA",
+  "wa_given": "Hanna",
+  "wa_birth": "19 AUG 1999",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "59.22",
+    "wind": null,
+    "date": "06 MAY 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw (500g)",
+    "mark": "50.63",
+    "wind": null,
+    "date": "17 JUL 2016",
+    "venue": "New District Stadium, Tbilisi (GEO)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "55.91",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
  }
 ]

@@ -15,7 +15,7 @@ from pathlib import Path
 BASE = "https://bfla.eu"
 TARGET = Path(__file__).resolve().parent.parent / "docs" / "sources" / "national_team_wa.json"
 SECTIONS = ["Jumps", "metania", "mnogobore", "sportivnaa-hodba", "sprint-barery", "vynoslivost"]
-PAUSE = 3.0
+PAUSE = 10.0
 HEADERS = {"User-Agent": "Mozilla/5.0 (BFLA portal; data sync by the federation)"}
 
 
@@ -75,6 +75,7 @@ def main():
     ids = team_ids() if not done else sorted(done)
     print("спортсменов в списке:", len(ids))
     out = []
+    failures = 0
     for n, athlete_id in enumerate(ids, 1):
         row = done.get(athlete_id)
         if row is None:
@@ -85,11 +86,17 @@ def main():
                 row.update(wa_profile(row["wa_url"]))
             except Exception as exc:  # одна страница не должна ронять весь сбор
                 row["error"] = str(exc)
+                failures += 1
+            else:
+                failures = 0
         out.append(row)
         print(n, row["name"], row["birth_date"], "PB", len(row.get("pb", [])), "SB", len(row.get("sb", [])),
               row.get("error", ""), flush=True)
         TARGET.write_text(json.dumps(out + [done[i] for i in ids[n:] if i in done], ensure_ascii=False, indent=1),
                           encoding="utf-8")
+        if failures >= 3:  # сайт снова отдаёт пустые страницы: не давим, остановка
+            print("три пустых ответа подряд, остановка")
+            break
     print("готово:", TARGET)
 
 
