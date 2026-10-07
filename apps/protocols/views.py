@@ -1,4 +1,5 @@
 import random
+from decimal import Decimal
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote
@@ -9,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -16,7 +18,7 @@ from apps.accounts.roles import is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Heat, HeatEntry, ProtocolIssue
-from .services import documents, start_lists
+from .services import documents, results, results_apply, start_lists
 from .services.naming import event_titles
 from .services.pdf import PdfUnavailable, render_pdf
 
@@ -142,6 +144,19 @@ FILE_PREFIX = {ProtocolIssue.Kind.START: "start", ProtocolIssue.Kind.RESULTS: "r
                ProtocolIssue.Kind.TECH: "tech"}
 
 
+def _prepare_results(block):
+    """Итоговый протокол: записи по местам, ветер забега, попытки текстом."""
+    for heat in block["heats"]:
+        items = list(heat.entries.all())
+        for item in items:
+            if block["group"] == "jump_v":
+                item.attempts_list = [f"{h} {cell}" for h, cell in sorted((item.attempts or {}).items(), key=lambda x: Decimal(x[0]))]
+            else:
+                item.attempts_list = [(a.get("m") or "-") + (f" ({a['w']})" if a.get("w") else "") for a in (item.attempts or [])]
+        heat.sorted_entries = sorted(items, key=lambda i: (i.place is None, i.place or 0, i.position))
+        heat.wind_value = next((i.wind for i in items if i.wind is not None), None)
+
+
 def _image_uri(field) -> str:
     """Картинка для WeasyPrint: файл с диска, не зависит от публичных адресов."""
     if not field:
@@ -158,6 +173,9 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
         b["logo_uri"] = _image_uri(competition.protocol_logo)
         b["partners_uri"] = _image_uri(competition.partners_image)
     template = TEMPLATES[kind]
+    if kind == ProtocolIssue.Kind.RESULTS:
+        for b in blocks:
+            _prepare_results(b)
     if len(blocks) == 1:
         filename = f"{blocks[0]['doc']['name']}.pdf"
     context = {"competition": competition, "blocks": blocks, "pdf": True}
@@ -227,3 +245,36 @@ def event_tech_pdf(request, event_id):
 @login_required
 def competition_tech_pdf(request, competition_id):
     return _competition_pdf(request, competition_id, ProtocolIssue.Kind.TECH)
+
+
+@login_required
+def event_results(request, event_id):
+    """Секретарь вводит результаты вида: время и реакция, попытки с ветром или высоты, статусы."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id)
+    group = event.discipline.group
+    heights = []
+    if request.method == "POST":
+        heights = results_apply.read_post(event, request.POST)
+        results_apply.recompute_event(event)
+        messages.success(request, "Результаты сохранены, места посчитаны.")
+        url = reverse("protocols:results", args=[event.pk])
+        return redirect(f"{url}?heights={'+'.join(heights)}" if heights else url)
+    block = _event_block(event)
+    if group == "jump_v":
+        stored = {h for heat in block["heats"] for item in heat.entries.all() for h in (item.attempts or {})}
+        stored |= set(results_apply.clean_heights(request.GET.get("heights", "").replace("+", " ")))
+        heights = sorted(stored, key=Decimal)
+    for heat in block["heats"]:
+        for item in heat.entries.all():
+            item.false_start = results.is_false_start(item.reaction)
+            if group == "jump_v":
+                item.cells = [(h, (item.attempts or {}).get(h, "")) for h in heights]
+            elif block["is_field"]:
+                have = item.attempts or []
+                item.slots = [(n, (have[n - 1] if n <= len(have) else {"m": "", "w": ""})) for n in range(1, 7)]
+        heat.wind_value = next((i.wind for i in heat.entries.all() if i.wind is not None), None)
+    block.update({"competition": event.competition, "heights": heights, "group": group,
+                  "statuses": HeatEntry.Status.choices[1:]})
+    return render(request, "protocols/event_results.html", block)

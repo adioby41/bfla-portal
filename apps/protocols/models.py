@@ -35,6 +35,24 @@ class HeatEntry(models.Model):
     # Дорожка (бег с дорожками) или порядковый номер (без дорожек, технические виды)
     position = models.PositiveSmallIntegerField("дорожка / порядок")
 
+    # Результат. Время в секундах, прыжки и метания в метрах, высота в метрах
+    class Status(models.TextChoices):
+        OK = "", "результат"
+        DNS = "DNS", "не стартовал"
+        DNF = "DNF", "не финишировал"
+        DQ = "DQ", "дисквалифицирован"
+        NM = "NM", "без результата"
+
+    status = models.CharField("статус", max_length=3, choices=Status.choices, blank=True, default="")
+    status_note = models.CharField("пункт правил", max_length=60, blank=True)
+    result_value = models.DecimalField("результат", max_digits=10, decimal_places=3, null=True, blank=True)
+    result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
+    wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
+    reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
+    attempts = models.JSONField("попытки", default=list, blank=True)
+    place = models.PositiveSmallIntegerField("место", null=True, blank=True)
+    note = models.CharField("примечание", max_length=120, blank=True)
+
     class Meta:
         ordering = ["heat", "position"]
         verbose_name = "участник забега"

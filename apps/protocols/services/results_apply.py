@@ -1,0 +1,164 @@
+"""Ввод результатов секретарём: разбор введённого текста, расчёт результата и мест вида."""
+
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+
+from apps.lynx.services.lif import parse_time
+
+from ..models import HeatEntry
+from . import results as rules
+
+FIELD_GROUPS = ("jump_h", "throw")
+FAIL_MARKS = {"X", "Х", "-", "–", "x", "х"}  # латиница и кириллица
+
+
+def parse_mark(text: str) -> Decimal | None:
+    """«7,65» → 7.65. Пусто, Х и прочерк: результата попытки нет."""
+    text = (text or "").strip().replace(",", ".")
+    if not text or text in FAIL_MARKS:
+        return None
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        return None
+    return value if value > 0 else None
+
+
+def parse_wind(text: str) -> Decimal | None:
+    text = (text or "").strip().replace(",", ".")
+    if not text:
+        return None
+    try:
+        return Decimal(text).quantize(Decimal("0.1"))
+    except InvalidOperation:
+        return None
+
+
+def clean_heights(text: str) -> list[str]:
+    """«1,86 1.91» → ['1.86', '1.91'] по возрастанию, без повторов."""
+    values = set()
+    for part in (text or "").replace(";", " ").split():
+        try:
+            values.add(Decimal(part.replace(",", ".")).quantize(Decimal("0.01")))
+        except InvalidOperation:
+            continue
+    return [f"{v:.2f}" for v in sorted(values)]
+
+
+def normalize_cell(text: str) -> str:
+    """Клетка высоты: только O, X и прочерк: «хxо» → «XXO»."""
+    table = {"X": "X", "Х": "X", "O": "O", "О": "O", "0": "O", "-": "-", "–": "-"}
+    return "".join(table.get(ch.upper(), "") for ch in (text or ""))
+
+
+def _vertical_record(item: HeatEntry) -> rules.HeightRecord:
+    return rules.HeightRecord({Decimal(h): cell for h, cell in (item.attempts or {}).items() if cell})
+
+
+def _valid_marks(item: HeatEntry) -> list[tuple[Decimal, Decimal | None]]:
+    marks = []
+    for attempt in item.attempts or []:
+        value = parse_mark(attempt.get("m", ""))
+        if value is not None:
+            marks.append((value, parse_wind(attempt.get("w", ""))))
+    return marks
+
+
+def display_result(group: str, item: HeatEntry) -> str:
+    if item.status:
+        return item.status
+    if item.result_value is None:
+        return ""
+    if group in ("run", "hurdles", "steeple", "walk", "relay"):
+        text = rules.format_time(item.result_value)
+    else:
+        text = f"{item.result_value:.2f}"
+    if group == "jump_h" and rules.wind_not_for_records(item.wind):
+        text += "*"
+    return text
+
+
+def fill_entry(group: str, item: HeatEntry) -> None:
+    """Результат и ветер записи по введённым данным (время, попытки, высоты)."""
+    if item.status:
+        item.result_value, item.wind = None, None
+    elif group in FIELD_GROUPS:
+        marks = _valid_marks(item)
+        best = max(marks, key=lambda m: m[0]) if marks else None
+        item.result_value = best[0] if best else None
+        item.wind = best[1] if (best and group == "jump_h") else None
+    elif group == "jump_v":
+        best = _vertical_record(item).best()
+        item.result_value = best
+    item.result = display_result(group, item)
+
+
+def _rank_group(group: str, items: list[HeatEntry]) -> None:
+    active = [i for i in items if not i.status]
+    if group in FIELD_GROUPS:
+        ranked = rules.rank_horizontal([(i.pk, [m for m, _ in _valid_marks(i)]) for i in active])
+    elif group == "jump_v":
+        ranked = rules.rank_vertical([(i.pk, _vertical_record(i)) for i in active])
+    else:
+        ranked = rules.rank_track([(i.pk, i.result_value) for i in active])
+    places = {r.key: r.place for r in ranked}
+    for item in items:
+        item.place = places.get(item.pk)
+
+
+@transaction.atomic
+def recompute_event(event) -> None:
+    """Результат и места всех записей вида: в беге места по забегу, в технике по всему виду."""
+    group = event.discipline.group
+    heats = list(event.heats.prefetch_related("entries"))
+    for heat in heats:
+        for item in heat.entries.all():
+            fill_entry(group, item)
+    if group in FIELD_GROUPS or group == "jump_v" or len(heats) == 1:
+        _rank_group(group, [i for h in heats for i in h.entries.all()])
+    else:
+        for heat in heats:
+            _rank_group(group, list(heat.entries.all()))
+    for heat in heats:
+        for item in heat.entries.all():
+            item.save(update_fields=["status", "status_note", "result_value", "result", "wind", "reaction",
+                                     "attempts", "place", "note"])
+
+
+def read_post(event, post) -> list[str]:
+    """Записывает введённое в записи вида (без сохранения мест) и возвращает список высот для вертикальных."""
+    group = event.discipline.group
+    heights = clean_heights(post.get("heights", "")) if group == "jump_v" else []
+    for item in HeatEntry.objects.filter(heat__event=event):
+        key = str(item.pk)
+        item.status = post.get(f"status-{key}", "")
+        if item.status not in {c for c, _ in HeatEntry.Status.choices}:
+            item.status = ""
+        item.status_note = post.get(f"snote-{key}", "").strip()[:60]
+        item.note = post.get(f"note-{key}", "").strip()[:120]
+        if group == "jump_v":
+            cells = {}
+            for h in sorted(set(heights) | set((item.attempts or {}).keys())):
+                cell = normalize_cell(post.get(f"h-{key}-{h}", (item.attempts or {}).get(h, "")))
+                if cell:
+                    cells[h] = cell
+            item.attempts = cells
+        elif group in FIELD_GROUPS:
+            item.attempts = [{"m": post.get(f"m-{key}-{n}", "").strip(), "w": post.get(f"w-{key}-{n}", "").strip()}
+                             for n in range(1, 7)]
+        else:
+            seconds = parse_time(post.get(f"time-{key}", ""))
+            item.result_value = seconds
+            item.reaction = _reaction(post.get(f"react-{key}", ""))
+            item.wind = parse_wind(post.get(f"wind-h{item.heat_id}", ""))
+        item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind"])
+    return heights
+
+
+def _reaction(text: str) -> Decimal | None:
+    text = (text or "").strip().replace(",", ".")
+    try:
+        return Decimal(text).quantize(Decimal("0.001")) if text else None
+    except InvalidOperation:
+        return None

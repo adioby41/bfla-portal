@@ -1,0 +1,114 @@
+"""Ввод результатов секретарём: бег, прыжок в длину, высота, статусы, итоговый протокол."""
+
+from decimal import Decimal as D
+
+from django.urls import reverse
+
+from apps.protocols.models import HeatEntry
+from apps.protocols.services import results_apply
+from tests.test_start_lists import comp  # noqa: F401
+
+
+def _entries(event):
+    return list(HeatEntry.objects.filter(heat__event=event).order_by("heat__number", "position"))
+
+
+def test_track_entry_places_wind_and_statuses(admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    items = _entries(run60)
+    heat1 = [i for i in items if i.heat.number == 1]
+    data = {f"wind-h{heat1[0].heat_id}": "+2,4"}
+    data[f"time-{heat1[0].pk}"] = "6.912"
+    data[f"time-{heat1[1].pk}"] = "6,85"
+    data[f"react-{heat1[1].pk}"] = "0.091"
+    data[f"time-{heat1[2].pk}"] = "7.01"
+    data[f"status-{heat1[3].pk}"] = "DQ"
+    data[f"snote-{heat1[3].pk}"] = "TR 16.8"
+    assert admin_client.post(reverse("protocols:results", args=[run60.pk]), data).status_code == 302
+
+    for i in items:
+        i.refresh_from_db()
+    assert (heat1[1].place, heat1[0].place, heat1[2].place) == (1, 2, 3)
+    assert heat1[0].result == "6.92" and heat1[1].result == "6.85"  # округление вверх
+    assert heat1[0].wind == D("2.4")
+    assert heat1[3].result == "DQ" and heat1[3].place is None and heat1[3].status_note == "TR 16.8"
+
+    page = admin_client.get(reverse("protocols:results", args=[run60.pk])).content.decode()
+    assert "фальстарт" in page and "6.85" in page
+
+
+def test_long_jump_best_attempt_and_tie(admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    lj = comp.events.get(discipline__code="long-jump")
+    items = _entries(lj)
+    a, b, c = items[:3]
+    data = {
+        f"m-{a.pk}-1": "7,00", f"m-{a.pk}-2": "6,80", f"w-{a.pk}-1": "+2.3",
+        f"m-{b.pk}-1": "7.00", f"m-{b.pk}-2": "6.90",
+        f"m-{c.pk}-1": "X", f"m-{c.pk}-2": "6.50",
+    }
+    admin_client.post(reverse("protocols:results", args=[lj.pk]), data)
+    for i in (a, b, c):
+        i.refresh_from_db()
+    assert (b.place, a.place, c.place) == (1, 2, 3)  # равенство 7.00 по следующей попытке
+    assert a.result == "7.00*" and a.wind == D("2.3")  # ветер больше +2.0
+    assert b.result == "7.00"
+
+
+def test_high_jump_cells_and_heights():
+    assert results_apply.clean_heights("1,95 1.86 1.86 x") == ["1.86", "1.95"]
+    assert results_apply.normalize_cell("хxО-") == "XXO-"
+    assert results_apply.parse_mark("7,65") == D("7.65") and results_apply.parse_mark("Х") is None
+
+
+def test_high_jump_entry(admin_client, comp):
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    from apps.competitions.models import CompetitionEvent, Discipline
+    from apps.protocols.models import Heat
+
+    hj = CompetitionEvent.objects.create(
+        competition=comp, discipline=Discipline.objects.get(code="high-jump"), age_group=comp.age_groups.first(),
+        sex="M", start_at=datetime(2027, 1, 14, 12, 0, tzinfo=timezone.get_current_timezone()))
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    # заявок на высоту нет: создаём поток вручную из участников бега
+    run_items = HeatEntry.objects.filter(heat__event__discipline__code="run-60")[:2]
+    heat = Heat.objects.create(event=hj, round=Heat.Round.FINAL, number=1)
+    a, b = [HeatEntry.objects.create(heat=heat, entry_row=i.entry_row, athlete=i.athlete, position=n)
+            for n, i in enumerate(run_items, 1)]
+    data = {"heights": "1.86 1.91", f"h-{a.pk}-1.86": "O", f"h-{a.pk}-1.91": "XO",
+            f"h-{b.pk}-1.86": "XO", f"h-{b.pk}-1.91": "XXX"}
+    response = admin_client.post(reverse("protocols:results", args=[hj.pk]), data)
+    assert "heights=1.86+1.91" in response.url
+    for i in (a, b):
+        i.refresh_from_db()
+    assert (a.result, a.place, b.result, b.place) == ("1.91", 1, "1.86", 2)
+    page = admin_client.get(response.url).content.decode()
+    assert "1.91" in page and 'name="h-' in page
+
+
+def test_results_pdf_shows_places(admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    first = _entries(run60)[0]
+    admin_client.post(reverse("protocols:results", args=[run60.pk]), {f"time-{first.pk}": "6.80"})
+    response = admin_client.get(reverse("protocols:event_results_pdf", args=[run60.pk]))
+    assert response.status_code == 200
+    if response["Content-Type"] != "application/pdf":
+        assert "6.80" in response.content.decode()
+
+
+def test_results_closed_for_representative(client, comp):
+    from django.contrib.auth import get_user_model
+
+    from apps.accounts.models import Organization, Profile
+
+    user = get_user_model().objects.create_user("rep", password="x-test-123")
+    Profile.objects.create(user=user, organization=Organization.objects.get(name="Брестская область"))
+    client.force_login(user)
+    run60 = comp.events.get(discipline__code="run-60")
+    assert client.get(reverse("protocols:results", args=[run60.pk])).status_code == 403
+    assert client.post(reverse("protocols:results", args=[run60.pk]), {}).status_code == 403
