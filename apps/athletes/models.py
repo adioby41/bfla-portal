@@ -375,3 +375,37 @@ class DocumentSubmission(models.Model):
 
     def __str__(self):
         return f"{self.athlete}: {self.get_kind_display()}"
+
+
+class NationalRecord(models.Model):
+    """Рекорд Республики Беларусь или высшее национальное достижение по возрасту (bfla.eu/record)."""
+
+    class Category(models.TextChoices):
+        RB = "RB", "Рекорд РБ"
+        VND = "VND", "Высшее национальное достижение"
+        U23 = "U23", "ВНД U23"
+        U20 = "U20", "ВНД U20"
+        U18 = "U18", "ВНД U18"
+
+    category = models.CharField("список", max_length=4, choices=Category.choices)
+    sex = models.CharField("пол", max_length=1, choices=[("M", "Мужчины"), ("F", "Женщины"), ("X", "Микс")])
+    source_name = models.CharField("вид как на сайте", max_length=80)
+    discipline = models.ForeignKey(Discipline, verbose_name="вид", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="national_records")
+    variant = models.CharField("вариант", max_length=60, blank=True,
+                               help_text="Высота барьеров, вес снаряда: 0.91, 5кг")
+    short_track = models.BooleanField("шорт-трек", default=False)
+    result = models.CharField("результат", max_length=30)
+    value = models.DecimalField("значение", max_digits=10, decimal_places=3, null=True, blank=True, editable=False)
+    athletes = models.CharField("спортсмен(ы)", max_length=300, blank=True)
+    date = models.DateField("дата", null=True, blank=True)
+    place = models.CharField("место", max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["category", "sex", "source_name"]
+        constraints = [models.UniqueConstraint(fields=["category", "sex", "source_name"], name="unique_national_record")]
+        verbose_name = "рекорд РБ"
+        verbose_name_plural = "рекорды РБ"
+
+    def __str__(self):
+        return f"{self.get_category_display()} {self.source_name}: {self.result}"

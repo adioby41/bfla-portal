@@ -5,6 +5,7 @@ from . import change_views, doc_views, views
 app_name = "athletes"
 
 urlpatterns = [
+    path("records/", views.records, name="records"),
     path("athletes/", views.registry, name="registry"),
     path("athletes/<int:pk>/", views.detail, name="detail"),
     path("coaches/", views.coaches, name="coaches"),

@@ -1,0 +1,97 @@
+"""Рекорды Республики Беларусь (bfla.eu/record): разбор названий видов, загрузка, рекорд для вида соревнования."""
+
+import re
+from datetime import date, datetime
+from decimal import Decimal
+
+from apps.competitions.models import Discipline
+from apps.entries.services.validation import parse_result
+
+from ..models import NationalRecord
+
+# какой список рекордов берётся для возрастной группы соревнования
+CATEGORY_FOR_AGE = {"SEN": "RB", "U23": "U23", "U20": "U20", "U18": "U18"}
+FIELD = {"прыжок в высоту": "high-jump", "прыжок с шестом": "pole-vault", "прыжок в длину": "long-jump",
+         "тройной прыжок": "triple-jump", "толкание ядра": "shot-put", "метание диска": "discus",
+         "метание молота": "hammer", "метание копья": "javelin"}
+
+
+def parse_discipline(name: str, sex: str = "M") -> tuple[str | None, str, bool]:
+    """«110м с барьерами (0.99)» → (hurdles-110, «0.99», False). Код None, если такого вида у нас нет."""
+    text = " ".join(name.split())
+    short = "(ш/т)" in text
+    text = text.replace("(ш/т)", "").strip()
+    match = re.search(r"\(([^)]*)\)", text)
+    variant = match.group(1).strip() if match else ""
+    base = re.sub(r"\([^)]*\)", "", text).strip()
+
+    code = None
+    if base in FIELD:
+        code = FIELD[base]
+    elif (m := re.fullmatch(r"(\d+)м", base)):
+        code = f"run-{m.group(1)}" + ("-sh" if short else "")
+    elif (m := re.fullmatch(r"(\d+)м с барьерами", base)):
+        code = f"hurdles-{m.group(1)}"
+    elif (m := re.fullmatch(r"(\d+)м с препятствиями", base)):
+        code = f"steeple-{m.group(1)}"
+    elif (m := re.fullmatch(r"спортивная ходьба (\d+)(км|м)", base)):
+        meters = int(m.group(1)) * (1000 if m.group(2) == "км" else 1)
+        code = f"walk-{meters}-sh" if short else f"walk-{meters // 1000}km" if meters % 1000 == 0 else None
+    elif (m := re.fullmatch(r"(\d+)-борье", base)):
+        code = f"combined-{m.group(1)}" + ("-sh" if short else "")
+    elif (m := re.fullmatch(r"эстафета (\d)х(\d+)м", base)):
+        mixed = "mixed-" if sex == "X" else ""
+        code = f"relay-{mixed}{m.group(1)}x{m.group(2)}" + ("-sh" if short else "")
+    return code, variant, short
+
+
+def parse_date(text: str) -> date | None:
+    try:
+        return datetime.strptime(text.strip(), "%d.%m.%Y").date()
+    except ValueError:
+        return None
+
+
+def import_records(rows: list[dict]) -> tuple[int, int, list[str]]:
+    """Список из tools/fetch_records.py → база. Возвращает (создано, обновлено, виды без соответствия)."""
+    disciplines = {d.code: d for d in Discipline.objects.all()}
+    created = updated = 0
+    unmatched: set[str] = set()
+    for row in rows:
+        code, variant, short = parse_discipline(row["discipline"], row["sex"])
+        discipline = disciplines.get(code) if code else None
+        if discipline is None:
+            unmatched.add(row["discipline"])
+        text = re.sub(r"\s*\([^)]*\)\s*$", "", row["result"]).strip()  # «1:45.9 (р/х)» → ручной хронометраж
+        value = None
+        if discipline is not None:
+            try:
+                value = parse_result(text, discipline.unit)
+            except ValueError:
+                value = None
+        _, new = NationalRecord.objects.update_or_create(
+            category=row["category"], sex=row["sex"], source_name=row["discipline"],
+            defaults={"discipline": discipline, "variant": variant, "short_track": short, "result": row["result"],
+                      "value": value, "athletes": row["athletes"], "date": parse_date(row["date"]),
+                      "place": row["place"]})
+        created += new
+        updated += not new
+    return created, updated, sorted(unmatched)
+
+
+def record_for_event(event) -> NationalRecord | None:
+    """Рекорд РБ для вида: по возрасту группы (взрослые, U23, U20, U18); у остальных возрастов рекорда нет."""
+    category = CATEGORY_FOR_AGE.get(event.age_group.category)
+    if category is None:
+        return None
+    candidates = list(NationalRecord.objects.filter(category=category, sex=event.sex, discipline=event.discipline)
+                      .order_by("variant", "id"))
+    return candidates[0] if candidates else None
+
+
+def record_text(record: NationalRecord | None) -> str:
+    """«10.27 Корнелюк Сергей 28.05.1994»"""
+    if record is None:
+        return ""
+    parts = [record.result.strip(), record.athletes.strip(), f"{record.date:%d.%m.%Y}" if record.date else ""]
+    return " ".join(p for p in parts if p)

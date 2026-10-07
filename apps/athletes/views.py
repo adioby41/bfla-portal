@@ -77,3 +77,20 @@ def coaches(request):
     page = paginate(request, qs, 50)
     return render(request, "athletes/coaches.html", {"page": page, "q": q, "query": urlencode({"q": q}) if q else ""})
 
+
+
+def records(request):
+    """Рекорды Республики Беларусь: список (рекорды, ВНД по возрастам) и пол."""
+    from .models import NationalRecord
+
+    category = request.GET.get("c", "RB")
+    sex = request.GET.get("s", "M")
+    if category not in dict(NationalRecord.Category.choices):
+        category = "RB"
+    if sex not in ("M", "F", "X"):
+        sex = "M"
+    rows = NationalRecord.objects.filter(category=category, sex=sex).select_related("discipline").order_by(
+        "discipline__sort_order", "variant", "source_name")
+    return render(request, "athletes/records.html", {
+        "rows": rows, "category": category, "sex": sex, "categories": NationalRecord.Category.choices,
+        "sexes": [("M", "Мужчины"), ("F", "Женщины"), ("X", "Микс")]})

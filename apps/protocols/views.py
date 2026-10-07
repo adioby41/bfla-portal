@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import is_organizer
+from apps.athletes.services import records
 from apps.lynx.services.lif_apply import apply_lif
 from apps.competitions.models import Competition, CompetitionEvent
 
@@ -39,7 +40,10 @@ def _event_block(event: CompetitionEvent) -> dict:
     for heat in heats:
         for item in heat.entries.all():
             item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
+    record = records.record_for_event(event)
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
+            "record": records.record_text(record),
+            "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
             "attempt_cols": range(1, 7), "height_cols": range(14), "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
 

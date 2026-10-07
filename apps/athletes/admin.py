@@ -6,8 +6,8 @@ from django.db.models import Count, Q
 from django.utils.html import format_html
 
 from .admin_import import AthleteImport, CoachImport, SchoolImport
-from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission, PersonalBest,
-                     SeasonBest, SportsSchool)
+from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission, NationalRecord,
+                     PersonalBest, SeasonBest, SportsSchool)
 from .services import coach_tools
 from .services.athletes_db import find_duplicate
 
@@ -232,3 +232,21 @@ class DocumentSubmissionAdmin(admin.ModelAdmin):
     search_fields = ["athlete__last_name"]
     readonly_fields = ["athlete", "organization", "submitted_by", "kind", "file", "number", "issued_on", "region2",
                        "comment", "reviewed_by", "reviewed_at", "created_at"]
+
+
+@admin.register(NationalRecord)
+class NationalRecordAdmin(admin.ModelAdmin):
+    list_display = ["category", "sex", "source_name", "result", "athletes", "date", "place", "discipline"]
+    list_filter = ["category", "sex"]
+    search_fields = ["source_name", "athletes"]
+    autocomplete_fields = ["discipline"]
+
+    def save_model(self, request, obj, form, change):
+        from apps.entries.services.validation import parse_result
+
+        if obj.discipline_id:
+            try:
+                obj.value = parse_result(obj.result.split(" (")[0], obj.discipline.unit)
+            except ValueError:
+                obj.value = None
+        super().save_model(request, obj, form, change)

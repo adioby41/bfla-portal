@@ -22,6 +22,7 @@
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Соревнования</a>
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
+          <a href="{% url 'athletes:records' %}" class="{% block nav_records %}{% endblock %}">Рекорды</a>
           {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
           <a href="{% url 'athletes:my' %}" class="{% block nav_my_athletes %}{% endblock %}">Мои спортсмены</a>{% endif %}
           {% if is_federation_admin %}<a href="{% url 'athletes:review' %}" class="{% block nav_review %}{% endblock %}">Правки{% if pending_total %} ({{ pending_total }}){% endif %}</a>{% endif %}

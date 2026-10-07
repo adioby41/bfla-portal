@@ -18,6 +18,7 @@
   {% include "protocols/_pdf_head.html" %}
   <h1>ТЕХНИЧЕСКИЙ ПРОТОКОЛ</h1>
   <div class="event"><b>{{ b.title }}</b><span>{% if b.event.start_at %}{{ b.event.start_at|date:"d.m.Y" }}{% endif %}</span></div>
+  <div class="meta"><span>{{ b.record_label }}{% if b.record %}: {{ b.record }}{% endif %}</span></div>
   <div class="climate">
     <span>Начало: <span class="fill"></span></span><span>Окончание: <span class="fill"></span></span>
     <span>Температура: <span class="fill" style="width:12mm"></span> °C</span><span>Влажность: <span class="fill" style="width:12mm"></span> %</span>
