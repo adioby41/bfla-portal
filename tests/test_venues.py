@@ -91,4 +91,4 @@ def test_competition_form_creates_new_venue_inline(admin_client, comp):
 def test_admin_uses_portal_style_with_logo(admin_client, db):
     page = admin_client.get("/admin/").content.decode()
     assert "admin-portal.css" in page and "logo-portal-bfla-white" in page and 'class="portal-brand"' in page
-    assert "Данные портала" in page
+    assert "Данные портала" in page and "portal-brand-tag" in page and "Админка</span>" in page

@@ -95,3 +95,8 @@ a:hover { color: var(--link-hover-color); }
 #header a:link, #header a:visited { color: #fff; }
 .paginator a:link, .paginator a:visited { border-radius: 8px; }
 .messagelist li { border-radius: 12px; }
+
+/* Метка рядом с логотипом, чтобы админку не путали с основным сайтом */
+.portal-brand { gap: 14px; }
+.portal-brand-tag { font-family: "Unbounded", "Arial Black", sans-serif; font-weight: 700; font-size: 12px; text-transform: uppercase;
+  letter-spacing: .06em; color: #232357; background: #EDC168; border-radius: 999px; padding: 6px 12px; line-height: 1; }
