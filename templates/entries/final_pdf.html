@@ -50,6 +50,7 @@
 <p class="comp">{{ competition.name }}</p>
 <div class="meta"><b>{{ entry.organization }}</b> · сформирована {{ entry.final_at|date:"d.m.Y H:i" }}{% if formed_by %}, {{ formed_by }}{% endif %}</div>
 <div class="chips">
+  <span class="chip">Спортсменов<b>{{ n_athletes }}</b></span>
   <span class="chip">Мужчин<b>{{ n_men }}</b></span>
   <span class="chip">Женщин<b>{{ n_women }}</b></span>
   <span class="chip">Человеко-видов<b>{{ rows|length }}</b></span>

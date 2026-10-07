@@ -482,7 +482,7 @@ def test_team_downloads_final_entry_pdf_sorted_by_name_and_by_bib(client, admin_
     if by_name is not None:  # без WeasyPrint проверяем страницу для печати
         assert "Окончательная заявка" in by_name and entry.organization.name in by_name
         assert "по фамилии" not in by_name and "по стартовому номеру" not in by_bib   # подписи сортировки убраны
-        assert "Мужчин" in by_name and "Женщин" in by_name and "Человеко-видов" in by_name and "Стартов" not in by_name
+        assert all(w in by_name for w in ("Спортсменов", "Мужчин", "Женщин", "Человеко-видов")) and "Стартов" not in by_name
         surnames = [r.athlete.last_name for r in entry.rows.exclude(status__in=EntryRow.NOT_ENTERED)]
         first_by_name = min(surnames)
         assert by_name.index(first_by_name) < by_name.index(max(surnames))

@@ -721,6 +721,7 @@ def final_pdf(request, pk, sort):
     suffix = "po_nomeru" if sort == "bib" else "po_familii"
     context = {
         "entry": entry, "competition": competition, "rows": rows, "sort": sort, "pdf": True,
+        "n_athletes": len({r.athlete_id for r in rows}),
         "n_men": len({r.athlete_id for r in rows if r.athlete.sex == "M"}),
         "n_women": len({r.athlete_id for r in rows if r.athlete.sex == "F"}),
         "logo_uri": uri(competition.protocol_logo),
