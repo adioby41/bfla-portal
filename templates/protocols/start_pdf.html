@@ -3,45 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Стартовые протоколы · {{ competition.name }}</title>
-<style>
-  @page { size: A4 portrait; margin: 12mm 10mm 14mm; }
-  @page field { size: A4 landscape; margin: 10mm 10mm 12mm; }
-  body { font-family: "Liberation Serif", "Times New Roman", "DejaVu Serif", serif; font-size: 10pt; color: #000; }
-  .protocol { page-break-after: always; }
-  .protocol:last-child { page-break-after: auto; }
-  .protocol.field { page: field; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; }
-  .head .title { text-align: center; font-family: "Liberation Sans", Arial, sans-serif; font-weight: bold; font-size: 12pt; flex: 1; }
-  .head .place { text-align: right; font-family: "Liberation Sans", Arial, sans-serif; font-style: italic; font-size: 10pt; width: 40mm; }
-  .head .spacer { width: 40mm; }
-  h1 { text-align: center; letter-spacing: 6pt; font-size: 16pt; margin: 6mm 0 2mm; }
-  .event { display: flex; justify-content: space-between; margin: 4mm 0 1mm; }
-  .event b { font-size: 11pt; }
-  .meta { display: flex; justify-content: space-between; font-size: 9pt; margin: 2mm 0 1mm; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border: 0.6pt solid #000; padding: 1pt 3pt; font-size: 9.5pt; }
-  th { font-weight: normal; font-size: 8pt; text-align: center; }
-  td.c { text-align: center; }
-  td.small { font-size: 8pt; text-align: center; }
-  th.vert { writing-mode: vertical-rl; transform: rotate(180deg); width: 5mm; }
-  td.grey, th.grey { background: #d9d9d9; }
-  .heat + .heat { margin-top: 5mm; }
-  .sign { display: flex; justify-content: space-between; margin-top: 8mm; font-size: 9pt; }
-  .sign div { width: 45%; }
-  .line { display: inline-block; border-bottom: 0.6pt solid #000; width: 55mm; }
-  .screen-note { font-family: sans-serif; background: #fff4d6; padding: 8px 12px; margin-bottom: 12px; }
-  @media print { .screen-note { display: none; } }
-</style>
+{% include "protocols/_pdf_css.html" %}
 </head>
 <body>
 {% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
 {% for b in blocks %}
 <section class="protocol{% if b.is_field %} field{% endif %}">
-  <div class="head">
-    <div class="spacer"></div>
-    <div class="title">{{ competition.name }}</div>
-    <div class="place">г.{{ competition.city }}<br>{{ competition.start_date|date:"d" }}-{{ competition.end_date|date:"d.m.Y" }}</div>
-  </div>
+  {% include "protocols/_pdf_head.html" %}
   {% if b.is_field %}<h1>ПРОТОКОЛ</h1>{% endif %}
   {% for heat in b.heats %}
   <div class="heat">
@@ -71,10 +39,7 @@
     {% endif %}
   </div>
   {% endfor %}
-  <div class="sign">
-    <div>Ст. судья <span class="line"></span></div>
-    <div>Секретарь <span class="line"></span></div>
-  </div>
+  {% include "protocols/_pdf_foot.html" %}
 </section>
 {% empty %}
 <p>Стартовых протоколов пока нет. Нажмите «Сформировать старт».</p>

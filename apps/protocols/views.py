@@ -1,5 +1,6 @@
 import random
 from datetime import timedelta
+from pathlib import Path
 from urllib.parse import quote
 
 from django.contrib import messages
@@ -14,8 +15,8 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
-from .models import Heat, HeatEntry
-from .services import start_lists
+from .models import Heat, HeatEntry, ProtocolIssue
+from .services import documents, start_lists
 from .services.naming import event_titles
 from .services.pdf import PdfUnavailable, render_pdf
 
@@ -35,7 +36,8 @@ def _event_block(event: CompetitionEvent) -> dict:
     for heat in heats:
         for item in heat.entries.all():
             item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
-    return {"event": event, "title": title, "heats": heats, "is_field": event.discipline.group in
+    return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
+            "attempt_cols": range(1, 7), "height_cols": range(14), "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
 
 
@@ -131,37 +133,97 @@ def lynx_evt(request, competition_id):
     return response
 
 
-def _pdf_response(request, blocks, competition, filename):
+TEMPLATES = {
+    ProtocolIssue.Kind.START: "protocols/start_pdf.html",
+    ProtocolIssue.Kind.RESULTS: "protocols/results_pdf.html",
+    ProtocolIssue.Kind.TECH: "protocols/tech_pdf.html",
+}
+FILE_PREFIX = {ProtocolIssue.Kind.START: "start", ProtocolIssue.Kind.RESULTS: "results",
+               ProtocolIssue.Kind.TECH: "tech"}
+
+
+def _image_uri(field) -> str:
+    """Картинка для WeasyPrint: файл с диска, не зависит от публичных адресов."""
+    if not field:
+        return ""
+    try:
+        return Path(field.path).as_uri()
+    except (ValueError, NotImplementedError):
+        return ""
+
+
+def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kind.START):
+    for b in blocks:
+        b["doc"] = documents.issue(b["event"], kind, request.user)
+        b["logo_uri"] = _image_uri(competition.protocol_logo)
+        b["partners_uri"] = _image_uri(competition.partners_image)
+    template = TEMPLATES[kind]
+    if len(blocks) == 1:
+        filename = f"{blocks[0]['doc']['name']}.pdf"
     context = {"competition": competition, "blocks": blocks, "pdf": True}
     try:
-        content = render_pdf("protocols/start_pdf.html", context, base_url=request.build_absolute_uri("/"))
+        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
     except PdfUnavailable:
         # Без WeasyPrint (локально на Windows) отдаём ту же страницу для печати из браузера
         context["pdf"] = False
-        return render(request, "protocols/start_pdf.html", context)
+        return render(request, template, context)
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(filename)}"
     return response
 
 
-@login_required
-def event_pdf(request, event_id):
-    _organizer(request)
-    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
-                              pk=event_id)
-    return _pdf_response(request, [_event_block(event)], event.competition, f"start_{event.lynx_number or event.pk}.pdf")
-
-
-@login_required
-def competition_pdf(request, competition_id):
-    _organizer(request)
-    competition = get_object_or_404(Competition, pk=competition_id)
+def _events_for_pdf(competition, day):
     events = (
         competition.events.select_related("discipline", "age_group")
         .filter(heats__isnull=False).distinct()
         .order_by("start_at", "lynx_number")
     )
+    return [_event_block(e) for e in events
+            if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)]
+
+
+def _event_pdf(request, event_id, kind):
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id)
+    return _pdf_response(request, [_event_block(event)], event.competition,
+                         f"{kind}_{event.lynx_number or event.pk}.pdf", kind)
+
+
+def _competition_pdf(request, competition_id, kind):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
     day = request.GET.get("day")
-    blocks = [_event_block(e) for e in events
-              if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)]
-    return _pdf_response(request, blocks, competition, f"start_{competition.pk}{'_' + day if day else ''}.pdf")
+    prefix = FILE_PREFIX[kind]
+    return _pdf_response(request, _events_for_pdf(competition, day), competition,
+                         f"{prefix}_{competition.pk}{'_' + day if day else ''}.pdf", kind)
+
+
+@login_required
+def event_pdf(request, event_id):
+    return _event_pdf(request, event_id, ProtocolIssue.Kind.START)
+
+
+@login_required
+def competition_pdf(request, competition_id):
+    return _competition_pdf(request, competition_id, ProtocolIssue.Kind.START)
+
+
+@login_required
+def event_results_pdf(request, event_id):
+    return _event_pdf(request, event_id, ProtocolIssue.Kind.RESULTS)
+
+
+@login_required
+def competition_results_pdf(request, competition_id):
+    return _competition_pdf(request, competition_id, ProtocolIssue.Kind.RESULTS)
+
+
+@login_required
+def event_tech_pdf(request, event_id):
+    return _event_pdf(request, event_id, ProtocolIssue.Kind.TECH)
+
+
+@login_required
+def competition_tech_pdf(request, competition_id):
+    return _competition_pdf(request, competition_id, ProtocolIssue.Kind.TECH)

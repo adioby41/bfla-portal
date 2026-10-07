@@ -114,6 +114,10 @@ class Competition(models.Model):
 
     image = models.ImageField("картинка", upload_to="competitions/images/", blank=True,
                               help_text="Обложка в календаре и в шапке соревнования, лучше 16:9, от 1200×675")
+    protocol_logo = models.ImageField("логотип в шапке протоколов", upload_to="competitions/protocol/", blank=True,
+                                      help_text="Печатается сверху стартовых и итоговых протоколов, лучше PNG с прозрачным фоном")
+    partners_image = models.ImageField("партнёры внизу протоколов", upload_to="competitions/protocol/", blank=True,
+                                       help_text="Одна картинка-полоса с логотипами партнёров, печатается внизу каждого протокола")
     regulations = models.FileField("положение", upload_to="competitions/", blank=True)
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True)
     contacts = models.TextField("контакты организатора", blank=True)

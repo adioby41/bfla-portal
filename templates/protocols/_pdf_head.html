@@ -1,0 +1,5 @@
+<div class="head">
+    <div class="spacer">{% if b.logo_uri %}<img class="logo" src="{{ b.logo_uri }}" alt="">{% endif %}</div>
+    <div class="title">{{ competition.name }}</div>
+    <div class="place">г.{{ competition.city }}<br>{{ competition.start_date|date:"d" }}-{{ competition.end_date|date:"d.m.Y" }}</div>
+  </div>

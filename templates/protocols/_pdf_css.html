@@ -1,0 +1,37 @@
+<style>
+
+  @page { size: A4 portrait; margin: 12mm 10mm 14mm; }
+  @page field { size: A4 landscape; margin: 10mm 10mm 12mm; }
+  body { font-family: "Liberation Serif", "Times New Roman", "DejaVu Serif", serif; font-size: 10pt; color: #000; }
+  .protocol { page-break-after: always; }
+  .protocol:last-child { page-break-after: auto; }
+  .protocol.field { page: field; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; }
+  .head .title { text-align: center; font-family: "Liberation Sans", Arial, sans-serif; font-weight: bold; font-size: 12pt; flex: 1; }
+  .head .place { text-align: right; font-family: "Liberation Sans", Arial, sans-serif; font-style: italic; font-size: 10pt; width: 40mm; }
+  .head .spacer { width: 40mm; }
+  h1 { text-align: center; letter-spacing: 6pt; font-size: 16pt; margin: 6mm 0 2mm; }
+  .event { display: flex; justify-content: space-between; margin: 4mm 0 1mm; }
+  .event b { font-size: 11pt; }
+  .meta { display: flex; justify-content: space-between; font-size: 9pt; margin: 2mm 0 1mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 0.6pt solid #000; padding: 1pt 3pt; font-size: 9.5pt; }
+  th { font-weight: normal; font-size: 8pt; text-align: center; }
+  td.c { text-align: center; }
+  td.small { font-size: 8pt; text-align: center; }
+  th.vert { writing-mode: vertical-rl; transform: rotate(180deg); width: 5mm; }
+  td.grey, th.grey { background: #d9d9d9; }
+  .heat + .heat { margin-top: 5mm; }
+  .sign { display: flex; justify-content: space-between; margin-top: 8mm; font-size: 9pt; }
+  .sign div { width: 45%; }
+  .line { display: inline-block; border-bottom: 0.6pt solid #000; width: 55mm; }
+  .screen-note { font-family: sans-serif; background: #fff4d6; padding: 8px 12px; margin-bottom: 12px; }
+  @media print { .screen-note { display: none; } }
+  .logo { max-height: 18mm; max-width: 55mm; display: block; }
+  .doc-foot { margin-top: 6mm; display: flex; justify-content: space-between; font-family: "Liberation Sans", Arial, sans-serif; font-size: 8pt; border-top: 0.6pt solid #000; padding-top: 1.5mm; }
+  .partners { margin-top: 4mm; text-align: center; }
+  .partners .cap { font-family: "Liberation Sans", Arial, sans-serif; font-size: 7pt; letter-spacing: 1pt; text-transform: uppercase; margin-bottom: 1mm; }
+  .partners img { max-width: 100%; max-height: 22mm; }
+  .climate { display: flex; justify-content: space-between; font-size: 9pt; margin: 2mm 0; }
+  .fill { display: inline-block; border-bottom: 0.6pt solid #000; width: 22mm; }
+</style>
