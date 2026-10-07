@@ -1,0 +1,1632 @@
+[
+ {
+  "bfla_id": 3,
+  "name": "Недосеков Максим",
+  "birth_date": "21.01.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/maksim-nedasekau-14650634",
+  "wa_family": "NEDASEKAU",
+  "wa_given": "Maksim",
+  "wa_birth": "21 JAN 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.37",
+    "wind": null,
+    "date": "07 MAR 2021",
+    "venue": "Arena Toruń, Toruń (POL) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "2.37=",
+    "wind": null,
+    "date": "06 JUL 2021",
+    "venue": "Bregyó Athletic Center, Székesfehérvár (HUN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "2.37=",
+    "wind": null,
+    "date": "01 AUG 2021",
+    "venue": "National Stadium, Tokyo (JPN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.24",
+    "wind": null,
+    "date": "30 JAN 2025",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "Minsk Winter Meeting",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2025
+ },
+ {
+  "bfla_id": 308,
+  "name": "Данилов Никита",
+  "birth_date": "16.11.2004",
+  "wa_url": ""
+ },
+ {
+  "bfla_id": 309,
+  "name": "Гуптор Егор",
+  "birth_date": "13.01.2002",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yahor-huptar-14882812",
+  "wa_family": "HUPTAR",
+  "wa_given": "Yahor",
+  "wa_birth": "13 JAN 2002",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.26",
+    "wind": null,
+    "date": "20 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "6.39",
+    "wind": "-1.4",
+    "date": "27 MAY 2023",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.26",
+    "wind": null,
+    "date": "20 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 311,
+  "name": "Волков Матвей",
+  "birth_date": "13.03.2004",
+  "wa_url": "https://worldathletics.org/athletes/belarus/matvei-volkov-14880490",
+  "wa_family": "VOLKOV",
+  "wa_given": "Matvei",
+  "wa_birth": "13 MAR 2004",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.91",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.72",
+    "wind": "-1.6",
+    "date": "29 JUN 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "6.01",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Pole Vault",
+    "mark": "6.01",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 312,
+  "name": "Марфушкин Дмитрий",
+  "birth_date": "24.08.2002",
+  "wa_url": "https://worldathletics.org/athletes/belarus/dzmitry-marfushkin-14875360",
+  "wa_family": "MARFUSHKIN",
+  "wa_given": "Dzmitry",
+  "wa_birth": "24 AUG 2002",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.14",
+    "wind": null,
+    "date": "27 DEC 2024",
+    "venue": "RTSOP Arena, Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.50",
+    "wind": null,
+    "date": "02 AUG 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.50=",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "7.04",
+    "wind": "+1.7",
+    "date": "27 MAY 2023",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "41.97",
+    "wind": null,
+    "date": "23 JUL 2024",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Pole Vault",
+    "mark": "5.50=",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 314,
+  "name": "Булахов Владислав",
+  "birth_date": "23.01.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/uladzislau-bulakhau-14687146",
+  "wa_family": "BULAKHAU",
+  "wa_given": "Uladzislau",
+  "wa_birth": "23 JAN 1999",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.19",
+    "wind": null,
+    "date": "20 DEC 2018",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "22.8h",
+    "wind": null,
+    "date": "21 JAN 2017",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "22.8h",
+    "wind": null,
+    "date": "21 JAN 2017",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "8.10",
+    "wind": "+0.6",
+    "date": "02 AUG 2020",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "14.42",
+    "wind": "+0.3",
+    "date": "29 JUN 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "14.81",
+    "wind": "+2.5",
+    "date": "29 JUN 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:29.69",
+    "wind": null,
+    "date": "26 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Long Jump",
+    "mark": "7.82",
+    "wind": "+1.0",
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 315,
+  "name": "Гурин Артём",
+  "birth_date": "17.02.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/artsiom-huryn-14703733",
+  "wa_family": "HURYN",
+  "wa_given": "Artsiom",
+  "wa_birth": "17 FEB 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.92",
+    "wind": null,
+    "date": "21 JAN 2023",
+    "venue": "Athletics Hall, Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "7.89",
+    "wind": "+0.5",
+    "date": "06 JUN 2019",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "8.12",
+    "wind": "+2.6",
+    "date": "12 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "15.66",
+    "wind": null,
+    "date": "25 FEB 2017",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Long Jump",
+    "mark": "7.80",
+    "wind": "+0.8",
+    "date": "05 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "7.80=",
+    "wind": "+0.5",
+    "date": "04 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 316,
+  "name": "Нестеренко Максим",
+  "birth_date": "01.09.1992",
+  "wa_url": "https://worldathletics.org/athletes/belarus/maksim-niastsiarenka-14404029",
+  "wa_family": "NIASTSIARENKA",
+  "wa_given": "Maksim",
+  "wa_birth": "01 SEP 1992",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Long Jump",
+    "mark": "7.40",
+    "wind": null,
+    "date": "16 JAN 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "17.24",
+    "wind": "+1.2",
+    "date": "13 JUL 2022",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Triple Jump",
+    "mark": "16.81",
+    "wind": "+0.3",
+    "date": "21 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 317,
+  "name": "Таранда Карина",
+  "birth_date": "10.02.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/karyna-demidik-14684968",
+  "wa_family": "DEMIDIK",
+  "wa_given": "Karyna",
+  "wa_birth": "10 FEB 1999",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "High Jump",
+    "mark": "2.00",
+    "wind": null,
+    "date": "05 JUL 2019",
+    "venue": "Stade Olympique de la Pontaise, Lausanne (SUI)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "High Jump",
+    "mark": "1.92",
+    "wind": null,
+    "date": "20 JUN 2026",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "Belarus U23 Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 318,
+  "name": "Валуева Елизавета",
+  "birth_date": "26.07.2005",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yelizaveta-valuyeva-14919724",
+  "wa_family": "VALUYEVA",
+  "wa_given": "Yelizaveta",
+  "wa_birth": "26 JUL 2005",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "High Jump",
+    "mark": "1.94",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "1.94=",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "5.50",
+    "wind": "+0.6",
+    "date": "11 JUL 2024",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "High Jump",
+    "mark": "1.94",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "1.94=",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 319,
+  "name": "Набокова Анна",
+  "birth_date": "31.01.1993",
+  "wa_url": "https://worldathletics.org/athletes/belarus/hanna-haradskaya-14539464",
+  "wa_family": "NABOKAVA",
+  "wa_given": "Hanna",
+  "wa_birth": "31 JAN 1993",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "200 Metres",
+    "mark": "26.16",
+    "wind": "+0.6",
+    "date": "04 JUN 2015",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres",
+    "mark": "2:21.33",
+    "wind": null,
+    "date": "05 JUL 2015",
+    "venue": "Aubagne (FRA)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "800 Metres Short Track",
+    "mark": "2:22.60",
+    "wind": null,
+    "date": "17 FEB 2016",
+    "venue": "Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "60 Metres Hurdles",
+    "mark": "8.77",
+    "wind": null,
+    "date": "28 JAN 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres Hurdles",
+    "mark": "14.13",
+    "wind": "-0.1",
+    "date": "04 JUL 2015",
+    "venue": "Aubagne (FRA)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "1.94",
+    "wind": null,
+    "date": "12 JUL 2024",
+    "venue": "Stadium Luch, Gomel (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "5.90",
+    "wind": null,
+    "date": "28 JAN 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put",
+    "mark": "13.54",
+    "wind": null,
+    "date": "16 JAN 2017",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw",
+    "mark": "46.15",
+    "wind": null,
+    "date": "17 MAY 2014",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Heptathlon",
+    "mark": "5812",
+    "wind": "",
+    "date": "05 JUL 2015",
+    "venue": "Aubagne (FRA)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pentathlon Short Track",
+    "mark": "4292",
+    "wind": null,
+    "date": "28 JAN 2016",
+    "venue": "Minsk (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "High Jump",
+    "mark": "1.84",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "High Jump",
+    "mark": "1.84=",
+    "wind": null,
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 320,
+  "name": "Жук Ирина",
+  "birth_date": "26.01.1993",
+  "wa_url": "https://worldathletics.org/athletes/belarus/iryna-zhuk-14387681",
+  "wa_family": "ZHUK",
+  "wa_given": "Iryna",
+  "wa_birth": "26 JAN 1993",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Pole Vault",
+    "mark": "4.80",
+    "wind": null,
+    "date": "17 FEB 2022",
+    "venue": "Arena Stade Couvert, Liévin (FRA) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Long Jump",
+    "mark": "5.80",
+    "wind": null,
+    "date": "26 JAN 2018",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Pole Vault",
+    "mark": "4.15",
+    "wind": null,
+    "date": "20 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 321,
+  "name": "Концевенко Кристина",
+  "birth_date": "18.08.2001",
+  "wa_url": "https://worldathletics.org/athletes/belarus/krystsina-kantsavenka-14776399",
+  "wa_family": "KANTSAVENKA",
+  "wa_given": "Krystsina",
+  "wa_birth": "18 AUG 2001",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "7.92",
+    "wind": null,
+    "date": "11 DEC 2018",
+    "venue": "Gomel (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "12.43",
+    "wind": "+0.3",
+    "date": "21 JUN 2019",
+    "venue": "Vilnius (LTU)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "25.48",
+    "wind": null,
+    "date": "30 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "25.48",
+    "wind": null,
+    "date": "30 JAN 2019",
+    "venue": "Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Pole Vault",
+    "mark": "4.50",
+    "wind": null,
+    "date": "17 JUL 2020",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x200 Metres Relay Short Track",
+    "mark": "1:40.20",
+    "wind": null,
+    "date": "25 JAN 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:45.15",
+    "wind": null,
+    "date": "22 FEB 2020",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Mixed Short Track",
+    "mark": "3:42.4h",
+    "wind": null,
+    "date": "17 FEB 2024",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": true
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Pole Vault",
+    "mark": "4.45",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 323,
+  "name": "Козловская Виолетта",
+  "birth_date": "15.04.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/viyaleta-kazlouskaya-14687147",
+  "wa_family": "KAZLOUSKAYA",
+  "wa_given": "Viyaleta",
+  "wa_birth": "15 APR 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Long Jump",
+    "mark": "6.84",
+    "wind": null,
+    "date": "24 FEB 2024",
+    "venue": "LFK CSKA, Moskva (RUS) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Triple Jump",
+    "mark": "14.85",
+    "wind": "+0.3",
+    "date": "22 MAY 2024",
+    "venue": "Slava Metreveli Stadium, Sochi (RUS)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Triple Jump",
+    "mark": "13.92",
+    "wind": "-0.2",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 324,
+  "name": "Томашевич Олег",
+  "birth_date": "31.05.2000",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aleh-tamashevich-014793729"
+ },
+ {
+  "bfla_id": 325,
+  "name": "Бриги Евгений",
+  "birth_date": "04.01.2003",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yauheni-bryhi-014841539"
+ },
+ {
+  "bfla_id": 326,
+  "name": "Котковец Алексей",
+  "birth_date": "07.06.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksei-katkavets-014703718"
+ },
+ {
+  "bfla_id": 327,
+  "name": "Сасимович Павел",
+  "birth_date": "05.09.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/pavel-sasimovich-14751887",
+  "wa_family": "SASIMOVICH",
+  "wa_given": "Pavel",
+  "wa_birth": "05 SEP 1999",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "82.49",
+    "wind": null,
+    "date": "26 FEB 2023",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Javelin Throw (700g)",
+    "mark": "67.20",
+    "wind": null,
+    "date": "13 FEB 2016",
+    "venue": "Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Javelin Throw",
+    "mark": "76.78",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 330,
+  "name": "Богуцкий Евгений",
+  "birth_date": "07.09.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yauheni-bahutski-14708935",
+  "wa_family": "BAHUTSKI",
+  "wa_given": "Yauheni",
+  "wa_birth": "07 SEP 1999",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Shot Put",
+    "mark": "17.41",
+    "wind": null,
+    "date": "21 MAY 2021",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (6kg)",
+    "mark": "17.19",
+    "wind": null,
+    "date": "15 JUN 2018",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Shot Put (5kg)",
+    "mark": "17.16",
+    "wind": null,
+    "date": "23 JAN 2016",
+    "venue": "Brest (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw",
+    "mark": "66.03",
+    "wind": null,
+    "date": "29 APR 2021",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw (1,75kg)",
+    "mark": "64.76",
+    "wind": null,
+    "date": "13 MAY 2018",
+    "venue": "Tel Aviv (ISR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Discus Throw (1,5kg)",
+    "mark": "49.06",
+    "wind": null,
+    "date": "16 JUL 2016",
+    "venue": "New District Stadium, Tbilisi (GEO)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Discus Throw",
+    "mark": "61.06",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 331,
+  "name": "Шиманович Александр",
+  "birth_date": "09.02.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksandr-shymanovich-14631963",
+  "wa_family": "SHYMANOVICH",
+  "wa_given": "Aliaksandr",
+  "wa_birth": "09 FEB 1998",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "80.26",
+    "wind": null,
+    "date": "01 JUL 2023",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Hammer Throw (6kg)",
+    "mark": "81.73",
+    "wind": null,
+    "date": "28 APR 2017",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Hammer Throw (5kg)",
+    "mark": "76.53",
+    "wind": null,
+    "date": "26 NOV 2015",
+    "venue": "Novopolotsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "77.21",
+    "wind": null,
+    "date": "05 JUL 2026",
+    "venue": "Meteor, Zhukovskiy (RUS)",
+    "competition": "Cup of the Strongest Athletes of Russia and Belarus",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 332,
+  "name": "Васильченко Юрий",
+  "birth_date": "01.04.1994",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yury-vasilchanka-14407045",
+  "wa_family": "VASILCHANKA",
+  "wa_given": "Yury",
+  "wa_birth": "01 APR 1994",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "78.17",
+    "wind": null,
+    "date": "08 FEB 2022",
+    "venue": "RTSOP, Minsk (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Hammer Throw (6kg)",
+    "mark": "71.66",
+    "wind": null,
+    "date": "29 MAY 2012",
+    "venue": "Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "Hammer Throw (5kg)",
+    "mark": "70.19",
+    "wind": null,
+    "date": "24 AUG 2011",
+    "venue": "Savonlinna (FIN)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "Hammer Throw",
+    "mark": "74.21",
+    "wind": null,
+    "date": "07 MAY 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Shukevich Memorial",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 334,
+  "name": "Дубицкая Алёна",
+  "birth_date": "25.01.1990",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliona-dubitskaya-014269885",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 335,
+  "name": "Трус Елена",
+  "birth_date": "17.04.1995",
+  "wa_url": "https://worldathletics.org/athletes/belarus/alena-trus-14475483",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 336,
+  "name": "Холодович Татьяна",
+  "birth_date": "21.06.1991",
+  "wa_url": "https://worldathletics.org/athletes/belarus/tatsiana-khaladovich-14269852",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 337,
+  "name": "Котковец Юлия",
+  "birth_date": "05.11.2000",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-makeyeva-14751889",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 338,
+  "name": "Богуцкая Виктория",
+  "birth_date": "18.01.1995",
+  "wa_url": "https://worldathletics.org/athletes/belarus/viktoryia-bahutskaya-14470791",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 342,
+  "name": "Маслова Анастасия",
+  "birth_date": "16.10.1997",
+  "wa_url": "https://worldathletics.org/athletes/belarus/anastasiya-maslova-14677647",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 343,
+  "name": "Томашевич Елена",
+  "birth_date": "11.05.1993",
+  "wa_url": "https://worldathletics.org/athletes/belarus/alena-sobaleva-14335975",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 344,
+  "name": "Коломоец Анастасия",
+  "birth_date": "11.05.1993",
+  "wa_url": "https://worldathletics.org/athletes/belarus/anastasiya-kalamoyets-14427839",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 346,
+  "name": "Коляда Никита",
+  "birth_date": "15.07.2000",
+  "wa_url": "https://worldathletics.org/athletes/belarus/mikita-kaliada-14723505",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 347,
+  "name": "Ющенко Алина",
+  "birth_date": "29.07.1990",
+  "wa_url": "https://worldathletics.org/athletes/belarus/alina-yushchanka-14367634",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 348,
+  "name": "Терлюкевич Анна",
+  "birth_date": "15.08.1987",
+  "wa_url": "https://worldathletics.org/athletes/belarus/anna-terlyukevich-14269934",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 350,
+  "name": "Карнаухов Илья",
+  "birth_date": "03.07.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/illia-karnavukhau-014795759",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 351,
+  "name": "Савин Дмитрий",
+  "birth_date": "08.03.2002",
+  "wa_url": "https://worldathletics.org/athletes/belarus/dzmitry-savin-14848077",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 352,
+  "name": "Скудный Вячеслав",
+  "birth_date": "09.11.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/viachaslau-skudny-14826890",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 353,
+  "name": "Иваненко Дмитрий",
+  "birth_date": "07.01.1994",
+  "wa_url": "https://worldathletics.org/athletes/belarus/dzmitry-ivanenka-14534137",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 355,
+  "name": "Равич Ангелина",
+  "birth_date": "19.12.2002",
+  "wa_url": "https://worldathletics.org/athletes/belarus/anhelina-ravich-14848078",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 356,
+  "name": "Шабанова Татьяна",
+  "birth_date": "20.03.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/tatsiana-shabanava-14635707",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 358,
+  "name": "Андралойть Максим",
+  "birth_date": "17.06.1997",
+  "wa_url": "https://worldathletics.org/athletes/belarus/maksim-andraloits-14594807",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 359,
+  "name": "Жук Виталий",
+  "birth_date": "10.09.1996",
+  "wa_url": "https://worldathletics.org/athletes/belarus/vitaliy-zhuk-14646669",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 360,
+  "name": "Еремич Шарлота",
+  "birth_date": "20.11.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/sharlota-paehlitse-014676659",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 361,
+  "name": "Нецветаева Екатерина",
+  "birth_date": "28.06.1989",
+  "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-netsviatayeva-014269712",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 362,
+  "name": "Роут Юлия",
+  "birth_date": "22.01.1995",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-rout-014631995",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 363,
+  "name": "Жигар Никита",
+  "birth_date": "16.05.2003",
+  "wa_url": "https://worldathletics.org/athletes/belarus/mikita-zhyhar-14926954",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 364,
+  "name": "Граборенко Максим",
+  "birth_date": "28.03.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/maksim-hrabarenka-014703767",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 366,
+  "name": "Глузд Данила",
+  "birth_date": "29.01.2004",
+  "wa_url": "https://worldathletics.org/athletes/belarus/danila-hluzd-14974125",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 367,
+  "name": "Парахонько Виталий",
+  "birth_date": "18.08.1993",
+  "wa_url": "https://worldathletics.org/athletes/belarus/vitali-parakhonka-014509923",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 368,
+  "name": "Володькин Роман",
+  "birth_date": "16.08.2003",
+  "wa_url": "https://worldathletics.org/athletes/belarus/raman-valodzkin-14892969",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 369,
+  "name": "Михновский Михаил",
+  "birth_date": "23.01.2003",
+  "wa_url": "https://worldathletics.org/athletes/belarus/mikhail-mikhnovskiy-14984036",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 371,
+  "name": "Зубко Игорь",
+  "birth_date": "14.01.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/ihar-zubko-14624519",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 372,
+  "name": "Луценко Янина",
+  "birth_date": "02.04.2000",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yanina-lutsenka-014773398",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 373,
+  "name": "Третяк Елизавета",
+  "birth_date": "03.01.2002",
+  "wa_url": "https://worldathletics.org/athletes/belarus/lizaveta-tratsiak-14796274",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 374,
+  "name": "Живаева Екатерина",
+  "birth_date": "14.02.2000",
+  "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-zhyvayeva-14751428",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 375,
+  "name": "Граборенко Эльвира",
+  "birth_date": "09.01.1997",
+  "wa_url": "https://worldathletics.org/athletes/belarus/elvira-hrabarenka-14579406",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 377,
+  "name": "Парахонько Светлана",
+  "birth_date": "12.06.1997",
+  "wa_url": "https://worldathletics.org/athletes/belarus/sviatlana-parakhonka-14579408",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 378,
+  "name": "Романовская Руслана",
+  "birth_date": "18.03.1997",
+  "wa_url": "https://worldathletics.org/athletes/belarus/ruslana-ramanouskaya-14579407",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 379,
+  "name": "Михайлова Анна",
+  "birth_date": "29.03.1998",
+  "wa_url": "https://worldathletics.org/athletes/belarus/hanna-mikhailava-14595576",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 380,
+  "name": "Мулярчик Кристина",
+  "birth_date": "23.12.1997",
+  "wa_url": "https://worldathletics.org/athletes/belarus/krystsina-muliarchyk-14595579",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 384,
+  "name": "Близнец Юлия",
+  "birth_date": "05.11.1994",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yuliya-bliznets-14421819",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 385,
+  "name": "Михан Марина",
+  "birth_date": "02.11.1988",
+  "wa_url": "https://worldathletics.org/athletes/belarus/maryna-mikhan-14804648",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 387,
+  "name": "Беланович Екатерина",
+  "birth_date": "14.10.1991",
+  "wa_url": "https://worldathletics.org/athletes/belarus/katsiaryna-belanovich-14372925",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 388,
+  "name": "Хильманович Александра",
+  "birth_date": "14.12.1996",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksandra-khilmanovich-14534146",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 395,
+  "name": "Дудинский Алексей",
+  "birth_date": "08.12.2002",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksei-dudzinski-014882755",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 765,
+  "name": "Савоневская Алеся",
+  "birth_date": "12.09.2005",
+  "wa_url": "https://worldathletics.org/athletes/belarus/alesia-savaneuskaya-14896639",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 887,
+  "name": "Небыт Павел",
+  "birth_date": "07.03.1996",
+  "wa_url": "https://worldathletics.org/athletes/belarus/pavel-nebyt-14647945",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 993,
+  "name": "Соловьева Карина",
+  "birth_date": "19.04.2005",
+  "wa_url": "https://worldathletics.org/athletes/belarus/karyna-salauyova-14919708",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 1684,
+  "name": "Дрозд Анастасия",
+  "birth_date": "19.12.2004",
+  "wa_url": "https://worldathletics.org/athletes/belarus/nastassia-drozd-14883057",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 1750,
+  "name": "Климов Ярослав",
+  "birth_date": "24.04.2004",
+  "wa_url": "https://worldathletics.org/athletes/belarus/yaraslau-klimau-14927004",
+  "error": "'NoneType' object has no attribute 'group'"
+ },
+ {
+  "bfla_id": 1784,
+  "name": "Власюк Александр",
+  "birth_date": "30.10.2003",
+  "wa_url": "https://worldathletics.org/athletes/belarus/aliaksandr-ulasiuk-14960098",
+  "wa_family": "ULASIUK",
+  "wa_given": "Aliaksandr",
+  "wa_birth": "30 OCT 2003",
+  "wa_country": "BLR",
+  "pb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.91",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.41",
+    "wind": "+1.3",
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "20.86",
+    "wind": "+1.5",
+    "date": "25 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.31",
+    "wind": null,
+    "date": "14 MAR 2025",
+    "venue": "Olimpiyets, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "39.94",
+    "wind": null,
+    "date": "24 JUL 2025",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x400 Metres Relay Short Track",
+    "mark": "3:23.37",
+    "wind": null,
+    "date": "04 MAR 2023",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.64",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb": [
+   {
+    "discipline": "60 Metres",
+    "mark": "6.91",
+    "wind": null,
+    "date": "31 JAN 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Cup",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "100 Metres",
+    "mark": "10.63",
+    "wind": "+0.2",
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Memorial Klima",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres",
+    "mark": "20.98",
+    "wind": "-0.6",
+    "date": "23 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "200 Metres Short Track",
+    "mark": "21.35",
+    "wind": null,
+    "date": "21 FEB 2026",
+    "venue": "Olimpiyets Arena, Mogilyov (BLR) (i)",
+    "competition": "Belarus Indoor Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay",
+    "mark": "40.64",
+    "wind": null,
+    "date": "22 JUL 2026",
+    "venue": "Dinamo National Olympic Stadium, Minsk (BLR)",
+    "competition": "Belarus Championships",
+    "indoor": false,
+    "not_legal": false
+   },
+   {
+    "discipline": "4x100 Metres Relay Mixed",
+    "mark": "42.64",
+    "wind": null,
+    "date": "04 JUN 2026",
+    "venue": "Regional Sport Complex, Brest (BLR)",
+    "competition": "Belarus Relay Championships",
+    "indoor": false,
+    "not_legal": false
+   }
+  ],
+  "sb_season": 2026
+ },
+ {
+  "bfla_id": 2739,
+  "name": "Калиновская Анна",
+  "birth_date": "19.08.1999",
+  "wa_url": "https://worldathletics.org/athletes/belarus/hanna-kalinouskaya-14703717",
+  "error": "'NoneType' object has no attribute 'group'"
+ }
+]
