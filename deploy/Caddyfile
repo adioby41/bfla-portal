@@ -10,3 +10,10 @@
 	}
 	reverse_proxy web:8000
 }
+
+# Тестовая версия runin.by (выдача номеров) на поддомене. Её web-контейнер в сети edge под именем runin-web.
+# RUNIN_ADDRESS в .env, например expo.runin.by. Без переменной блок слушает только runin.localhost.
+{$RUNIN_ADDRESS:runin.localhost} {
+	encode gzip
+	reverse_proxy runin-web:8000
+}
