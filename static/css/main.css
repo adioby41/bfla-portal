@@ -222,3 +222,10 @@ table.entered-table th:nth-child(4), table.entered-table th:nth-child(5) { width
 /* Списки с кнопками: всё по центру строки по высоте */
 table.list.centered td, table.list.centered th { vertical-align: middle; }
 table.list.centered td .row-gap { align-items: center; }
+
+/* Эстафеты в заявке */
+.relays { margin-top: 18px; padding-top: 14px; border-top: 1px solid #EFEFF2; display: grid; gap: 12px; }
+.relay-card { border: 1px solid #E3E3EA; border-radius: 14px; padding: 14px; background: #FAFAFC; display: grid; gap: 10px; }
+.relay-legs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .relay-legs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .relay-legs { grid-template-columns: 1fr; } }

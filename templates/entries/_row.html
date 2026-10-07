@@ -4,14 +4,16 @@
     <div class="muted small"><span class="mono">{{ r.athlete.birth_date|date:"d.m.Y" }}</span> · {{ r.aff }}</div>
     {% if r.replaces %}<div class="muted small">замена: {{ r.replaces.athlete.full_name }}</div>{% endif %}
   </div>
-  <div>{{ r.event.discipline.name }}<div class="muted small">{{ r.event.get_sex_display }}, {{ r.event.age_group.get_category_display }}</div></div>
+  <div>{{ r.event.discipline.name }}<div class="muted small">{{ r.event.get_sex_display }}, {{ r.event.age_group.get_category_display }}{% if r.relay_leg %} · этап {{ r.relay_leg }}{% endif %}</div></div>
   <div>
+    {% if r.event.discipline.is_relay %}<span class="muted">результат команды</span>{% else %}
     <input class="field mono{% if r.result_bad %} bad{% endif %}" name="seed_result" value="{{ r.seed_result }}" placeholder="{{ r.spec.mask }}" title="Например {{ r.spec.example }}" aria-label="Заявочный результат"
            {% if r.inactive or r.seed_from_sb or not can_edit %}disabled{% endif %}
            hx-post="{% url 'entries:update_row' entry.pk r.pk %}" hx-trigger="change" hx-target="#row-{{ r.pk }}" hx-swap="outerHTML">
     {% if r.seed_from_sb %}<div class="muted small">из SB, не меняется</div>
     {% else %}<div class="muted small">{{ r.spec.mask }}{% if r.spec.example %}, напр. {{ r.spec.example }}{% endif %}</div>{% endif %}
     {% if r.pb %}<div class="muted small">ЛР {{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}</div>{% endif %}
+    {% endif %}
   </div>
   <div>
     <select class="field" name="participation" aria-label="Участие" {% if not can_edit or r.inactive %}disabled{% endif %}

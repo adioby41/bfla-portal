@@ -1,7 +1,7 @@
 """Названия видов для протоколов и Lynx."""
 
 SEX_GROUP = {
-    ("M", "SEN"): "Мужчины", ("F", "SEN"): "Женщины",
+    ("M", "SEN"): "Мужчины", ("F", "SEN"): "Женщины", ("X", "SEN"): "Смешанная",
     ("M", "U23"): "Мужчины U23", ("F", "U23"): "Женщины U23",
     ("M", "U20"): "Юниоры", ("F", "U20"): "Юниорки",
     ("M", "U18"): "Юноши", ("F", "U18"): "Девушки",
@@ -11,6 +11,8 @@ SEX_GROUP = {
 
 
 def sex_group(sex: str, category: str) -> str:
+    if sex == "X":
+        return "Смешанная" if category == "SEN" else f"Смешанная {category}"
     return SEX_GROUP.get((sex, category), "")
 
 

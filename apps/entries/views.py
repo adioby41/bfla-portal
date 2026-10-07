@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Organization
 from apps.accounts.roles import is_federation_admin, is_organizer, user_organization
+from apps.athletes.models import Athlete
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
@@ -96,6 +97,27 @@ def start_entry(request, competition_id):
 # --- конструктор -------------------------------------------------------------------
 
 
+def _relay_editor(entry: Entry, rows: list) -> list[dict]:
+    """Эстафеты программы: четыре этапа с выбором спортсмена из своей команды."""
+    relay_events = [e for e in entry.competition.events.select_related("discipline", "age_group")
+                    .order_by("discipline__sort_order", "age_group__category") if e.discipline.is_relay]
+    if not relay_events:
+        return []
+    athletes = list(checks.organization_athletes(entry.organization).select_related("region"))
+    year = entry.competition.start_date.year
+    out = []
+    for event in relay_events:
+        group = checks.age_group_info(event.age_group)
+        eligible = [a for a in athletes if (event.sex == "X" or a.sex == event.sex)
+                    and v.age_participations(a.birth_date, group, year, entry.competition.team_scoring)[0]]
+        squad = sorted((r for r in rows if r.event_id == event.pk and r.relay_leg), key=lambda r: r.relay_leg)
+        legs = [next((r for r in squad if r.relay_leg == n), None) for n in range(1, 5)]
+        out.append({"event": event, "athletes": eligible, "legs": legs, "has_squad": bool(squad),
+                    "mixed": event.discipline.is_mixed,
+                    "errors": [i for r in squad for i in getattr(r, "errors", []) if i.code == "relay_squad"][:1]})
+    return out
+
+
 def _rows_context(request, entry: Entry) -> dict:
     issues = checks.entry_issues(entry)
     if is_federation_admin(request.user):
@@ -148,6 +170,8 @@ def _rows_context(request, entry: Entry) -> dict:
         "can_edit": _can_edit(request, entry),
         "after_deadline": _after_deadline(entry),
         "is_organizer": is_organizer(request.user),
+        "relay_events": _relay_editor(entry, rows),
+        "relay_error": getattr(request, "relay_error", ""),
         "is_admin": is_federation_admin(request.user),
         "participations": [p for p in EntryRow.Participation.choices
                            if entry.competition.team_scoring or p[0] != EntryRow.Participation.TEAM],
@@ -320,7 +344,10 @@ def replace_options(request, pk, row_id):
         raise PermissionDenied("После окончания приёма замены делает администратор федерации")
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.active_rows().select_related("event__age_group"), pk=row_id)
-    athletes = checks.organization_athletes(entry.organization).filter(sex=row.event.sex).exclude(
+    athletes = checks.organization_athletes(entry.organization)
+    if row.event.sex != "X":
+        athletes = athletes.filter(sex=row.event.sex)
+    athletes = athletes.exclude(
         entry_rows__entry=entry, entry_rows__event=row.event)
     return render(request, "entries/_replace.html", {"entry": entry, "row": row, "athletes": athletes})
 
@@ -538,7 +565,7 @@ def entry_upload(request, pk):
             errors.append("участие должно быть к, л или в/к")
         elif part == "k" and not entry.competition.team_scoring:
             errors.append("в этом соревновании нет командного зачёта, укажите л или в/к")
-        if athlete and event and athlete.sex != event.sex:
+        if athlete and event and event.sex != "X" and athlete.sex != event.sex:
             errors.append("вид не для этого пола")
         if errors:
             problems.append(f"Строка {row.row_no}: " + "; ".join(errors))
@@ -584,8 +611,8 @@ def _final_context(entry: Entry, sort: str = "event") -> dict:
     for row in rows:
         row.issue_list = [i for i in issues.get(row.id, []) if i.code != "deadline"]
         row.errors = [i for i in row.issue_list if i.level == v.ERROR]
-        row.pool = [a for a in pool if a.sex == row.event.sex]
-        row.events = [e for e in events if e.sex == row.athlete.sex]
+        row.pool = [a for a in pool if row.event.sex == "X" or a.sex == row.event.sex]
+        row.events = [e for e in events if e.sex in (row.athlete.sex, "X")]
         row.parts = [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM]
     fill = defaultdict(int)
     for row in rows:
@@ -739,3 +766,64 @@ def final_pdf(request, pk, sort):
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(filename)}"
     return response
+
+
+def _relay_rows(entry: Entry, event: CompetitionEvent):
+    return entry.active_rows().filter(event=event, relay_leg__isnull=False)
+
+
+@login_required
+@require_POST
+def relay_save(request, pk, event_id):
+    """Состав эстафетной команды: до четырёх спортсменов по этапам, у смешанной эстафеты 2 мужчины и 2 женщины."""
+    entry = _entry_for(request, pk)
+    if not _can_edit(request, entry):
+        raise PermissionDenied("Заявку сейчас нельзя менять")
+    event = get_object_or_404(CompetitionEvent.objects.select_related("discipline", "age_group"), pk=event_id,
+                              competition=entry.competition)
+    if not event.discipline.is_relay:
+        raise PermissionDenied("Это не эстафета")
+    allowed = {a.pk: a for a in checks.organization_athletes(entry.organization)}
+    legs: list[Athlete] = []
+    error = ""
+    for n in range(1, 5):
+        raw = request.POST.get(f"leg{n}", "")
+        if not raw:
+            continue
+        athlete = allowed.get(int(raw)) if raw.isdigit() else None
+        if athlete is None:
+            error = "Спортсмен не из вашей команды"
+        elif event.sex != "X" and athlete.sex != event.sex:
+            error = f"{athlete.full_name}: эстафета не для этого пола"
+        elif athlete in legs:
+            error = f"{athlete.full_name} указан в эстафете дважды"
+        else:
+            legs.append(athlete)
+    if error:
+        request.relay_error = error
+        return _rows_response(request, entry)
+    with transaction.atomic():
+        for row in _relay_rows(entry, event):
+            _remove_row(entry, row)
+        by_organizer = _organizer_change(request, entry)
+        for n, athlete in enumerate(legs, 1):
+            EntryRow.objects.create(
+                entry=entry, athlete=athlete, event=event, relay_team=1, relay_leg=n,
+                participation=EntryRow.Participation.TEAM if entry.competition.team_scoring
+                else EntryRow.Participation.PERSONAL,
+                status=EntryRow.Status.PENDING if by_organizer else EntryRow.Status.DRAFT,
+                added_after_submit=entry.was_submitted and not by_organizer)
+    return _rows_response(request, entry)
+
+
+@login_required
+@require_POST
+def relay_clear(request, pk, event_id):
+    entry = _entry_for(request, pk)
+    if not _can_edit(request, entry):
+        raise PermissionDenied("Заявку сейчас нельзя менять")
+    event = get_object_or_404(CompetitionEvent, pk=event_id, competition=entry.competition)
+    with transaction.atomic():
+        for row in _relay_rows(entry, event):
+            _remove_row(entry, row)
+    return _rows_response(request, entry)

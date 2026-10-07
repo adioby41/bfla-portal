@@ -60,7 +60,7 @@ def validate_change(entry: Entry, row: EntryRow | None, athlete: Athlete | None,
         return "Спортсмен должен быть из предварительной заявки команды"
     if event is None or event.competition_id != entry.competition_id:
         return "Вид не из программы соревнования"
-    if athlete.sex != event.sex:
+    if event.sex != "X" and athlete.sex != event.sex:
         return "Пол спортсмена не подходит для этого вида"
     allowed, message = v.age_participations(athlete.birth_date, checks.age_group_info(event.age_group),
                                             entry.competition.start_date.year, entry.competition.team_scoring)

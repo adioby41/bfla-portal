@@ -96,3 +96,26 @@ def short_track_code(code: str) -> str | None:
         if item["code"].removesuffix("-sh") == code.replace("walk-3km", "walk-3000").replace("walk-5km", "walk-5000"):
             return item["code"]
     return None
+
+
+# Эстафеты: 4 человека в команде. Смешанные: 2 мужчины и 2 женщины, очерёдность выбирает представитель
+RELAYS = [  # (код, название, короткое, шорт-трек, смешанная, дистанция всей эстафеты)
+    ("relay-4x100", "Эстафета 4×100 м", "4х100", False, False, 400),
+    ("relay-4x400", "Эстафета 4×400 м", "4х400", False, False, 1600),
+    ("relay-4x200-sh", "Эстафета 4×200 м шорт-трек", "4х200шт", True, False, 800),
+    ("relay-4x400-sh", "Эстафета 4×400 м шорт-трек", "4х400шт", True, False, 1600),
+    ("relay-mixed-4x100", "Смешанная эстафета 4×100 м", "см4х100", False, True, 400),
+    ("relay-mixed-4x400", "Смешанная эстафета 4×400 м", "см4х400", False, True, 1600),
+    ("relay-mixed-4x200-sh", "Смешанная эстафета 4×200 м шорт-трек", "см4х200шт", True, True, 800),
+    ("relay-mixed-4x400-sh", "Смешанная эстафета 4×400 м шорт-трек", "см4х400шт", True, True, 1600),
+]
+
+
+def relay_disciplines() -> list[dict]:
+    items = []
+    order = 3000
+    for code, name, short, short_track, mixed, distance in RELAYS:
+        order += 10
+        items.append(dict(code=code, name=name, short_name=short, group="relay", unit="time", distance_m=distance,
+                          short_track=short_track, indoor=short_track, outdoor=not short_track, sort_order=order))
+    return items

@@ -121,6 +121,8 @@ def row_info(row: EntryRow) -> v.RowInfo:
         organization_name=row.entry.organization.name,
         pb=getattr(row, "pb_value", None),
         pb_text=getattr(row, "pb_text", ""),
+        relay_team=row.relay_team,
+        relay_leg=row.relay_leg,
     )
 
 

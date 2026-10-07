@@ -89,6 +89,8 @@ class RowInfo:
     # Личный рекорд в этой дисциплине (заявочный не может быть лучше)
     pb: Decimal | None = None
     pb_text: str = ""
+    relay_team: int | None = None
+    relay_leg: int | None = None
 
 
 @dataclass
@@ -242,6 +244,31 @@ def check_documents(athlete: AthleteInfo, rules: CompetitionRules, row_id: int) 
     return issues
 
 
+RELAY_SIZE = 4
+
+
+def check_relay_squads(rows: list[RowInfo], athletes: dict[int, AthleteInfo], events: dict[int, EventInfo]) -> list[Issue]:
+    """Состав эстафетной команды: 4 разных спортсмена, у смешанной 2 мужчины и 2 женщины."""
+    squads: dict[tuple[int, int | None], list[RowInfo]] = defaultdict(list)
+    for row in rows:
+        if events[row.event_id].relay and row.relay_team is not None:  # без номера команды: прежние строки по одному
+            squads[(row.event_id, row.relay_team)].append(row)
+    issues = []
+    for (event_id, _), members in squads.items():
+        event = events[event_id]
+        ids = {m.athlete_id for m in members}
+        problems = []
+        if len(ids) != RELAY_SIZE:
+            problems.append(f"В эстафете 4 человека, сейчас {len(ids)}")
+        elif event.sex == "X":
+            men = sum(athletes[i].sex == "M" for i in ids)
+            if men != 2:
+                problems.append("Смешанная эстафета: 2 мужчины и 2 женщины")
+        for problem in problems:
+            issues += [Issue(m.id, ERROR, "relay_squad", problem) for m in members]
+    return issues
+
+
 # --- вся заявка ----------------------------------------------------------------
 
 
@@ -252,7 +279,7 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
     def add(level, code, message):
         issues.append(Issue(row.id, level, code, message))
 
-    if event.sex and athlete.sex != event.sex:
+    if event.sex and event.sex != "X" and athlete.sex != event.sex:
         add(ERROR, "sex", "Дисциплина не для этого пола")
     if athlete.status == "disqualified":
         add(ERROR, "disqualified", "Спортсмен не может быть заявлен")
@@ -274,7 +301,9 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
         add(ERROR if rules.school_required else WARNING, "no_school", "Укажите учреждение в карточке спортсмена")
 
     hint = f"формат {event.mask}" + (f", например {event.example}" if event.example else "")
-    if not row.seed_result.strip():
+    if event.relay:
+        pass  # у эстафеты результат один на команду, в заявке его нет
+    elif not row.seed_result.strip():
         add(ERROR, "result_missing", f"Укажите заявочный результат: {hint}")
     else:
         try:
@@ -351,4 +380,5 @@ def validate_entry(rows: list[RowInfo], athletes: dict[int, AthleteInfo], events
                     add(WARNING, "schedule", f"{earlier.name} и {event.name} идут одновременно")
                     break
             athlete_starts[row.athlete_id].append(event)
+    issues += check_relay_squads(rows, athletes, events)
     return issues

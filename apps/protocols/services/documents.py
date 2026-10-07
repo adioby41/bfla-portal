@@ -41,7 +41,7 @@ def discipline_code(discipline) -> str:
 
 def document_name(event, kind: str, number: int, version: int, heat_letter: str = "") -> str:
     d = event.discipline
-    sex = "W" if event.sex == "F" else "M"
+    sex = {"F": "W", "X": "X"}.get(event.sex, "M")
     heats = event.heats.all()
     rnd = "f" if all(h.round == Heat.Round.FINAL for h in heats) else "h"
     age = event.age_group.category if event.age_group.category != "SEN" else ""

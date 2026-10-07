@@ -26,6 +26,7 @@ class Discipline(models.Model):
     class Sex(models.TextChoices):
         MALE = "M", "Мужчины"
         FEMALE = "F", "Женщины"
+        MIXED = "X", "Смешанная"
 
     code = models.SlugField("код", max_length=30, unique=True)
     name = models.CharField("название", max_length=100)
@@ -56,6 +57,11 @@ class Discipline(models.Model):
     @property
     def is_relay(self) -> bool:
         return self.group == self.Group.RELAY
+
+    @property
+    def is_mixed(self) -> bool:
+        """Смешанная эстафета: 2 мужчины и 2 женщины."""
+        return self.is_relay and "mixed" in self.code
 
     @property
     def result_hint(self) -> str:
@@ -280,15 +286,18 @@ class CompetitionEvent(models.Model):
         return f"{self.discipline.name} {self.get_sex_display().lower()}, {self.age_group.get_category_display()}"
 
     @property
+    def sex_label(self) -> str:
+        """М, Ж; у смешанной эстафеты пусто: «смешанная» уже в названии вида."""
+        return {"M": "М", "F": "Ж"}.get(self.sex, "")
+
+    @property
     def full_label(self) -> str:
         """С возрастной группой всегда: так назывались виды в прежних файлах Excel."""
-        sex = "М" if self.sex == "M" else "Ж"
-        return f"{self.discipline.name} {sex} {self.age_group.get_category_display()}"
+        return " ".join(p for p in (self.discipline.name, self.sex_label, self.age_group.get_category_display()) if p)
 
     @property
     def short_label(self) -> str:
         """«60 м М» для взрослых, «60 м М U18» для остальных групп."""
         if self.age_group.category == "SEN":
-            sex = "М" if self.sex == "M" else "Ж"
-            return f"{self.discipline.name} {sex}"
+            return f"{self.discipline.name} {self.sex_label}".strip()
         return self.full_label
