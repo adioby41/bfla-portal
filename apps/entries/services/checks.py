@@ -37,6 +37,7 @@ def rules_for(competition: Competition) -> v.CompetitionRules:
         max_team_relays=competition.max_team_relays,
         team_scoring=competition.team_scoring,
         antidoping_blocks=competition.antidoping_blocks,
+        license_blocks=competition.license_blocks,
         school_required=competition.school_required,
     )
 

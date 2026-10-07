@@ -33,11 +33,16 @@ def _federation(request):
 
 
 class CompetitionForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["bib_from"].required = False
+        self.fields["bib_to"].required = False
+
     class Meta:
         model = Competition
         fields = ["name", "level", "season", "city", "venue", "start_date", "end_date", "entries_open_at",
-                  "entries_deadline", "published", "entries_public", "team_scoring", "team_limit", "max_team_disciplines",
-                  "max_team_relays", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
+                  "entries_deadline", "published", "entries_public", "team_scoring", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
+                  "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
                   "image", "protocol_logo", "partners_image", "regulations", "schedule_file"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -49,6 +54,10 @@ class CompetitionForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        data["bib_from"] = data.get("bib_from") or 1
+        data["bib_to"] = data.get("bib_to") or 999
+        if data["bib_from"] > data["bib_to"]:
+            self.add_error("bib_to", "Конец диапазона номеров меньше начала")
         if data.get("start_date") and data.get("end_date") and data["end_date"] < data["start_date"]:
             self.add_error("end_date", "Окончание раньше начала.")
         return data

@@ -57,7 +57,8 @@ def number_events(competition: Competition):
         event.save(update_fields=["lynx_number"])
 
 
-def give_bibs(competition: Competition, start: int = 1):
+def give_bibs(competition: Competition, start: int | None = None):
+    start = start or competition.bib_from or 1
     rows = list(start_rows(competition))
     taken = {r.athlete_id: r.bib for r in rows if r.bib}
     people = [BibPerson(r.athlete_id, r.athlete.region.sort_order, r.athlete.region.name, r.athlete.last_name,

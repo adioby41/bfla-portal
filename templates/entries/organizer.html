@@ -10,7 +10,7 @@
   <div class="comp-side">
     {% if competition.final_ready %}
     <a class="btn primary small" href="{% url 'entries:organizer_export' competition.pk %}">Скачать окончательную заявку в Excel</a>
-    <a class="btn primary small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
+    <a class="btn dark small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
     {% else %}
     <span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Скачать окончательную заявку в Excel</span>
     <span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Стартовые протоколы</span>

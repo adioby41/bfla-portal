@@ -203,3 +203,18 @@ table.entered-table th:nth-child(4), table.entered-table th:nth-child(5) { width
 
 /* Недоступные кнопки: серые, не нажимаются */
 .btn.disabled, span.btn.disabled { background: #EDEDF0; color: #9a9aa6; border-color: #E0E0E6; box-shadow: none; cursor: not-allowed; pointer-events: none; }
+
+.btn.dark { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn.dark:hover { background: #2C2D6B; border-color: #2C2D6B; }
+
+/* Настройки соревнования: ровные сетки, подзаголовки, галочки карточками */
+.form-grid { align-items: start; }
+.form-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sub { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  padding-top: 6px; border-top: 1px solid #EFEFF2; }
+.sub:first-of-type { border-top: 0; padding-top: 0; }
+.check-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.check-row .lbl.check { border: 1px solid #E3E3EA; border-radius: 12px; padding: 12px 14px; justify-content: center; background: #FAFAFC; }
+.check-row .lbl.check input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--navy); }
+.lbl.check .row-gap { align-items: center; gap: 10px; }
+@media (max-width: 720px) { .form-grid.cols-3, .check-row { grid-template-columns: 1fr; } }

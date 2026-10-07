@@ -323,7 +323,7 @@ def test_manage_list_shows_requests_button_then_start(client, comp):
     assert "Старт</a>" not in page
     Entry.objects.exclude(status=Entry.Status.DRAFT).update(final_at=timezone.now())
     page = client.get(url).content.decode()
-    assert 'class="btn primary small" href="%s">Старт</a>' % reverse("protocols:start", args=[comp.pk]) in page
+    assert 'class="btn dark small" href="%s">Старт</a>' % reverse("protocols:start", args=[comp.pk]) in page
     assert 'href="%s">Заявки</a>' % reverse("entries:organizer", args=[comp.pk]) not in page
 
 
@@ -360,3 +360,68 @@ def test_admin_rolls_entry_back_step_by_step(client, admin_client, comp, monkeyp
         "Откат на шаг назад: Отправлена"]
     admin_client.post(url, {"action": "rollback"})  # дальше откатывать нечего
     assert Entry.objects.get(pk=entry.pk).status == "submitted"
+
+
+def test_bibs_are_given_in_order_from_competition_range_on_finalize(admin_client, comp, monkeypatch):
+    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
+    comp.bib_from, comp.bib_to = 200, 230
+    comp.save()
+    brest = _entry(comp)
+    vit = Entry.objects.exclude(pk=brest.pk).filter(competition=comp).exclude(status=Entry.Status.DRAFT).first()
+    vit.submitted_at = timezone.now()
+    vit.save()
+    for entry in (brest, vit):
+        entry.rows.update(bib=None)
+        admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+
+    admin_client.post(reverse("entries:final", args=[brest.pk]), {"action": "finalize"})
+    first = {r.athlete.last_name: r.bib for r in brest.active_rows().select_related("athlete")}
+    brest_athletes = sorted({r.athlete for r in brest.active_rows()}, key=lambda a: (a.last_name, a.first_name))
+    assert sorted(set(first.values())) == list(range(200, 200 + len(brest_athletes)))  # подряд с начала диапазона
+    assert [first[a.last_name] for a in brest_athletes] == sorted(first.values())      # по алфавиту
+    # у спортсмена с несколькими стартами один номер
+    per_athlete = {}
+    for r in brest.active_rows():
+        per_athlete.setdefault(r.athlete_id, set()).add(r.bib)
+    assert all(len(v) == 1 for v in per_athlete.values())
+
+    # следующая команда продолжает нумерацию
+    admin_client.post(reverse("entries:final", args=[vit.pk]), {"action": "finalize"})
+    vit_bibs = {r.bib for r in vit.active_rows()}
+    assert min(vit_bibs) == 200 + len(brest_athletes) and not vit_bibs & set(first.values())
+
+    # диапазон кончился: заявка не формируется
+    admin_client.post(reverse("entries:final", args=[vit.pk]), {"action": "rollback"})
+    comp.bib_to = 200 + len(brest_athletes) + 1
+    comp.save()
+    vit.rows.update(bib=None)
+    page = admin_client.post(reverse("entries:final", args=[vit.pk]), {"action": "finalize"}, follow=True).content.decode()
+    vit.refresh_from_db()
+    assert vit.final_at is None and "Закончились нагрудные номера" in page
+
+
+def test_bib_range_is_set_in_competition_settings(comp):
+    from apps.competitions.manage_views import CompetitionForm
+
+    form = CompetitionForm(instance=comp)
+    assert {"bib_from", "bib_to", "license_blocks", "antidoping_blocks"} <= set(form.fields)
+    bad = CompetitionForm({"name": "X", "city": "Y", "start_date": "2027-01-01", "end_date": "2027-01-01",
+                           "entries_deadline": "2026-12-01 00:00", "season": "outdoor", "level": comp.level,
+                           "bib_from": 500, "bib_to": 100, "team_limit": 3, "max_team_disciplines": 2,
+                           "max_team_relays": 1, "affiliation_mode": "region"}, instance=comp)
+    assert not bad.is_valid() and "bib_to" in bad.errors
+
+
+def test_license_block_can_be_turned_off(comp):
+    from datetime import date
+
+    from apps.entries.services import validation as v
+    from apps.entries.services.checks import rules_for
+
+    athlete = v.AthleteInfo(id=1, sex="M", birth_date=date(2000, 1, 1), documents=[])  # ни лицензии, ни НАДА
+    levels = {i.code: i.level for i in v.check_documents(athlete, rules_for(comp), 1)}
+    assert levels["license"] == v.ERROR and levels["antidoping"] == v.ERROR  # по умолчанию блокируют
+
+    comp.license_blocks = False
+    levels = {i.code: i.level for i in v.check_documents(athlete, rules_for(comp), 1)}
+    assert levels["license"] == v.WARNING and levels["antidoping"] == v.ERROR  # лицензия только предупреждение

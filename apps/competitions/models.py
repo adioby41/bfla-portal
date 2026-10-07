@@ -100,10 +100,14 @@ class Competition(models.Model):
     team_scoring = models.BooleanField(
         "командный зачёт", default=True,
         help_text="Выключите для личных соревнований: нет командного зачёта, лимитов на число спортсменов и участия «к»")
+    # Диапазон нагрудных номеров: номера выдаются по порядку при формировании окончательных заявок
+    bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
+    bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
     # Числа из положения, проверки заявки берут их отсюда
-    team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде (к)", default=3)
-    max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена в командном зачёте", default=2)
-    max_team_relays = models.PositiveSmallIntegerField("эстафет на спортсмена в командном зачёте", default=1)
+    team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде", default=3)
+    max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена", default=2)
+    max_team_relays = models.PositiveSmallIntegerField("эстафет на спортсмена", default=1)
+    license_blocks = models.BooleanField("лицензия БФЛА блокирует заявку", default=True)
     antidoping_blocks = models.BooleanField("антидопинг блокирует заявку", default=True)
     school_required = models.BooleanField("учреждение обязательно", default=False)
     affiliation_mode = models.CharField(

@@ -38,7 +38,7 @@
         {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' c.pk %}">Настройки</a>
         <a class="small" href="{% url 'competitions:manage_program' c.pk %}">Программа</a>{% endif %}
         {# Одна кнопка: пока не все окончательные заявки сформированы, «Заявки», затем «Старт» #}
-        {% if c.final_ready %}<a class="btn primary small" href="{% url 'protocols:start' c.pk %}">Старт</a>
+        {% if c.final_ready %}<a class="btn dark small" href="{% url 'protocols:start' c.pk %}">Старт</a>
         {% else %}<a class="btn primary small" href="{% url 'entries:organizer' c.pk %}">Заявки</a>{% endif %}
       </td>
     </tr>

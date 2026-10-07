@@ -42,10 +42,11 @@
 
 <section class="card">
   <div class="table-scroll"><table class="list">
-    <tr><th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th></th></tr>
+    <tr>{% if entry.final_at %}<th>№</th>{% endif %}<th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th></th></tr>
     {% for r in rows %}
     <tr id="row-{{ r.pk }}">
       {% if entry.final_at %}
+      <td class="mono"><b>{{ r.bib|default:"" }}</b></td>
       <td>{{ r.athlete.full_name }}<div class="muted small">{{ r.athlete.birth_date.year }}</div></td>
       <td>{{ r.event.short_label }}</td><td>{{ r.get_participation_display }}</td>
       <td class="mono">{{ r.seed_result }}</td>

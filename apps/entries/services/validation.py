@@ -100,6 +100,7 @@ class CompetitionRules:
     max_team_relays: int = 1
     team_scoring: bool = True
     antidoping_blocks: bool = True
+    license_blocks: bool = True
     school_required: bool = False
 
 
@@ -236,7 +237,7 @@ def check_documents(athlete: AthleteInfo, rules: CompetitionRules, row_id: int) 
             rules.antidoping_blocks)
         add({"insurance"}, "Страховка", "Нет страховки", "insurance")
     else:
-        add({"license"}, "Лицензия БФЛА", "Нет лицензии БФЛА", "license")
+        add({"license"}, "Лицензия БФЛА", "Нет лицензии БФЛА", "license", rules.license_blocks)
         add({"nada"}, "Сертификат НАДА", "Нет сертификата НАДА", "antidoping", rules.antidoping_blocks)
     return issues
 

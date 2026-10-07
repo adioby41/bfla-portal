@@ -123,11 +123,39 @@ def add_row(entry: Entry, athlete: Athlete, event: CompetitionEvent, participati
         final_note=f"Добавлен секретарём: {athlete.full_name}, {event.short_label}"[:255])
 
 
+def give_bibs(entry: Entry) -> str | None:
+    """Нагрудные номера спортсменам заявки из диапазона соревнования, по порядку: следующий свободный после
+    уже выданных. Один номер на спортсмена, у кого он уже есть, сохраняется. Ошибка, если номера кончились."""
+    competition = entry.competition
+    rows = list(entry.active_rows().select_related("athlete"))
+    all_rows = EntryRow.objects.filter(entry__competition=competition).exclude(bib__isnull=True)
+    taken = {r.athlete_id: r.bib for r in all_rows}
+    used = set(taken.values())
+    number = competition.bib_from
+    new = sorted({r.athlete for r in rows if r.athlete_id not in taken}, key=lambda a: (a.last_name, a.first_name))
+    for athlete in new:
+        while number in used:
+            number += 1
+        if number > competition.bib_to:
+            return f"Закончились нагрудные номера: диапазон {competition.bib_from}-{competition.bib_to}"
+        taken[athlete.pk] = number
+        used.add(number)
+    for row in rows:
+        if row.bib != taken[row.athlete_id]:
+            row.bib = taken[row.athlete_id]
+            row.save(update_fields=["bib"])
+    return None
+
+
 def finalize(entry: Entry, user) -> str | None:
-    """Окончательная заявка сформирована. Возвращает текст ошибки, если в заявке остались ошибки проверки."""
+    """Окончательная заявка сформирована, спортсменам выданы нагрудные номера.
+    Возвращает текст ошибки, если остались ошибки проверки или кончились номера."""
     issues = checks.entry_issues(entry)
     if checks.has_errors({k: [i for i in val if i.code != "deadline"] for k, val in issues.items()}):
         return "В заявке остались ошибки проверки, исправьте их"
+    error = give_bibs(entry)
+    if error:
+        return error
     entry.final_at = timezone.now()
     entry.final_by = user
     entry.status = Entry.Status.ACCEPTED
