@@ -123,7 +123,7 @@ def test_disqualified():
 
 def test_coach_required_school_warning():
     issues = run([row(1)], [athlete(has_coach=False, has_school=False)], [event()])
-    assert {(i.code, i.level) for i in issues} == {("no_coach", "error"), ("no_school", "warning")}
+    assert {(i.code, i.level) for i in issues} == {("no_coach", "warning"), ("no_school", "warning")}
 
 
 # --- лимиты командного зачёта ------------------------------------------

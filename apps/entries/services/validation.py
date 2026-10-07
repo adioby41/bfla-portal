@@ -296,7 +296,7 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
     issues += check_documents(athlete, rules, row.id)
 
     if not athlete.has_coach:
-        add(ERROR, "no_coach", "Укажите тренера в карточке спортсмена")
+        add(WARNING, "no_coach", "Укажите тренера в карточке спортсмена")
     if not athlete.has_school:
         add(ERROR if rules.school_required else WARNING, "no_school", "Укажите учреждение в карточке спортсмена")
 
