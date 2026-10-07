@@ -192,3 +192,11 @@ a.who:hover { color: #fff; }
 
 .brand-logo-wide { height: 40px; width: auto; display: block; }
 .site-nav .who, .site-nav form.inline { display: flex; align-items: center; line-height: 1; }
+
+/* Заявленные: одинаковые колонки во всех видах */
+table.entered-table { table-layout: fixed; }
+table.entered-table th:nth-child(1) { width: 34%; }
+table.entered-table th:nth-child(2) { width: 10%; }
+table.entered-table th:nth-child(3) { width: 26%; }
+table.entered-table th:nth-child(4), table.entered-table th:nth-child(5) { width: 15%; }
+@media (max-width: 720px) { table.entered-table { table-layout: auto; min-width: 520px; } }

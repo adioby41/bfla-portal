@@ -66,7 +66,7 @@
     {% for g in entered %}
     <details class="entered-event">
       <summary><span>{{ g.event.short_label }}</span><span class="mono">{{ g.rows|length }}</span></summary>
-      <div class="table-scroll"><table class="list">
+      <div class="table-scroll"><table class="list entered-table">
         <tr><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th><th>PB</th><th>SB</th></tr>
         {% for r in g.rows %}
         <tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.athlete.birth_date.year }}</td><td>{{ r.aff }}</td>
