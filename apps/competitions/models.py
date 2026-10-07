@@ -160,6 +160,11 @@ class Competition(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def is_indoor(self) -> bool:
+        """Манеж: ветра нет ни в беге, ни в прыжках."""
+        return self.season == self.Season.INDOOR or bool(self.arena_id and self.arena.kind == "indoor")
+
     def status(self, now: datetime | None = None) -> str:
         now = now or timezone.now()
         today = timezone.localdate(now)

@@ -5,7 +5,7 @@
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a> · <a href="{% url 'protocols:event' event.pk %}">старт</a></div>
     <h1>{{ title }}</h1>
-    <div class="comp-meta">Ввод результатов. Время: 10.39 или 1:02.45. Реакция меньше 0,100 — фальстарт. Ветер больше +2,0 помечается «*».</div>
+    <div class="comp-meta">Ввод результатов. Время: 10.39 или 1:02.45. Реакция меньше 0,100 — фальстарт.{% if not event.competition.is_indoor %} Ветер больше +2,0 помечается «*».{% endif %}</div>
   </div>
   <div class="comp-side">
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
@@ -24,7 +24,7 @@
   {% for heat in heats %}
   <section class="card stack">
     <h2>{% if is_field %}Поток{% else %}Забег{% endif %} {{ heat.number }}
-      {% if not is_field %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
+      {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}
       <tr><th>Порядок</th><th>Нагр. №</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
@@ -41,7 +41,7 @@
         {% if group == "jump_v" %}
           {% for h, cell in item.cells %}<td><input class="field mono" name="h-{{ item.pk }}-{{ h }}" value="{{ cell }}" style="width:56px" aria-label="{{ h }}"></td>{% endfor %}
         {% elif is_field %}
-          {% for n, a in item.slots %}<td><input class="field mono" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m }}" style="width:62px" aria-label="Попытка {{ n }}">{% if group == "jump_h" %}<input class="field mono" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w }}" style="width:62px" placeholder="ветер" aria-label="Ветер {{ n }}">{% endif %}</td>{% endfor %}
+          {% for n, a in item.slots %}<td><input class="field mono" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m }}" style="width:62px" aria-label="Попытка {{ n }}">{% if group == "jump_h" and not event.competition.is_indoor %}<input class="field mono" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w }}" style="width:62px" placeholder="ветер" aria-label="Ветер {{ n }}">{% endif %}</td>{% endfor %}
         {% else %}
           <td><input class="field mono" name="time-{{ item.pk }}" value="{% if item.result_value is not None %}{{ item.result|cut:'*' }}{% endif %}" style="width:92px" aria-label="Время">
             <label class="small" title="Ручной хронометраж: время округляется до 0,1 с" style="white-space:nowrap"><input type="checkbox" name="hand-{{ item.pk }}" {% if item.manual %}checked{% endif %}> р/х</label></td>

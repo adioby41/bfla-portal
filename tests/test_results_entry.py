@@ -14,6 +14,8 @@ def _entries(event):
 
 
 def test_track_entry_places_wind_and_statuses(admin_client, comp):
+    comp.season = "outdoor"  # на стадионе есть ветер; в манеже его нет
+    comp.save()
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     run60 = comp.events.get(discipline__code="run-60")
     items = _entries(run60)
@@ -39,6 +41,8 @@ def test_track_entry_places_wind_and_statuses(admin_client, comp):
 
 
 def test_long_jump_best_attempt_and_tie(admin_client, comp):
+    comp.season = "outdoor"  # на стадионе есть ветер; в манеже его нет
+    comp.save()
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     lj = comp.events.get(discipline__code="long-jump")
     items = _entries(lj)
@@ -115,6 +119,8 @@ def test_results_closed_for_representative(client, comp):
 
 
 def test_manual_timing_rounds_to_tenth_and_wind_up(admin_client, comp):
+    comp.season = "outdoor"  # на стадионе есть ветер; в манеже его нет
+    comp.save()
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     run60 = comp.events.get(discipline__code="run-60")
     items = _entries(run60)
@@ -127,3 +133,23 @@ def test_manual_timing_rounds_to_tenth_and_wind_up(admin_client, comp):
     assert a.wind == D("2.1")
     page = admin_client.get(reverse("protocols:results", args=[run60.pk])).content.decode()
     assert 'value="7.0"' in page and "Обозначения (Правила World Athletics)" in page   # звёздочка не попадает в поле ввода
+
+
+def test_indoor_has_no_wind_anywhere(admin_client, comp):
+    """Манеж: ни ветра в беге, ни ветра в прыжках, ни «*» за ветер."""
+    assert comp.season == "indoor" and comp.is_indoor
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    first = _entries(run60)[0]
+    admin_client.post(reverse("protocols:results", args=[run60.pk]),
+                      {f"wind-h{first.heat_id}": "+3,0", f"time-{first.pk}": "6.9"})
+    first.refresh_from_db()
+    assert first.wind is None and first.result == "6.90"
+    page = admin_client.get(reverse("protocols:results", args=[run60.pk])).content.decode()
+    assert "wind-h" not in page and "Ветер больше" not in page
+    lj = comp.events.get(discipline__code="long-jump")
+    jumper = _entries(lj)[0]
+    admin_client.post(reverse("protocols:results", args=[lj.pk]), {f"m-{jumper.pk}-1": "7,50", f"w-{jumper.pk}-1": "+3,5"})
+    jumper.refresh_from_db()
+    assert jumper.wind is None and jumper.result == "7.50"
+    assert 'placeholder="ветер"' not in admin_client.get(reverse("protocols:results", args=[lj.pk])).content.decode()
