@@ -73,7 +73,7 @@ def test_decline_and_finalize_and_lock(client, admin_client, comp, monkeypatch):
     monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
     page = admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"}, follow=True).content.decode()
     entry.refresh_from_db()
-    assert entry.final_at and "Сформирована" in page
+    assert entry.final_at and "Окончательная заявка сформирована" in page
     # сформированную заявку правки не меняют
     other = entry.rows.exclude(status=EntryRow.Status.REMOVED).first()
     _save(admin_client, entry, other, participation="vk")
@@ -258,3 +258,56 @@ def test_athlete_of_another_team_is_not_in_final_pool(admin_client, comp):
     admin_client.post(reverse("entries:final", args=[entry.pk]),
                       {"action": "add", "athlete": foreign.pk, "event": run60.pk, "participation": "l"})
     assert not entry.active_rows().filter(athlete=foreign).exists()
+
+
+def test_secretary_workflow_statuses_buttons_and_gates(client, admin_client, comp, monkeypatch):
+    entry = _entry(comp)
+    entry.status = Entry.Status.SUBMITTED
+    entry.save()
+    org_url = reverse("entries:organizer", args=[comp.pk])
+    sec = get_user_model().objects.create_user("sec-w", password="x-test-123")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    client.force_login(sec)
+
+    def card_of(page):
+        return page.split(f'id="entry-{entry.pk}"')[1].split("<details")[0]
+
+    # 1. пока заявка не принята: решение и комментарий, окончательной заявки нет
+    page = client.get(org_url).content.decode()
+    card = card_of(page)
+    assert "Принять</button>" in card and "Комментарий команде" in card and "Окончательная заявка</button>" not in card
+    assert 'class="btn small disabled"' in page and "Скачать окончательную заявку в Excel" in page  # кнопки неактивны
+
+    # 2. принята: решения и комментарий пропали, появилась «Окончательная заявка»
+    client.post(reverse("entries:organizer_entry", args=[entry.pk]), {"status": "accepted"})
+    page = client.get(org_url).content.decode()
+    card = card_of(page)
+    assert "Принять</button>" not in card and "Комментарий команде" not in card
+    assert "Окончательная заявка</button>" in card and 'class="badge ok">Принята' in card
+
+    # 3. нажали: статус «Идёт окончательное формирование» жёлтым
+    client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    page = client.get(org_url).content.decode()
+    assert 'class="badge warn">Идёт окончательное формирование' in card_of(page)
+
+    # 4. сформировали: синий статус, у заявки нет кнопок, Excel и протоколы пока ждут остальных
+    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
+    client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"})
+    page = client.get(org_url).content.decode()
+    card = card_of(page)
+    assert 'class="badge running">Окончательная заявка сформирована' in card and "<button" not in card
+    # пока у остальных команд окончательная не сформирована, Excel и протоколы неактивны
+    assert 'href="%s"' % reverse("entries:organizer_export", args=[comp.pk]) not in page
+    Entry.objects.exclude(pk=entry.pk).exclude(status=Entry.Status.DRAFT).update(final_at=timezone.now())
+    page = client.get(org_url).content.decode()
+    # все заявки сформированы: Excel и стартовые протоколы активны
+    assert 'href="%s"' % reverse("entries:organizer_export", args=[comp.pk]) in page
+    assert 'href="%s"' % reverse("protocols:start", args=[comp.pk]) in page
+    assert client.get(reverse("entries:organizer_export", args=[comp.pk])).status_code == 200
+
+    # пока у одной из команд окончательная не сформирована, всё снова неактивно
+    other = Entry.objects.create(competition=comp, organization=Organization.objects.get(name="Минская область"),
+                                 status=Entry.Status.SUBMITTED, submitted_at=timezone.now())
+    page = client.get(org_url).content.decode()
+    assert 'href="%s"' % reverse("entries:organizer_export", args=[comp.pk]) not in page
+    assert client.get(reverse("entries:organizer_export", args=[comp.pk])).status_code == 302

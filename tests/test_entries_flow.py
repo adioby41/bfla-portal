@@ -171,6 +171,11 @@ def test_organizer_sees_entries_and_exports_excel(admin_client, client, setup):
     assert all(b in page.content.decode() for b in ("Принять", "Отклонить", "Вернуть"))
     row.status = "pending"
     row.save()
+    # Excel окончательной заявки доступен, когда сформированы окончательные заявки всех команд
+    blocked = admin_client.get(reverse("entries:organizer_export", args=[setup["comp"].pk]))
+    assert blocked.status_code == 302
+    entry.status, entry.final_at = "accepted", timezone.now()
+    entry.save()
     response = admin_client.get(reverse("entries:organizer_export", args=[setup["comp"].pk]))
     ws = openpyxl.load_workbook(BytesIO(response.content)).active
     assert ws["A1"].value == "Пол"

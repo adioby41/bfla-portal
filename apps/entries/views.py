@@ -410,6 +410,16 @@ def organizer(request, competition_id):
             row.issue_list = entry.issues.get(row.id, [])
         entry.n_active = len(entry.row_list)
         entry.n_unsent = entry.rows.filter(status=EntryRow.Status.DRAFT).count()
+        # Стадия заявки для секретаря: решение по предварительной, формирование, готово
+        if entry.final_at:
+            entry.stage, entry.stage_label, entry.stage_css = "done", "Окончательная заявка сформирована", "running"
+        elif entry.final_opened_at:
+            entry.stage, entry.stage_label, entry.stage_css = "forming", "Идёт окончательное формирование", "warn"
+        elif entry.status == Entry.Status.ACCEPTED:
+            entry.stage, entry.stage_label, entry.stage_css = "accepted", entry.get_status_display(), "ok"
+        else:
+            css = {"rejected": "err", "returned": "warn", "withdrawn": "done", "draft": "done"}.get(entry.status, "running")
+            entry.stage, entry.stage_label, entry.stage_css = "review", entry.get_status_display(), css
     open_entry = request.GET.get("open", "")
     return render(request, "entries/organizer.html", {
         "competition": competition, "entries": entries, "statuses": Entry.Status.choices,
@@ -436,6 +446,9 @@ def organizer_entry(request, pk):
 def organizer_export(request, competition_id):
     _organizer_only(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    if not competition.final_ready():
+        messages.error(request, "Окончательную заявку можно скачать, когда сформированы окончательные заявки всех команд.")
+        return redirect("entries:organizer", competition_id=competition.pk)
     rows = (
         EntryRow.entered(competition)
     )

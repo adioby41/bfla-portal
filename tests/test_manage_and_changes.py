@@ -263,7 +263,7 @@ def test_secretary_cannot_create_or_change_competitions(client, users):
     page = client.get(reverse("competitions:manage")).content.decode()
     assert "Создать соревнование" not in page and "Загрузить мероприятия" not in page
     assert "Настройки</a>" not in page and "Программа</a>" not in page
-    assert "Заявки</a>" in page and "Старт</a>" in page  # заявки и старт остаются
+    assert "Заявки</a>" in page and "Старт</" in page  # заявки и старт остаются (старт активен после окончательных заявок)
     for name, args in [("competitions:manage_new", []), ("competitions:manage_edit", [competition.pk]),
                        ("competitions:manage_program", [competition.pk]), ("competitions:manage_template", [])]:
         assert client.get(reverse(name, args=args)).status_code == 403, name

@@ -200,3 +200,6 @@ table.entered-table th:nth-child(2) { width: 10%; }
 table.entered-table th:nth-child(3) { width: 26%; }
 table.entered-table th:nth-child(4), table.entered-table th:nth-child(5) { width: 15%; }
 @media (max-width: 720px) { table.entered-table { table-layout: auto; min-width: 520px; } }
+
+/* Недоступные кнопки: серые, не нажимаются */
+.btn.disabled, span.btn.disabled { background: #EDEDF0; color: #9a9aa6; border-color: #E0E0E6; box-shadow: none; cursor: not-allowed; pointer-events: none; }

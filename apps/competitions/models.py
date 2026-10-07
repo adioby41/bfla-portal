@@ -143,6 +143,13 @@ class Competition(models.Model):
             return "open"
         return "closed"
 
+    def final_ready(self) -> bool:
+        """Все заявки команд окончательно сформированы: тогда доступны Excel окончательной заявки и стартовые протоколы."""
+        from apps.entries.models import Entry
+
+        entries = self.entries.exclude(status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
+        return entries.exists() and not entries.filter(final_at__isnull=True).exists()
+
     def status_label(self) -> str:
         return self.STATUS_LABELS[self.status()]
 

@@ -38,7 +38,7 @@
         {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' c.pk %}">Настройки</a>
         <a class="small" href="{% url 'competitions:manage_program' c.pk %}">Программа</a>{% endif %}
         <a class="small" href="{% url 'entries:organizer' c.pk %}">Заявки</a>
-        <a class="small" href="{% url 'protocols:start' c.pk %}">Старт</a>
+        {% if c.final_ready %}<a class="small" href="{% url 'protocols:start' c.pk %}">Старт</a>{% else %}<span class="muted small" title="Станет доступно, когда сформированы окончательные заявки всех команд">Старт</span>{% endif %}
       </td>
     </tr>
     {% empty %}<tr><td colspan="6">Соревнований пока нет.</td></tr>{% endfor %}

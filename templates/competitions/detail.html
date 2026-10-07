@@ -20,7 +20,7 @@
       <a class="btn primary small" href="{% url 'entries:start' competition.pk %}">Заявить</a>
     {% endif %}
     {% if is_organizer %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>
-    <a class="btn small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
+    {% if competition.final_ready %}<a class="btn primary small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>{% else %}<span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Стартовые протоколы</span>{% endif %}
     {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки и программа</a>{% endif %}{% endif %}
     {% endwith %}
   </div>
