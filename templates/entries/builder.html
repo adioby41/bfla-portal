@@ -11,7 +11,7 @@
     {% else %}<div class="muted">Группы: {{ competition.age_groups_label }}. Личное соревнование: без командного зачёта, число спортсменов от команды не ограничено.</div>{% endif %}
   </div>
   <div class="comp-side">
-    {% if not competition.entries_open %}<span class="closed-note">Заявка закрыта</span>{% endif %}
+    {% if competition.entries_open %}<span class="badge open">Приём заявок</span>{% else %}<span class="badge closed">Заявка закрыта</span>{% endif %}
     <span class="badge">Статус: {{ entry.get_status_display|lower }}</span>
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}

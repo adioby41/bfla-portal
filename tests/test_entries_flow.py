@@ -141,7 +141,7 @@ def test_after_deadline_only_organizer_adds_or_replaces(client, admin_client, se
     page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
     assert "только через организатора" in page and "Заменить" not in page
     # после закрытия: красная пометка в шапке, нет списка спортсменов слева и кнопки отправки
-    assert 'class="closed-note">Заявка закрыта' in page
+    assert 'class="badge closed">Заявка закрыта' in page
     assert "Спортсмены организации" not in page and "Отправить изменения" not in page
 
     # организатор меняет и дозаявляет, строки сразу в заявке

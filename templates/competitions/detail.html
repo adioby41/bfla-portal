@@ -12,7 +12,7 @@
   </div>
   <div class="comp-side">
     {% with st=competition.status %}
-    <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ competition.status_label }}</span>
+    <span class="badge {{ st }}{% if st == 'finished' %} done{% endif %}">{{ competition.status_label }}</span>
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if my_entry %}
       <a class="btn small" href="{% url 'entries:builder' my_entry.pk %}">Моя заявка: {{ my_entry.get_status_display|lower }}</a>

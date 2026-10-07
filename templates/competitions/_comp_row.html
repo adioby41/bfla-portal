@@ -7,7 +7,7 @@
     <div class="comp-meta">{{ c.start_date|date:"d.m" }}-{{ c.end_date|date:"d.m.Y" }} · {{ c.city }}{% if c.venue %}, {{ c.venue }}{% endif %}</div>
   </div>
   <div class="comp-side">
-    <span class="badge {{ st }}{% if st == 'closed' or st == 'finished' %} done{% endif %}">{{ c.status_label }}</span>
+    <span class="badge {{ st }}{% if st == 'finished' %} done{% endif %}">{{ c.status_label }}</span>
     {% if st == 'open' or st == 'soon' %}<div>Приём до <span class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
     {% if st == 'open' and organization %}<a class="btn primary small" href="{% url 'entries:start' c.pk %}">Заявить</a>{% endif %}
   </div>
