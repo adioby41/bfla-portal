@@ -1,7 +1,12 @@
 {% if page.paginator.num_pages > 1 %}
-<div class="row-gap" style="margin-top:12px">
-  {% if page.has_previous %}<a class="btn small" href="?{{ query }}&page={{ page.previous_page_number }}">← Назад</a>{% endif %}
-  <span class="muted">Страница {{ page.number }} из {{ page.paginator.num_pages }} · всего {{ page.paginator.count }}</span>
-  {% if page.has_next %}<a class="btn small" href="?{{ query }}&page={{ page.next_page_number }}">Дальше →</a>{% endif %}
-</div>
+<nav class="pager" aria-label="Страницы">
+  {% if page.has_previous %}<a class="pg" href="?{{ query }}{% if query %}&{% endif %}page={{ page.previous_page_number }}" aria-label="Назад">←</a>{% endif %}
+  {% for n in page.numbers %}
+    {% if n == page.paginator.ELLIPSIS %}<span class="pg gap">…</span>
+    {% elif n == page.number %}<span class="pg current" aria-current="page">{{ n }}</span>
+    {% else %}<a class="pg" href="?{{ query }}{% if query %}&{% endif %}page={{ n }}">{{ n }}</a>{% endif %}
+  {% endfor %}
+  {% if page.has_next %}<a class="pg" href="?{{ query }}{% if query %}&{% endif %}page={{ page.next_page_number }}" aria-label="Дальше">→</a>{% endif %}
+  <span class="muted pg-total">всего {{ page.paginator.count }}</span>
+</nav>
 {% endif %}

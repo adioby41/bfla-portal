@@ -1,10 +1,12 @@
 """Публичные страницы: реестр спортсменов, карточка спортсмена, страница тренера. Без персональных данных."""
 
-from django.core.paginator import Paginator
+from urllib.parse import urlencode
+
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.models import Region
+from apps.accounts.pagination import paginate
 from apps.entries.models import EntryRow
 
 from .models import Athlete, Coach
@@ -31,7 +33,7 @@ def registry(request):
         qs = qs.filter(birth_date__year__gte=int(year_from))
     if year_to.isdigit():
         qs = qs.filter(birth_date__year__lte=int(year_to))
-    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    page = paginate(request, qs, 50)
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "athletes/registry.html", {
@@ -72,6 +74,6 @@ def coaches(request):
     qs = Coach.objects.select_related("school")
     if q:
         qs = qs.filter(Q(last_name__icontains=q) | Q(last_name__icontains=q.capitalize()))
-    page = Paginator(qs, 50).get_page(request.GET.get("page"))
-    return render(request, "athletes/coaches.html", {"page": page, "q": q})
+    page = paginate(request, qs, 50)
+    return render(request, "athletes/coaches.html", {"page": page, "q": q, "query": urlencode({"q": q}) if q else ""})
 

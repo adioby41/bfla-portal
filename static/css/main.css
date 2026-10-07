@@ -175,3 +175,11 @@ details.entered-event summary > span:first-child { flex: 1; }
 .comp-row.finished .comp-row-img { filter: grayscale(.85); opacity: .85; }
 
 .closed-note { color: #c62828; font-weight: 700; font-size: 15px; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
+.pager .pg { min-width: 36px; height: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: #fff; border: 1px solid #e3e3ea; color: var(--link); font-family: 'IBM Plex Mono', monospace; font-size: 14px; text-decoration: none; }
+.pager a.pg:hover { border-color: var(--link); }
+.pager .pg.current { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+.pager .pg.gap { border: 0; background: none; color: var(--muted); min-width: 20px; padding: 0; }
+.pager .pg-total { margin-left: 8px; }

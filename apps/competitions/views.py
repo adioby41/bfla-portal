@@ -1,4 +1,6 @@
-from django.core.paginator import Paginator
+
+from apps.accounts.pagination import paginate
+from apps.accounts.pagination import paginate
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
@@ -38,7 +40,7 @@ def home(request):
         past_qs = past_qs.filter(start_date__year=int(year))
     params = request.GET.copy()
     params.pop("page", None)
-    page = Paginator(past_qs, 20).get_page(request.GET.get("page")) if tab == "past" else None
+    page = paginate(request, past_qs, 20) if tab == "past" else None
     context = {
         "tab": tab,
         "n_upcoming": upcoming_qs.count(),

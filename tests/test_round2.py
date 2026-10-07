@@ -292,3 +292,21 @@ def test_competition_with_entries_and_start_can_be_deleted(admin_client, world):
     assert response.status_code == 302
     assert not Competition.objects.filter(pk=world["comp"].pk).exists()
     assert Athlete.objects.filter(pk=world["athlete"].pk).exists()  # спортсмены остаются
+
+
+def test_numbered_pager_on_athletes_and_coaches(client, db):
+    from datetime import date
+
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete, Coach
+
+    region = Region.objects.get(name="Брестская")
+    for i in range(120):
+        Athlete.objects.create(last_name=f"Фамилия{i:03d}", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
+    for i in range(120):
+        Coach.objects.create(last_name=f"Тренер{i:03d}", first_name="А", middle_name="Б")
+    page = client.get(reverse("athletes:registry")).content.decode()
+    assert 'class="pg current"' in page and 'page=3' in page and "→" in page
+    page = client.get(reverse("athletes:coaches"), {"q": "Тренер", "page": 2}).content.decode()
+    assert "q=%D0%A2%D1%80%D0%B5%D0%BD%D0%B5%D1%80&page=3" in page  # поиск не теряется при переходе
+    assert 'class="pg current" aria-current="page">2<' in page
