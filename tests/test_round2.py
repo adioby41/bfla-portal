@@ -310,3 +310,30 @@ def test_numbered_pager_on_athletes_and_coaches(client, db):
     page = client.get(reverse("athletes:coaches"), {"q": "Тренер", "page": 2}).content.decode()
     assert "q=%D0%A2%D1%80%D0%B5%D0%BD%D0%B5%D1%80&page=3" in page  # поиск не теряется при переходе
     assert 'class="pg current" aria-current="page">2<' in page
+
+
+def test_withdrawn_entry_can_be_edited_and_resubmitted(client, db):
+    from datetime import timedelta
+
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from apps.accounts.models import Organization, Profile
+    from apps.competitions.models import Competition
+    from apps.entries.models import Entry
+
+    org = Organization.objects.get(name="Брестская область")
+    user = get_user_model().objects.create_user("rep-w", password="x-test-123")
+    Profile.objects.create(user=user, organization=org)
+    comp = Competition.objects.create(name="Открытый", city="Брест", season="outdoor", start_date=timezone.localdate() + timedelta(days=40),
+                                      end_date=timezone.localdate() + timedelta(days=40),
+                                      entries_deadline=timezone.now() + timedelta(days=10))
+    entry = Entry.objects.create(competition=comp, organization=org, status=Entry.Status.WITHDRAWN,
+                                 submitted_at=timezone.now())
+    client.force_login(user)
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "Заявка отозвана. Внесите изменения" in page and "Спортсмены организации" in page
+    comp.entries_deadline = timezone.now() - timedelta(days=1)
+    comp.save()
+    page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert "Спортсмены организации" not in page  # после дедлайна отозванную уже не подать

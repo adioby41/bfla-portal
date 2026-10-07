@@ -13,6 +13,7 @@
   <div class="comp-side">
     {% if competition.entries_open %}<span class="badge open">Приём заявок</span>{% else %}<span class="badge closed">Заявка закрыта</span>{% endif %}
     <span class="badge">Статус: {{ entry.get_status_display|lower }}</span>
+    {% if entry.status == "withdrawn" and can_edit %}<span class="muted">Заявка отозвана. Внесите изменения и отправьте её снова.</span>{% endif %}
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}
     <a class="small" href="{% url 'entries:export' entry.pk %}">Скачать заявку Excel</a>

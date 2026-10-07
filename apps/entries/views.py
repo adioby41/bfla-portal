@@ -36,7 +36,8 @@ def _can_edit(request, entry: Entry) -> bool:
     """Команда правит до дедлайна, после дедлайна только замены. Организатор правит всегда."""
     if is_organizer(request.user):
         return True
-    if entry.status in (Entry.Status.WITHDRAWN, Entry.Status.REJECTED, Entry.Status.ACCEPTED):
+    # Отозванную заявку можно править и подать заново, пока приём открыт
+    if entry.status in (Entry.Status.REJECTED, Entry.Status.ACCEPTED):
         return False
     return entry.competition.entries_open()
 
