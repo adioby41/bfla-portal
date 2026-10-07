@@ -311,3 +311,17 @@ def test_secretary_workflow_statuses_buttons_and_gates(client, admin_client, com
     page = client.get(org_url).content.decode()
     assert 'href="%s"' % reverse("entries:organizer_export", args=[comp.pk]) not in page
     assert client.get(reverse("entries:organizer_export", args=[comp.pk])).status_code == 302
+
+
+def test_manage_list_shows_requests_button_then_start(client, comp):
+    sec = get_user_model().objects.create_user("sec-m", password="x-test-123")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    client.force_login(sec)
+    url = reverse("competitions:manage")
+    page = client.get(url).content.decode()
+    assert 'class="btn primary small" href="%s">Заявки</a>' % reverse("entries:organizer", args=[comp.pk]) in page
+    assert "Старт</a>" not in page
+    Entry.objects.exclude(status=Entry.Status.DRAFT).update(final_at=timezone.now())
+    page = client.get(url).content.decode()
+    assert 'class="btn primary small" href="%s">Старт</a>' % reverse("protocols:start", args=[comp.pk]) in page
+    assert 'href="%s">Заявки</a>' % reverse("entries:organizer", args=[comp.pk]) not in page
