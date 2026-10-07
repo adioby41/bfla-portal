@@ -69,6 +69,7 @@ class Performance:
     code: str
     mark: object
     manual: bool = False
+    label: str = ""
 
 
 @dataclass

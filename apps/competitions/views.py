@@ -111,8 +111,15 @@ def detail(request, pk):
 
         totals, items = team_standings.standings(competition)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
+    wa_top = None
+    if tab == "wa":
+        from apps.scoring.services import wa_top as wa_top_service
+
+        wa_top = wa_top_service.top10(competition)
     context = {
         "team_table": team_table,
+        "wa_top": wa_top,
+        "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
         "competition": competition,
         "tab": tab,
         "days": days,

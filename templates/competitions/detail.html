@@ -31,6 +31,7 @@
   <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
   <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">Заявленные</a>
   {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
+  {% if has_adults %}<a href="?tab=wa" class="{% if tab == 'wa' %}on{% endif %}">Очки WA</a>{% endif %}
 </nav>
 
 {% if tab == 'info' %}
@@ -65,6 +66,22 @@
   </details>
   {% endfor %}
   {% else %}<div>Командный зачёт появится, когда будут результаты.</div>{% endif %}
+</section>
+{% elif tab == 'wa' %}
+<section class="card stack">
+  <div class="muted">Топ-10 взрослых результатов по таблице очков World Athletics (издание 2025). Появляется, когда во всех взрослых видах есть результаты.</div>
+  {% if wa_top.done %}
+  <h2>Мужчины</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Спортсмен</th><th>Команда</th><th>Вид</th><th>Результат</th><th>Очки</th></tr>
+    {% for r in wa_top.men %}<tr><td class="mono"><b>{{ r.place }}</b></td><td>{{ r.perf.athlete }}</td><td>{{ r.perf.team }}</td><td>{{ r.perf.label }}</td><td class="mono">{{ r.perf.mark }}</td><td class="mono"><b>{{ r.points }}</b></td></tr>{% endfor %}
+  </table></div>
+  <h2>Женщины</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Спортсменка</th><th>Команда</th><th>Вид</th><th>Результат</th><th>Очки</th></tr>
+    {% for r in wa_top.women %}<tr><td class="mono"><b>{{ r.place }}</b></td><td>{{ r.perf.athlete }}</td><td>{{ r.perf.team }}</td><td>{{ r.perf.label }}</td><td class="mono">{{ r.perf.mark }}</td><td class="mono"><b>{{ r.points }}</b></td></tr>{% endfor %}
+  </table></div>
+  {% else %}<div>Таблица появится после окончания всех взрослых видов.</div>{% endif %}
 </section>
 {% elif tab == 'program' %}
 <section class="card stack">
