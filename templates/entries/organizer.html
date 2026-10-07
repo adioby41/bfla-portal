@@ -40,7 +40,9 @@
       {% elif is_federation_admin and entry.stage != "done" %}
       <a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>
       {% endif %}
-      {% if entry.stage == "accepted" %}
+      {% if entry.stage == "accepted" and entry.final_blocked %}
+      <span class="btn small disabled" title="Окончательную заявку можно формировать после окончания приёма предварительных заявок">Окончательная заявка</span>
+      {% elif entry.stage == "accepted" %}
       <form method="post" action="{% url 'entries:final' entry.pk %}">{% csrf_token %}<button class="btn primary small" name="action" value="open">Окончательная заявка</button></form>
       {% elif entry.stage == "forming" %}
       <a class="btn primary small" href="{% url 'entries:final' entry.pk %}">Окончательная заявка</a>

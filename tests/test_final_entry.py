@@ -1,5 +1,7 @@
 """Окончательная заявка секретаря: замены только из предварительной заявки, участие, вид, блокировка команды."""
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -11,6 +13,9 @@ from tests.test_start_lists import comp  # noqa: F401
 
 
 def _entry(comp):
+    # окончательную заявку формируют после окончания приёма предварительных
+    comp.entries_deadline = timezone.now() - timedelta(hours=1)
+    comp.save()
     entry = Entry.objects.get(competition=comp, organization=Organization.objects.get(name="Брестская область"))
     entry.submitted_at = timezone.now()  # предварительная заявка отправлена
     entry.save(update_fields=["submitted_at"])
@@ -425,3 +430,23 @@ def test_license_block_can_be_turned_off(comp):
     comp.license_blocks = False
     levels = {i.code: i.level for i in v.check_documents(athlete, rules_for(comp), 1)}
     assert levels["license"] == v.WARNING and levels["antidoping"] == v.ERROR  # лицензия только предупреждение
+
+
+def test_final_cannot_be_opened_while_preliminary_entries_are_accepted(admin_client, comp):
+    entry = _entry(comp)
+    entry.status = Entry.Status.ACCEPTED
+    entry.save()
+    comp.entries_deadline = timezone.now() + timedelta(days=3)  # приём ещё идёт
+    comp.save()
+    page = admin_client.get(reverse("entries:organizer", args=[comp.pk])).content.decode()
+    card = page.split(f'id="entry-{entry.pk}"')[1].split("<details")[0]
+    assert 'class="btn small disabled"' in card and "Окончательная заявка</button>" not in card
+    page = admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"}, follow=True).content.decode()
+    entry.refresh_from_db()
+    assert entry.final_opened_at is None and "после окончания приёма" in page
+
+    comp.entries_deadline = timezone.now() - timedelta(minutes=1)  # приём закончился
+    comp.save()
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    entry.refresh_from_db()
+    assert entry.final_opened_at is not None

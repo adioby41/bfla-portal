@@ -44,7 +44,8 @@ def _can_edit(request, entry: Entry) -> bool:
     if entry.final_opened_at:
         return False
     # Отозванную заявку можно править и подать заново, пока приём открыт
-    if entry.status in (Entry.Status.REJECTED, Entry.Status.ACCEPTED):
+    # Принятую заявку команда тоже может дополнить, пока идёт приём: после отправки изменений она снова на проверке
+    if entry.status == Entry.Status.REJECTED:
         return False
     return entry.competition.entries_open()
 
@@ -410,6 +411,7 @@ def organizer(request, competition_id):
             row.issue_list = entry.issues.get(row.id, [])
         entry.n_active = len(entry.row_list)
         entry.n_unsent = entry.rows.filter(status=EntryRow.Status.DRAFT).count()
+        entry.final_blocked = competition.entries_open()  # идёт приём предварительных заявок
         # Стадия заявки для секретаря: решение по предварительной, формирование, готово
         if entry.final_at:
             entry.stage, entry.stage_label, entry.stage_css = "done", "Окончательная заявка сформирована", "running"
@@ -608,6 +610,8 @@ def final_entry(request, pk):
         action = request.POST.get("action")
         if action == "open" and not entry.was_submitted:
             messages.error(request, "Команда ещё не отправляла предварительную заявку.")
+        elif action == "open" and competition.entries_open():
+            messages.error(request, "Окончательную заявку можно формировать после окончания приёма предварительных заявок.")
         elif action == "open":
             final_entry_service.open_final(entry)
             messages.success(request, "Окончательная заявка открыта: меняйте спортсменов из предварительной заявки.")
