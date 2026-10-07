@@ -86,3 +86,9 @@ def test_competition_form_creates_new_venue_inline(admin_client, comp):
     assert comp.arena.name == "Манеж Бобруйск" and (comp.arena.straight_lanes, comp.arena.oval_lanes) == (6, 4)
     assert comp.venue == "Манеж Бобруйск" and Venue.objects.filter(name="Манеж Бобруйск").count() == 1
     assert start_lists.default_lanes(_event(comp, "run-60")) == 6
+
+
+def test_admin_uses_portal_style_with_logo(admin_client, db):
+    page = admin_client.get("/admin/").content.decode()
+    assert "admin-portal.css" in page and "logo-portal-bfla-white" in page and 'class="portal-brand"' in page
+    assert "Данные портала" in page

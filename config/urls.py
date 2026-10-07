@@ -4,6 +4,10 @@ from django.urls import include, path, re_path
 
 from apps.athletes.doc_views import protected_media
 
+admin.site.site_header = "Портал БФЛА"
+admin.site.site_title = "Портал БФЛА"
+admin.site.index_title = "Данные портала"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html"), name="login"),

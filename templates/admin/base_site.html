@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Портал БФЛА{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap">
+<link rel="icon" href="{% static 'img/logo-bfla.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'css/admin-portal.css' %}">
+{% endblock %}
+
+{% block branding %}
+<a class="portal-brand" href="{% url 'competitions:home' %}" title="На главную"><img src="{% static 'img/logo-portal-bfla-white.png' %}" alt="Портал БФЛА"></a>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
