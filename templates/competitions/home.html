@@ -5,28 +5,6 @@
 {% block content %}
 <section class="card stack">
   <h1>Календарь соревнований</h1>
-  <form method="get" class="filters">
-    <label class="lbl">Месяц
-      <select class="field" name="month">
-        <option value="">Все</option>
-        {% for n, title in months %}<option value="{{ n }}" {% if filters.month == n|stringformat:"d" %}selected{% endif %}>{{ title }}</option>{% endfor %}
-      </select>
-    </label>
-    <label class="lbl">Тип
-      <select class="field" name="level">
-        <option value="">Все</option>
-        {% for v, title in levels %}<option value="{{ v }}" {% if filters.level == v %}selected{% endif %}>{{ title }}</option>{% endfor %}
-      </select>
-    </label>
-    <label class="lbl">Формат
-      <select class="field" name="season">
-        <option value="">Все</option>
-        {% for v, title in seasons %}<option value="{{ v }}" {% if filters.season == v %}selected{% endif %}>{{ title }}</option>{% endfor %}
-      </select>
-    </label>
-    <label class="lbl">Город <input class="field" name="city" value="{{ filters.city }}"></label>
-    <button class="btn small">Показать</button>
-  </form>
 </section>
 
 <nav class="tabs">
