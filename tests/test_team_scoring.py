@@ -175,7 +175,7 @@ def test_settings_form_validates_custom_table_and_standings_use_system(admin_cli
 
     base = {"name": "X", "city": "Y", "start_date": "2027-01-01", "end_date": "2027-01-01",
             "entries_deadline": "2026-12-01 00:00", "season": "outdoor", "level": comp.level, "team_limit": 3,
-            "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region"}
+            "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region", "team_scoring": "on"}
     assert "scoring_custom" in CompetitionForm({**base, "scoring_system": "custom", "scoring_custom": "5,9,1"}, instance=comp).errors
     assert "scoring_custom" in CompetitionForm({**base, "scoring_system": "custom", "scoring_custom": ""}, instance=comp).errors
     ok = CompetitionForm({**base, "scoring_system": "custom", "scoring_custom": "10, 8; 6"}, instance=comp)
@@ -194,3 +194,21 @@ def test_settings_form_validates_custom_table_and_standings_use_system(admin_cli
     comp.scoring_system, comp.scoring_custom = "custom", "5,4,3,2,1"
     comp.save()
     assert sum(t.total for t in standings.standings(comp)[0]) == D(15)
+
+
+def test_form_without_team_scoring_ignores_missing_team_fields_and_page_has_toggle(admin_client, comp):
+    from apps.competitions.manage_views import CompetitionForm
+
+    comp.refresh_from_db()
+    base = {"name": "X", "city": "Y", "start_date": "2027-01-01", "end_date": "2027-01-01",
+            "entries_deadline": "2026-12-01 00:00", "season": "outdoor", "level": comp.level,
+            "affiliation_mode": "region"}
+    # зачёт выключен, поля зачёта и лимитов не пришли (отключены на странице): форма верна, настройки сохраняются
+    form = CompetitionForm(base, instance=comp)
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["scoring_system"] == comp.scoring_system and form.cleaned_data["team_limit"] == comp.team_limit
+    # зачёт включён, но своей таблицы нет: ошибка только при системе «своя»
+    on = CompetitionForm({**base, "team_scoring": "on", "scoring_system": "custom"}, instance=comp)
+    assert not on.is_valid() and "scoring_custom" in on.errors
+    page = admin_client.get(reverse("competitions:manage_edit", args=[comp.pk])).content.decode()
+    assert "team_scoring" in page and "is-off" in page and "scoring_custom" in page

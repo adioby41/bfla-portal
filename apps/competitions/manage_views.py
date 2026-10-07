@@ -35,7 +35,9 @@ def _federation(request):
 class CompetitionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays"):
+        # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
+        for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
+                     "max_team_relays", "scoring_min_rank"):
             self.fields[name].required = False
 
     class Meta:
@@ -54,6 +56,17 @@ class CompetitionForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        keep = self.instance if self.instance and self.instance.pk else None
+        for name, default in (("team_limit", 3), ("max_team_disciplines", 2), ("max_team_relays", 1)):
+            if data.get(name) in (None, ""):
+                data[name] = getattr(keep, name, default) if keep else default
+        if not data.get("team_scoring"):
+            # командного зачёта нет: настройки зачёта не меняются
+            defaults = {"scoring_system": "table1", "scoring_custom": "", "scoring_best_n": None, "scoring_relays": 0,
+                        "scoring_min_rank": ""}
+            for name, default in defaults.items():
+                data[name] = getattr(keep, name) if keep else default
+            data["scoring_system"] = data.get("scoring_system") or "table1"
         data["scoring_system"] = data.get("scoring_system") or "table1"
         custom = (data.get("scoring_custom") or "").strip()
         if data["scoring_system"] == "custom":

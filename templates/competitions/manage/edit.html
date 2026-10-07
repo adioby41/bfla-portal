@@ -92,4 +92,26 @@
   </form>
 </section>
 {% endif %}
+<script>
+  // Командный зачёт выключен: настройки зачёта и лимиты недоступны; своя таблица очков только для системы «своя»
+  (function () {
+    var form = document.querySelector("form[enctype]");
+    if (!form) return;
+    var team = form.querySelector("[name=team_scoring]"), system = form.querySelector("[name=scoring_system]"),
+        custom = form.querySelector("[name=scoring_custom]");
+    var names = ["scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank",
+                 "team_limit", "max_team_disciplines", "max_team_relays"];
+    function sync() {
+      var on = team.checked;
+      names.forEach(function (n) {
+        var el = form.querySelector("[name=" + n + "]");
+        if (el) { el.disabled = !on; el.closest("label").classList.toggle("is-off", !on); }
+      });
+      var customOn = on && system.value === "custom";
+      custom.disabled = !customOn;
+      custom.closest("label").classList.toggle("is-off", !customOn);
+    }
+    team.addEventListener("change", sync); system.addEventListener("change", sync); sync();
+  })();
+</script>
 {% endblock %}
