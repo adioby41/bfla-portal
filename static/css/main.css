@@ -287,3 +287,6 @@ table.list.centered td .row-gap { align-items: center; }
 .start-table th:nth-child(6), .start-table td:nth-child(6) { width: 96px; }
 .start-table th:nth-child(7), .start-table td:nth-child(7) { width: 150px; }
 .start-table th:nth-child(8), .start-table td:nth-child(8) { width: 210px; }
+
+/* hidden должен скрывать и блоки с display: grid/flex */
+[hidden] { display: none !important; }
