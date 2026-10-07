@@ -1,0 +1,26 @@
+<section class="card stack">
+  {% for b in results_blocks %}
+  <details class="entered-event" data-key="{{ b.event.pk }}">
+    <summary><span>{{ b.event.short_label }}</span><span class="mono">{{ b.rows|length }}</span></summary>
+    <div class="table-scroll"><table class="list">
+      <tr><th>Место</th><th>Спортсмен</th><th>Принадлежность</th><th>Результат</th><th>Ветер</th></tr>
+      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td>{{ r.athlete.region.name }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.wind|default_if_none:"" }}</td></tr>{% endfor %}
+    </table></div>
+  </details>
+  {% empty %}<div>Результаты появятся во время соревнования.</div>{% endfor %}
+</section>
+{% if has_adults and wa_top.done %}
+<section class="card stack">
+  <h2>Топ-10 по очкам WA</h2>
+  <h2>Мужчины</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Спортсмен</th><th>Команда</th><th>Вид</th><th>Результат</th><th>Очки</th></tr>
+    {% for r in wa_top.men %}<tr><td class="mono"><b>{{ r.place }}</b></td><td>{{ r.perf.athlete }}</td><td>{{ r.perf.team }}</td><td>{{ r.perf.label }}</td><td class="mono">{{ r.perf.mark }}</td><td class="mono"><b>{{ r.points }}</b></td></tr>{% endfor %}
+  </table></div>
+  <h2>Женщины</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Спортсменка</th><th>Команда</th><th>Вид</th><th>Результат</th><th>Очки</th></tr>
+    {% for r in wa_top.women %}<tr><td class="mono"><b>{{ r.place }}</b></td><td>{{ r.perf.athlete }}</td><td>{{ r.perf.team }}</td><td>{{ r.perf.label }}</td><td class="mono">{{ r.perf.mark }}</td><td class="mono"><b>{{ r.points }}</b></td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}

@@ -1,4 +1,4 @@
-"""Топ-10 по очкам WA на взрослых стартах: появляется, когда во всех взрослых видах есть результаты."""
+"""Топ-10 по очкам WA на взрослых стартах: появляется, когда есть результаты хотя бы одного взрослого вида."""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ def adult_events(competition: Competition) -> list:
 
 
 def performances(competition: Competition) -> tuple[list[wa.Performance], bool]:
-    """Лучшие результаты спортсменов по видам и признак «все взрослые виды закончены»."""
+    """Лучшие результаты спортсменов по видам и признак «есть хоть один результат»."""
     best: dict[tuple[int, int], tuple[float, HeatEntry]] = {}
     events = adult_events(competition)
-    done = bool(events)
+    done = False
     for event in events:
         has_result = False
         field = event.discipline.group in FIELD_GROUPS
@@ -32,7 +32,7 @@ def performances(competition: Competition) -> tuple[list[wa.Performance], bool]:
             old = best.get(key)
             if old is None or (value > old[0] if field else value < old[0]):
                 best[key] = (value, item)
-        done = done and has_result
+        done = done or has_result
     by_event = {e.pk: e for e in events}
     out = []
     for (event_id, _), (value, item) in best.items():

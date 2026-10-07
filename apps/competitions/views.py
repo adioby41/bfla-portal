@@ -137,4 +137,6 @@ def detail(request, pk):
         "teams": teams,
         "is_organizer": is_organizer(request.user),
     }
+    if tab == "results" and request.headers.get("HX-Request"):
+        return render(request, "competitions/_results.html", context)
     return render(request, "competitions/detail.html", context)
