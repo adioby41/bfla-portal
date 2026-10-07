@@ -25,7 +25,7 @@
 </section>{% endif %}
 
 <section class="card">
-  <div class="table-scroll"><table class="list">
+  <div class="table-scroll"><table class="list centered">
     <tr><th>Даты</th><th>Соревнование</th><th>Формат</th><th>Приём до</th><th>Статус</th><th></th></tr>
     {% for c in competitions %}
     <tr>
@@ -34,12 +34,12 @@
       <td>{{ c.get_season_display }}</td>
       <td class="mono">{{ c.entries_deadline|date:"d.m.Y H:i" }}</td>
       <td><span class="badge {{ c.status }}{% if c.status == 'finished' %} done{% endif %}">{{ c.status_label }}</span></td>
-      <td class="row-gap">
+      <td><div class="row-gap">
         {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' c.pk %}">Настройки</a>
         <a class="small" href="{% url 'competitions:manage_program' c.pk %}">Программа</a>{% endif %}
         {# Одна кнопка: пока не все окончательные заявки сформированы, «Заявки», затем «Старт» #}
         {% if c.final_ready %}<a class="btn dark small" href="{% url 'protocols:start' c.pk %}">Старт</a>
-        {% else %}<a class="btn primary small" href="{% url 'entries:organizer' c.pk %}">Заявки</a>{% endif %}
+        {% else %}<a class="btn primary small" href="{% url 'entries:organizer' c.pk %}">Заявки</a>{% endif %}</div>
       </td>
     </tr>
     {% empty %}<tr><td colspan="6">Соревнований пока нет.</td></tr>{% endfor %}

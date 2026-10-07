@@ -84,7 +84,7 @@ label.lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; co
 .tabs a.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.list th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid #EAEAEA; }
-table.list td { padding: 8px 10px; border-top: 1px solid #EFEFF2; vertical-align: top; }
+table.list td { padding: 8px 10px; border-top: 1px solid #EFEFF2; vertical-align: middle; }
 .table-scroll { overflow-x: auto; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .row-gap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -218,3 +218,7 @@ table.entered-table th:nth-child(4), table.entered-table th:nth-child(5) { width
 .check-row .lbl.check input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--navy); }
 .lbl.check .row-gap { align-items: center; gap: 10px; }
 @media (max-width: 720px) { .form-grid.cols-3, .check-row { grid-template-columns: 1fr; } }
+
+/* Списки с кнопками: всё по центру строки по высоте */
+table.list.centered td, table.list.centered th { vertical-align: middle; }
+table.list.centered td .row-gap { align-items: center; }
