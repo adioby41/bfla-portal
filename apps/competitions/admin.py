@@ -5,7 +5,14 @@ from django.urls import path, reverse
 
 from .services import import_apply, import_excel
 
-from .models import AgeGroup, Competition, CompetitionEvent, Discipline
+from .models import AgeGroup, Competition, CompetitionEvent, Discipline, Venue
+
+
+@admin.register(Venue)
+class VenueAdmin(admin.ModelAdmin):
+    list_display = ["name", "city", "kind", "lanes", "straight_lanes", "oval_lanes"]
+    list_filter = ["kind"]
+    search_fields = ["name", "city"]
 
 
 @admin.register(Discipline)
@@ -43,7 +50,7 @@ class CompetitionAdmin(admin.ModelAdmin):
     date_hierarchy = "start_date"
     inlines = [AgeGroupInline, CompetitionEventInline]
     fieldsets = [
-        (None, {"fields": ["name", ("level", "season"), ("city", "venue"), ("start_date", "end_date"),
+        (None, {"fields": ["name", ("level", "season"), ("city", "venue", "arena"), ("start_date", "end_date"),
                            ("entries_open_at", "entries_deadline"), ("published", "entries_public")]}),
         ("По положению", {"fields": ["team_scoring", ("scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank"), ("bib_from", "bib_to"), ("team_limit", "max_team_disciplines", "max_team_relays"),
                                      ("license_blocks", "antidoping_blocks", "school_required"), "affiliation_mode"]}),

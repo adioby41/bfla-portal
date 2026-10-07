@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Organization, Region
 from apps.athletes.models import Athlete, AthleteDocument
-from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Discipline
+from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Discipline, Venue
 from apps.entries.models import Entry, EntryRow
 from apps.entries.services.checks import seed_value
 
@@ -67,6 +67,10 @@ class Command(BaseCommand):
             "contacts": "Тестовое соревнование по материалам ЧРБ в помещении 2026 (Могилёв, 19–21 февраля 2026).\n"
                         "Заявки: zayavkabfla@gmail.com",
         })
+        if comp.arena_id is None:
+            comp.arena, _ = Venue.objects.get_or_create(name="СК «Олимпиец»", defaults={
+                "city": "Могилев", "kind": "indoor", "lanes": 8, "straight_lanes": 8, "oval_lanes": 4})
+            comp.save(update_fields=["arena"])
         for field, name, path in (("image", "cover.jpg", "test_chrb/cover.jpg"), ("protocol_logo", "logo.png", "test_chrb/protocol_logo.png"),
                                   ("partners_image", "partners.png", "test_chrb/partners.png"), ("rules_file", "reglament.pdf", "test_chrb/reglament.pdf"),
                                   ("schedule_file", "raspisanie.pdf", "test_chrb/schedule.pdf")):

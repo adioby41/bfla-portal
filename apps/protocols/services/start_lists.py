@@ -15,11 +15,19 @@ from .naming import event_titles
 from .seeding import BibPerson, Starter, assign_bibs, plan_event
 
 def default_lanes(event: CompetitionEvent) -> int | None:
-    """Дорожки по умолчанию: 60 м и 60 м с/б 8 дорожек; шорт-трек до 400 м 6 дорожек;
-    стадион: спринт и барьеры до 400 м и 800 м по 8 дорожкам."""
+    """Число дорожек в жеребьёвке. Если у соревнования выбран спортивный объект, берётся его число дорожек:
+    стадион (лежит до 800 м), манеж: прямая для 60 м и 60 м с/б, круг для 200-400 м.
+    Без объекта: 60 м 8 дорожек; шорт-трек до 400 м 6; стадион до 800 м 8."""
     d = event.discipline
     if d.group not in ("run", "hurdles") or not d.distance_m:
         return None
+    arena = event.competition.arena
+    if arena is not None:
+        if arena.kind == "indoor":
+            if d.distance_m <= 60:
+                return arena.straight_lanes
+            return arena.oval_lanes if d.distance_m <= 400 else None
+        return arena.lanes if d.distance_m <= 800 else None
     if d.distance_m == 60:
         return 8
     if d.short_track:

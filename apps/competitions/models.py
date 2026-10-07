@@ -95,6 +95,9 @@ class Competition(models.Model):
     season = models.CharField("формат", max_length=10, choices=Season.choices, default=Season.INDOOR)
     city = models.CharField("город", max_length=100)
     venue = models.CharField("место проведения", max_length=200, blank=True)
+    arena = models.ForeignKey("Venue", verbose_name="спортивный объект", on_delete=models.SET_NULL, null=True,
+                              blank=True, related_name="competitions",
+                              help_text="От объекта зависит число дорожек в жеребьёвке")
     start_date = models.DateField("начало")
     end_date = models.DateField("окончание")
     entries_open_at = models.DateTimeField("приём заявок с", null=True, blank=True)
@@ -303,3 +306,34 @@ class CompetitionEvent(models.Model):
         if self.age_group.category == "SEN":
             return f"{self.discipline.name} {self.sex_label}".strip()
         return self.full_label
+
+
+class Venue(models.Model):
+    """Спортивный объект, где проводят соревнования: число дорожек вводится один раз и подставляется в жеребьёвку."""
+
+    class Kind(models.TextChoices):
+        STADIUM = "stadium", "Стадион"
+        INDOOR = "indoor", "Манеж (шорт-трек)"
+
+    name = models.CharField("название", max_length=200, unique=True)
+    city = models.CharField("город", max_length=100, blank=True)
+    kind = models.CharField("тип", max_length=10, choices=Kind.choices, default=Kind.STADIUM)
+    lanes = models.PositiveSmallIntegerField("дорожек на стадионе", default=8,
+                                             help_text="Обычно 8, бывает меньше")
+    straight_lanes = models.PositiveSmallIntegerField("дорожек в спринте по прямой", default=8,
+                                                      help_text="60 м и 60 м с/б в манеже")
+    oval_lanes = models.PositiveSmallIntegerField("дорожек по кругу", default=6,
+                                                  help_text="200, 300 и 400 м в манеже (шорт-трек)")
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "спортивный объект"
+        verbose_name_plural = "спортивные объекты"
+
+    def __str__(self):
+        return f"{self.name}, {self.city}" if self.city else self.name
+
+    def summary(self) -> str:
+        if self.kind == self.Kind.STADIUM:
+            return f"стадион, {self.lanes} дор."
+        return f"манеж: прямая {self.straight_lanes}, круг {self.oval_lanes} дор."

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Спортивные объекты · Портал БФЛА{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'competitions:manage' %}">← Кабинет организатора</a></div>
+    <h1>Спортивные объекты</h1>
+    <div class="comp-meta">Где проводят соревнования. Число дорожек вводится один раз и подставляется в жеребьёвку всех стартов на этом объекте.</div>
+  </div>
+</section>
+
+<section class="card stack">
+  <div class="table-scroll"><table class="list">
+    <tr><th>Объект</th><th>Город</th><th>Дорожки</th><th></th></tr>
+    {% for v in venues %}<tr><td><b>{{ v.name }}</b></td><td>{{ v.city }}</td><td>{{ v.summary }}</td><td><a href="{% url 'competitions:manage_venue' v.pk %}">Изменить</a></td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Объектов пока нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+<section class="card stack">
+  <h2>{% if editing %}Изменить объект{% else %}Новый объект{% endif %}</h2>
+  <form method="post" class="stack" id="venue-form">
+    {% csrf_token %}
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.name wide=True %}
+      {% include "competitions/manage/_field.html" with field=form.city %}
+      {% include "competitions/manage/_field.html" with field=form.kind %}
+      <div id="f-stadium" class="lbl wide">{% include "competitions/manage/_field.html" with field=form.lanes %}</div>
+      <div id="f-indoor" class="form-grid wide">
+        {% include "competitions/manage/_field.html" with field=form.straight_lanes %}
+        {% include "competitions/manage/_field.html" with field=form.oval_lanes %}
+      </div>
+    </div>
+    <div class="row-gap"><button class="btn primary">Сохранить</button>{% if editing %}<a class="btn small" href="{% url 'competitions:manage_venues' %}">Отмена</a>{% endif %}</div>
+  </form>
+</section>
+<script>
+  (function () {
+    var kind = document.getElementById("id_kind"), st = document.getElementById("f-stadium"), ind = document.getElementById("f-indoor");
+    function sync() { var indoor = kind.value === "indoor"; st.hidden = indoor; ind.hidden = !indoor; }
+    kind.addEventListener("change", sync); sync();
+  })();
+</script>
+{% endblock %}

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import is_federation_admin, is_organizer
 
-from .models import AgeGroup, Competition, CompetitionEvent, Discipline
+from .models import AgeGroup, Competition, CompetitionEvent, Discipline, Venue
 from .services import import_apply, import_excel
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -42,7 +42,7 @@ class CompetitionForm(forms.ModelForm):
 
     class Meta:
         model = Competition
-        fields = ["name", "level", "season", "city", "venue", "start_date", "end_date", "entries_open_at",
+        fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
                   "entries_deadline", "published", "entries_public", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
                   "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url"]
@@ -56,6 +56,8 @@ class CompetitionForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if data.get("arena") and not data.get("venue"):
+            data["venue"] = data["arena"].name  # место проведения берётся из объекта
         keep = self.instance if self.instance and self.instance.pk else None
         for name, default in (("team_limit", 3), ("max_team_disciplines", 2), ("max_team_relays", 1)):
             if data.get(name) in (None, ""):
@@ -256,3 +258,31 @@ def program_template(request, pk):
     response = HttpResponse(import_apply.program_template(), content_type=XLSX)
     response["Content-Disposition"] = 'attachment; filename="programma_shablon.xlsx"'
     return response
+
+
+class VenueForm(forms.ModelForm):
+    class Meta:
+        model = Venue
+        fields = ["name", "city", "kind", "lanes", "straight_lanes", "oval_lanes"]
+
+    def clean(self):
+        data = super().clean()
+        for name in ("lanes", "straight_lanes", "oval_lanes"):
+            value = data.get(name)
+            if value is not None and not 1 <= value <= 12:
+                self.add_error(name, "От 1 до 12 дорожек")
+        return data
+
+
+@login_required
+def venues(request, pk=None):
+    """База спортивных объектов: добавить и поправить число дорожек. Объект выбирают в настройках соревнования."""
+    _federation(request)
+    instance = get_object_or_404(Venue, pk=pk) if pk else None
+    form = VenueForm(request.POST or None, instance=instance)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Спортивный объект сохранён.")
+        return redirect("competitions:manage_venues")
+    return render(request, "competitions/manage/venues.html",
+                  {"venues": Venue.objects.all(), "form": form, "editing": instance})

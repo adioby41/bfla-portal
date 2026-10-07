@@ -5,7 +5,7 @@
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Стартовые протоколы</a> · вид № {{ event.lynx_number|default:"—" }}</div>
     <h1>{{ title }}</h1>
-    <div class="comp-meta">{% if event.start_at %}{{ event.start_at|date:"d.m.Y" }}, начало {{ event.start_at|time:"H:i" }}{% endif %}{% if has_lanes %} · по дорожкам{% elif is_field %} · порядок выступления{% else %} · общий старт{% endif %}</div>
+    <div class="comp-meta">{% if event.start_at %}{{ event.start_at|date:"d.m.Y" }}, начало {{ event.start_at|time:"H:i" }}{% endif %}{% if has_lanes %} · по дорожкам ({{ lanes }}){% elif is_field %} · порядок выступления{% else %} · общий старт{% endif %}</div>
   </div>
   <div class="comp-side">
     <form method="post" action="{% url 'protocols:redraw' event.pk %}" onsubmit="return confirm('Провести жеребьёвку вида заново?')">{% csrf_token %}<button class="btn small">Жеребьёвка заново</button></form>

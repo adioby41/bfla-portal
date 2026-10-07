@@ -10,6 +10,8 @@ urlpatterns = [
     # Кабинет организатора
     path("manage/", manage_views.manage, name="manage"),
     path("manage/template.xlsx", manage_views.competitions_template, name="manage_template"),
+    path("manage/venues/", manage_views.venues, name="manage_venues"),
+    path("manage/venues/<int:pk>/", manage_views.venues, name="manage_venue"),
     path("manage/new/", manage_views.edit, name="manage_new"),
     path("manage/<int:pk>/", manage_views.edit, name="manage_edit"),
     path("manage/<int:pk>/delete/", manage_views.delete, name="manage_delete"),
