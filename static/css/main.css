@@ -26,7 +26,7 @@ h2 { font-size: clamp(15px, 1.5vw, 18px); font-weight: 700; margin: 0; }
 .site-header .left { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
 .brand { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; color: #fff; text-decoration: none; }
 .brand span { font-weight: 400; color: #b9bdc4; }
-.site-nav { display: flex; gap: 20px; font-size: 14px; flex-wrap: wrap; }
+.site-nav { display: flex; align-items: center; gap: 20px; font-size: 14px; flex-wrap: wrap; }
 .site-nav a { color: #d6d9de; text-decoration: none; }
 .site-nav a:hover, .site-nav a.active { color: #fff; }
 .site-nav a.active { font-weight: 600; }
@@ -191,3 +191,4 @@ a.who:hover { color: #fff; }
 .icon-btn:hover { color: #fff; background: rgba(255,255,255,.12); }
 
 .brand-logo-wide { height: 40px; width: auto; display: block; }
+.site-nav .who, .site-nav form.inline { display: flex; align-items: center; line-height: 1; }
