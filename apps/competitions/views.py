@@ -100,6 +100,17 @@ def detail(request, pk):
         .annotate(n=Count("rows", filter=~Q(rows__status__in=["replaced", "removed", "draft"])))
         .select_related("organization")
     )
+    def team_order(entry):
+        org = entry.organization
+        if org.kind == "foreign":
+            group = 3  # иностранные после областей
+        elif org.kind == "region_team":
+            group = 1 if org.name == "г.Минск" else 0  # области по алфавиту, затем г.Минск
+        else:
+            group = 2
+        return group, org.name.lower()
+
+    teams = sorted(teams, key=team_order)
     days: dict = {}
     for event in events:
         key = timezone.localtime(event.start_at).date() if event.start_at else None
