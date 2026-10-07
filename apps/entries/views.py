@@ -683,3 +683,52 @@ def final_export(request, pk):
     rows = entry.rows.exclude(status__in=EntryRow.NOT_ENTERED)
     return _xlsx_response(entry_rows_xlsx(rows, entry.competition.affiliation_mode),
                           f"okonchatelnaya_{entry.organization.name}.xlsx")
+
+
+@login_required
+def final_pdf(request, pk, sort):
+    """Окончательная заявка команды в PDF: по фамилии или по стартовому номеру. Доступна, когда она сформирована."""
+    from pathlib import Path
+    from urllib.parse import quote
+
+    from apps.protocols.services.pdf import PdfUnavailable, render_pdf
+
+    entry = _entry_for(request, pk)
+    if not entry.final_at:
+        raise PermissionDenied("Окончательная заявка ещё не сформирована")
+    competition = entry.competition
+    rows = list(entry.rows.exclude(status__in=EntryRow.NOT_ENTERED)
+                .select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group"))
+    for row in rows:
+        row.aff = row.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+    order = {e: i for i, e in enumerate(sorted({r.event for r in rows},
+                                                  key=lambda e: (e.discipline.sort_order, e.sex, e.age_group.category, e.pk)))}
+    if sort == "bib":
+        rows.sort(key=lambda r: (r.bib is None, r.bib or 0, order[r.event]))
+    else:
+        rows.sort(key=lambda r: (r.athlete.last_name.casefold(), r.athlete.first_name.casefold(), order[r.event]))
+
+    def uri(field):
+        try:
+            return Path(field.path).as_uri() if field else ""
+        except (ValueError, NotImplementedError):
+            return ""
+
+    suffix = "po_nomeru" if sort == "bib" else "po_familii"
+    context = {
+        "entry": entry, "competition": competition, "rows": rows, "sort": sort, "pdf": True,
+        "n_athletes": len({r.athlete_id for r in rows}), "logo_uri": uri(competition.protocol_logo),
+        "partners_uri": uri(competition.partners_image),
+        "formed_by": (entry.final_by.get_full_name() or entry.final_by.get_username()) if entry.final_by else "",
+        # название идёт в CSS-строку колонтитула: кавычки и обратные слэши убираем
+        "doc_name": f"{competition.name} · {entry.organization} · окончательная заявка".replace('"', "'").replace("\\", "/"),
+    }
+    filename = f"final_{entry.organization.pk}_{suffix}.pdf"
+    try:
+        content = render_pdf("entries/final_pdf.html", context, base_url=request.build_absolute_uri("/"))
+    except PdfUnavailable:
+        context["pdf"] = False  # без WeasyPrint отдаём страницу для печати
+        return render(request, "entries/final_pdf.html", context)
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(filename)}"
+    return response

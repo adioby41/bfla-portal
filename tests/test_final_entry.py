@@ -450,3 +450,49 @@ def test_final_cannot_be_opened_while_preliminary_entries_are_accepted(admin_cli
     admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
     entry.refresh_from_db()
     assert entry.final_opened_at is not None
+
+
+def test_team_downloads_final_entry_pdf_sorted_by_name_and_by_bib(client, admin_client, comp, monkeypatch):
+    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
+    entry = _entry(comp)
+    entry.rows.update(bib=None)
+    rep = get_user_model().objects.create_user("rep-pdf", password="x-test-123")
+    Profile.objects.create(user=rep, organization=entry.organization)
+    other_rep = get_user_model().objects.create_user("rep-other", password="x-test-123")
+    Profile.objects.create(user=other_rep, organization=Organization.objects.get(name="Гомельская область"))
+    name_url = reverse("entries:final_pdf", args=[entry.pk, "name"])
+    bib_url = reverse("entries:final_pdf", args=[entry.pk, "bib"])
+
+    client.force_login(rep)
+    assert client.get(name_url).status_code == 403  # пока окончательная не сформирована
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "open"})
+    admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"})
+    entry.refresh_from_db()
+    assert entry.final_at
+
+    def check(url):
+        response = client.get(url)
+        assert response.status_code == 200
+        if response["Content-Type"] == "application/pdf":
+            assert response.content[:4] == b"%PDF"
+            return None
+        return response.content.decode()
+
+    by_name, by_bib = check(name_url), check(bib_url)
+    if by_name is not None:  # без WeasyPrint проверяем страницу для печати
+        assert "Окончательная заявка" in by_name and entry.organization.name in by_name and "по фамилии" in by_name
+        assert "по стартовому номеру" in by_bib
+        surnames = [r.athlete.last_name for r in entry.rows.exclude(status__in=EntryRow.NOT_ENTERED)]
+        first_by_name = min(surnames)
+        assert by_name.index(first_by_name) < by_name.index(max(surnames))
+        bibs = sorted(entry.rows.exclude(status__in=EntryRow.NOT_ENTERED).values_list("bib", "athlete__last_name"))
+        assert by_bib.index(bibs[0][1]) < by_bib.index(bibs[-1][1])
+        for part in ("Дата рожд.", "Принадлежность", "Заявочный", "Вид"):
+            assert part in by_name
+
+    client.force_login(other_rep)
+    assert client.get(name_url).status_code == 403  # чужая команда
+    # ссылки у команды на странице заявки и в «Моих заявках»
+    client.force_login(rep)
+    assert name_url in client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
+    assert bib_url in client.get(reverse("entries:my")).content.decode()

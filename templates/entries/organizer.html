@@ -28,6 +28,7 @@
     </div>
     <div class="stack" style="align-items:flex-end">
       <div class="row-gap"><span class="badge {{ entry.stage_css }}">{{ entry.stage_label }}</span></div>
+      {% if entry.stage == "done" %}<div class="row-gap small"><a href="{% url 'entries:final_pdf' entry.pk 'name' %}" target="_blank">PDF по фамилии</a><a href="{% url 'entries:final_pdf' entry.pk 'bib' %}" target="_blank">PDF по номеру</a></div>{% endif %}
       {% if entry.stage == "review" or is_federation_admin and entry.stage == "accepted" %}
       <form method="post" action="{% url 'entries:organizer_entry' entry.pk %}" class="row-gap">
         {% csrf_token %}

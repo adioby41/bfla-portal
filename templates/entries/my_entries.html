@@ -18,6 +18,8 @@
       <td>{% if e.competition.entries_open %}<span class="badge open">Приём заявок</span>{% else %}<span class="badge closed">Заявка закрыта</span>{% endif %}</td>
       <td class="row-gap">
         <a class="small" href="{% url 'entries:export' e.pk %}">Excel</a>
+        {% if e.final_at %}<a class="small" href="{% url 'entries:final_pdf' e.pk 'name' %}" target="_blank">PDF по фамилии</a>
+        <a class="small" href="{% url 'entries:final_pdf' e.pk 'bib' %}" target="_blank">PDF по номеру</a>{% endif %}
         {% if e.status != "withdrawn" and e.competition.entries_open %}
         <form method="post" action="{% url 'entries:withdraw' e.pk %}" class="inline" onsubmit="return confirm('Отозвать заявку?')">{% csrf_token %}<button class="btn small">Отозвать</button></form>
         {% endif %}
