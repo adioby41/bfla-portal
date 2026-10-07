@@ -29,3 +29,16 @@ def test_seed_pages_open(db, admin_client):
     for url in (reverse("competitions:detail", args=[comp.pk]) + "?tab=entered", reverse("entries:organizer", args=[comp.pk]),
                 reverse("entries:builder", args=[entry.pk]), reverse("entries:relays", args=[entry.pk])):
         assert admin_client.get(url).status_code == 200, url
+
+
+def test_photo_report_tile_shows_only_with_link(db, client):
+    from django.urls import reverse
+
+    call_command("seed_chrb_2026")
+    comp = Competition.objects.get(name__startswith="ТЕСТ. Открытый чемпионат")
+    url = reverse("competitions:detail", args=[comp.pk])
+    assert "Фотоотчёт" not in client.get(url).content.decode()
+    comp.photo_report_url = "https://example.com/album"
+    comp.save()
+    page = client.get(url).content.decode()
+    assert "Фотоотчёт" in page and 'href="https://example.com/album"' in page

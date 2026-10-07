@@ -144,6 +144,7 @@ class Competition(models.Model):
     partners_image = models.ImageField("партнёры внизу протоколов", upload_to="competitions/protocol/", blank=True,
                                        help_text="Одна картинка-полоса с логотипами партнёров, печатается внизу каждого протокола")
     regulations = models.FileField("положение", upload_to="competitions/", blank=True)
+    photo_report_url = models.URLField("фотоотчёт (ссылка)", blank=True, help_text="Ссылка на альбом с фото соревнования")
     rules_file = models.FileField("регламент", upload_to="competitions/", blank=True)
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True)
     contacts = models.TextField("контакты организатора", blank=True)

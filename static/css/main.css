@@ -259,3 +259,4 @@ table.list.centered td .row-gap { align-items: center; }
 .doc-tile:hover { border-color: var(--navy); box-shadow: 0 2px 8px rgba(35, 35, 87, .15); }
 .doc-tile small { display: block; font-weight: 400; color: #777; font-size: 12px; }
 .doc-tile.reg { background: #EEF2FD; } .doc-tile.rules { background: #EAF6EE; } .doc-tile.sched { background: #FDF1E7; }
+.doc-tile.photo { background: #F3EBFB; }
