@@ -566,19 +566,22 @@ def entry_upload(request, pk):
 def _final_context(entry: Entry) -> dict:
     issues = checks.entry_issues(entry)
     rows = list(entry.active_rows().select_related("athlete", "event__discipline", "event__age_group")
-                .order_by("event__discipline__sort_order", "event__age_group__category", "athlete__last_name"))
+                .order_by("event__discipline__sort_order", "event__sex", "event__age_group__category", "event_id",
+                          "athlete__last_name", "athlete__first_name"))
     pool = list(final_entry_service.pool_athletes(entry))
     events = list(entry.competition.events.select_related("discipline", "age_group")
                   .order_by("discipline__sort_order", "sex", "age_group__category"))
     team = entry.competition.team_scoring
     for row in rows:
         row.issue_list = [i for i in issues.get(row.id, []) if i.code != "deadline"]
+        row.errors = [i for i in row.issue_list if i.level == v.ERROR]
         row.pool = [a for a in pool if a.sex == row.event.sex]
         row.events = [e for e in events if e.sex == row.athlete.sex]
         row.parts = [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM]
-    removed = list(entry.rows.filter(status=EntryRow.Status.REMOVED, final_note__startswith="Снят")
-                   .select_related("athlete", "event__discipline", "event__age_group"))
-    return {"entry": entry, "competition": entry.competition, "rows": rows, "removed": removed,
+    actions = list(entry.final_log or [])
+    actors = ", ".join(dict.fromkeys(a["by"] for a in actions))
+    return {"entry": entry, "competition": entry.competition, "rows": rows, "actions": actions,
+            "actors": actors,
             "pool": pool, "all_events": events,
             "parts": [(c, lbl) for c, lbl in EntryRow.Participation.choices if team or c != EntryRow.Participation.TEAM],
             "n_errors": sum(1 for r in rows for i in r.issue_list if i.level == v.ERROR),
@@ -615,7 +618,8 @@ def final_entry(request, pk):
             if error:
                 messages.error(request, f"Добавить не удалось: {error}")
             else:
-                final_entry_service.add_row(entry, athlete, event, participation)
+                new_row = final_entry_service.add_row(entry, athlete, event, participation)
+                final_entry_service.log(entry, request.user, f"Добавлен: {final_entry_service.label(new_row)}")
                 messages.success(request, "Спортсмен добавлен на дополнительный вид.")
         elif action == "save" and entry.final_opened_at and not entry.final_at:
             row = get_object_or_404(entry.active_rows().select_related("event__discipline", "event__age_group"),
@@ -626,10 +630,16 @@ def final_entry(request, pk):
                 pk=request.POST.get("event") or 0).first()
             participation = request.POST.get("participation", row.participation)
             error = None if decline else final_entry_service.validate_change(entry, row, athlete, event, participation)
+            before = final_entry_service.label(row)
             if error:
                 messages.error(request, f"{row.athlete.full_name}: {error}")
             elif final_entry_service.apply_change(entry, row, athlete or row.athlete, event or row.event,
                                                   participation, decline):
+                if decline:
+                    final_entry_service.log(entry, request.user, f"Снят: {before}")
+                else:
+                    row.refresh_from_db()
+                    final_entry_service.log(entry, request.user, f"Было: {before}. Стало: {final_entry_service.label(row)}")
                 messages.success(request, "Спортсмен снят со старта." if decline else "Правка сохранена.")
         return redirect("entries:final", pk=entry.pk)
     context = _final_context(entry) if entry.final_opened_at else {"entry": entry, "competition": competition}

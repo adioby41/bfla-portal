@@ -16,15 +16,6 @@
 
 {% if not entry.final_opened_at %}
 <section class="card stack">
-  <h2>Как это работает</h2>
-  <div>За день до старта представитель команды приезжает к секретарю и называет, кто точно участвует. Секретарь открывает окончательную заявку и вносит правки только в пределах предварительной заявки:</div>
-  <ul>
-    <li>заменить спортсмена на другого из предварительной заявки команды;</li>
-    <li>поменять участие: в командный зачёт, лично или вне конкурса;</li>
-    <li>поменять вид, в котором выступает спортсмен, или снять его со старта;</li>
-    <li>добавить спортсмена из предварительной заявки на дополнительный вид.</li>
-  </ul>
-  <div class="muted">После открытия команда свою заявку уже не меняет. Новых спортсменов добавить нельзя.</div>
   {% if entry.was_submitted %}
   <form method="post">{% csrf_token %}<button class="btn primary" name="action" value="open">Открыть окончательную заявку</button></form>
   {% else %}<div class="flash error">Команда ещё не отправляла предварительную заявку.</div>{% endif %}
@@ -44,26 +35,24 @@
 
 <section class="card">
   <div class="table-scroll"><table class="list">
-    <tr><th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th>Проверка</th><th></th></tr>
+    <tr><th>Спортсмен</th><th>Вид</th><th>Участие</th><th>Заявочный</th><th></th></tr>
     {% for r in rows %}
     <tr id="row-{{ r.pk }}">
       {% if entry.final_at %}
       <td>{{ r.athlete.full_name }}<div class="muted small">{{ r.athlete.birth_date.year }}</div></td>
       <td>{{ r.event.short_label }}</td><td>{{ r.get_participation_display }}</td>
       <td class="mono">{{ r.seed_result }}</td>
-      <td>{% for i in r.issue_list %}<div class="issue {{ i.level }}">{{ i.message }}</div>{% empty %}<span class="issue ok">ок</span>{% endfor %}</td>
-      <td class="muted small">{{ r.final_note }}</td>
+      <td>{% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}</td>
       {% else %}
-      <td><select class="field" form="f{{ r.pk }}" name="athlete">{% for a in r.pool %}<option value="{{ a.pk }}" {% if a.pk == r.athlete_id %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select></td>
-      <td><select class="field" form="f{{ r.pk }}" name="event">{% for e in r.events %}<option value="{{ e.pk }}" {% if e.pk == r.event_id %}selected{% endif %}>{{ e.short_label }}</option>{% endfor %}</select></td>
-      <td><select class="field" form="f{{ r.pk }}" name="participation">{% for c, lbl in r.parts %}<option value="{{ c }}" {% if c == r.participation %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="athlete" onchange="this.form.requestSubmit()">{% for a in r.pool %}<option value="{{ a.pk }}" {% if a.pk == r.athlete_id %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="event" onchange="this.form.requestSubmit()">{% for e in r.events %}<option value="{{ e.pk }}" {% if e.pk == r.event_id %}selected{% endif %}>{{ e.short_label }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="participation" onchange="this.form.requestSubmit()">{% for c, lbl in r.parts %}<option value="{{ c }}" {% if c == r.participation %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td>
       <td class="mono">{{ r.seed_result }}</td>
-      <td>{% for i in r.issue_list %}<div class="issue {{ i.level }}">{{ i.message }}</div>{% empty %}<span class="issue ok">ок</span>{% endfor %}{% if r.final_note %}<div class="muted small">{{ r.final_note }}</div>{% endif %}</td>
-      <td class="row-gap"><button class="btn small" form="f{{ r.pk }}">Сохранить</button>
-        <label class="small"><input type="checkbox" form="f{{ r.pk }}" name="decline"> снять</label></td>
+      <td class="row-gap">{% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}
+        <button class="btn small" form="f{{ r.pk }}" name="decline" value="1" onclick="return confirm('Снять спортсмена со старта?')">Снять</button></td>
       {% endif %}
     </tr>
-    {% empty %}<tr><td colspan="6">В заявке не осталось стартов.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="5">В заявке не осталось стартов.</td></tr>{% endfor %}
   </table></div>
   {% if not entry.final_at %}{% for r in rows %}<form method="post" id="f{{ r.pk }}">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="row" value="{{ r.pk }}"></form>{% endfor %}{% endif %}
 </section>
@@ -74,18 +63,35 @@
   <div class="muted">Только спортсмены из предварительной заявки команды.</div>
   <form method="post" class="row-gap">
     {% csrf_token %}<input type="hidden" name="action" value="add">
-    <select class="field" name="athlete" required>{% for a in pool %}<option value="{{ a.pk }}">{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select>
-    <select class="field" name="event" required>{% for e in all_events %}<option value="{{ e.pk }}">{{ e.short_label }}</option>{% endfor %}</select>
+    <select class="field" name="athlete" id="add-athlete" required>{% for a in pool %}<option value="{{ a.pk }}" data-sex="{{ a.sex }}">{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select>
+    <select class="field" name="event" id="add-event" required>{% for e in all_events %}<option value="{{ e.pk }}" data-sex="{{ e.sex }}">{{ e.short_label }}</option>{% endfor %}</select>
     <select class="field" name="participation">{% for c, lbl in parts %}<option value="{{ c }}">{{ lbl }}</option>{% endfor %}</select>
     <button class="btn primary small">Добавить</button>
   </form>
 </section>
+<script>
+  // виды в списке только того пола, что у выбранного спортсмена
+  (function () {
+    var a = document.getElementById("add-athlete"), e = document.getElementById("add-event");
+    if (!a || !e) return;
+    function sync() {
+      var sex = a.options[a.selectedIndex] && a.options[a.selectedIndex].dataset.sex, first = null;
+      Array.prototype.forEach.call(e.options, function (o) {
+        var ok = o.dataset.sex === sex;
+        o.hidden = !ok; o.disabled = !ok;
+        if (ok && !first) first = o;
+      });
+      if (e.options[e.selectedIndex] && e.options[e.selectedIndex].disabled && first) e.value = first.value;
+    }
+    a.addEventListener("change", sync); sync();
+  })();
+</script>
 {% endif %}
 
-{% if removed %}
+{% if actions %}
 <section class="card stack">
-  <h2>Сняты со старта</h2>
-  {% for r in removed %}<div class="muted">{{ r.final_note }}</div>{% endfor %}
+  <h2>Действия ({{ actors }})</h2>
+  {% for a in actions %}<div class="muted"><span class="mono">{{ a.at }}</span> · {{ a.by }}: {{ a.text }}</div>{% endfor %}
 </section>
 {% endif %}
 {% endif %}

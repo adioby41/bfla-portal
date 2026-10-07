@@ -64,7 +64,7 @@ def test_decline_and_finalize_and_lock(client, admin_client, comp, monkeypatch):
     row = entry.rows.first()
     page = _save(admin_client, entry, row, decline="on")
     row.refresh_from_db()
-    assert row.status == EntryRow.Status.REMOVED and "Снят секретарём" in row.final_note and "Сняты со старта" in page
+    assert row.status == EntryRow.Status.REMOVED and "Снят секретарём" in row.final_note and "Действия (" in page and "Снят:" in page
 
     # пока в заявке есть ошибки проверки (у спортсменов нет документов), сформировать нельзя
     page = admin_client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"}, follow=True).content.decode()

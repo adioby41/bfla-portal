@@ -32,6 +32,7 @@ class Entry(models.Model):
     # Окончательная заявка: её формирует секретарь со слов представителя за день до старта.
     # Менять можно только спортсменов предварительной заявки (final_pool), их участие и вид.
     final_pool = models.JSONField("спортсмены предварительной заявки", default=list, blank=True)
+    final_log = models.JSONField("действия секретаря в окончательной заявке", default=list, blank=True)
     final_opened_at = models.DateTimeField("окончательная заявка открыта", null=True, blank=True)
     final_at = models.DateTimeField("окончательная заявка сформирована", null=True, blank=True)
     final_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="сформировал окончательную",

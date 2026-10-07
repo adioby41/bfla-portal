@@ -23,6 +23,17 @@ def open_final(entry: Entry) -> None:
     entry.save(update_fields=["final_pool", "final_opened_at", "updated_at"])
 
 
+def actor(user) -> str:
+    return user.get_full_name() or user.get_username()
+
+
+def log(entry: Entry, user, text: str) -> None:
+    """Запись в журнал действий: что сделал секретарь."""
+    entry.final_log = list(entry.final_log or []) + [
+        {"at": timezone.localtime().strftime("%d.%m.%Y %H:%M"), "by": actor(user), "text": text}]
+    entry.save(update_fields=["final_log", "updated_at"])
+
+
 def pool_athletes(entry: Entry):
     return Athlete.objects.filter(pk__in=entry.final_pool).select_related("region", "region2", "school")
 
