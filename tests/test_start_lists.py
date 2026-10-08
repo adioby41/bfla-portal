@@ -118,6 +118,9 @@ def test_secretary_pages(admin_client, comp):
     assert admin_client.get(url + "?enc=utf8").content.decode("utf-8") == text
     assert admin_client.get(url + "?enc=utf16").content.decode("utf-16") == text
     assert admin_client.get(url + "?enc=cp1251").content.decode("cp1251") == text
+    assert "\r\n" in text and "\r\n" not in admin_client.get(url + "?eol=lf").content.decode("utf-8-sig")  # CRLF как у производителя
+    short = admin_client.get(url + "?format=minimal").content.decode("utf-8-sig").splitlines()
+    assert short[0].count(",") == 3 and short[1].startswith(",")                    # «вид, раунд, забег, название»
 
     # перенос в другой забег
     item = HeatEntry.objects.filter(heat__event=run60, heat__number=2).first()

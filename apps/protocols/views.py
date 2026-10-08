@@ -139,7 +139,9 @@ def lynx_evt(request, competition_id):
     # С меткой BOM или в UTF-16 кириллица читается верно. По умолчанию UTF-8 с BOM.
     encodings = {"bom": "utf-8-sig", "utf16": "utf-16", "utf8": "utf-8", "cp1251": "cp1251"}
     enc = encodings.get(request.GET.get("enc", "bom"), "utf-8-sig")
-    text = start_lists.competition_evt(competition)
+    text = start_lists.competition_evt(competition, minimal=request.GET.get("format") == "minimal")
+    if request.GET.get("eol", "crlf") == "crlf":
+        text = text.replace("\n", "\r\n")  # как в файле производителя Lynx.evt
     content = text.encode(enc, errors="replace")
     response = HttpResponse(content, content_type="text/plain")
     response["Content-Disposition"] = 'attachment; filename="lynx.evt"'

@@ -151,5 +151,15 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
     return result
 
 
-def competition_evt(competition: Competition) -> str:
-    return render_evt(evt_heats(competition))
+def competition_evt(competition: Competition, minimal: bool = False) -> str:
+    """minimal: строки забегов в самой короткой форме из описания Lynx («вид, раунд, забег, название»)."""
+    text = render_evt(evt_heats(competition))
+    if not minimal:
+        return text
+    out = []
+    for line in text.split("\n"):
+        if line.startswith(","):
+            out.append(line)                      # строки спортсменов как есть
+        else:
+            out.append(",".join(line.split(",")[:4]) if not line.split(",")[3].startswith("#") else line)
+    return "\n".join(out)
