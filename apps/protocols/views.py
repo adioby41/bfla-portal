@@ -139,12 +139,14 @@ def lynx_evt(request, competition_id):
     # Проверено на настоящем FinishLynx: файл в UTF-16 (с меткой) читается верно, он и стоит по умолчанию.
     encodings = {"bom": "utf-8-sig", "utf16": "utf-16", "utf8": "utf-8", "cp1251": "cp1251"}
     enc = encodings.get(request.GET.get("enc", "utf16"), "utf-16")
-    text = start_lists.competition_evt(competition, minimal=request.GET.get("format") == "minimal")
+    kind = request.GET.get("kind", "")
+    text = start_lists.competition_evt(competition, minimal=request.GET.get("format") == "minimal", kind=kind)
     if request.GET.get("eol", "crlf") == "crlf":
         text = text.replace("\n", "\r\n")  # как в файле производителя Lynx.evt
     content = text.encode(enc, errors="replace")
     response = HttpResponse(content, content_type="text/plain")
-    response["Content-Disposition"] = 'attachment; filename="lynx.evt"'
+    name = {"track": "lynx-track.evt", "field": "lynx-field.evt"}.get(kind, "lynx.evt")  # на ноутбуке файл называется lynx.evt
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
     return response
 
 

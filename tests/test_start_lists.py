@@ -119,6 +119,14 @@ def test_secretary_pages(admin_client, comp):
     assert admin_client.get(url + "?enc=bom").content.decode("utf-8-sig") == text
     assert admin_client.get(url + "?enc=cp1251").content.decode("cp1251") == text
     assert "\r\n" in text and "\r\n" not in admin_client.get(url + "?eol=lf").content.decode("utf-16")  # CRLF как у производителя
+    track = admin_client.get(url + "?kind=track")
+    field = admin_client.get(url + "?kind=field")
+    t_lines = [l for l in track.content.decode("utf-16").splitlines() if not l.startswith(",")]
+    f_lines = [l for l in field.content.decode("utf-16").splitlines() if not l.startswith(",")]
+    assert t_lines and f_lines and not any(l.split(",")[3].startswith("#") for l in t_lines)    # в беговом нет технических
+    assert all(l.split(",")[3].startswith("#") for l in f_lines)                                # в техническом только они
+    assert len(t_lines) + len(f_lines) == len([l for l in text.splitlines() if not l.startswith(",")])
+    assert "lynx-track.evt" in track["Content-Disposition"] and "lynx-field.evt" in field["Content-Disposition"]
     short = admin_client.get(url + "?format=minimal").content.decode("utf-16").splitlines()
     assert short[0].count(",") == 3 and short[1].startswith(",")                    # «вид, раунд, забег, название»
 

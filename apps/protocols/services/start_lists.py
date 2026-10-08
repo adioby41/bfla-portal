@@ -151,9 +151,14 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
     return result
 
 
-def competition_evt(competition: Competition, minimal: bool = False) -> str:
+def competition_evt(competition: Competition, minimal: bool = False, kind: str = "") -> str:
     """minimal: строки забегов в самой короткой форме из описания Lynx («вид, раунд, забег, название»)."""
-    text = render_evt(evt_heats(competition))
+    heats = evt_heats(competition)
+    if kind == "track":                                    # беговые виды: на компьютер FinishLynx
+        heats = [h for h in heats if not h.field_prefix]
+    elif kind == "field":                                  # технические виды: на компьютеры FieldLynx
+        heats = [h for h in heats if h.field_prefix]
+    text = render_evt(heats)
     if not minimal:
         return text
     out = []
