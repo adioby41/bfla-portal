@@ -309,8 +309,21 @@ def upload_lif(request, competition_id):
     competition = get_object_or_404(Competition, pk=competition_id)
     files = request.FILES.getlist("files")
     if not files:
-        messages.error(request, "Выберите файлы .lif.")
+        messages.error(request, "Выберите файлы .lif или .rif.")
     for f in files:
+        if f.name.lower().endswith(".rif"):                     # реакции ReacTime
+            from apps.lynx.services.rif import apply_rif
+
+            rif = apply_rif(competition, f.name, f.read())
+            text = f"{f.name}: реакций загружено {rif.applied}"
+            if rif.false_starts:
+                text += f", фальстартов {rif.false_starts}"
+            text += "."
+            if rif.errors:
+                messages.warning(request, text + " " + "; ".join(rif.errors[:6]))
+            else:
+                messages.success(request, text)
+            continue
         report = apply_lif(competition, f.name, f.read())
         if report.skipped:
             messages.info(request, f"{f.name}: нулевая проверка или пустой файл, пропущен.")

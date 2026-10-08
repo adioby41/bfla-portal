@@ -19,6 +19,7 @@ from ..models import LiveAttempt, LiveState
 from . import field_stream as fs
 from . import ports as port_map
 from . import push
+from . import rif as rif_service
 
 TIMER_STALE = timedelta(seconds=5)
 
@@ -95,8 +96,27 @@ class Router:
 
     def __init__(self) -> None:
         self._decoders: dict[tuple[int, str], fs.StreamDecoder] = {}
+        self._rif: dict[tuple[int, str], rif_service.RifStream] = {}
+
+    def _feed_reaction(self, port: int, peer: str, data: bytes) -> int:
+        """Порт реакции: ReacTime шлёт RIF обычным текстом, реакции пишутся в забеги соревнования «в эфире»."""
+        info = port_map.port_info(port)
+        comp = live_competition(info[0]) if info else None
+        if comp is None:
+            return 0
+        stream = self._rif.setdefault((port, peer), rif_service.RifStream())
+        complete = stream.feed(data)
+        if not complete:
+            return 0
+        report = rif_service.apply_rif(comp, f"порт {port}", complete)
+        if report.applied:
+            push.notify(comp.pk, {"t": "tables"})
+        return report.applied
 
     def feed(self, port: int, peer: str, data: bytes) -> int:
+        info = port_map.port_info(port)
+        if info and info[1] == "reaction":
+            return self._feed_reaction(port, peer, data)
         decoder = self._decoders.setdefault((port, peer), fs.StreamDecoder())
         frames = decoder.feed(data)
         for frame in frames:
@@ -105,6 +125,7 @@ class Router:
 
     def close(self, port: int, peer: str) -> None:
         self._decoders.pop((port, peer), None)
+        self._rif.pop((port, peer), None)
 
 
 # --- что показываем и что переносим в протокол -------------------------------------------------

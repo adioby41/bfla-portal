@@ -23,11 +23,11 @@
 </section>
 
 <section class="card stack">
-  <h2>Результаты из FinishLynx (.lif)</h2>
-  <div class="muted">Файлы .lif резервного канала: результат привязывается к забегу по номеру вида, кругу и забегу, спортсмен по нагрудному номеру. Места и разряды считаются сразу. Нулевая проверка пропускается.</div>
+  <h2>Результаты и реакции из Lynx (.lif и .rif)</h2>
+  <div class="muted">Файлы .lif резервного канала: результат привязывается к забегу по номеру вида, кругу и забегу, спортсмен по нагрудному номеру. Места и разряды считаются сразу. Нулевая проверка пропускается. Файлы .rif (реакция ReacTime) записывают реакцию спортсмена в забег: меньше 0,100 с это фальстарт.</div>
   <form method="post" action="{% url 'protocols:upload_lif' competition.pk %}" enctype="multipart/form-data" class="row-gap">
     {% csrf_token %}
-    <input type="file" name="files" accept=".lif" multiple required>
+    <input type="file" name="files" accept=".lif,.rif" multiple required>
     <button class="btn small primary">Загрузить результаты</button>
   </form>
 </section>
