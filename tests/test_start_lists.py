@@ -1,5 +1,7 @@
 """Формирование старта по заявкам, выгрузка в Lynx, экраны секретаря."""
 
+import codecs
+
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -110,7 +112,12 @@ def test_secretary_pages(admin_client, comp):
     run60 = comp.events.get(discipline__code="run-60")
     assert admin_client.get(reverse("protocols:event", args=[run60.pk])).status_code == 200
     evt = admin_client.get(reverse("protocols:lynx_evt", args=[comp.pk]))
-    assert evt.content.decode("utf-8").startswith("1,1,1,")
+    assert evt.content[:3] == codecs.BOM_UTF8 and evt.content.decode("utf-8-sig").startswith("1,1,1,")   # с меткой BOM: Lynx читает кириллицу
+    text = evt.content.decode("utf-8-sig")
+    url = reverse("protocols:lynx_evt", args=[comp.pk])
+    assert admin_client.get(url + "?enc=utf8").content.decode("utf-8") == text
+    assert admin_client.get(url + "?enc=utf16").content.decode("utf-16") == text
+    assert admin_client.get(url + "?enc=cp1251").content.decode("cp1251") == text
 
     # перенос в другой забег
     item = HeatEntry.objects.filter(heat__event=run60, heat__number=2).first()

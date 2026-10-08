@@ -13,6 +13,7 @@
       {% csrf_token %}<button class="btn primary small">Сформировать старт</button>
     </form>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}">Скачать lynx.evt</a>
+    <span class="muted small">Если в Lynx вместо русских букв «Ð¢Ñ…»: <a href="{% url 'protocols:lynx_evt' competition.pk %}?enc=utf16">UTF-16</a> · <a href="{% url 'protocols:lynx_evt' competition.pk %}?enc=cp1251">Windows-1251</a> · <a href="{% url 'protocols:lynx_evt' competition.pk %}?enc=utf8">UTF-8 без метки</a></span>
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">PDF всех стартовых</a>
     <a class="btn small" href="{% url 'protocols:competition_results_pdf' competition.pk %}" target="_blank">Бланки итоговых</a>
     <a class="btn small" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические для судей</a>

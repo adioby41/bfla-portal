@@ -135,8 +135,13 @@ def move_entries(request, event_id):
 def lynx_evt(request, competition_id):
     _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
-    content = start_lists.competition_evt(competition).encode("utf-8")
-    response = HttpResponse(content, content_type="text/plain; charset=utf-8")
+    # Lynx на Windows с английской кодовой страницей читает UTF-8 без метки как однобайтовый текст («Ð¢ÑÐ¾ÐºÐ»Ð¸...»).
+    # С меткой BOM или в UTF-16 кириллица читается верно. По умолчанию UTF-8 с BOM.
+    encodings = {"bom": "utf-8-sig", "utf16": "utf-16", "utf8": "utf-8", "cp1251": "cp1251"}
+    enc = encodings.get(request.GET.get("enc", "bom"), "utf-8-sig")
+    text = start_lists.competition_evt(competition)
+    content = text.encode(enc, errors="replace")
+    response = HttpResponse(content, content_type="text/plain")
     response["Content-Disposition"] = 'attachment; filename="lynx.evt"'
     return response
 
