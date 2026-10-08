@@ -130,7 +130,7 @@ class Recorder:
 
 
 async def serve(port_list: list[int], host: str, recorder: Recorder, stop: asyncio.Event,
-                started: asyncio.Event | None = None, log=print) -> None:
+                started: asyncio.Event | None = None, log=print, on_data=None, on_close=None) -> None:
     """Слушает порты, пока не выставлен stop. Каждое соединение читается отдельно."""
 
     def handler_for(port: int):
@@ -143,10 +143,17 @@ async def serve(port_list: list[int], host: str, recorder: Recorder, stop: async
                 while data := await reader.read(65536):
                     recorder.record(port, peer, data)
                     log(f"порт {port}: {peer} +{len(data)} байт")
+                    if on_data:
+                        try:
+                            await asyncio.to_thread(on_data, port, peer, data)
+                        except Exception as exc:  # приём не должен падать из-за ошибки разбора или базы
+                            log(f"порт {port}: ошибка разбора: {exc!r}")
             except ConnectionError:
                 pass
             finally:
                 recorder.connection(port, peer, False)
+                if on_close:
+                    on_close(port, peer)
                 log(f"порт {port}: {peer} отключился")
                 writer.close()
         return handle

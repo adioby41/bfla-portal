@@ -11,6 +11,15 @@
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
   </div>
 </section>
+{% if live_pending %}
+<section class="card">
+  <form method="post" action="{% url 'lynx:approve' event.pk %}" class="row-gap">{% csrf_token %}
+    <span>Из Lynx пришло неутверждённых попыток: <b class="mono">{{ live_pending }}</b>.</span>
+    <button class="btn primary small">Принять из Lynx в протокол</button>
+    <a class="small" href="{% url 'lynx:online' competition.pk %}">Посмотреть онлайн</a>
+  </form>
+</section>
+{% endif %}
 
 {% if heats %}
 <form method="post" class="stack">

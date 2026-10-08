@@ -54,7 +54,7 @@ class CompetitionAdmin(admin.ModelAdmin):
                            ("entries_open_at", "entries_deadline"), ("published", "entries_public")]}),
         ("По положению", {"fields": ["team_scoring", ("scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank"), ("bib_from", "bib_to"), ("team_limit", "max_team_disciplines", "max_team_relays"),
                                      ("license_blocks", "antidoping_blocks", "school_required"), "affiliation_mode"]}),
-        ("Документы и контакты", {"fields": ["image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "contacts"]}),
+        ("Документы и контакты", {"fields": ["image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "contacts"]}),
     ]
     change_list_template = "admin/competitions/competition/change_list.html"
     change_form_template = "admin/competitions/competition/change_form.html"

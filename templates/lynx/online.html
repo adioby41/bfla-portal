@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Онлайн · {{ competition.name }}{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">← {{ competition.name }}</a></div>
+    <h1>Онлайн</h1>
+    <div class="comp-meta">Результаты технических видов прямо с сектора. Они неофициальные: секретарь проверяет их, ждёт протесты и утверждает.</div>
+  </div>
+</section>
+<div id="online-now" hx-get="{% url 'lynx:online' competition.pk %}?part=now" hx-trigger="every 2s" hx-swap="innerHTML">{% include "lynx/_online_now.html" %}</div>
+<div id="online-tables" hx-get="{% url 'lynx:online' competition.pk %}" hx-trigger="every 5s" hx-swap="innerHTML">{% include "lynx/_online_tables.html" %}</div>
+{% endblock %}

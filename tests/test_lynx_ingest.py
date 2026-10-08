@@ -1,0 +1,115 @@
+"""Приём потока FieldLynx в базу: попытки, текущий спортсмен, таймер, пропуски, перенос секретарём в протокол."""
+
+from decimal import Decimal as D
+from pathlib import Path
+
+from django.urls import reverse
+
+from apps.competitions.models import CompetitionEvent, Discipline
+from apps.lynx.models import LiveAttempt, LiveState
+from apps.lynx.services import ingest
+from apps.protocols.models import HeatEntry
+from tests.test_start_lists import comp  # noqa: F401
+
+FIX = Path(__file__).parent / "fixtures/lynx"
+
+
+def _feed(router, port, name, chunk=777):
+    data = (FIX / name).read_bytes()
+    for i in range(0, len(data), chunk):
+        router.feed(port, "10.0.0.1:1", data[i:i + chunk])
+
+
+def _setup(comp):
+    """Соревнование в эфире: прыжок в длину получает номер Lynx 15, прыжок в высоту 13, как в записи."""
+    comp.lynx_live = True
+    comp.save()
+    lj = comp.events.get(discipline__code="long-jump")
+    lj.lynx_number = 15
+    lj.save()
+    hj = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="high-jump"),
+                                         age_group=lj.age_group, sex="F", lynx_number=13)
+    return lj, hj
+
+
+def test_nothing_is_saved_when_no_competition_is_live(db, comp):
+    _feed(ingest.Router(), 2001, "fieldlynx_stream_field_events.bin")
+    assert LiveAttempt.objects.count() == 0 and LiveState.objects.count() == 0
+
+
+def test_long_jump_attempts_wind_and_current_athlete(db, comp):
+    lj, hj = _setup(comp)
+    _feed(ingest.Router(), 2001, "fieldlynx_stream_field_events.bin")
+    graves = {a.attempt: a for a in LiveAttempt.objects.filter(event_no=15, bib=121)}
+    assert graves[1].mark == D("11.11") and graves[1].wind == D("1.3")        # ветер пришёл вторым пакетом
+    assert graves[2].mark is None and graves[2].kind == "X" and graves[2].wind == D("2.4")
+    assert graves[3].mark == D("6.33") and graves[4].mark == D("12.36")
+    assert LiveAttempt.objects.filter(event_no=15, bib=154, kind="-").exists()   # пропуск
+    assert LiveAttempt.objects.get(event_no=15, bib=121, attempt=1).event_id == lj.pk
+    state = LiveState.objects.get(notebook=1)
+    assert state.event_no == 13 and state.name == "Nakeitra Jones"                # последний пакет записи: высота
+
+
+def test_high_jump_cells_per_height(db, comp):
+    _setup(comp)
+    _feed(ingest.Router(), 2001, "fieldlynx_stream_field_events.bin")
+    cells = {a.height: a.cell for a in LiveAttempt.objects.filter(event_no=13, bib=171)}
+    assert cells[D("2.15")] == "XXO" and cells[D("2.20")] == "---" and cells[D("2.10")] == "XO"
+    assert cells[D("2.35")] == "O" and D("2.25") not in {h for h, c in cells.items() if not c}
+    best = {r["name"]: r["best_height"] for r in ingest.event_live_rows(comp, 13)}
+    assert best["Nakeitra Jones"] == D("2.40") and best["Adriane Sims"] == D("2.45") and best["Amy Acuff"] is None
+    rows = ingest.event_live_rows(comp, 13)
+    assert rows[0]["name"] == "Adriane Sims" and rows[0]["place"] == 1 and rows[1]["place"] == 2
+
+
+def test_timer_from_board_port_sets_seconds(db, comp):
+    _setup(comp)
+    router = ingest.Router()
+    _feed(router, 2001, "fieldlynx_stream_long_jump.bin")                         # кто на секторе
+    _feed(router, 2021, "fieldlynx_board_attempt_timer.bin")
+    state = LiveState.objects.get(notebook=1)
+    assert state.timer_seconds == 0 and state.timer_at is not None and state.name
+
+
+def test_missing_attempts_are_detected():
+    assert ingest.missing_attempts([1, 2, 4]) == [3]
+    assert ingest.missing_attempts([]) == [] and ingest.missing_attempts([1, 2, 3]) == []
+
+
+def test_online_page_is_public_and_shows_missing(db, client, comp):
+    _setup(comp)
+    LiveAttempt.objects.create(competition=comp, event_no=15, bib=7, name="Тестов Тест", attempt=1, mark=D("7.10"))
+    LiveAttempt.objects.create(competition=comp, event_no=15, bib=7, name="Тестов Тест", attempt=3, mark=D("7.30"))
+    comp.published = True
+    comp.save()
+    page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Тестов Тест" in page and "7.30" in page and "нет" in page and "неофициально" in page
+    assert "Принять в протокол" not in page                                      # кнопка только секретарю
+
+
+def test_secretary_approves_event_into_protocol(db, admin_client, comp):
+    lj, hj = _setup(comp)
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    items = list(HeatEntry.objects.filter(heat__event=lj).select_related("entry_row"))
+    assert len(items) >= 2
+    a, b = items[0], items[1]
+    for item, bib in ((a, 501), (b, 502)):
+        item.entry_row.bib = bib
+        item.entry_row.save()
+    for bib, attempt, mark in ((501, 1, "7.10"), (501, 2, "7.40"), (502, 1, "7.25")):
+        LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bib, name="x", attempt=attempt,
+                                   mark=D(mark), wind=D("0.5"))
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=999, name="чужой", attempt=1, mark=D("9"))
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=502, name="x", attempt=2, kind="X")
+    comp.season = "outdoor"                                                      # на стадионе ветер сохраняется
+    comp.save()
+    page = admin_client.get(reverse("protocols:results", args=[lj.pk])).content.decode()
+    assert "неутверждённых попыток" in page
+    resp = admin_client.post(reverse("lynx:approve", args=[lj.pk]), follow=True).content.decode()
+    assert "Принято из Lynx" in resp and "999" in resp
+    a.refresh_from_db()
+    b.refresh_from_db()
+    assert a.result == "7.40" and a.place == 1 and b.result == "7.25" and b.place == 2
+    assert a.attempts[0] == {"m": "7.10", "w": "+0.5"} and b.attempts[1]["m"] == "X"
+    assert not LiveAttempt.objects.filter(bib__in=(501, 502), approved_at__isnull=True).exists()
+    assert LiveAttempt.objects.get(bib=999).approved_at is None                  # нераспознанный остаётся

@@ -5,7 +5,9 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apps.lynx.services import capture, ports
+from django.db import close_old_connections
+
+from apps.lynx.services import capture, ingest, ports
 
 
 class Command(BaseCommand):
@@ -25,7 +27,17 @@ class Command(BaseCommand):
             self.stdout.write(message)
             self.stdout.flush()
 
+        router = ingest.Router()
+
+        def on_data(port: int, peer: str, data: bytes) -> None:
+            close_old_connections()
+            try:
+                router.feed(port, peer, data)
+            finally:
+                close_old_connections()
+
         async def main():
-            await capture.serve(port_list, opts["host"], recorder, asyncio.Event(), log=log)
+            await capture.serve(port_list, opts["host"], recorder, asyncio.Event(), log=log, on_data=on_data,
+                                on_close=router.close)
 
         asyncio.run(main())

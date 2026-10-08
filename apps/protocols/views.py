@@ -281,7 +281,13 @@ def event_results(request, event_id):
                 have = item.attempts or []
                 item.slots = [(n, (have[n - 1] if n <= len(have) else {"m": "", "w": ""})) for n in range(1, 7)]
         heat.wind_value = next((i.wind for i in heat.entries.all() if i.wind is not None), None)
-    block.update({"competition": event.competition, "heights": heights, "group": group,
+    from apps.lynx.models import LiveAttempt
+
+    live_pending = 0
+    if event.lynx_number:
+        live_pending = LiveAttempt.objects.filter(competition=event.competition, event_no=event.lynx_number,
+                                                  approved_at__isnull=True).count()
+    block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)
 

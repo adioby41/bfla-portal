@@ -1,15 +1,20 @@
-"""Страница тестового приёмника Lynx: какие порты на связи и что на них пришло."""
+"""Приёмник Lynx: страница мониторинга портов, публичная страница «Онлайн», перенос онлайн-результатов в протокол."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_federation_admin
+from apps.accounts.roles import is_federation_admin, is_organizer
+from apps.competitions.models import Competition, CompetitionEvent
 
-from .services import capture, ports
+from .models import LiveAttempt, LiveState
+from .services import capture, ingest, ports
 
 
 @login_required
@@ -25,3 +30,63 @@ def monitor(request):
                      "tail": capture.tail(settings.LYNX_LOG_DIR, port, day) if item else ""})
     template = "lynx/_monitor_rows.html" if request.headers.get("HX-Request") else "lynx/monitor.html"
     return render(request, template, {"rows": rows, "day": day})
+
+
+def _now_blocks(competition):
+    """Что на каждом секторе сейчас: спортсмен и таймер. Таймер старше 5 секунд не показываем."""
+    now = timezone.now()
+    blocks = []
+    for state in LiveState.objects.filter(competition=competition).order_by("notebook"):
+        if not state.bib or not state.called_at and not state.name:
+            continue
+        event = competition.events.filter(lynx_number=state.event_no).select_related("discipline", "age_group").first()
+        fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
+        seconds = state.timer_seconds if fresh else None
+        blocks.append({"state": state, "event": event,
+                       "timer": None if seconds is None else f"{seconds // 60}:{seconds % 60:02d}"})
+    return blocks
+
+
+def _event_blocks(competition):
+    out = []
+    numbers = LiveAttempt.objects.filter(competition=competition).order_by("event_no").values_list(
+        "event_no", flat=True).distinct()
+    for number in numbers:
+        event = competition.events.filter(lynx_number=number).select_related("discipline", "age_group").first()
+        rows = ingest.event_live_rows(competition, number)
+        vertical = bool(event and event.discipline.group == "jump_v")
+        heights = sorted({h for r in rows for h in r["cells"]}) if vertical else []
+        out.append({"number": number, "event": event, "rows": rows, "vertical": vertical, "heights": heights,
+                    "cols": range(1, max([len(r["attempt_list"]) for r in rows] + [3]) + 1),
+                    "pending": sum(r["pending"] for r in rows)})
+    return out
+
+
+def online(request, pk):
+    """Публичная страница: результаты техники с сектора, неофициально до утверждения секретарём."""
+    competition = get_object_or_404(Competition, pk=pk, published=True)
+    context = {"competition": competition, "now_blocks": _now_blocks(competition),
+               "events": _event_blocks(competition), "is_secretary": is_organizer(request.user)}
+    if request.headers.get("HX-Request") and request.GET.get("part") == "now":
+        return render(request, "lynx/_online_now.html", context)
+    if request.headers.get("HX-Request"):
+        return render(request, "lynx/_online_tables.html", context)
+    return render(request, "lynx/online.html", context)
+
+
+@login_required
+@require_POST
+def approve(request, event_id):
+    """Секретарь принимает онлайн-результаты вида в протокол."""
+    if not is_organizer(request.user):
+        raise PermissionDenied("Принять результаты может секретарь или организатор")
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
+    if event.lynx_number is None:
+        messages.error(request, "У вида нет номера Lynx: сначала сформируйте старт.")
+    else:
+        result = ingest.approve_event(event)
+        text = f"Принято из Lynx: спортсменов {result['athletes']}, попыток {result['attempts']}."
+        if result["unmatched"]:
+            text += " Нет в протоколе вида: № " + ", ".join(str(b) for b in result["unmatched"]) + "."
+        (messages.warning if result["unmatched"] else messages.success)(request, text)
+    return redirect("protocols:results", event_id=event.pk)
