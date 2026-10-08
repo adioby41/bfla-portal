@@ -14,8 +14,19 @@ from pathlib import Path
 from . import ports as port_map
 
 
+def looks_utf16(data: bytes) -> bool:
+    """FieldLynx шлёт текст в UTF-16LE: каждый второй байт нулевой (для латиницы и цифр)."""
+    sample = data[:400]
+    if len(sample) < 4:
+        return False
+    odd = sample[1::2]
+    return odd.count(0) >= len(odd) * 0.4
+
+
 def decode(data: bytes) -> str:
-    """Lynx на Windows может слать UTF-8 или cp1251: пробуем по очереди."""
+    """Lynx на Windows шлёт UTF-16LE, UTF-8 или cp1251: определяем и пробуем по очереди."""
+    if looks_utf16(data):
+        return data.decode("utf-16-le", errors="replace")
     for enc in ("utf-8", "cp1251"):
         try:
             return data.decode(enc)
@@ -26,8 +37,12 @@ def decode(data: bytes) -> str:
 
 def printable(data: bytes) -> str:
     """Текст для чтения: переводы строк и табуляция остаются, остальные управляющие символы видны как <0x>."""
+    return printable_text(decode(data))
+
+
+def printable_text(text: str) -> str:
     out = []
-    for ch in decode(data):
+    for ch in text:
         if ch in "\n\t":
             out.append(ch)
         elif ch == "\r":
@@ -67,6 +82,20 @@ class Recorder:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.status_file = self.log_dir / "status.json"
         self.status = read_status(self.log_dir)
+        # UTF-16 приходит кусками: нечётный хвостовой байт ждёт следующего куска того же соединения
+        self._utf16: dict[tuple[int, str], bool] = {}
+        self._carry: dict[tuple[int, str], bytes] = {}
+
+    def _text(self, port: int, peer: str, data: bytes) -> str:
+        key = (port, peer)
+        if key not in self._utf16:
+            self._utf16[key] = looks_utf16(data)
+        if not self._utf16[key]:
+            return printable(data)
+        data = self._carry.pop(key, b"") + data
+        if len(data) % 2:
+            data, self._carry[key] = data[:-1], data[-1:]
+        return printable_text(data.decode("utf-16-le", errors="replace"))
 
     def _item(self, port: int, peer: str) -> dict:
         item = self.status.setdefault(str(port), {"bytes": 0, "packets": 0})
@@ -80,7 +109,7 @@ class Recorder:
             f.write(data)
         stamp = now.strftime("%H:%M:%S.%f")[:-3]
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"\n[{stamp}] {peer} +{len(data)} байт\n{printable(data)}\n")
+            f.write(f"\n[{stamp}] {peer} +{len(data)} байт\n{self._text(port, peer, data)}\n")
         item = self._item(port, peer)
         item["last_at"] = now.isoformat(timespec="seconds")
         item["bytes"] += len(data)

@@ -73,3 +73,17 @@ def test_monitor_page_for_federation_admin_only(admin_client, client, settings, 
     page = admin_client.get(reverse("lynx:monitor") + f"?day={datetime.now():%Y-%m-%d}").content.decode()
     assert "FinishLynx: результаты забега" in page and "9.9.9.9:1" in page and "Results;1;60m" in page
     assert client.get(reverse("lynx:monitor")).status_code == 302          # без входа на страницу входа
+
+
+def test_utf16_stream_from_fieldlynx_is_readable_even_when_split(tmp_path):
+    """Настоящая запись FieldLynx (прыжок в длину, 08.10.2026): UTF-16LE, пакеты <01>R<02>…<03><04>, поля через <05>."""
+    from pathlib import Path
+
+    data = (Path(__file__).parent / "fixtures/lynx/fieldlynx_stream_long_jump.bin").read_bytes()
+    rec = capture.Recorder(tmp_path)
+    now = datetime(2026, 10, 8, 19, 30)
+    for i in range(0, len(data), 333):                     # куски нечётной длины, как приходят по сети
+        rec.record(2001, "1.1.1.1:1", data[i:i + 333], now)
+    text = capture.tail(tmp_path, 2001, "2026-10-08", chars=100000)
+    assert "<01>R<02>Unofficial<05>Long Jump Women" in text and "Starlie Graves" in text and "Гродненская" in text
+    assert "<00>" not in text
