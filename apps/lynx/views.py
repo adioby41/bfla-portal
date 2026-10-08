@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_federation_admin, is_organizer
+from apps.accounts.roles import is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import LiveAttempt, LiveState
@@ -19,8 +19,8 @@ from .services import capture, ingest, ports
 
 @login_required
 def monitor(request):
-    if not is_federation_admin(request.user):
-        raise PermissionDenied("Приёмник Lynx видит администратор федерации")
+    if not is_organizer(request.user):
+        raise PermissionDenied("Приёмник Lynx видит организатор и секретарь")
     status = capture.read_status(settings.LYNX_LOG_DIR)
     day = request.GET.get("day") or date.today().isoformat()
     rows = []

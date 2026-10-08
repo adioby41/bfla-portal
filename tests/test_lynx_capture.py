@@ -87,3 +87,21 @@ def test_utf16_stream_from_fieldlynx_is_readable_even_when_split(tmp_path):
     text = capture.tail(tmp_path, 2001, "2026-10-08", chars=100000)
     assert "<01>R<02>Unofficial<05>Long Jump Women" in text and "Starlie Graves" in text and "Гродненская" in text
     assert "<00>" not in text
+
+
+def test_monitor_is_open_to_secretary_but_not_to_representative(client, settings, tmp_path, db):
+    from django.contrib.auth import get_user_model
+
+    from apps.accounts.models import Organization, Profile
+
+    settings.LYNX_LOG_DIR = tmp_path
+    user_model = get_user_model()
+    sec = user_model.objects.create_user("sec_lynx", password="x")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    rep = user_model.objects.create_user("rep_lynx", password="x")
+    Profile.objects.create(user=rep, organization=Organization.objects.get(name="Брестская область"))
+    client.force_login(sec)
+    assert client.get(reverse("lynx:monitor")).status_code == 200
+    assert "Приёмник Lynx" in client.get(reverse("competitions:manage")).content.decode()
+    client.force_login(rep)
+    assert client.get(reverse("lynx:monitor")).status_code == 403
