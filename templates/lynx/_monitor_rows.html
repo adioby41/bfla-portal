@@ -1,0 +1,20 @@
+<div class="table-scroll"><table class="list">
+  <tr><th>Порт</th><th>Что шлёт</th><th>Связь</th><th>Последний пакет</th><th>Откуда</th><th>Пакетов</th><th>Байт</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td class="mono"><b>{{ r.port }}</b></td>
+    <td>{{ r.label }}</td>
+    <td>{% if r.item.connected %}<span class="badge ok">на связи</span>{% elif r.item %}<span class="badge">отключён</span>{% else %}<span class="muted">не было</span>{% endif %}</td>
+    <td class="mono">{{ r.item.last_at|default:"—" }}</td>
+    <td class="mono">{{ r.item.peer|default:"" }}</td>
+    <td class="mono">{{ r.item.packets|default:"" }}</td>
+    <td class="mono">{{ r.item.bytes|default:"" }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% for r in rows %}{% if r.tail %}
+<details class="entered-event" open>
+  <summary><span>Порт {{ r.port }} · {{ r.label }}</span><span class="muted small">последнее за {{ day }}</span></summary>
+  <pre class="mono small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:0">{{ r.tail }}</pre>
+</details>
+{% endif %}{% endfor %}

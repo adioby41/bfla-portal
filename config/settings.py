@@ -127,6 +127,8 @@ STORAGES = {
 }
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Тестовый приёмник Lynx пишет сюда всё, что пришло на порты (apps/lynx/services/capture.py)
+LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

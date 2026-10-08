@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Приёмник Lynx · Портал БФЛА{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'competitions:manage' %}">← Кабинет организатора</a></div>
+    <h1>Приёмник Lynx</h1>
+    <div class="comp-meta">Тестовый режим: всё, что FieldLynx, FinishLynx и реакция шлют на порты сервера, записывается как есть. Адрес: portal.bfla.eu, порт по таблице. Страница обновляется сама каждые 5 секунд.</div>
+  </div>
+</section>
+<section class="card stack" hx-get="{% url 'lynx:monitor' %}?day={{ day }}" hx-trigger="every 5s" hx-swap="innerHTML">
+  {% include "lynx/_monitor_rows.html" %}
+</section>
+{% endblock %}

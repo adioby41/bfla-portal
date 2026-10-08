@@ -16,6 +16,7 @@ urlpatterns = [
     path("", include("apps.entries.urls")),
     path("", include("apps.protocols.urls")),
     path("", include("apps.athletes.urls")),
+    path("", include("apps.lynx.urls")),
     # Загруженные файлы: открытые папки отдаёт Caddy, закрытые (документы, договоры) проверяются здесь
     re_path(r"^media/(?P<path>.+)$", protected_media, name="media"),
 ]
