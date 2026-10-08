@@ -17,25 +17,24 @@ from apps.protocols.services import results_apply
 
 from ..models import LiveAttempt, LiveState
 from . import field_stream as fs
+from . import ports as port_map
 
-RESULT_PORTS = range(2001, 2007)   # FieldLynx, ноутбуки 1-6: результаты
-BOARD_PORTS = range(2021, 2027)    # FieldLynx, ноутбуки 1-6: табло (таймер попытки)
 TIMER_STALE = timedelta(seconds=5)
 
 
-def live_competition() -> Competition | None:
-    return Competition.objects.filter(lynx_live=True).order_by("-id").first()
+def live_competition(group: int = 0) -> Competition | None:
+    """Соревнование в эфире для группы портов: в каждой группе одно."""
+    return Competition.objects.filter(lynx_live=True, lynx_group=group).order_by("-id").first()
 
 
 def _state(comp: Competition, notebook: int) -> LiveState:
     return LiveState.objects.get_or_create(competition=comp, notebook=notebook)[0]
 
 
-def apply_row(comp: Competition, port: int, row: fs.FieldRow) -> None:
+def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
     """Пакет результата: вызов спортсмена на сектор или записанная попытка."""
     if row.event_no is None or row.bib is None:
         return
-    notebook = port - 2000
     now = timezone.now()
     event = comp.events.filter(lynx_number=row.event_no).select_related("discipline").first()
     vertical = bool(event and event.discipline.group == "jump_v")
@@ -66,21 +65,25 @@ def apply_row(comp: Competition, port: int, row: fs.FieldRow) -> None:
         state.save()
 
 
-def apply_timer(comp: Competition, port: int, row: fs.TimerRow) -> None:
-    state = _state(comp, port - 2020)
+def apply_timer(comp: Competition, notebook: int, row: fs.TimerRow) -> None:
+    state = _state(comp, notebook)
     state.timer_seconds, state.timer_at = row.seconds, timezone.now()
     state.save(update_fields=["timer_seconds", "timer_at"])
 
 
 def handle_frame(port: int, frame: str) -> None:
-    comp = live_competition()
+    info = port_map.port_info(port)
+    if info is None:
+        return
+    group, role, notebook = info
+    comp = live_competition(group)
     if comp is None:
         return
     row = fs.parse_frame(frame)
-    if isinstance(row, fs.FieldRow) and port in RESULT_PORTS:
-        apply_row(comp, port, row)
-    elif isinstance(row, fs.TimerRow) and port in BOARD_PORTS:
-        apply_timer(comp, port, row)
+    if isinstance(row, fs.FieldRow) and role == "field":
+        apply_row(comp, notebook, row)
+    elif isinstance(row, fs.TimerRow) and role == "field_board":
+        apply_timer(comp, notebook, row)
 
 
 class Router:

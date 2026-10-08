@@ -46,7 +46,7 @@ class CompetitionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
         for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
-                     "max_team_relays", "scoring_min_rank"):
+                     "max_team_relays", "scoring_min_rank", "lynx_group"):
             self.fields[name].required = False
 
     class Meta:
@@ -54,7 +54,7 @@ class CompetitionForm(forms.ModelForm):
         fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
                   "entries_deadline", "published", "entries_public", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
-                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live"]
+                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -65,6 +65,15 @@ class CompetitionForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if data.get("lynx_group") in (None, ""):
+            data["lynx_group"] = self.instance.lynx_group if self.instance and self.instance.pk else 0
+        if data.get("lynx_live"):
+            busy = Competition.objects.filter(lynx_live=True, lynx_group=data.get("lynx_group") or 0)
+            if self.instance.pk:
+                busy = busy.exclude(pk=self.instance.pk)
+            if busy.exists():
+                self.add_error("lynx_live", f"В этой группе портов уже в эфире «{busy.first().name}». "
+                                            "Выберите другую группу или снимите галочку у того соревнования.")
         new_name = (data.get("new_arena_name") or "").strip()
         if new_name:
             kind = data.get("new_arena_kind") or "stadium"

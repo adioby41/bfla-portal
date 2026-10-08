@@ -113,3 +113,48 @@ def test_secretary_approves_event_into_protocol(db, admin_client, comp):
     assert a.attempts[0] == {"m": "7.10", "w": "+0.5"} and b.attempts[1]["m"] == "X"
     assert not LiveAttempt.objects.filter(bib__in=(501, 502), approved_at__isnull=True).exists()
     assert LiveAttempt.objects.get(bib=999).approved_at is None                  # нераспознанный остаётся
+
+
+def test_two_competitions_live_at_the_same_time_use_their_own_port_groups(db, comp):
+    """Один номер вида 15 у двух соревнований: данные идут по группе портов, не смешиваются."""
+    from datetime import date
+
+    from apps.competitions.models import AgeGroup, Competition
+    from apps.lynx.services import ports
+
+    _setup(comp)                                                                  # группа 0: порты 2001...
+    other = Competition.objects.create(name="Второе", city="Гомель", start_date=date(2027, 1, 14),
+                                       end_date=date(2027, 1, 14), entries_deadline="2027-01-10T00:00:00Z",
+                                       lynx_live=True, lynx_group=1)
+    sen = AgeGroup.objects.create(competition=other, category="SEN", birth_year_to=2007)
+    CompetitionEvent.objects.create(competition=other, discipline=Discipline.objects.get(code="long-jump"),
+                                    age_group=sen, sex="F", lynx_number=15)
+    router = ingest.Router()
+    _feed(router, 2001, "fieldlynx_stream_long_jump.bin")
+    _feed(router, 2101, "fieldlynx_stream_long_jump.bin", chunk=500)
+    assert ports.port_info(2101) == (1, "field", 1) and ports.port_info(2221) == (2, "field_board", 1)
+    assert ports.port_info(2011) == (0, "finish", 0) and ports.port_info(1999) is None
+    first = LiveAttempt.objects.filter(competition=comp)
+    second = LiveAttempt.objects.filter(competition=other)
+    assert first.count() == second.count() > 0
+    assert set(first.values_list("event_id", flat=True)) != set(second.values_list("event_id", flat=True))
+
+
+def test_competition_form_blocks_second_live_in_same_group(db, admin_client, comp):
+    from apps.competitions.models import Competition
+
+    comp.lynx_live = True
+    comp.save()
+    other = Competition.objects.create(name="Другое", city="Минск", start_date=comp.start_date,
+                                       end_date=comp.end_date, entries_deadline=comp.entries_deadline)
+    data = {"name": other.name, "level": "cup", "season": "indoor", "city": "Минск", "start_date": "2027-01-14",
+            "end_date": "2027-01-16", "entries_deadline": "2027-01-12T18:00", "published": "on", "team_limit": 3,
+            "max_team_disciplines": 2, "max_team_relays": 1, "affiliation_mode": "region", "lynx_live": "on",
+            "lynx_group": 0}
+    page = admin_client.post(reverse("competitions:manage_edit", args=[other.pk]), data).content.decode()
+    other.refresh_from_db()
+    assert not other.lynx_live and "уже в эфире" in page
+    data["lynx_group"] = 1
+    admin_client.post(reverse("competitions:manage_edit", args=[other.pk]), data)
+    other.refresh_from_db()
+    assert other.lynx_live and other.lynx_group == 1

@@ -16,9 +16,9 @@ def _free_port() -> int:
 
 
 def test_port_map_and_parse():
-    assert ports.describe(2001).startswith("FieldLynx, ноутбук 1") and ports.describe(2011).startswith("FinishLynx")
-    assert ports.describe(2012).startswith("Реакция") and ports.describe(2031).startswith("FinishLynx: табло")
-    assert len(ports.PORTS) == 15
+    assert "FieldLynx, ноутбук 1: результаты" in ports.describe(2001) and "FinishLynx: результаты" in ports.describe(2011)
+    assert "Реакция" in ports.describe(2012) and "FinishLynx: табло" in ports.describe(2031) and "[группа 2]" in ports.describe(2101)
+    assert len(ports.PORTS) == 15 * ports.GROUPS
     assert ports.parse_ports("2001-2003, 2011,2011") == [2001, 2002, 2003, 2011]
 
 
