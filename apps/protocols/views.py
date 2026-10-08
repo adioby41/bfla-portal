@@ -136,9 +136,9 @@ def lynx_evt(request, competition_id):
     _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
     # Lynx на Windows с английской кодовой страницей читает UTF-8 без метки как однобайтовый текст («Ð¢ÑÐ¾ÐºÐ»Ð¸...»).
-    # С меткой BOM или в UTF-16 кириллица читается верно. По умолчанию UTF-8 с BOM.
+    # Проверено на настоящем FinishLynx: файл в UTF-16 (с меткой) читается верно, он и стоит по умолчанию.
     encodings = {"bom": "utf-8-sig", "utf16": "utf-16", "utf8": "utf-8", "cp1251": "cp1251"}
-    enc = encodings.get(request.GET.get("enc", "bom"), "utf-8-sig")
+    enc = encodings.get(request.GET.get("enc", "utf16"), "utf-16")
     text = start_lists.competition_evt(competition, minimal=request.GET.get("format") == "minimal")
     if request.GET.get("eol", "crlf") == "crlf":
         text = text.replace("\n", "\r\n")  # как в файле производителя Lynx.evt

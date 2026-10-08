@@ -112,14 +112,14 @@ def test_secretary_pages(admin_client, comp):
     run60 = comp.events.get(discipline__code="run-60")
     assert admin_client.get(reverse("protocols:event", args=[run60.pk])).status_code == 200
     evt = admin_client.get(reverse("protocols:lynx_evt", args=[comp.pk]))
-    assert evt.content[:3] == codecs.BOM_UTF8 and evt.content.decode("utf-8-sig").startswith("1,1,1,")   # с меткой BOM: Lynx читает кириллицу
-    text = evt.content.decode("utf-8-sig")
+    assert evt.content[:2] == codecs.BOM_UTF16_LE and evt.content.decode("utf-16").startswith("1,1,1,")   # как в файле, который заработал в Lynx
+    text = evt.content.decode("utf-16")
     url = reverse("protocols:lynx_evt", args=[comp.pk])
     assert admin_client.get(url + "?enc=utf8").content.decode("utf-8") == text
-    assert admin_client.get(url + "?enc=utf16").content.decode("utf-16") == text
+    assert admin_client.get(url + "?enc=bom").content.decode("utf-8-sig") == text
     assert admin_client.get(url + "?enc=cp1251").content.decode("cp1251") == text
-    assert "\r\n" in text and "\r\n" not in admin_client.get(url + "?eol=lf").content.decode("utf-8-sig")  # CRLF как у производителя
-    short = admin_client.get(url + "?format=minimal").content.decode("utf-8-sig").splitlines()
+    assert "\r\n" in text and "\r\n" not in admin_client.get(url + "?eol=lf").content.decode("utf-16")  # CRLF как у производителя
+    short = admin_client.get(url + "?format=minimal").content.decode("utf-16").splitlines()
     assert short[0].count(",") == 3 and short[1].startswith(",")                    # «вид, раунд, забег, название»
 
     # перенос в другой забег
