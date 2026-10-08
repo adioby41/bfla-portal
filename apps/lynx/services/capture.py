@@ -58,11 +58,27 @@ def log_files(log_dir: Path, port: int, day: str) -> tuple[Path, Path]:
     return Path(log_dir) / f"{day}-port{port}.raw", Path(log_dir) / f"{day}-port{port}.log"
 
 
-def read_status(log_dir: Path) -> dict:
+def local_now() -> datetime:
+    """Текущее время по часовому поясу сайта (Минск): счётчики обнуляются в полночь по местному времени."""
+    from django.utils import timezone
+
+    return timezone.localtime().replace(tzinfo=None)
+
+
+def read_status(log_dir: Path, today: str | None = None) -> dict:
+    """Состояние портов. С today: счётчики и время пакета прошлых дней не показываются (обнуление в 0:00),
+    а признак «на связи» сохраняется, пока соединение открыто."""
     try:
-        return json.loads((Path(log_dir) / "status.json").read_text(encoding="utf-8"))
+        status = json.loads((Path(log_dir) / "status.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    if today is None:
+        return status
+    for item in status.values():
+        if item.get("day") != today:
+            item.update(bytes=0, packets=0)
+            item.pop("last_at", None)
+    return status
 
 
 def tail(log_dir: Path, port: int, day: str, chars: int = 3000) -> str:
@@ -97,28 +113,32 @@ class Recorder:
             data, self._carry[key] = data[:-1], data[-1:]
         return printable_text(data.decode("utf-16-le", errors="replace"))
 
-    def _item(self, port: int, peer: str) -> dict:
+    def _item(self, port: int, peer: str, now: datetime) -> dict:
         item = self.status.setdefault(str(port), {"bytes": 0, "packets": 0})
+        day = now.strftime("%Y-%m-%d")
+        if item.get("day") != day:                       # новый день: счётчики с нуля
+            item.update(bytes=0, packets=0, day=day)
+            item.pop("last_at", None)
         item.update(peer=peer, label=port_map.describe(port))
         return item
 
     def record(self, port: int, peer: str, data: bytes, now: datetime | None = None) -> None:
-        now = now or datetime.now()
+        now = now or local_now()
         raw, log = log_files(self.log_dir, port, now.strftime("%Y-%m-%d"))
         with open(raw, "ab") as f:
             f.write(data)
         stamp = now.strftime("%H:%M:%S.%f")[:-3]
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"\n[{stamp}] {peer} +{len(data)} байт\n{self._text(port, peer, data)}\n")
-        item = self._item(port, peer)
+        item = self._item(port, peer, now)
         item["last_at"] = now.isoformat(timespec="seconds")
         item["bytes"] += len(data)
         item["packets"] += 1
         self.save()
 
     def connection(self, port: int, peer: str, opened: bool, now: datetime | None = None) -> None:
-        now = now or datetime.now()
-        item = self._item(port, peer)
+        now = now or local_now()
+        item = self._item(port, peer, now)
         item["connected"] = opened
         item["changed_at"] = now.isoformat(timespec="seconds")
         self.save()

@@ -21,8 +21,8 @@ from .services import capture, ingest, ports
 def monitor(request):
     if not is_organizer(request.user):
         raise PermissionDenied("Приёмник Lynx видит организатор и секретарь")
-    status = capture.read_status(settings.LYNX_LOG_DIR)
-    day = request.GET.get("day") or date.today().isoformat()
+    status = capture.read_status(settings.LYNX_LOG_DIR, today=capture.local_now().strftime("%Y-%m-%d"))
+    day = request.GET.get("day") or capture.local_now().strftime("%Y-%m-%d")
     rows = []
     for port, (label, _) in ports.PORTS.items():
         item = status.get(str(port), {})

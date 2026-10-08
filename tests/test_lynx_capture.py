@@ -106,3 +106,22 @@ def test_monitor_is_open_to_secretary_but_not_to_representative(client, settings
     assert "Приёмник Lynx" in client.get(reverse("competitions:manage")).content.decode()
     client.force_login(rep)
     assert client.get(reverse("lynx:monitor")).status_code == 403
+
+
+def test_counters_reset_at_midnight_but_connection_stays(tmp_path):
+    from datetime import datetime as dt
+
+    rec = capture.Recorder(tmp_path)
+    rec.connection(2001, "1.1.1.1:1", True, dt(2026, 10, 8, 23, 59, 50))
+    rec.record(2001, "1.1.1.1:1", b"abc", dt(2026, 10, 8, 23, 59, 55))
+    rec.record(2001, "1.1.1.1:1", b"de", dt(2026, 10, 8, 23, 59, 59))
+    item = capture.read_status(tmp_path, today="2026-10-08")["2001"]
+    assert (item["packets"], item["bytes"]) == (2, 5) and item["last_at"].startswith("2026-10-08T23:59")
+    # наступил новый день, пакетов ещё нет: страница показывает нули, соединение остаётся «на связи»
+    idle = capture.read_status(tmp_path, today="2026-10-09")["2001"]
+    assert (idle["packets"], idle["bytes"]) == (0, 0) and "last_at" not in idle and idle["connected"] is True
+    # первый пакет нового дня обнуляет счётчик в самом файле состояния
+    rec.record(2001, "1.1.1.1:1", b"x", dt(2026, 10, 9, 0, 0, 3))
+    item = capture.read_status(tmp_path, today="2026-10-09")["2001"]
+    assert (item["packets"], item["bytes"]) == (1, 1) and item["last_at"].startswith("2026-10-09T00:00")
+    assert capture.read_status(tmp_path, today="2026-10-10")["2001"]["packets"] == 0
