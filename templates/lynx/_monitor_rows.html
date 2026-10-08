@@ -12,9 +12,3 @@
   </tr>
   {% endfor %}
 </table></div>
-{% for r in rows %}{% if r.tail %}
-<details class="entered-event" open>
-  <summary><span>Порт {{ r.port }} · {{ r.label }}</span><span class="muted small">последнее за {{ day }}</span></summary>
-  <pre class="mono small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;margin:0">{{ r.tail }}</pre>
-</details>
-{% endif %}{% endfor %}

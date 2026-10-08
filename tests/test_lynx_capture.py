@@ -71,7 +71,8 @@ def test_monitor_page_for_federation_admin_only(admin_client, client, settings, 
     rec = capture.Recorder(tmp_path)
     rec.record(2011, "9.9.9.9:1", "Results;1;60m".encode())
     page = admin_client.get(reverse("lynx:monitor") + f"?day={datetime.now():%Y-%m-%d}").content.decode()
-    assert "FinishLynx: результаты забега" in page and "9.9.9.9:1" in page and "Results;1;60m" in page
+    assert "FinishLynx: результаты забега" in page and "9.9.9.9:1" in page
+    assert "Results;1;60m" not in page                      # содержимое пакетов на странице не показываем
     assert client.get(reverse("lynx:monitor")).status_code == 302          # без входа на страницу входа
 
 

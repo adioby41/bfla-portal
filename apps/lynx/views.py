@@ -26,8 +26,7 @@ def monitor(request):
     rows = []
     for port, (label, _) in ports.PORTS.items():
         item = status.get(str(port), {})
-        rows.append({"port": port, "label": label, "item": item,
-                     "tail": capture.tail(settings.LYNX_LOG_DIR, port, day) if item else ""})
+        rows.append({"port": port, "label": label, "item": item})
     template = "lynx/_monitor_rows.html" if request.headers.get("HX-Request") else "lynx/monitor.html"
     return render(request, template, {"rows": rows, "day": day})
 
