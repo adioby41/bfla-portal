@@ -65,5 +65,5 @@ def test_upload_lif_view_and_access(admin_client, client, comp):
     assert "загружено результатов 1" in page and "нулевая проверка" in page
     item.refresh_from_db()
     assert item.result == "6.70" and item.place == 1
-    assert "Результаты из FinishLynx" in admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()
+    assert "Результаты и реакции из Lynx" in admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()
     assert client.post(url, {}).status_code in (302, 403)  # без входа и без прав нельзя
