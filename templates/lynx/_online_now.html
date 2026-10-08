@@ -3,10 +3,11 @@
   <h2>Сейчас на секторе</h2>
   <div class="row-gap">
     {% for b in now_blocks %}
-    <div class="doc-tile" style="cursor:default">
-      <span><b>{{ b.state.name }}</b> <span class="mono">№ {{ b.state.bib }}</span>
-        <small>{% if b.event %}{{ b.event.short_label }}{% else %}вид {{ b.state.event_no }}{% endif %}{% if b.state.attempt %} · попытка {{ b.state.attempt }}{% endif %}</small></span>
-      {% if b.timer %}<span class="mono" style="font-size:26px;font-weight:600">{{ b.timer }}</span>{% endif %}
+    <div class="live-card">
+      <div class="live-event">{% if b.event %}{{ b.event.short_label }}{% else %}Вид {{ b.state.event_no }}{% endif %}{% if b.state.attempt %} · попытка {{ b.state.attempt }}{% endif %}</div>
+      <div class="live-now-name"><span class="live-dot"></span><b>{{ b.state.name }}</b> <span class="mono">№ {{ b.state.bib }}</span></div>
+      {% if b.next_name %}<div class="live-next-name">Следом: {{ b.next_name }} <span class="mono">№ {{ b.next_bib }}</span></div>{% endif %}
+      <div class="live-timer mono" data-notebook="{{ b.state.notebook }}" data-seconds="{{ b.seconds|default_if_none:'' }}">{{ b.timer|default:"" }}</div>
     </div>
     {% endfor %}
   </div>

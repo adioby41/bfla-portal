@@ -1,5 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Онлайн · {{ competition.name }}{% endblock %}
+{% block title %}Онлайн · {{ competition.name }}<script>
+(function () {
+  var nowUrl = "{% url 'lynx:online' competition.pk %}?part=now", tablesUrl = "{% url 'lynx:online' competition.pk %}";
+  var status = document.getElementById("live-status"), pending = {}, retry = 1000;
+  function refresh(kind) {
+    if (pending[kind]) return;
+    pending[kind] = true;
+    setTimeout(function () {
+      pending[kind] = false;
+      if (kind === "now") htmx.ajax("GET", nowUrl, {target: "#online-now", swap: "innerHTML"});
+      else htmx.ajax("GET", tablesUrl, {target: "#online-tables", swap: "innerHTML"});
+    }, 120);
+  }
+  function showTimer(el, seconds) {
+    el.dataset.seconds = seconds;
+    el.textContent = Math.floor(seconds / 60) + ":" + ("0" + (seconds % 60)).slice(-2);
+  }
+  setInterval(function () {                       // между пакетами таймер идёт сам
+    document.querySelectorAll(".live-timer").forEach(function (el) {
+      var s = parseInt(el.dataset.seconds, 10);
+      if (!isNaN(s) && s > 0) showTimer(el, s - 1);
+    });
+  }, 1000);
+  function connect() {
+    var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/online/{{ competition.pk }}/");
+    ws.onopen = function () { retry = 1000; status.textContent = "● онлайн, без задержки"; status.style.color = "#1E8E4E"; };
+    ws.onmessage = function (e) {
+      var m = JSON.parse(e.data);
+      if (m.t === "timer") {
+        var el = document.querySelector('.live-timer[data-notebook="' + m.n + '"]');
+        if (el && m.s !== null) showTimer(el, m.s);
+      } else if (m.t === "now") { refresh("now"); refresh("tables"); }
+      else if (m.t === "tables") { refresh("tables"); refresh("now"); }
+    };
+    ws.onclose = function () {
+      status.textContent = "○ связь потеряна, обновляю раз в 10 секунд"; status.style.color = "";
+      setTimeout(connect, retry); retry = Math.min(retry * 2, 15000);
+    };
+  }
+  connect();
+})();
+</script>
+{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
 <section class="card comp">
@@ -9,6 +51,7 @@
     <div class="comp-meta">Результаты технических видов прямо с сектора. Они неофициальные: секретарь проверяет их, ждёт протесты и утверждает.</div>
   </div>
 </section>
-<div id="online-now" hx-get="{% url 'lynx:online' competition.pk %}?part=now" hx-trigger="every 2s" hx-swap="innerHTML">{% include "lynx/_online_now.html" %}</div>
-<div id="online-tables" hx-get="{% url 'lynx:online' competition.pk %}" hx-trigger="every 5s" hx-swap="innerHTML">{% include "lynx/_online_tables.html" %}</div>
+<div class="muted small" id="live-status" style="text-align:right">подключаюсь…</div>
+<div id="online-now" hx-get="{% url 'lynx:online' competition.pk %}?part=now" hx-trigger="every 10s" hx-swap="innerHTML">{% include "lynx/_online_now.html" %}</div>
+<div id="online-tables" hx-get="{% url 'lynx:online' competition.pk %}" hx-trigger="every 10s" hx-swap="innerHTML">{% include "lynx/_online_tables.html" %}</div>
 {% endblock %}

@@ -292,3 +292,18 @@ table.list.centered td .row-gap { align-items: center; }
 [hidden] { display: none !important; }
 
 .legend { color: #62627A; line-height: 1.5; padding: 4px 2px; }
+
+/* Онлайн-результаты: кто прыгает и кто следующий */
+.live-card { background: #fff; border: 1px solid #E3E3EA; border-radius: 16px; padding: 12px 16px; min-width: 260px; display: flex; flex-direction: column; gap: 4px; }
+.live-event { color: #62627A; font-size: 13px; }
+.live-now-name { font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.live-dot { width: 12px; height: 12px; border-radius: 50%; background: #1E8E4E; box-shadow: 0 0 0 4px rgba(30,142,78,.2); animation: live-pulse 1.2s infinite; flex: none; }
+.live-next-name { color: #155A8A; font-size: 14px; }
+.live-timer { font-size: 30px; font-weight: 600; color: #232357; }
+.live-row-now td { background: #DDF3E5; }
+.live-row-next td { background: #DCEEFB; }
+.live-tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-radius: 999px; padding: 2px 8px; }
+.live-tag.now { background: #1E8E4E; color: #fff; }
+.live-tag.next { background: #155A8A; color: #fff; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(30,142,78,.5); } 70% { box-shadow: 0 0 0 10px rgba(30,142,78,0); } 100% { box-shadow: 0 0 0 0 rgba(30,142,78,0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

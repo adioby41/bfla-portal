@@ -42,18 +42,23 @@ def _now_blocks(competition):
         event = competition.events.filter(lynx_number=state.event_no).select_related("discipline", "age_group").first()
         fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
         seconds = state.timer_seconds if fresh else None
-        blocks.append({"state": state, "event": event,
+        order = [b for b, _, _ in ingest.start_order(competition, state.event_no)]
+        nxt = ingest.next_bib(order, state.bib)
+        next_name = next((n for b, n, _ in ingest.start_order(competition, state.event_no) if b == nxt), "")
+        blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
+                       "seconds": seconds,
                        "timer": None if seconds is None else f"{seconds // 60}:{seconds % 60:02d}"})
     return blocks
 
 
 def _event_blocks(competition):
     out = []
+    current = {s.event_no: s.bib for s in LiveState.objects.filter(competition=competition) if s.bib}
     numbers = LiveAttempt.objects.filter(competition=competition).order_by("event_no").values_list(
         "event_no", flat=True).distinct()
     for number in numbers:
         event = competition.events.filter(lynx_number=number).select_related("discipline", "age_group").first()
-        rows = ingest.event_live_rows(competition, number)
+        rows = ingest.event_live_rows(competition, number, current.get(number))
         vertical = bool(event and event.discipline.group == "jump_v")
         heights = sorted({h for r in rows for h in r["cells"]}) if vertical else []
         out.append({"number": number, "event": event, "rows": rows, "vertical": vertical, "heights": heights,

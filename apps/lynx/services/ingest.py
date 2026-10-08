@@ -18,6 +18,7 @@ from apps.protocols.services import results_apply
 from ..models import LiveAttempt, LiveState
 from . import field_stream as fs
 from . import ports as port_map
+from . import push
 
 TIMER_STALE = timedelta(seconds=5)
 
@@ -43,6 +44,7 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         state.event_no, state.bib, state.name, state.attempt, state.called_at = (
             row.event_no, row.bib, row.name, row.attempt, now)
         state.save()
+        push.notify(comp.pk, {"t": "now"})
         return
     key = dict(competition=comp, event_no=row.event_no, bib=row.bib)
     common = dict(event=event, name=row.name, team=row.team, place=row.place)
@@ -63,12 +65,14 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
     if state.bib != row.bib or state.event_no != row.event_no:
         state.event_no, state.bib, state.name, state.attempt = row.event_no, row.bib, row.name, row.attempt
         state.save()
+    push.notify(comp.pk, {"t": "tables"})
 
 
 def apply_timer(comp: Competition, notebook: int, row: fs.TimerRow) -> None:
     state = _state(comp, notebook)
     state.timer_seconds, state.timer_at = row.seconds, timezone.now()
     state.save(update_fields=["timer_seconds", "timer_at"])
+    push.notify(comp.pk, {"t": "timer", "n": notebook, "s": row.seconds})
 
 
 def handle_frame(port: int, frame: str) -> None:
@@ -113,9 +117,34 @@ def missing_attempts(attempts: list[int]) -> list[int]:
     return [n for n in range(1, max(have) + 1) if n not in have]
 
 
-def event_live_rows(comp: Competition, event_no: int) -> list[dict]:
-    """По спортсмену: попытки, лучший результат, пропуски. Для вертикальных: клетки по высотам."""
+def start_order(comp: Competition, event_no: int) -> list[tuple[int, str, str]]:
+    """Очерёдность выступления из стартового протокола вида: (нагрудный номер, имя, команда)."""
+    event = comp.events.filter(lynx_number=event_no).first()
+    if event is None:
+        return []
+    items = (HeatEntry.objects.filter(heat__event=event, entry_row__bib__isnull=False)
+             .select_related("entry_row", "athlete__region").order_by("heat__number", "position"))
+    return [(i.entry_row.bib, i.athlete.full_name, i.athlete.region.name) for i in items]
+
+
+def next_bib(order: list[int], current: int | None, skip: set[int] = frozenset()) -> int | None:
+    """Кто следом за current по очерёдности (по кругу), не считая выбывших."""
+    if current not in order:
+        return None
+    n = len(order)
+    start = order.index(current)
+    for step in range(1, n):
+        bib = order[(start + step) % n]
+        if bib not in skip:
+            return bib
+    return None
+
+
+def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = None) -> list[dict]:
+    """По спортсмену: попытки, лучший результат, пропуски. Для вертикальных: клетки по высотам.
+    Участники стартового протокола без попыток тоже в списке. У строки отметка state: now (сейчас) или next (следом)."""
     rows: dict[int, dict] = {}
+    start = start_order(comp, event_no)
     for a in LiveAttempt.objects.filter(competition=comp, event_no=event_no).order_by("height", "attempt"):
         row = rows.setdefault(a.bib, {"bib": a.bib, "name": a.name, "team": a.team, "attempts": {}, "cells": {},
                                       "place_lynx": None, "pending": 0})
@@ -127,6 +156,9 @@ def event_live_rows(comp: Competition, event_no: int) -> list[dict]:
             row["attempts"][a.attempt] = a
         if a.approved_at is None:
             row["pending"] += 1
+    for bib, name, team in start:
+        rows.setdefault(bib, {"bib": bib, "name": name, "team": team, "attempts": {}, "cells": {},
+                              "place_lynx": None, "pending": 0})
     for row in rows.values():
         marks = [a.mark for a in row["attempts"].values() if a.mark is not None]
         row["best"] = max(marks) if marks else None
@@ -134,9 +166,10 @@ def event_live_rows(comp: Competition, event_no: int) -> list[dict]:
         row["best_height"] = max(cleared) if cleared else None
         row["missing"] = missing_attempts(list(row["attempts"]))
         row["attempt_list"] = [row["attempts"].get(n) for n in range(1, max(row["attempts"], default=0) + 1)]
+    position = {bib: i for i, (bib, _, _) in enumerate(start)}
     ordered = sorted(rows.values(), key=lambda r: (
         r["best_height"] is None and r["best"] is None,
-        -(r["best_height"] or r["best"] or Decimal(0)), r["bib"]))
+        -(r["best_height"] or r["best"] or Decimal(0)), position.get(r["bib"], 10**6), r["bib"]))
     place, last = 0, None
     for i, row in enumerate(ordered, 1):
         value = row["best_height"] or row["best"]
@@ -147,6 +180,12 @@ def event_live_rows(comp: Competition, event_no: int) -> list[dict]:
             row["place"] = place
         else:
             row["place"] = None
+    # кто сейчас и кто следом
+    order = [bib for bib, _, _ in start] or [r["bib"] for r in sorted(rows.values(), key=lambda r: r["bib"])]
+    out = {bib for bib, r in rows.items() if r["cells"] and list(r["cells"].values())[-1].endswith("XXX")}
+    nxt = next_bib(order, current_bib, skip=out)
+    for row in ordered:
+        row["state"] = "now" if row["bib"] == current_bib else "next" if row["bib"] == nxt else ""
     return ordered
 
 

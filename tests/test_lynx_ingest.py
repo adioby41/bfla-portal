@@ -158,3 +158,55 @@ def test_competition_form_blocks_second_live_in_same_group(db, admin_client, com
     admin_client.post(reverse("competitions:manage_edit", args=[other.pk]), data)
     other.refresh_from_db()
     assert other.lynx_live and other.lynx_group == 1
+
+
+def test_now_and_next_are_marked_by_start_order(db, client, comp):
+    lj, _ = _setup(comp)
+    client.get("/")  # прогрев
+    from django.test import Client
+
+    from apps.protocols.services import start_lists
+
+    start_lists.build_start(comp, seed=1)
+    items = list(HeatEntry.objects.filter(heat__event=lj).select_related("entry_row").order_by("heat__number", "position"))
+    for n, item in enumerate(items, start=601):
+        item.entry_row.bib = n
+        item.entry_row.save()
+    bibs = [i.entry_row.bib for i in items]
+    assert len(bibs) >= 3
+    LiveState.objects.create(competition=comp, notebook=1, event_no=15, bib=bibs[1], name="Второй", attempt=1)
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bibs[0], name="Первый", attempt=1, mark=D("5.00"))
+    rows = ingest.event_live_rows(comp, 15, bibs[1])
+    state = {r["bib"]: r["state"] for r in rows}
+    assert state[bibs[1]] == "now" and state[bibs[2]] == "next" and state[bibs[0]] == ""
+    assert len(rows) == len(bibs)                                                  # все из стартового протокола
+    assert ingest.next_bib([1, 2, 3], 3) == 1 and ingest.next_bib([1, 2, 3], 1, skip={2}) == 3
+    assert ingest.next_bib([1, 2, 3], 9) is None
+    comp.published = True
+    comp.save()
+    page = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "прыгает" in page and "следом" in page and "live-row-now" in page and "Следом:" in page
+    assert "/ws/online/" in page
+
+
+def test_websocket_pushes_updates_to_online_page(db):
+    """Данные приёмника доходят до браузера по WebSocket сразу, без опроса."""
+    import asyncio
+
+    from channels.testing import WebsocketCommunicator
+
+    from apps.lynx.services import push
+    from config.asgi import application
+
+    async def scenario():
+        comm = WebsocketCommunicator(application, "/ws/online/7/")
+        comm.scope["headers"] = [(b"origin", b"http://testserver"), (b"host", b"testserver")]
+        connected, _ = await comm.connect()
+        assert connected
+        await asyncio.to_thread(push.notify, 7, {"t": "timer", "n": 1, "s": 42})
+        await asyncio.to_thread(push.notify, 8, {"t": "now"})                  # чужое соревнование не приходит
+        assert await comm.receive_json_from() == {"t": "timer", "n": 1, "s": 42}
+        assert await comm.receive_nothing(timeout=0.2)
+        await comm.disconnect()
+
+    asyncio.run(scenario())

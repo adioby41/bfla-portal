@@ -45,7 +45,13 @@ services:
     restart: unless-stopped
     command: python manage.py lynx_listen
     environment:
+      REDIS_URL: redis://redis:6379/0
       LYNX_LOG_DIR: /app/lynx_logs
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     ports:
       - "2001-2006:2001-2006"
       - "2011-2012:2011-2012"
