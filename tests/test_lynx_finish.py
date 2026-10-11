@@ -132,3 +132,20 @@ def test_secretary_uploads_photofinish_by_file_name(db, admin_client, client, co
     assert run.photo and "Фотофиниш" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert "Первый" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert client.post(url, {}).status_code in (302, 403)
+
+
+def test_foul_photo_is_attached_to_attempt(db, admin_client, client, comp, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.lynx.models import LiveAttempt
+
+    settings.MEDIA_ROOT = tmp_path
+    comp.published = True
+    comp.save()
+    LiveAttempt.objects.create(competition=comp, event_no=15, bib=121, name="А", attempt=2, kind="X")
+    png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\x9e\x8b\x00\x00\x00\x00IEND\xaeB`\x82")
+    url = reverse("lynx:upload_fouls", args=[comp.pk])
+    admin_client.post(url, {"fouls": [SimpleUploadedFile("z15-121-2.png", png), SimpleUploadedFile("z15-121-5.png", png)]})
+    attempt = LiveAttempt.objects.get(bib=121)
+    assert attempt.photo
+    assert "Фото заступа" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()

@@ -25,6 +25,7 @@ class LiveAttempt(models.Model):
     received_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     approved_at = models.DateTimeField("принято секретарём", null=True, blank=True)
+    photo = models.ImageField("фото заступа", upload_to="fouls/", blank=True)
 
     class Meta:
         verbose_name = "онлайн-попытка"

@@ -8,6 +8,7 @@ urlpatterns = [
     path("lynx/monitor/", views.monitor, name="monitor"),
     path("competitions/<int:pk>/online/", views.online, name="online"),
     path("competitions/<int:pk>/online/photos/", views.upload_photos, name="upload_photos"),
+    path("competitions/<int:pk>/online/fouls/", views.upload_fouls, name="upload_fouls"),
     path("lynx/events/<int:event_id>/approve/", views.approve, name="approve"),
     path("lynx/runs/<int:run_id>/approve/", views.approve_run, name="approve_run"),
 ]

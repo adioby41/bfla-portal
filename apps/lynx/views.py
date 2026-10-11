@@ -150,3 +150,33 @@ def upload_photos(request, pk):
     if errors:
         messages.warning(request, "; ".join(errors[:5]))
     return redirect("lynx:online", pk=competition.pk)
+
+
+FOUL_NAME = re.compile(r"^z(\d+)-(\d+)-(\d+)\.(jpe?g|png)$", re.IGNORECASE)
+
+
+@login_required
+@require_POST
+def upload_fouls(request, pk):
+    """Фото заступов: имя файла «z15-121-2.jpg» (вид Lynx, нагрудный номер, попытка). Снимок виден у попытки."""
+    if not is_organizer(request.user):
+        raise PermissionDenied("Загрузить снимки может секретарь или организатор")
+    competition = get_object_or_404(Competition, pk=pk)
+    done, errors = 0, []
+    for f in request.FILES.getlist("fouls"):
+        m = FOUL_NAME.match(f.name)
+        if not m:
+            errors.append(f"{f.name}: имя должно быть вида z15-121-2.jpg")
+            continue
+        attempt = LiveAttempt.objects.filter(competition=competition, event_no=int(m.group(1)), bib=int(m.group(2)),
+                                             attempt=int(m.group(3))).order_by("-round").first()
+        if attempt is None:
+            errors.append(f"{f.name}: такой попытки нет")
+            continue
+        attempt.photo.save(f.name, f, save=True)
+        done += 1
+    if done:
+        messages.success(request, f"Снимков заступов загружено: {done}.")
+    if errors:
+        messages.warning(request, "; ".join(errors[:5]))
+    return redirect("lynx:online", pk=competition.pk)
