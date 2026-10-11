@@ -47,14 +47,14 @@ def collect_results(competition: Competition, official_only: bool = False) -> li
         if official_only and event.results_official_at is None:
             continue
         group = event.discipline.group
-        if group in ("relay", "combined"):
-            continue  # эстафеты и многоборья считаются отдельно
+        if group == "combined":
+            continue  # многоборья считаются отдельно
         items = _final_items(event)
         last = max((i.place or 0 for i in items), default=0)  # последнее место вида: нужно для штрафов по местам
         for item in items:
             if item.entry_row.participation != "k":
                 continue
-            result = Result(athlete_id=item.athlete_id, event_id=event.pk,
+            result = Result(athlete_id=item.athlete_id, event_id=event.pk, relay=group == "relay",
                             place=None if item.status else item.place, participation="k", rank=item.rank,
                             status=item.status, event_last=last,
                             record=item.record, voided=bool(item.void_reason),

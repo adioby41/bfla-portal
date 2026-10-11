@@ -117,7 +117,7 @@ def base_points(result: Result, scoring: Scoring) -> Decimal:
         return Decimal(0)
     table = _table(scoring)
     points = Decimal(table[result.place - 1]) if 1 <= result.place <= len(table) else Decimal(0)
-    if points and scoring.min_rank and rank_index(result.rank) > rank_index(scoring.min_rank):
+    if points and scoring.min_rank and not result.relay and rank_index(result.rank) > rank_index(scoring.min_rank):
         points = Decimal(0)  # нужного разряда нет: очков нет
     if scoring.system == "table1" and scoring.table == 1:
         points *= RANK_COEFFICIENT.get(result.rank, Decimal(1))

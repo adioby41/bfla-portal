@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from apps.competitions.models import Competition, CompetitionEvent, Discipline
 from apps.entries.models import Entry, EntryRow
-from apps.lynx.services.evt import FIELD_PREFIX, EvtAthlete, EvtHeat, render_evt
+from apps.lynx.services.evt import FIELD_PREFIX, EvtAthlete, EvtHeat, EvtRelayTeam, render_evt
 
 from ..models import Heat, HeatEntry
 from .naming import event_titles
@@ -103,6 +103,38 @@ def build_event(event: CompetitionEvent, rows: list[EntryRow], rng: random.Rando
     return heats
 
 
+def relay_lanes(event: CompetitionEvent) -> int:
+    """Дорожек в эстафете: из вида или объекта; без них 8 на стадионе, 6 в манеже и шорт-треке."""
+    if event.lanes:
+        return event.lanes
+    arena = event.competition.arena
+    if arena is not None:
+        return (arena.oval_lanes if arena.kind == "indoor" else arena.lanes) or 8
+    return 6 if event.competition.is_indoor else 8
+
+
+@transaction.atomic
+def build_relay_event(event: CompetitionEvent, rows: list[EntryRow], rng: random.Random) -> list[Heat]:
+    """Старт эстафеты: команда это спортсмены одной заявки по этапам; в забеге запись команды привязана к первому этапу."""
+    event.heats.all().delete()
+    first_legs = [r for r in rows if r.relay_leg == 1]
+    if not first_legs:
+        return []
+    by_key = {r.id: r for r in first_legs}
+    plans = plan_event([Starter(key=r.id, seed=None, athlete_id=r.athlete_id) for r in first_legs],
+                       lower_is_better=True, lanes=relay_lanes(event), per_heat=None, rng=rng)
+    round_ = Heat.Round.HEATS if len(plans) > 1 or event.multi_round else Heat.Round.FINAL
+    heats = []
+    for plan in plans:
+        start_at = event.start_at + timedelta(minutes=event.heat_interval * (plan.number - 1)) if event.start_at else None
+        heat = Heat.objects.create(event=event, round=round_, number=plan.number, start_at=start_at)
+        HeatEntry.objects.bulk_create([
+            HeatEntry(heat=heat, entry_row=by_key[key], athlete_id=by_key[key].athlete_id, position=position)
+            for key, position in plan.positions.items()])
+        heats.append(heat)
+    return heats
+
+
 def build_start(competition: Competition, seed: int | None = None) -> int:
     """«Сформировать старт»: номера видов, нагрудные номера, забеги по всем видам. Возвращает число забегов."""
     rng = random.Random(seed)
@@ -119,6 +151,7 @@ def build_start(competition: Competition, seed: int | None = None) -> int:
     total = 0
     for event in competition.events.select_related("discipline", "competition"):
         if event.discipline.group == Discipline.Group.RELAY:
+            total += len(build_relay_event(event, rows_by_event.get(event.id, []), rng))
             continue
         total += len(build_event(event, rows_by_event.get(event.id, []), rng))
     return total
@@ -143,6 +176,10 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
                       competition_id=competition.id, field_prefix=prefix, field_code=code)
         for item in heat.entries.all():
             a = item.athlete
+            if item.is_relay:
+                evt.athletes.append(EvtRelayTeam(bib=item.entry_row.bib, lane=item.position,
+                                                 name=f"{a.region.name} 1", affiliation=a.region.name))
+                continue
             evt.athletes.append(EvtAthlete(bib=item.entry_row.bib, position=item.position, last_name=a.last_name,
                                            first_name=a.first_name,
                                            affiliation=a.affiliation_for(competition.affiliation_mode, competition.start_date),

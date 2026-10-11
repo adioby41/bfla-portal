@@ -29,7 +29,7 @@
       <tr>
         <td class="mono">{{ item.position }}</td>
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
-        <td>{{ item.athlete.full_name }}</td>
+        <td>{{ item.display_name }}</td>
         <td class="mono">{{ item.athlete.birth_date|date:"d.m.Y" }}</td>
         <td>{{ item.affiliation }}</td>
         <td class="mono">{{ item.entry_row.seed_result }}</td>

@@ -80,6 +80,27 @@ class HeatEntry(models.Model):
     record = models.BooleanField("рекорд РБ (+12 очков)", default=False)
     void_reason = models.CharField("очки сняты, причина", max_length=120, blank=True)
 
+    @property
+    def is_relay(self) -> bool:
+        return self.entry_row.relay_leg is not None
+
+    @property
+    def relay_members(self) -> list:
+        """Состав эстафетной команды по этапам. Одна запись забега на команду, она привязана к строке первого этапа."""
+        if not self.is_relay:
+            return []
+        rows = EntryRow.objects.filter(entry_id=self.entry_row.entry_id, event_id=self.entry_row.event_id,
+                                       relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
+        return [r.athlete for r in rows]
+
+    @property
+    def display_name(self) -> str:
+        """Спортсмен; у эстафеты команда и состав: «Брестская (Иванов, Петров, Сидоров, Козлов)»."""
+        if not self.is_relay:
+            return self.athlete.full_name
+        members = ", ".join(a.last_name for a in self.relay_members)
+        return f"{self.athlete.region.name} ({members})"
+
     class Meta:
         ordering = ["heat", "position"]
         verbose_name = "участник забега"

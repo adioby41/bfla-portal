@@ -165,3 +165,28 @@ def test_mixed_event_labels(db):
     ev2 = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="relay-4x100"),
                                           age_group=u18, sex="M")
     assert ev2.short_label == "Эстафета 4×100 м М U18" and ev.full_label == "Смешанная эстафета 4×400 м Взрослые"
+
+
+def test_relay_start_list_evt_and_team_points(db, client, setup):
+    """Старт эстафеты: команда в забеге одной строкой, состав в названии, в lynx.evt строка команды, очки в зачёт."""
+    from apps.protocols.models import HeatEntry
+    from apps.protocols.services import results_apply, start_lists
+    from apps.scoring.services import standings
+
+    men, mixed, run_f, girls = _world(setup)
+    entry = _submitted_entry(client, setup, run_f, girls)
+    boys = setup["athletes"][:4]
+    relay_service.save(entry, men, boys)
+    assert relay_service.confirm(entry, men) == ""
+    start_lists.build_start(setup["comp"], seed=1)
+    item = HeatEntry.objects.get(heat__event=men)
+    assert item.is_relay and item.display_name.startswith("Брестская (") and boys[1].last_name in item.display_name
+    evt = start_lists.competition_evt(setup["comp"])
+    assert "Брестская 1" in evt
+    item.result_value = 41
+    item.save()
+    results_apply.recompute_event(men)
+    item.refresh_from_db()
+    assert item.place == 1
+    totals, _ = standings.standings(setup["comp"])
+    assert any(s.result.relay for t in totals for s in t.counted)
