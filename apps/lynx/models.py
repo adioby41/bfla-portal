@@ -71,6 +71,7 @@ class LiveRun(models.Model):
     lynx_official = models.BooleanField("в Lynx закрыт («ОФИЦИАЛЬНЫЕ»)", default=False)
     finished = models.BooleanField("есть результаты", default=False)
     rows = models.JSONField("строки забега", default=list)
+    photo = models.ImageField("фотофиниш", upload_to="photofinish/", blank=True)
     updated_at = models.DateTimeField(auto_now=True)
     approved_at = models.DateTimeField("принято секретарём", null=True, blank=True)
 

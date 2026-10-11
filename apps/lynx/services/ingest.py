@@ -314,7 +314,9 @@ def run_display(run: LiveRun, bibs: dict[int, int] | None = None) -> dict:
 
                 flags = bench.flags((bibs or {}).get(r["bib"]), round_time_up(seconds))
         rows.append({**r, "reaction_value": value, "false_start": rif_service.is_false_start(value), "flags": flags})
-    return {"run": run, "rows": rows}
+    top3 = [r for r in rows if r["place"] and r["place"] <= 3 and not r["status"]]
+    top3.sort(key=lambda r: r["place"])
+    return {"run": run, "rows": rows, "top3": top3}
 
 
 @transaction.atomic

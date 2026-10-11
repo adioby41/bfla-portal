@@ -114,3 +114,21 @@ def test_online_marks_pb_sb_nr(db, admin_client, client, comp):
     assert bench.flags(first.athlete_id, D("7.24")) == ["PB"] and bench.flags(second.athlete_id, D("7.41")) == []
     page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert 'mark-tag pb' in page and 'mark-tag sb' not in page          # 7.401 округляется до 7.41: хуже СБ 7.40
+
+
+def test_secretary_uploads_photofinish_by_file_name(db, admin_client, client, comp, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    settings.MEDIA_ROOT = tmp_path
+    comp.published = True
+    comp.save()
+    rows = [{"place": 1, "status": "", "lane": 1, "bib": 1, "name": "Первый", "team": "К", "time": "7.20", "reaction": ""}]
+    run = LiveRun.objects.create(competition=comp, event_no=9, round=1, heat=1, finished=True, rows=rows)
+    png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\x9e\x8b\x00\x00\x00\x00IEND\xaeB`\x82")
+    url = reverse("lynx:upload_photos", args=[comp.pk])
+    admin_client.post(url, {"photos": [SimpleUploadedFile("009-1-01.png", png), SimpleUploadedFile("bad.png", png),
+                                      SimpleUploadedFile("099-1-01.png", png)]})
+    run.refresh_from_db()
+    assert run.photo and "Фотофиниш" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Первый" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert client.post(url, {}).status_code in (302, 403)

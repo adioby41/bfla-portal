@@ -51,6 +51,16 @@
     <div class="comp-meta">Результаты технических видов прямо с сектора. Они неофициальные: секретарь проверяет их, ждёт протесты и утверждает.</div>
   </div>
 </section>
+{% if is_secretary %}
+<section class="card">
+  <form method="post" action="{% url 'lynx:upload_photos' competition.pk %}" enctype="multipart/form-data" class="row-gap">{% csrf_token %}
+    <b>Фотофиниш</b>
+    <input type="file" name="photos" accept="image/*" multiple required>
+    <button class="btn small primary">Загрузить снимки</button>
+    <span class="muted small">Имя файла как у FinishLynx: 001-1-01.jpg (вид, круг, забег). Снимок показывается у забега с тремя первыми и партнёрами.</span>
+  </form>
+</section>
+{% endif %}
 <div class="muted small" id="live-status" style="text-align:right">подключаюсь…</div>
 <div id="online-now" hx-get="{% url 'lynx:online' competition.pk %}?part=now" hx-trigger="every 10s" hx-swap="innerHTML">{% include "lynx/_online_now.html" %}</div>
 <div id="online-tables" hx-get="{% url 'lynx:online' competition.pk %}" hx-trigger="every 10s" hx-swap="innerHTML">{% include "lynx/_online_tables.html" %}</div>

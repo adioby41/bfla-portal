@@ -324,3 +324,8 @@ table.list.centered td .row-gap { align-items: center; }
 .tt-bar.next { background: #EDC168; color: #232357; }
 .tt-bar.done { background: #b9b9c6; color: #fff; }
 .tt-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #EC602F; }
+
+.photofinish { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.photofinish > img:first-child { max-width: 100%; border-radius: 12px; }
+.photofinish .top3 { margin: 0; padding-left: 20px; }
+.photofinish .partners { max-width: 360px; width: 100%; }

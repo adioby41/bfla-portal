@@ -1,5 +1,6 @@
 """Приёмник Lynx: страница мониторинга портов, публичная страница «Онлайн», перенос онлайн-результатов в протокол."""
 
+import re
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -119,3 +120,33 @@ def approve_run(request, run_id):
             text += " Нет в протоколе: № " + ", ".join(str(b) for b in result["unmatched"]) + "."
         (messages.warning if result["unmatched"] else messages.success)(request, text)
     return redirect("lynx:online", pk=run.competition_id)
+
+
+PHOTO_NAME = re.compile(r"^(\d+)-(\d+)-(\d+)\.(jpe?g|png)$", re.IGNORECASE)
+
+
+@login_required
+@require_POST
+def upload_photos(request, pk):
+    """Секретарь загружает снимки фотофиниша: имя файла как у FinishLynx «001-1-01.jpg» (вид, круг, забег)."""
+    if not is_organizer(request.user):
+        raise PermissionDenied("Загрузить снимки может секретарь или организатор")
+    competition = get_object_or_404(Competition, pk=pk)
+    done, errors = 0, []
+    for f in request.FILES.getlist("photos"):
+        m = PHOTO_NAME.match(f.name)
+        if not m:
+            errors.append(f"{f.name}: имя должно быть вида 001-1-01.jpg")
+            continue
+        run = LiveRun.objects.filter(competition=competition, event_no=int(m.group(1)), round=int(m.group(2)),
+                                     heat=int(m.group(3))).first()
+        if run is None:
+            errors.append(f"{f.name}: забег ещё не пришёл из Lynx")
+            continue
+        run.photo.save(f.name, f, save=True)
+        done += 1
+    if done:
+        messages.success(request, f"Снимков загружено: {done}.")
+    if errors:
+        messages.warning(request, "; ".join(errors[:5]))
+    return redirect("lynx:online", pk=competition.pk)
