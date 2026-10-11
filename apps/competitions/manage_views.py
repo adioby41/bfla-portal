@@ -46,7 +46,7 @@ class CompetitionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
         for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
-                     "max_team_relays", "scoring_min_rank", "lynx_group"):
+                     "max_team_relays", "scoring_min_rank", "lynx_group", "callroom_track_min", "callroom_field_min"):
             self.fields[name].required = False
 
     class Meta:
@@ -54,7 +54,7 @@ class CompetitionForm(forms.ModelForm):
         fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
                   "entries_deadline", "published", "entries_public", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
-                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group"]
+                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group", "callroom_track_min", "callroom_field_min"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),

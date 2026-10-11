@@ -115,6 +115,9 @@ def detail(request, pk):
     for event in events:
         key = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(key, []).append(event)
+    from apps.competitions.services import callroom
+
+    callroom_days = callroom.schedule(competition, events) if tab in ("info", "program") else {}
 
     team_table = []
     if tab == "team" and competition.team_scoring:
@@ -148,6 +151,7 @@ def detail(request, pk):
         "competition": competition,
         "tab": tab,
         "days": days,
+        "callroom_days": callroom_days,
         "entered": entered,
         "show_entered": show_entered,
         "organization": organization,

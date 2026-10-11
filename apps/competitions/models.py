@@ -110,6 +110,8 @@ class Competition(models.Model):
         "командный зачёт", default=True,
         help_text="Выключите для личных соревнований: нет командного зачёта, лимитов на число спортсменов и участия «к»")
     # Диапазон нагрудных номеров: номера выдаются по порядку при формировании окончательных заявок
+    callroom_track_min = models.PositiveSmallIntegerField("call room: бег, за сколько минут до старта", default=40)
+    callroom_field_min = models.PositiveSmallIntegerField("call room: техника, за сколько минут до начала", default=60)
     bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
     bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
     # Командный зачёт по положению (только для командных соревнований)

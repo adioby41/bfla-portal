@@ -46,6 +46,16 @@
   </div>
   {% endif %}
   {% if competition.contacts %}<div class="muted">{{ competition.contacts|linebreaksbr }}</div>{% endif %}
+  {% if callroom_days %}
+  <h2>Call room</h2>
+  <div class="muted small">Спортсмены приходят в зону вызова (call room) к указанному времени: бег за {{ competition.callroom_track_min }} мин до старта, техника за {{ competition.callroom_field_min }} мин до начала.</div>
+  {% for day, rows in callroom_days.items %}
+  <div class="table-scroll"><table class="list program-table">
+    <tr><th>Call room</th><th>Начало</th><th>Вид</th></tr>
+    {% for r in rows %}<tr><td class="mono"><b>{{ r.call|time:"H:i" }}</b></td><td class="mono">{{ r.start|time:"H:i" }}</td><td>{{ r.title }}</td></tr>{% endfor %}
+  </table></div>
+  {% endfor %}
+  {% endif %}
   {% if teams %}
   <h2>Подали заявки</h2>
   {% if stats.total %}<div class="stat-chips">
