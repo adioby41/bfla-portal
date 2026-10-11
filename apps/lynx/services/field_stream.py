@@ -17,32 +17,47 @@ SOH, STX, ETX, EOT, ENQ = "\x01", "\x02", "\x03", "\x04", "\x05"
 
 
 class StreamDecoder:
-    """Собирает кадры из кусков байтов одного соединения: UTF-16LE бывает разрезан посреди символа и кадра."""
+    """Собирает кадры из кусков байтов одного соединения. Кодировку определяет по первым байтам:
+    UTF-16LE (FieldLynx, табло FinishLynx со скриптом ResulTV) или однобайтовая (часы FinishLynx).
+    Кадр может быть разрезан посреди символа и посреди тела."""
 
     def __init__(self) -> None:
         self._bytes = b""
         self._text = ""
+        self.encoding: str | None = None
 
-    def feed(self, data: bytes) -> list[str]:
+    def _decode(self, data: bytes) -> str:
         data = self._bytes + data
-        if len(data) % 2:
+        if self.encoding is None:
+            if len(data) < 2:
+                self._bytes = data
+                return ""
+            self.encoding = "utf-16-le" if data[1] == 0 else "cp1251"
+        if self.encoding == "utf-16-le" and len(data) % 2:
             data, self._bytes = data[:-1], data[-1:]
         else:
             self._bytes = b""
-        self._text += data.decode("utf-16-le", errors="replace")
+        return data.decode(self.encoding, errors="replace")
+
+    def feed_full(self, data: bytes) -> list[tuple[str, str]]:
+        """Кадры и текст перед ними (команда вида «Command=LayoutDraw;Name=Results;…»)."""
+        self._text += self._decode(data)
         frames = []
         while True:
             start = self._text.find(SOH)
             if start < 0:
-                self._text = ""
+                self._text = self._text[-300:]          # команда без кадра пока ждёт
                 break
             end = self._text.find(EOT, start)
             if end < 0:
-                self._text = self._text[start:]
+                self._text = self._text[max(0, start - 300):]
                 break
-            frames.append(self._text[start + 1:end])
+            frames.append((self._text[:start].strip(), self._text[start + 1:end]))
             self._text = self._text[end + 1:]
         return frames
+
+    def feed(self, data: bytes) -> list[str]:
+        return [frame for _, frame in self.feed_full(data)]
 
 
 @dataclass
