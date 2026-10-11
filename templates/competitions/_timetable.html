@@ -1,0 +1,19 @@
+{% for day, t in table.items %}
+<section class="card stack">
+  <h2>{{ day|date:"j E, l" }}</h2>
+  <div class="tt">
+    <div class="tt-head"><div class="tt-name"></div><div class="tt-grid">{% for h in t.hours %}<span style="left:{{ h.left|stringformat:'s' }}%">{{ h.label }}</span>{% endfor %}</div></div>
+    {% for lane in t.lanes %}
+    <div class="tt-lane" style="height:{{ lane.height }}px">
+      <div class="tt-name">{{ lane.name }}</div>
+      <div class="tt-grid">
+        {% for b in lane.bars %}<div class="tt-bar {{ b.state }}" style="left:{{ b.left|stringformat:'s' }}%;width:{{ b.width|stringformat:'s' }}%;top:{{ b.top }}px" title="{{ b.title }} · {{ b.start|time:'H:i' }}-{{ b.end|time:'H:i' }}">{{ b.start|time:"H:i" }} {{ b.title }}</div>{% endfor %}
+        {% if t.marker is not None %}<div class="tt-now" style="left:{{ t.marker|stringformat:'s' }}%"></div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+<section class="card">В программе нет видов с временем начала.</section>
+{% endfor %}

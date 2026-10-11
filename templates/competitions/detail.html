@@ -29,6 +29,7 @@
 <nav class="tabs">
   <a href="?tab=info" class="{% if tab == 'info' %}on{% endif %}">Информация</a>
   <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
+  <a href="{% url 'competitions:timetable' competition.pk %}">Тех. расписание</a>
   <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">Заявленные</a>
   {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
   {% if competition.lynx_live %}<a href="{% url 'lynx:online' competition.pk %}">Онлайн</a>{% endif %}

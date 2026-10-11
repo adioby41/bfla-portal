@@ -162,3 +162,14 @@ def detail(request, pk):
     if tab == "results" and request.headers.get("HX-Request"):
         return render(request, "competitions/_results.html", context)
     return render(request, "competitions/detail.html", context)
+
+
+def timetable(request, pk):
+    """Техническое расписание: виды на графике по секторам, что идёт сейчас и что дальше."""
+    from apps.competitions.services import timetable as tt
+
+    competition = get_object_or_404(Competition, pk=pk, published=True)
+    events = competition.events.select_related("discipline", "age_group").prefetch_related("heats__entries")
+    table = tt.build(competition, events)
+    template = "competitions/_timetable.html" if request.headers.get("HX-Request") else "competitions/timetable.html"
+    return render(request, template, {"competition": competition, "table": table})

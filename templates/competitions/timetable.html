@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Техническое расписание · {{ competition.name }}{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}?tab=program">← {{ competition.name }}</a></div>
+    <h1>Техническое расписание</h1>
+    <div class="comp-meta">Все виды по секторам и дорожке. Зелёным идёт сейчас, жёлтым следующие, серым закончены. Страница обновляется сама.</div>
+  </div>
+</section>
+<div id="timetable" hx-get="{% url 'competitions:timetable' competition.pk %}" hx-trigger="every 30s" hx-swap="innerHTML">{% include "competitions/_timetable.html" %}</div>
+{% endblock %}
