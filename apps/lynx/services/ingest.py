@@ -12,11 +12,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.competitions.models import Competition
-from apps.protocols.models import HeatEntry
+from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results_apply
 
-from ..models import LiveAttempt, LiveState
+from ..models import LiveAttempt, LiveRun, LiveState
 from . import field_stream as fs
+from . import finish_stream as finish
 from . import ports as port_map
 from . import push
 from . import rif as rif_service
@@ -76,6 +77,21 @@ def apply_timer(comp: Competition, notebook: int, row: fs.TimerRow) -> None:
     push.notify(comp.pk, {"t": "timer", "n": notebook, "s": row.seconds})
 
 
+def apply_run(comp: Competition, run: finish.FinishRun) -> None:
+    """Забег из FinishLynx: хранится целиком и заменяется каждым кадром. Принятый секретарём забег снова
+    становится непринятым, если пришли новые данные."""
+    if run.event_no is None:
+        return
+    event = comp.events.filter(lynx_number=run.event_no).select_related("discipline").first()
+    rows = [{"place": r.place, "status": r.status, "lane": r.lane, "bib": r.bib, "name": r.name, "team": r.team,
+             "time": r.time, "reaction": r.reaction} for r in run.rows]
+    LiveRun.objects.update_or_create(
+        competition=comp, event_no=run.event_no, round=run.round or 1, heat=run.heat or 1,
+        defaults={"event": event, "event_name": run.event_name, "wind": run.wind_text, "lynx_official": run.lynx_official,
+                  "finished": run.finished, "rows": rows, "approved_at": None})
+    push.notify(comp.pk, {"t": "tables"})
+
+
 def handle_frame(port: int, frame: str) -> None:
     info = port_map.port_info(port)
     if info is None:
@@ -83,6 +99,11 @@ def handle_frame(port: int, frame: str) -> None:
     group, role, notebook = info
     comp = live_competition(group)
     if comp is None:
+        return
+    if role in ("finish", "finish_board"):
+        run = finish.parse_run(frame)
+        if run is not None:
+            apply_run(comp, run)
         return
     row = fs.parse_frame(frame)
     if isinstance(row, fs.FieldRow) and role == "field":
@@ -242,3 +263,51 @@ def approve_event(event) -> dict:
     count = LiveAttempt.objects.filter(competition=comp, event_no=event.lynx_number).exclude(bib__in=unmatched) \
         .update(approved_at=now)
     return {"athletes": len(by_bib) - len(unmatched), "attempts": count, "unmatched": sorted(unmatched)}
+
+
+def run_display(run: LiveRun) -> dict:
+    """Строки забега для страницы: время как пришло, реакция, фальстарт (меньше 0,100 с)."""
+    rows = []
+    for r in run.rows:
+        reaction = r.get("reaction") or ""
+        value = rif_service._decimal(reaction) if reaction else None
+        rows.append({**r, "reaction_value": value, "false_start": rif_service.is_false_start(value)})
+    return {"run": run, "rows": rows}
+
+
+@transaction.atomic
+def approve_run(run: LiveRun) -> dict:
+    """Секретарь принимает забег FinishLynx в протокол: время (округление вверх до 0,01), статус, реакция, ветер."""
+    from apps.protocols.services.results import round_time_up
+
+    heat = Heat.objects.filter(event__competition=run.competition, event__lynx_number=run.event_no, round=run.round,
+                               number=run.heat).select_related("event__discipline").first()
+    if heat is None:
+        return {"applied": 0, "unmatched": [r["bib"] for r in run.rows], "no_heat": True}
+    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row") if e.entry_row.bib}
+    wind = None if run.competition.is_indoor else finish.FinishRun(
+        False, "", run.wind, None, None, None).wind
+    applied, unmatched = 0, []
+    for r in run.rows:
+        entry = entries.get(r["bib"])
+        if entry is None:
+            unmatched.append(r["bib"])
+            continue
+        seconds = finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds
+        if r["status"]:
+            entry.status, entry.result_value = r["status"], None
+        elif seconds is not None:
+            entry.status, entry.result_value = "", round_time_up(seconds)
+        else:
+            continue                      # времени ещё нет: забег не закончен
+        reaction = rif_service._decimal(r["reaction"]) if r.get("reaction") else None
+        if reaction is not None:
+            entry.reaction = reaction
+        entry.wind = wind
+        entry.save(update_fields=["status", "result_value", "reaction", "wind"])
+        applied += 1
+    if applied:
+        results_apply.recompute_event(heat.event)
+        run.approved_at = timezone.now()
+        run.save(update_fields=["approved_at"])
+    return {"applied": applied, "unmatched": unmatched, "no_heat": False}

@@ -53,3 +53,32 @@ class LiveState(models.Model):
         verbose_name = "состояние сектора"
         verbose_name_plural = "состояние секторов"
         constraints = [models.UniqueConstraint(fields=["competition", "notebook"], name="unique_live_state")]
+
+
+class LiveRun(models.Model):
+    """Забег, пришедший из FinishLynx (стартовые и результаты). Всегда неофициальный, пока его не принял секретарь:
+    слово «ОФИЦИАЛЬНЫЕ» в потоке Lynx значит лишь, что судья финиша закрыл забег, спортсмена ещё могут снять."""
+
+    competition = models.ForeignKey("competitions.Competition", on_delete=models.CASCADE, related_name="live_runs")
+    event = models.ForeignKey("competitions.CompetitionEvent", on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="live_runs")
+    event_no = models.PositiveIntegerField("номер вида в Lynx")
+    round = models.PositiveSmallIntegerField("круг", default=1)
+    heat = models.PositiveSmallIntegerField("забег", default=1)
+    event_name = models.CharField(max_length=120, blank=True)
+    wind = models.CharField("ветер как пришёл", max_length=40, blank=True)
+    lynx_official = models.BooleanField("в Lynx закрыт («ОФИЦИАЛЬНЫЕ»)", default=False)
+    finished = models.BooleanField("есть результаты", default=False)
+    rows = models.JSONField("строки забега", default=list)
+    updated_at = models.DateTimeField(auto_now=True)
+    approved_at = models.DateTimeField("принято секретарём", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "онлайн-забег"
+        verbose_name_plural = "онлайн-забеги"
+        constraints = [models.UniqueConstraint(fields=["competition", "event_no", "round", "heat"],
+                                               name="unique_live_run")]
+        ordering = ["event_no", "round", "heat"]
+
+    def __str__(self):
+        return f"вид {self.event_no}, круг {self.round}, забег {self.heat}"

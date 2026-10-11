@@ -16,8 +16,8 @@ def _free_port() -> int:
 
 
 def test_port_map_and_parse():
-    assert "FieldLynx, ноутбук 1: результаты" in ports.describe(2001) and "FinishLynx: результаты" in ports.describe(2011)
-    assert "Реакция" in ports.describe(2012) and "FinishLynx: табло" in ports.describe(2031) and "[группа 2]" in ports.describe(2101)
+    assert "FieldLynx, ноутбук 1: результаты" in ports.describe(2001) and "FinishLynx: стартовые и результаты" in ports.describe(2011)
+    assert "Реакция" in ports.describe(2012) and "FinishLynx: часы" in ports.describe(2031) and "[группа 2]" in ports.describe(2101)
     assert len(ports.PORTS) == 15 * ports.GROUPS
     assert ports.parse_ports("2001-2003, 2011,2011") == [2001, 2002, 2003, 2011]
 
@@ -71,7 +71,7 @@ def test_monitor_page_for_federation_admin_only(admin_client, client, settings, 
     rec = capture.Recorder(tmp_path)
     rec.record(2011, "9.9.9.9:1", "Results;1;60m".encode())
     page = admin_client.get(reverse("lynx:monitor") + f"?day={datetime.now():%Y-%m-%d}").content.decode()
-    assert "FinishLynx: результаты забега" in page and "9.9.9.9:1" in page
+    assert "FinishLynx: стартовые и результаты" in page and "9.9.9.9:1" in page
     assert "Results;1;60m" not in page                      # содержимое пакетов на странице не показываем
     assert client.get(reverse("lynx:monitor")).status_code == 302          # без входа на страницу входа
 

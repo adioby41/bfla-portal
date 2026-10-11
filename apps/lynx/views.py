@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
-from .models import LiveAttempt, LiveState
+from .models import LiveAttempt, LiveRun, LiveState
 from .services import capture, ingest, ports
 
 
@@ -66,11 +66,17 @@ def _event_blocks(competition):
     return out
 
 
+def _run_blocks(competition):
+    return [ingest.run_display(r) for r in LiveRun.objects.filter(competition=competition).select_related(
+        "event__discipline", "event__age_group").order_by("event_no", "round", "heat")]
+
+
 def online(request, pk):
     """Публичная страница: результаты техники с сектора, неофициально до утверждения секретарём."""
     competition = get_object_or_404(Competition, pk=pk, published=True)
     context = {"competition": competition, "now_blocks": _now_blocks(competition),
-               "events": _event_blocks(competition), "is_secretary": is_organizer(request.user)}
+               "events": _event_blocks(competition), "runs": _run_blocks(competition),
+               "is_secretary": is_organizer(request.user)}
     if request.headers.get("HX-Request") and request.GET.get("part") == "now":
         return render(request, "lynx/_online_now.html", context)
     if request.headers.get("HX-Request"):
@@ -94,3 +100,21 @@ def approve(request, event_id):
             text += " Нет в протоколе вида: № " + ", ".join(str(b) for b in result["unmatched"]) + "."
         (messages.warning if result["unmatched"] else messages.success)(request, text)
     return redirect("protocols:results", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def approve_run(request, run_id):
+    """Секретарь принимает забег FinishLynx в протокол. «ОФИЦИАЛЬНЫЕ» из Lynx этого не заменяют."""
+    if not is_organizer(request.user):
+        raise PermissionDenied("Принять результаты может секретарь или организатор")
+    run = get_object_or_404(LiveRun.objects.select_related("competition"), pk=run_id)
+    result = ingest.approve_run(run)
+    if result["no_heat"]:
+        messages.error(request, "В протоколе нет такого забега: сформируйте старт вида.")
+    else:
+        text = f"Принят забег из Lynx: спортсменов {result['applied']}."
+        if result["unmatched"]:
+            text += " Нет в протоколе: № " + ", ".join(str(b) for b in result["unmatched"]) + "."
+        (messages.warning if result["unmatched"] else messages.success)(request, text)
+    return redirect("lynx:online", pk=run.competition_id)

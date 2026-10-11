@@ -1,0 +1,87 @@
+"""Табло FinishLynx (порт 2011): стартовые и результаты забегов, неофициально до решения секретаря."""
+
+from decimal import Decimal as D
+from pathlib import Path
+
+from django.urls import reverse
+
+from apps.lynx.models import LiveRun
+from apps.lynx.services import finish_stream as finish
+from apps.lynx.services import ingest
+from apps.lynx.services.field_stream import StreamDecoder
+from apps.protocols.models import HeatEntry
+from tests.test_start_lists import comp  # noqa: F401
+
+FIX = Path(__file__).parent / "fixtures/lynx/finishlynx_results_stream.bin"
+
+
+def _runs():
+    return [(p, finish.parse_run(f)) for p, f in StreamDecoder().feed_full(FIX.read_bytes())]
+
+
+def test_parse_real_stream_start_list_and_results():
+    runs = _runs()
+    prefix, first = runs[0]
+    assert "Name=Starts" in prefix and first.event_no == 11 and (first.round, first.heat) == (1, 3)
+    assert first.event_name == "Бег 60 Женщины" and not first.finished and not first.lynx_official
+    assert [r.bib for r in first.rows] == [19, 59, 17, 250, 104, 62, 1, 97] and first.rows[0].name == "Евгения Кисель"
+    assert first.wind is None
+    running = runs[1][1]
+    assert running.finished and running.rows[0].time == "1.22 " .strip() and running.rows[0].seconds == D("1.22")
+    last = runs[-1][1]
+    assert last.lynx_official and last.event_no == 1 and last.rows[3].time == "56.444"
+
+
+def test_wind_text():
+    run = finish.FinishRun(False, "", "ВЕТЕР +1.6 м/с", 1, 1, 1)
+    assert run.wind == D("1.6")
+    assert finish.FinishRun(False, "", "ВЕТЕР НЕ ИЗМЕРЯЛСЯ", 1, 1, 1).wind is None
+
+
+def test_stream_creates_unofficial_runs_only_for_live_competition(db, comp):
+    router = ingest.Router()
+    data = FIX.read_bytes()
+    for i in range(0, len(data), 555):
+        router.feed(2011, "10.0.0.2:1", data[i:i + 555])
+    assert LiveRun.objects.count() == 0
+    comp.lynx_live = True
+    comp.save()
+    router = ingest.Router()
+    for i in range(0, len(data), 555):
+        router.feed(2011, "10.0.0.2:2", data[i:i + 555])
+    run = LiveRun.objects.get(event_no=1, round=1, heat=1)
+    assert run.lynx_official and run.finished and run.approved_at is None
+    assert [r["bib"] for r in run.rows] == [77, 204, 75, 194] and run.rows[0]["time"] == "52.01"
+
+
+def test_online_page_shows_run_as_unofficial_and_secretary_approves(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.lynx_number = 9
+    run60.save()
+    comp.lynx_live = True
+    comp.published = True
+    comp.save()
+    items = list(HeatEntry.objects.filter(heat__event=run60, heat__number=1).select_related("entry_row"))
+    a, b = items[0], items[1]
+    a.entry_row.bib, b.entry_row.bib = 901, 902
+    a.entry_row.save()
+    b.entry_row.save()
+    rows = [{"place": 1, "status": "", "lane": a.position, "bib": 901, "name": "А", "team": "К", "time": "7.231",
+             "reaction": "0.152"},
+            {"place": None, "status": "DQ", "lane": b.position, "bib": 902, "name": "Б", "team": "К", "time": "",
+             "reaction": "0.091"}]
+    run = LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=1, lynx_official=True,
+                                 finished=True, rows=rows)
+    page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "неофициально" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page
+    assert "Принять забег" not in page                                  # публике кнопки нет
+    admin_page = admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Принять забег в протокол" in admin_page
+    admin_client.post(reverse("lynx:approve_run", args=[run.pk]))
+    a.refresh_from_db()
+    b.refresh_from_db()
+    run.refresh_from_db()
+    assert a.result_value == D("7.24") and a.reaction == D("0.152")     # округление вверх до 0,01
+    assert b.status == "DQ" and run.approved_at is not None
+    assert client.post(reverse("lynx:approve_run", args=[run.pk])).status_code == 302   # без входа

@@ -24,9 +24,9 @@ def _build() -> dict[int, tuple[str, str]]:
         for n in range(1, FIELD_NOTEBOOKS + 1):
             ports[base + n] = (f"{tag}FieldLynx, ноутбук {n}: результаты", "field")
             ports[base + 20 + n] = (f"{tag}FieldLynx, ноутбук {n}: табло (кто в секторе, таймер)", "field_board")
-        ports[base + 11] = (f"{tag}FinishLynx: результаты забега", "finish")
+        ports[base + 11] = (f"{tag}FinishLynx: стартовые и результаты", "finish")
         ports[base + 12] = (f"{tag}Реакция (фальстарт)", "reaction")
-        ports[base + 31] = (f"{tag}FinishLynx: табло (бегущее время)", "finish_board")
+        ports[base + 31] = (f"{tag}FinishLynx: часы (бегущее время)", "finish_board")
     return dict(sorted(ports.items()))
 
 
