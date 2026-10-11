@@ -39,7 +39,7 @@
     {% endif %}
   </div>
   {% endfor %}
-  {% include "protocols/_pdf_foot.html" %}
+  {% include "protocols/_pdf_foot.html" with no_sign=True %}
 </section>
 {% empty %}
 <p>Стартовых протоколов пока нет. Нажмите «Сформировать старт».</p>

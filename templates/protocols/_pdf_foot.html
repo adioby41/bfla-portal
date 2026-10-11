@@ -1,8 +1,8 @@
 <div class="pagefoot">
-<div class="sign">
+{% if not no_sign %}<div class="sign">
     <div>Ст. судья <span class="line"></span></div>
     <div>Секретарь <span class="line"></span></div>
-  </div>
+  </div>{% endif %}
   {% if b.partners_uri %}<div class="partners"><div class="cap">Партнёры</div><img src="{{ b.partners_uri }}" alt=""></div>{% endif %}
   <div class="doc-foot">
     <span>{{ b.doc.name }}</span>
