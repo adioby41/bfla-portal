@@ -17,6 +17,7 @@ from apps.protocols.services import results_apply
 
 from ..models import LiveAttempt, LiveRun, LiveState
 from . import field_stream as fs
+from . import marks as mark_flags
 from . import finish_stream as finish
 from . import ports as port_map
 from . import push
@@ -241,6 +242,17 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
             row["place"] = place
         else:
             row["place"] = None
+    event = comp.events.filter(lynx_number=event_no).select_related("discipline", "competition", "age_group").first()
+    if event is not None:
+        bibs = mark_flags.bib_athletes(comp)
+        bench = mark_flags.Benchmarks(event, [bibs.get(b) for b in rows])
+        for row in rows.values():
+            value = row["best_height"] or row["best"]
+            wind = next((a.wind for a in row["attempts"].values() if a.mark == row["best"]), None)
+            row["flags"] = bench.flags(bibs.get(row["bib"]), value, wind)
+    else:
+        for row in rows.values():
+            row["flags"] = []
     # кто сейчас и кто следом
     order = [bib for bib, _, _ in start] or [r["bib"] for r in sorted(rows.values(), key=lambda r: r["bib"])]
     out = {bib for bib, r in rows.items() if r["cells"] and list(r["cells"].values())[-1].endswith("XXX")}
@@ -284,13 +296,24 @@ def approve_event(event) -> dict:
     return {"athletes": len(by_bib) - len(unmatched), "attempts": count, "unmatched": sorted(unmatched)}
 
 
-def run_display(run: LiveRun) -> dict:
-    """Строки забега для страницы: время как пришло, реакция, фальстарт (меньше 0,100 с)."""
+def run_display(run: LiveRun, bibs: dict[int, int] | None = None) -> dict:
+    """Строки забега для страницы: время как пришло, реакция, фальстарт (меньше 0,100 с), отметки NR, PB, SB."""
+    bench = None
+    if run.event is not None and run.event.discipline.group in ("run", "hurdles", "steeple", "walk"):
+        bibs = bibs if bibs is not None else mark_flags.bib_athletes(run.competition)
+        bench = mark_flags.Benchmarks(run.event, [bibs.get(r["bib"]) for r in run.rows])
     rows = []
     for r in run.rows:
         reaction = r.get("reaction") or ""
         value = rif_service._decimal(reaction) if reaction else None
-        rows.append({**r, "reaction_value": value, "false_start": rif_service.is_false_start(value)})
+        flags = []
+        if bench is not None and not r["status"] and r["time"]:
+            seconds = finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds
+            if seconds is not None:
+                from apps.protocols.services.results import round_time_up
+
+                flags = bench.flags((bibs or {}).get(r["bib"]), round_time_up(seconds))
+        rows.append({**r, "reaction_value": value, "false_start": rif_service.is_false_start(value), "flags": flags})
     return {"run": run, "rows": rows}
 
 

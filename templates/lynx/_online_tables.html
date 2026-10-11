@@ -6,7 +6,7 @@
   <div class="table-scroll"><table class="list">
     <tr><th>Место</th><th>Дорожка</th><th>№</th><th>Спортсмен</th><th>Команда</th><th>Результат</th><th>Реакция</th></tr>
     {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono">{{ r.lane|default_if_none:"" }}</td><td class="mono">{{ r.bib|default_if_none:"" }}</td><td>{{ r.name }}</td><td>{{ r.team }}</td>
-      <td class="mono"><b>{% if r.status %}{{ r.status }}{% else %}{{ r.time }}{% endif %}</b></td>
+      <td class="mono"><b>{% if r.status %}{{ r.status }}{% else %}{{ r.time }}{% endif %}</b>{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
       <td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td></tr>{% endfor %}
   </table></div>
   {% if is_secretary and b.run.finished and not b.run.approved_at %}
@@ -24,12 +24,12 @@
     <tr><th>Место</th><th>№</th><th>Спортсмен</th><th>Команда</th>{% for h in b.heights %}<th class="mono">{{ h|stringformat:"s" }}</th>{% endfor %}<th>Результат</th></tr>
     {% for r in b.rows %}<tr class="{% if r.state == "now" %}live-row-now{% elif r.state == "next" %}live-row-next{% endif %}"><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono">{{ r.bib }}</td><td>{{ r.name }}{% if r.state == "now" %} <span class="live-tag now">прыгает</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}</td><td>{{ r.team }}</td>
       {% for h in b.heights %}<td class="mono">{% for hh, cell in r.cells.items %}{% if hh == h %}{{ cell }}{% endif %}{% endfor %}</td>{% endfor %}
-      <td class="mono"><b>{% if r.best_height is not None %}{{ r.best_height|stringformat:"s" }}{% endif %}</b></td></tr>{% endfor %}
+      <td class="mono"><b>{% if r.best_height is not None %}{{ r.best_height|stringformat:"s" }}{% endif %}</b>{% for f in r.flags %} <span class="mark-tag {{ f|lower }}">{{ f }}</span>{% endfor %}</td></tr>{% endfor %}
     {% else %}
     <tr><th>Место</th><th>№</th><th>Спортсмен</th><th>Команда</th>{% for n in b.cols %}<th>{{ n }}</th>{% endfor %}<th>Результат</th></tr>
     {% for r in b.rows %}<tr class="{% if r.state == "now" %}live-row-now{% elif r.state == "next" %}live-row-next{% endif %}"><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono">{{ r.bib }}</td><td>{{ r.name }}{% if r.state == "now" %} <span class="live-tag now">прыгает</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}</td><td>{{ r.team }}</td>
       {% for n in b.cols %}<td class="mono">{% for k, a in r.attempts.items %}{% if k == n %}{% if a.mark is not None %}{{ a.mark|stringformat:"s" }}{% if a.wind is not None %} <small class="muted">{{ a.wind|stringformat:"s" }}</small>{% endif %}{% else %}{{ a.kind }}{% endif %}{% endif %}{% endfor %}{% if n in r.missing %}<span class="badge warn" title="Попытка не пришла из Lynx">нет</span>{% endif %}</td>{% endfor %}
-      <td class="mono"><b>{% if r.best is not None %}{{ r.best|stringformat:"s" }}{% endif %}</b></td></tr>{% endfor %}
+      <td class="mono"><b>{% if r.best is not None %}{{ r.best|stringformat:"s" }}{% endif %}</b>{% for f in r.flags %} <span class="mark-tag {{ f|lower }}">{{ f }}</span>{% endfor %}</td></tr>{% endfor %}
     {% endif %}
   </table></div>
   {% if is_secretary and b.event and b.pending %}

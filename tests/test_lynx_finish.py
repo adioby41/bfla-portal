@@ -85,3 +85,32 @@ def test_online_page_shows_run_as_unofficial_and_secretary_approves(db, admin_cl
     assert a.result_value == D("7.24") and a.reaction == D("0.152")     # округление вверх до 0,01
     assert b.status == "DQ" and run.approved_at is not None
     assert client.post(reverse("lynx:approve_run", args=[run.pk])).status_code == 302   # без входа
+
+
+def test_online_marks_pb_sb_nr(db, admin_client, client, comp):
+    from datetime import date
+
+    from apps.athletes.models import PersonalBest, SeasonBest
+    from apps.lynx.services import marks
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.lynx_number = 9
+    run60.save()
+    comp.lynx_live = True
+    comp.published = True
+    comp.save()
+    first, second = list(HeatEntry.objects.filter(heat__event=run60, heat__number=1).select_related("entry_row", "athlete"))[:2]
+    first.entry_row.bib, second.entry_row.bib = 911, 912
+    first.entry_row.save()
+    second.entry_row.save()
+    PersonalBest.objects.create(athlete=first.athlete, discipline=run60.discipline, result="7.50", date=date(2025, 1, 1))
+    SeasonBest.objects.create(athlete=second.athlete, discipline=run60.discipline, result="7.40",
+                              date=date(comp.start_date.year, 1, 2))
+    rows = [{"place": 1, "status": "", "lane": 1, "bib": 911, "name": "А", "team": "К", "time": "7.231", "reaction": ""},
+            {"place": 2, "status": "", "lane": 2, "bib": 912, "name": "Б", "team": "К", "time": "7.401", "reaction": ""}]
+    LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=1, finished=True, rows=rows)
+    bench = marks.Benchmarks(run60, [first.athlete_id, second.athlete_id])
+    assert bench.flags(first.athlete_id, D("7.24")) == ["PB"] and bench.flags(second.athlete_id, D("7.41")) == []
+    page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert 'mark-tag pb' in page and 'mark-tag sb' not in page          # 7.401 округляется до 7.41: хуже СБ 7.40

@@ -14,7 +14,7 @@ from apps.accounts.roles import is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import LiveAttempt, LiveRun, LiveState
-from .services import capture, ingest, ports
+from .services import capture, ingest, marks, ports
 
 
 @login_required
@@ -67,8 +67,9 @@ def _event_blocks(competition):
 
 
 def _run_blocks(competition):
-    return [ingest.run_display(r) for r in LiveRun.objects.filter(competition=competition).select_related(
-        "event__discipline", "event__age_group").order_by("event_no", "round", "heat")]
+    bibs = marks.bib_athletes(competition)
+    return [ingest.run_display(r, bibs) for r in LiveRun.objects.filter(competition=competition).select_related(
+        "competition", "event__discipline", "event__age_group", "event__competition").order_by("event_no", "round", "heat")]
 
 
 def online(request, pk):
