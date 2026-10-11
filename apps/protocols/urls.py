@@ -6,6 +6,9 @@ app_name = "protocols"
 
 urlpatterns = [
     path("competitions/<int:competition_id>/start/", views.start_overview, name="start"),
+    path("competitions/<int:competition_id>/results/", views.results_overview, name="results_overview"),
+    path("competitions/<int:competition_id>/results/confirm-all/", views.confirm_all_results, name="confirm_all"),
+    path("results/event/<int:event_id>/confirm/", views.confirm_results, name="confirm"),
     path("competitions/<int:competition_id>/results/lif/", views.upload_lif, name="upload_lif"),
     path("competitions/<int:competition_id>/start/build/", views.build, name="build"),
     path("competitions/<int:competition_id>/start/lynx.evt", views.lynx_evt, name="lynx_evt"),

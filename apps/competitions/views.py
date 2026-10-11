@@ -120,7 +120,7 @@ def detail(request, pk):
     if tab == "team" and competition.team_scoring:
         from apps.scoring.services import standings as team_standings
 
-        totals, items = team_standings.standings(competition)
+        totals, items = team_standings.standings(competition, official_only=True)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
     stats = None
     if tab == "info":
@@ -133,8 +133,8 @@ def detail(request, pk):
         from apps.scoring.services import standings as team_standings
         from apps.scoring.services import wa_top as wa_top_service
 
-        wa_top = wa_top_service.top10(competition)
-        for event in events.order_by("start_at", "pk"):
+        wa_top = wa_top_service.top10(competition, official_only=True)
+        for event in events.filter(results_official_at__isnull=False).order_by("start_at", "pk"):
             rows = [i for i in team_standings._final_items(event) if i.result]
             rows.sort(key=lambda i: (i.place is None, i.place or 0))
             if rows:

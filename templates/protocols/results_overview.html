@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Результаты · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Секретарь · результаты</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">Утверждено видов: <b class="mono">{{ official }}</b> из <b class="mono">{{ total }}</b>. На публичной странице видны только утверждённые виды: результаты из Lynx неофициальны, пока вы их не утвердите.</div>
+    <div class="row-gap small"><a href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a> · <a href="{% url 'lynx:online' competition.pk %}">Онлайн</a> · <a href="{% url 'competitions:detail' competition.pk %}?tab=results">Публичные результаты</a></div>
+  </div>
+  <div class="comp-side">
+    <a class="btn primary small" href="{% url 'protocols:competition_results_pdf' competition.pk %}" target="_blank">Общий протокол PDF</a>
+    <form method="post" action="{% url 'protocols:confirm_all' competition.pk %}" onsubmit="return confirm('Утвердить все виды, в которых заполнены результаты?')">{% csrf_token %}<button class="btn small">Утвердить все готовые</button></form>
+  </div>
+</section>
+
+{% if team %}
+<section class="card stack">
+  <div class="comp"><h2>Командный зачёт</h2><a class="small" href="{% url 'competitions:detail' competition.pk %}?tab=team">как видит публика</a></div>
+  <div class="muted small">Здесь считаются все виды с результатами, включая неутверждённые. Публике показываются только утверждённые.</div>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Команда</th><th>Очки</th></tr>
+    {% for t in team %}<tr><td class="mono"><b>{{ t.rank }}</b></td><td><b>{{ t.team }}</b></td><td class="mono"><b>{{ t.total|floatformat:"-1" }}</b></td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+{% for day, events in days.items %}
+<section class="card stack">
+  <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>№ Lynx</th><th>Вид</th><th>Круги</th><th>Результаты</th><th>Статус</th><th></th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="mono">{{ e.lynx_number|default:"—" }}</td>
+      <td><a href="{% url 'protocols:results' e.pk %}">{{ e.title }}</a></td>
+      <td>{{ e.rounds|join:", " }}</td>
+      <td class="mono">{{ e.n_done }} из {{ e.n_total }}</td>
+      <td>{% if e.results_official_at %}<span class="badge ok">утверждено</span>{% elif e.n_done %}<span class="badge warn">неофициально</span>{% else %}<span class="muted">нет</span>{% endif %}</td>
+      <td class="row-gap">
+        <a class="small" href="{% url 'protocols:results' e.pk %}">править</a>
+        {% if e.n_total %}<a class="small" href="{% url 'protocols:event_results_pdf' e.pk %}" target="_blank">протокол PDF</a>{% endif %}
+        {% if e.results_official_at %}
+        <form method="post" action="{% url 'protocols:confirm' e.pk %}">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="btn small">Снять утверждение</button></form>
+        {% elif e.n_done %}
+        <form method="post" action="{% url 'protocols:confirm' e.pk %}">{% csrf_token %}<button class="btn primary small"{% if not e.ready %} title="Не у всех есть результат"{% endif %}>Утвердить</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% empty %}
+<section class="card">В программе нет видов.</section>
+{% endfor %}
+{% endblock %}

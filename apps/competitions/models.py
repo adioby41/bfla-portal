@@ -290,6 +290,7 @@ class CompetitionEvent(models.Model):
                                              help_text="Пусто: по умолчанию для дисциплины и сезона")
     per_heat = models.PositiveSmallIntegerField("человек в забеге без дорожек", null=True, blank=True)
     heat_interval = models.PositiveSmallIntegerField("минут между забегами", default=5)
+    results_official_at = models.DateTimeField("результаты утверждены секретарём", null=True, blank=True)
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)
 
     class Meta:

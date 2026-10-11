@@ -3,6 +3,7 @@
 from decimal import Decimal as D
 
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.protocols.models import HeatEntry
 from apps.scoring.services import wa_top
@@ -12,6 +13,7 @@ from tests.test_start_lists import comp  # noqa: F401
 def test_top10_appears_after_first_adult_result_and_refreshes_online(admin_client, client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     assert wa_top.top10(comp)["done"] is False
+    comp.events.update(results_official_at=timezone.now())   # публике видны только утверждённые виды
     page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
     assert "Топ-10" not in page
 
@@ -29,6 +31,7 @@ def test_top10_appears_after_first_adult_result_and_refreshes_online(admin_clien
     data = wa_top.top10(comp)
     assert data["done"] is True and len(data["men"]) == 2 and data["women"] == []
     assert data["men"][0].points >= data["men"][1].points > 0
+    comp.events.update(results_official_at=timezone.now())   # публике видны только утверждённые виды
     page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
     assert "Мужчины" in page and "Спринтер" in page
     partial = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results", HTTP_HX_REQUEST="true").content.decode()

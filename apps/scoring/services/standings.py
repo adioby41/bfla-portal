@@ -40,9 +40,12 @@ def _final_items(event) -> list[HeatEntry]:
     return items
 
 
-def collect_results(competition: Competition) -> list[tuple[Result, HeatEntry]]:
+def collect_results(competition: Competition, official_only: bool = False) -> list[tuple[Result, HeatEntry]]:
+    """official_only: только виды, результаты которых утвердил секретарь (публичные страницы)."""
     out = []
     for event in competition.events.select_related("discipline", "age_group"):
+        if official_only and event.results_official_at is None:
+            continue
         group = event.discipline.group
         if group in ("relay", "combined"):
             continue  # эстафеты и многоборья считаются отдельно
@@ -60,8 +63,8 @@ def collect_results(competition: Competition) -> list[tuple[Result, HeatEntry]]:
     return out
 
 
-def standings(competition: Competition) -> tuple[list[TeamTotal], dict[int, HeatEntry]]:
-    pairs = collect_results(competition)
+def standings(competition: Competition, official_only: bool = False) -> tuple[list[TeamTotal], dict[int, HeatEntry]]:
+    pairs = collect_results(competition, official_only)
     totals = score([r for r, _ in pairs], scoring_for(competition))
     return totals, {id(r): item for r, item in pairs}
 

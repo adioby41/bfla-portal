@@ -73,6 +73,69 @@ def start_overview(request, competition_id):
 
 
 @login_required
+def results_overview(request, competition_id):
+    """Раздел «Результаты»: по каждому виду состояние, утверждение, правка; командный зачёт; скачивание протоколов."""
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    events = (competition.events.select_related("discipline", "age_group")
+              .prefetch_related("heats__entries").order_by("start_at", "lynx_number", "discipline__sort_order"))
+    days: dict = {}
+    official = 0
+    total = 0
+    for event in events:
+        total += 1
+        event.title = event_titles(event)[0]
+        items = [i for h in event.heats.all() for i in h.entries.all()]
+        event.n_total = len(items)
+        event.n_done = sum(1 for i in items if i.result_value is not None or i.status or i.attempts)
+        event.rounds = sorted({h.get_round_display() if event.multi_round else "" for h in event.heats.all()} - {""})
+        event.ready = bool(items) and event.n_done == event.n_total
+        official += event.results_official_at is not None
+        key = timezone.localtime(event.start_at).date() if event.start_at else None
+        days.setdefault(key, []).append(event)
+    team = []
+    if competition.team_scoring:
+        from apps.scoring.services import standings as team_standings
+
+        totals, _ = team_standings.standings(competition)
+        team = [{"rank": t.rank, "team": t.team, "total": t.total} for t in totals]
+    return render(request, "protocols/results_overview.html", {
+        "competition": competition, "days": days, "team": team, "official": official, "total": total})
+
+
+@login_required
+@require_POST
+def confirm_results(request, event_id):
+    """Секретарь утверждает результаты вида: только после этого они видны на публичной странице и идут в зачёт."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id)
+    if request.POST.get("action") == "withdraw":
+        event.results_official_at = None
+        messages.info(request, "Утверждение снято: результаты вида скрыты с публичной страницы.")
+    else:
+        event.results_official_at = timezone.now()
+        messages.success(request, "Результаты вида утверждены и опубликованы.")
+    event.save(update_fields=["results_official_at"])
+    return redirect("protocols:results_overview", competition_id=event.competition_id)
+
+
+@login_required
+@require_POST
+def confirm_all_results(request, competition_id):
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    count = 0
+    for event in competition.events.filter(results_official_at__isnull=True).prefetch_related("heats__entries"):
+        items = [i for h in event.heats.all() for i in h.entries.all()]
+        if items and all(i.result_value is not None or i.status or i.attempts for i in items):
+            event.results_official_at = timezone.now()
+            event.save(update_fields=["results_official_at"])
+            count += 1
+    messages.success(request, f"Утверждено видов: {count}. Виды с незаполненными результатами пропущены.")
+    return redirect("protocols:results_overview", competition_id=competition.pk)
+
+
+@login_required
 @require_POST
 def build(request, competition_id):
     _organizer(request)

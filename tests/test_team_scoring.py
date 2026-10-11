@@ -87,7 +87,8 @@ def test_best_n_plus_relays_and_ties_by_number_of_first_places():
 
 # --- из базы: результаты → командный зачёт -------------------------------------------------
 
-from django.urls import reverse  # noqa: E402
+from django.urls import reverse
+from django.utils import timezone  # noqa: E402
 
 from apps.protocols.models import HeatEntry  # noqa: E402
 from apps.scoring.services import standings  # noqa: E402
@@ -119,6 +120,7 @@ def test_standings_from_results_use_table_one_and_team_participation(admin_clien
     first = [t for t in totals if any(s.points == 8 and s.result.athlete_id == winner.athlete_id for s in t.counted)]
     assert len(first) == 1 and first[0].team == winner.athlete.region.name
 
+    comp.events.update(results_official_at=timezone.now())   # публике видны только утверждённые виды
     page = admin_client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "team"}).content.decode()
     assert "Командный зачёт" in page and "Таблица № 1" in page and first[0].team in page
 
@@ -189,6 +191,7 @@ def test_settings_form_validates_custom_table_and_standings_use_system(admin_cli
     totals, _ = standings.standings(comp)
     # по местам: у всех 11 бегунов места 1-11, сумма всех команд 66, лучшая команда с наименьшей суммой
     assert sum(t.total for t in totals) == D(66) and totals[0].total <= totals[-1].total
+    comp.events.update(results_official_at=timezone.now())   # публике видны только утверждённые виды
     page = admin_client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "team"}).content.decode()
     assert "По местам" in page
     comp.scoring_system, comp.scoring_custom = "custom", "5,4,3,2,1"

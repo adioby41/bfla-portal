@@ -10,15 +10,16 @@ from . import wa
 FIELD_GROUPS = ("jump_h", "jump_v", "throw")
 
 
-def adult_events(competition: Competition) -> list:
+def adult_events(competition: Competition, official_only: bool = False) -> list:
     return [e for e in competition.events.select_related("discipline", "age_group")
-            if e.age_group.category == "SEN" and e.discipline.group not in ("relay", "combined")]
+            if e.age_group.category == "SEN" and e.discipline.group not in ("relay", "combined")
+            and (not official_only or e.results_official_at is not None)]
 
 
-def performances(competition: Competition) -> tuple[list[wa.Performance], bool]:
+def performances(competition: Competition, official_only: bool = False) -> tuple[list[wa.Performance], bool]:
     """Лучшие результаты спортсменов по видам и признак «есть хоть один результат»."""
     best: dict[tuple[int, int], tuple[float, HeatEntry]] = {}
-    events = adult_events(competition)
+    events = adult_events(competition, official_only)
     done = False
     for event in events:
         has_result = False
@@ -43,6 +44,6 @@ def performances(competition: Competition) -> tuple[list[wa.Performance], bool]:
     return out, done
 
 
-def top10(competition: Competition) -> dict:
-    perf, done = performances(competition)
+def top10(competition: Competition, official_only: bool = False) -> dict:
+    perf, done = performances(competition, official_only)
     return {"done": done, "men": wa.top(perf, "M"), "women": wa.top(perf, "F")}

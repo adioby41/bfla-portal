@@ -45,3 +45,24 @@ def test_heats_to_final_and_results_per_round(db, admin_client, comp):
     assert event.heats.filter(round=Heat.Round.FINAL).count() == 1
     results_apply.recompute_event(event)
     assert all(e.place for e in HeatEntry.objects.filter(heat__round=Heat.Round.HEATS, status="", result_value__isnull=False))
+
+
+def test_results_section_confirm_hides_unofficial_from_public(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    item = HeatEntry.objects.filter(heat__event=event).first()
+    item.result_value, item.result = D("7.1"), "7.10"
+    item.save()
+    results_apply.recompute_event(event)
+    page = admin_client.get(reverse("protocols:results_overview", args=[comp.pk])).content.decode()
+    assert "неофициально" in page and "Общий протокол PDF" in page
+    public = reverse("competitions:detail", args=[comp.pk]) + "?tab=results"
+    assert "7.10" not in client.get(public).content.decode()                 # не утверждено: публике не видно
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    assert event.results_official_at is not None and "7.10" in client.get(public).content.decode()
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "withdraw"})
+    assert "7.10" not in client.get(public).content.decode()
+    assert client.post(reverse("protocols:confirm", args=[event.pk])).status_code in (302, 403)

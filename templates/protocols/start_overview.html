@@ -17,19 +17,9 @@
     <a class="small" href="{% url 'protocols:lynx_evt' competition.pk %}">все виды в одном файле</a>
     <span class="muted small">Другие кодировки, если понадобятся: <a href="{% url 'protocols:lynx_evt' competition.pk %}?enc=bom">UTF-8 с BOM</a> · <a href="{% url 'protocols:lynx_evt' competition.pk %}?enc=cp1251">Windows-1251</a> · <a href="{% url 'protocols:lynx_evt' competition.pk %}?enc=utf8">UTF-8 без метки</a> · <a href="{% url 'protocols:lynx_evt' competition.pk %}?format=minimal">короткие строки забегов</a> · <a href="{% url 'protocols:lynx_evt' competition.pk %}?eol=lf">строки LF</a></span>
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">PDF всех стартовых</a>
-    <a class="btn small" href="{% url 'protocols:competition_results_pdf' competition.pk %}" target="_blank">Бланки итоговых</a>
     <a class="btn small" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические для судей</a>
+    <a class="btn primary small" href="{% url 'protocols:results_overview' competition.pk %}">Результаты</a>
   </div>
-</section>
-
-<section class="card stack">
-  <h2>Результаты и реакции из Lynx (.lif и .rif)</h2>
-  <div class="muted">Файлы .lif резервного канала: результат привязывается к забегу по номеру вида, кругу и забегу, спортсмен по нагрудному номеру. Места и разряды считаются сразу. Нулевая проверка пропускается. Файлы .rif (реакция ReacTime) записывают реакцию спортсмена в забег: меньше 0,100 с это фальстарт.</div>
-  <form method="post" action="{% url 'protocols:upload_lif' competition.pk %}" enctype="multipart/form-data" class="row-gap">
-    {% csrf_token %}
-    <input type="file" name="files" accept=".lif,.rif" multiple required>
-    <button class="btn small primary">Загрузить результаты</button>
-  </form>
 </section>
 
 {% for day, events in days.items %}
@@ -48,7 +38,7 @@
       <td class="mono">{{ e.n_entered }}</td>
       <td class="mono">{{ e.n_started }}{% if e.n_started != e.n_entered %} <span class="issue warning">≠</span>{% endif %}</td>
       <td class="mono">{{ e.heats.all|length }}</td>
-      <td>{% if e.heats.all %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">PDF</a> · <a class="small" href="{% url 'protocols:event_results_pdf' e.pk %}" target="_blank">итоговый</a> · <a class="small" href="{% url 'protocols:results' e.pk %}">результаты</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">технический</a>{% endif %}</td>
+      <td>{% if e.heats.all %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">PDF</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">технический</a>{% endif %}</td>
     </tr>
     {% endfor %}
   </table></div>
