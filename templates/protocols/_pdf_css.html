@@ -1,7 +1,8 @@
 <style>
 
-  @page { size: A4 portrait; margin: 12mm 10mm 14mm; }
-  @page field { size: A4 landscape; margin: 10mm 10mm 12mm; }
+  @page { size: A4 portrait; margin: 12mm 10mm 42mm; @bottom-center { content: element(pagefoot); width: 190mm; vertical-align: top; } }
+  @page field { size: A4 landscape; margin: 10mm 10mm 42mm; @bottom-center { content: element(pagefoot); width: 277mm; vertical-align: top; } }
+  .pagefoot { position: running(pagefoot); }
   body { font-family: "Liberation Serif", "Times New Roman", "DejaVu Serif", serif; font-size: 10pt; color: #000; }
   .protocol { page-break-after: always; }
   .protocol:last-child { page-break-after: auto; }
@@ -19,19 +20,22 @@
   th { font-weight: normal; font-size: 8pt; text-align: center; }
   td.c { text-align: center; }
   td.small { font-size: 8pt; text-align: center; }
-  th.vert { writing-mode: vertical-rl; transform: rotate(180deg); width: 5mm; }
+  th.vert { width: 6mm; height: 17mm; padding: 0; position: relative; }
+  th.vert span { position: absolute; left: 50%; top: 50%; white-space: nowrap; transform: translate(-50%, -50%) rotate(-90deg); }
   td.grey, th.grey { background: #d9d9d9; }
+  .heat { break-inside: avoid; page-break-inside: avoid; }
   .heat + .heat { margin-top: 5mm; }
-  .sign { display: flex; justify-content: space-between; margin-top: 8mm; font-size: 9pt; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  .sign { display: flex; justify-content: space-between; margin-top: 3mm; font-size: 9pt; }
   .sign div { width: 45%; }
   .line { display: inline-block; border-bottom: 0.6pt solid #000; width: 55mm; }
   .screen-note { font-family: sans-serif; background: #fff4d6; padding: 8px 12px; margin-bottom: 12px; }
   @media print { .screen-note { display: none; } }
   .logo { max-height: 18mm; max-width: 55mm; display: block; }
-  .doc-foot { margin-top: 6mm; display: flex; justify-content: space-between; font-family: "Liberation Sans", Arial, sans-serif; font-size: 8pt; border-top: 0.6pt solid #000; padding-top: 1.5mm; }
-  .partners { margin-top: 4mm; text-align: center; }
+  .doc-foot { margin-top: 2mm; display: flex; justify-content: space-between; font-family: "Liberation Sans", Arial, sans-serif; font-size: 8pt; border-top: 0.6pt solid #000; padding-top: 1.5mm; }
+  .partners { margin-top: 2mm; text-align: center; }
   .partners .cap { font-family: "Liberation Sans", Arial, sans-serif; font-size: 7pt; letter-spacing: 1pt; text-transform: uppercase; margin-bottom: 1mm; }
-  .partners img { max-width: 100%; max-height: 22mm; }
+  .partners img { max-width: 100%; max-height: 16mm; }
   .climate { display: flex; justify-content: space-between; font-size: 9pt; margin: 2mm 0; }
   .fill { display: inline-block; border-bottom: 0.6pt solid #000; width: 22mm; }
 </style>

@@ -43,7 +43,7 @@ def _event_block(event: CompetitionEvent) -> dict:
             item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
     record = records.record_for_event(event)
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
-            "record": records.record_text(record),
+            "record": records.record_text(record), "season_best": records.season_best_text(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
             "attempt_cols": range(1, 7), "height_cols": range(14), "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),

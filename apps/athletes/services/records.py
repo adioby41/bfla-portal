@@ -95,3 +95,17 @@ def record_text(record: NationalRecord | None) -> str:
         return ""
     parts = [record.result.strip(), record.athletes.strip(), f"{record.date:%d.%m.%Y}" if record.date else ""]
     return " ".join(p for p in parts if p)
+
+
+def season_best_text(event) -> str:
+    """Лучший результат вида в сезоне соревнования среди спортсменов базы: «6.62 Иванов Иван»."""
+    from apps.athletes.models import SeasonBest
+
+    query = SeasonBest.objects.filter(discipline=event.discipline, season=event.competition.start_date.year,
+                                      value__isnull=False).select_related("athlete")
+    if event.sex in ("M", "F"):
+        query = query.filter(athlete__sex=event.sex)
+    best = query.order_by("value" if event.discipline.lower_is_better else "-value").first()
+    if best is None:
+        return ""
+    return f"{best.result.strip()} {best.athlete.full_name}"
