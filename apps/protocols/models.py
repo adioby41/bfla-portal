@@ -11,6 +11,7 @@ class Heat(models.Model):
 
     class Round(models.IntegerChoices):
         HEATS = 1, "Забеги"
+        SEMI = 2, "Полуфинал"
         FINAL = 3, "Финал"
 
     event = models.ForeignKey(CompetitionEvent, verbose_name="вид", on_delete=models.CASCADE, related_name="heats")
@@ -26,6 +27,28 @@ class Heat(models.Model):
 
     def __str__(self):
         return f"{self.event} · {self.get_round_display()} {self.number}"
+
+    @property
+    def is_field(self) -> bool:
+        return self.event.discipline.group in ("jump_h", "jump_v", "throw")
+
+    @property
+    def label(self) -> str:
+        """Заголовок забега: «Забег 2», «Поток 1»; в видах с несколькими кругами ещё и круг: «Полуфинал, забег 1»,
+        «Квалификация, группа 2», «Финал»."""
+        event = self.event
+        if not event.multi_round:
+            if self.is_field:
+                return f"Поток {self.number}" if event.heats.count() > 1 else ""
+            return f"Забег {self.number}"
+        many = event.heats.filter(round=self.round).count() > 1
+        if self.is_field:
+            name = "Квалификация" if self.round != self.Round.FINAL else "Финал"
+            return f"{name}, группа {self.number}" if many else name
+        name = {self.Round.HEATS: "Предварительные", self.Round.SEMI: "Полуфинал", self.Round.FINAL: "Финал"}[self.round]
+        if self.round == self.Round.HEATS:
+            return f"{name}, забег {self.number}"
+        return f"{name}, забег {self.number}" if many else name
 
 
 class HeatEntry(models.Model):

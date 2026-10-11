@@ -1,0 +1,47 @@
+"""Круги: проход из забегов по месту и по времени, квалификация и финал в технике, места по кругам."""
+
+import random
+from decimal import Decimal as D
+
+from django.urls import reverse
+
+from apps.protocols.models import Heat, HeatEntry
+from apps.protocols.services import advance, results_apply, start_lists
+from tests.test_start_lists import comp  # noqa: F401
+
+
+def test_pick_qualifiers_by_place_then_time():
+    rows = [{"heat": h, "place": p, "value": D(v), "status": s, "key": f"{h}{p}"}
+            for h, p, v, s in [(1, 1, "10.1", ""), (1, 2, "10.3", ""), (1, 3, "10.2x", "")][:2]]
+    rows += [{"heat": 1, "place": 3, "value": D("10.50"), "status": "", "key": "13"},
+             {"heat": 2, "place": 1, "value": D("10.2"), "status": "", "key": "21"},
+             {"heat": 2, "place": 2, "value": D("10.4"), "status": "", "key": "22"},
+             {"heat": 2, "place": 3, "value": D("10.45"), "status": "", "key": "23"},
+             {"heat": 2, "place": 4, "value": None, "status": "DNF", "key": "24"}]
+    got = advance.pick_qualifiers(rows, 1, 2, True)
+    assert [r["key"] for r in got] == ["11", "21", "12", "22"]            # по месту 11, 21; по времени 10.3 и 10.4
+    assert advance.default_advance(3, 8) == (2, 2) and advance.default_advance(2, 8) == (4, 0)
+    assert [r["key"] for r in advance.pick_best(rows, 2, True)] == ["11", "21"]
+
+
+def test_heats_to_final_and_results_per_round(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    event.refresh_from_db()
+    assert event.multi_round and event.heats.get(number=1).round == Heat.Round.HEATS
+    items = list(HeatEntry.objects.filter(heat__event=event))
+    for n, item in enumerate(items):
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(event)
+    assert admin_client.post(reverse("protocols:next_round", args=[event.pk]),
+                            {"round": 3, "by_place": 3, "by_time": 0}).status_code == 302
+    final = event.heats.get(round=Heat.Round.FINAL)
+    assert final.entries.count() == 3 * event.heats.filter(round=Heat.Round.HEATS).count() and final.label == "Финал"
+    assert [e.athlete_id for e in final.entries.order_by("position")]                  # дорожки розданы
+    # нельзя создать тот же круг второй раз
+    admin_client.post(reverse("protocols:next_round", args=[event.pk]), {"round": 3, "by_place": 3, "by_time": 0})
+    assert event.heats.filter(round=Heat.Round.FINAL).count() == 1
+    results_apply.recompute_event(event)
+    assert all(e.place for e in HeatEntry.objects.filter(heat__round=Heat.Round.HEATS, status="", result_value__isnull=False))

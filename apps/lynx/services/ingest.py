@@ -48,7 +48,7 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         state.save()
         push.notify(comp.pk, {"t": "now"})
         return
-    key = dict(competition=comp, event_no=row.event_no, bib=row.bib)
+    key = dict(competition=comp, event_no=row.event_no, round=row.round or 1, bib=row.bib)
     common = dict(event=event, name=row.name, team=row.team, place=row.place)
     if vertical:
         height, cell = fs.split_height(row.mark)
@@ -159,12 +159,31 @@ def missing_attempts(attempts: list[int]) -> list[int]:
     return [n for n in range(1, max(have) + 1) if n not in have]
 
 
+def live_round(event) -> int | None:
+    """Круг, который сейчас идёт в виде с несколькими кругами; у вида с одним кругом фильтровать не нужно."""
+    if event is not None and event.multi_round:
+        return _last_round(event)
+    return None
+
+
+def _live_filter(comp, event_no: int):
+    event = comp.events.filter(lynx_number=event_no).select_related("discipline").first()
+    query = LiveAttempt.objects.filter(competition=comp, event_no=event_no)
+    rnd = live_round(event)
+    return query.filter(round=rnd) if rnd else query
+
+
+def _last_round(event) -> int:
+    """Технические виды идут в Lynx по последнему созданному кругу: сначала квалификация, потом финал."""
+    return max(event.heats.values_list("round", flat=True), default=3)
+
+
 def start_order(comp: Competition, event_no: int) -> list[tuple[int, str, str]]:
     """Очерёдность выступления из стартового протокола вида: (нагрудный номер, имя, команда)."""
     event = comp.events.filter(lynx_number=event_no).first()
     if event is None:
         return []
-    items = (HeatEntry.objects.filter(heat__event=event, entry_row__bib__isnull=False)
+    items = (HeatEntry.objects.filter(heat__event=event, heat__round=_last_round(event), entry_row__bib__isnull=False)
              .select_related("entry_row", "athlete__region").order_by("heat__number", "position"))
     return [(i.entry_row.bib, i.athlete.full_name, i.athlete.region.name) for i in items]
 
@@ -187,7 +206,7 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
     Участники стартового протокола без попыток тоже в списке. У строки отметка state: now (сейчас) или next (следом)."""
     rows: dict[int, dict] = {}
     start = start_order(comp, event_no)
-    for a in LiveAttempt.objects.filter(competition=comp, event_no=event_no).order_by("height", "attempt"):
+    for a in _live_filter(comp, event_no).order_by("height", "attempt"):
         row = rows.setdefault(a.bib, {"bib": a.bib, "name": a.name, "team": a.team, "attempts": {}, "cells": {},
                                       "place_lynx": None, "pending": 0})
         row["name"], row["team"] = a.name or row["name"], a.team or row["team"]
@@ -236,9 +255,9 @@ def approve_event(event) -> dict:
     """Секретарь принимает онлайн-результаты вида: попытки идут в протокол, места считаются по правилам."""
     comp = event.competition
     group = event.discipline.group
-    items = {i.entry_row.bib: i for i in HeatEntry.objects.filter(heat__event=event).select_related("entry_row")
+    items = {i.entry_row.bib: i for i in HeatEntry.objects.filter(heat__event=event, heat__round=_last_round(event)).select_related("entry_row")
              if i.entry_row.bib}
-    live = list(LiveAttempt.objects.filter(competition=comp, event_no=event.lynx_number))
+    live = list(_live_filter(comp, event.lynx_number))
     unmatched: set[int] = set()
     by_bib: dict[int, list[LiveAttempt]] = {}
     for a in live:

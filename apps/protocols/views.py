@@ -22,6 +22,7 @@ from apps.competitions.models import Competition, CompetitionEvent
 from .models import Heat, HeatEntry, ProtocolIssue
 from .services import documents, results, results_apply, start_lists
 from .services.naming import event_titles
+from .services import advance
 from .services.pdf import PdfUnavailable, render_pdf
 
 
@@ -108,10 +109,11 @@ def move_entries(request, event_id):
     """Ручная правка: забег и дорожка (порядок) для каждого участника."""
     _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
-    heats = {h.number: h for h in event.heats.all()}
-    round_ = next(iter(heats.values())).round if heats else Heat.Round.FINAL
+    first = min(event.heats.values_list("round", flat=True), default=Heat.Round.FINAL)
+    heats = {h.number: h for h in event.heats.filter(round=first)}
+    round_ = first
     with transaction.atomic():
-        for item in HeatEntry.objects.filter(heat__event=event):
+        for item in HeatEntry.objects.filter(heat__event=event, heat__round=first):
             heat_no = request.POST.get(f"heat-{item.pk}", "")
             pos = request.POST.get(f"pos-{item.pk}", "")
             if heat_no.isdigit() and int(heat_no) > 0:
@@ -124,10 +126,59 @@ def move_entries(request, event_id):
             if pos.isdigit() and int(pos) > 0:
                 item.position = int(pos)
             item.save(update_fields=["heat", "position"])
-        Heat.objects.filter(event=event, entries__isnull=True).delete()
-        if event.heats.count() > 1:
+        Heat.objects.filter(event=event, round=first, entries__isnull=True).delete()
+        if event.heats.filter(round=first).count() > 1 and first == Heat.Round.FINAL and event.heats.count() == event.heats.filter(round=first).count():
             event.heats.update(round=Heat.Round.HEATS)
     messages.success(request, "Изменения сохранены.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def toggle_rounds(request, event_id):
+    """Вид идёт в несколько кругов (забеги и финал, квалификация и финал) или в один."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id)
+    if event.multi_round and event.heats.exclude(round=min(event.heats.values_list("round", flat=True), default=3)).exists():
+        messages.error(request, "Следующий круг уже сформирован: сначала пересоберите старт.")
+        return redirect("protocols:event", event_id=event.pk)
+    event.multi_round = not event.multi_round
+    event.save(update_fields=["multi_round"])
+    if event.multi_round:
+        event.heats.filter(round=Heat.Round.FINAL).update(round=Heat.Round.HEATS)
+    elif event.heats.count() == 1:
+        event.heats.update(round=Heat.Round.FINAL)
+    messages.success(request, "Вид пойдёт в несколько кругов." if event.multi_round else "Вид идёт одним кругом.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def next_round(request, event_id):
+    """Секретарь создаёт следующий круг из результатов прошлого: полуфинал, финал; в технике финал после квалификации."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id)
+    options = {int(k) for k, _ in advance.next_round_options(event)}
+    try:
+        to_round = int(request.POST.get("round", ""))
+        by_place = int(request.POST.get("by_place", ""))
+        by_time = int(request.POST.get("by_time", "0") or 0)
+    except ValueError:
+        to_round, by_place, by_time = 0, 0, 0
+    if to_round not in options or by_place < 1:
+        messages.error(request, "Выберите круг и сколько спортсменов проходит.")
+        return redirect("protocols:results", event_id=event.pk)
+    try:
+        count = advance.build_next_round(event, to_round, by_place=by_place, by_time=by_time)
+    except ValueError as error:
+        messages.error(request, str(error))
+        return redirect("protocols:results", event_id=event.pk)
+    name = dict(Heat.Round.choices)[to_round]
+    if count:
+        messages.success(request, f"{name} сформирован: прошли {count}. Файл lynx.evt обновлён, скачайте его заново.")
+    else:
+        messages.warning(request, "Никто не проходит: сначала внесите результаты прошлого круга.")
     return redirect("protocols:event", event_id=event.pk)
 
 
@@ -294,8 +345,18 @@ def event_results(request, event_id):
 
     live_pending = 0
     if event.lynx_number:
-        live_pending = LiveAttempt.objects.filter(competition=event.competition, event_no=event.lynx_number,
-                                                  approved_at__isnull=True).count()
+        from apps.lynx.services.ingest import _live_filter
+
+        live_pending = _live_filter(event.competition, event.lynx_number).filter(approved_at__isnull=True).count()
+    options = advance.next_round_options(event)
+    if options:
+        last = advance.last_round(event)
+        in_last = [h for h in block["heats"] if h.round == last]
+        by_place, by_time = advance.default_advance(len(in_last), block["lanes"])
+        if group in advance.TECH:
+            by_place, by_time = advance.FINAL_SIZE_FIELD, 0
+        block["advance"] = {"options": options, "by_place": by_place, "by_time": by_time,
+                            "count": len(in_last), "field": group in advance.TECH}
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)

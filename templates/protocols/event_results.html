@@ -21,6 +21,23 @@
 </section>
 {% endif %}
 
+{% if advance %}
+<section class="card">
+  <form method="post" action="{% url 'protocols:next_round' event.pk %}" class="row-gap">{% csrf_token %}
+    <b>Следующий круг</b>
+    <label>Круг <select class="field" name="round">{% for value, name in advance.options %}<option value="{{ value }}">{{ name }}</option>{% endfor %}</select></label>
+    {% if advance.field %}
+    <label>Проходит лучших <input class="field mono" name="by_place" value="{{ advance.by_place }}" style="width:70px"></label>
+    <input type="hidden" name="by_time" value="0">
+    {% else %}
+    <label>По месту из каждого забега <input class="field mono" name="by_place" value="{{ advance.by_place }}" style="width:70px"></label>
+    <label>По времени ещё <input class="field mono" name="by_time" value="{{ advance.by_time }}" style="width:70px"></label>
+    {% endif %}
+    <button class="btn primary small">Сформировать</button>
+    <span class="muted small">Сначала сохраните результаты прошлого круга. Правила WA: первые N каждого забега и лучшие по времени из остальных; дорожки по жребию по TR 20.4.</span>
+  </form>
+</section>
+{% endif %}
 {% if heats %}
 <form method="post" class="stack">
   {% csrf_token %}
@@ -32,7 +49,7 @@
   {% endif %}
   {% for heat in heats %}
   <section class="card stack">
-    <h2>{% if is_field %}Поток{% else %}Забег{% endif %} {{ heat.number }}
+    <h2>{% if heat.label %}{{ heat.label }}{% else %}Поток {{ heat.number }}{% endif %}
       {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}

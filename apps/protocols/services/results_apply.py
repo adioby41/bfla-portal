@@ -121,17 +121,21 @@ def _rank_group(group: str, items: list[HeatEntry]) -> None:
 
 @transaction.atomic
 def recompute_event(event) -> None:
-    """Результат и места всех записей вида: в беге места по забегу, в технике по всему виду."""
+    """Результат и места всех записей вида: в беге места по забегу, в технике по всему кругу; каждый круг отдельно."""
     group = event.discipline.group
     heats = list(event.heats.prefetch_related("entries"))
     for heat in heats:
         for item in heat.entries.all():
             fill_entry(group, item, event.discipline.distance_m, event.competition.is_indoor)
-    if group in FIELD_GROUPS or group == "jump_v" or len(heats) == 1:
-        _rank_group(group, [i for h in heats for i in h.entries.all()])
-    else:
-        for heat in heats:
-            _rank_group(group, list(heat.entries.all()))
+    rounds: dict[int, list] = {}
+    for heat in heats:
+        rounds.setdefault(heat.round, []).append(heat)
+    for same_round in rounds.values():                       # места считаются отдельно в каждом круге
+        if group in FIELD_GROUPS or group == "jump_v" or len(same_round) == 1:
+            _rank_group(group, [i for h in same_round for i in h.entries.all()])
+        else:
+            for heat in same_round:
+                _rank_group(group, list(heat.entries.all()))
     for heat in heats:
         _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():

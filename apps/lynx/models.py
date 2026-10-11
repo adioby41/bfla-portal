@@ -11,6 +11,7 @@ class LiveAttempt(models.Model):
     event = models.ForeignKey("competitions.CompetitionEvent", on_delete=models.CASCADE, null=True, blank=True,
                               related_name="live_attempts")
     event_no = models.PositiveIntegerField("номер вида в Lynx")
+    round = models.PositiveSmallIntegerField("круг", default=1)
     bib = models.PositiveIntegerField("нагрудный номер")
     name = models.CharField("имя как пришло", max_length=120, blank=True)
     team = models.CharField("команда как пришла", max_length=120, blank=True)
@@ -28,7 +29,7 @@ class LiveAttempt(models.Model):
     class Meta:
         verbose_name = "онлайн-попытка"
         verbose_name_plural = "онлайн-попытки"
-        constraints = [models.UniqueConstraint(fields=["competition", "event_no", "bib", "attempt", "height"],
+        constraints = [models.UniqueConstraint(fields=["competition", "event_no", "round", "bib", "attempt", "height"],
                                                name="unique_live_attempt")]
         ordering = ["event_no", "bib", "height", "attempt"]
 

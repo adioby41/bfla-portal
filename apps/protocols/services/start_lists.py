@@ -90,7 +90,7 @@ def build_event(event: CompetitionEvent, rows: list[EntryRow], rng: random.Rando
     by_key = {r.id: r for r in rows}
     plans = plan_event([Starter(key=r.id, seed=r.seed_value, athlete_id=r.athlete_id) for r in rows],
                        lower_is_better=discipline.lower_is_better, lanes=lanes, per_heat=per_heat, rng=rng)
-    round_ = Heat.Round.HEATS if len(plans) > 1 else Heat.Round.FINAL
+    round_ = Heat.Round.HEATS if len(plans) > 1 or event.multi_round else Heat.Round.FINAL
     heats = []
     for plan in plans:
         start_at = event.start_at + timedelta(minutes=event.heat_interval * (plan.number - 1)) if event.start_at else None
