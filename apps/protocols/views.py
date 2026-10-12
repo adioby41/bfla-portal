@@ -49,6 +49,7 @@ def _event_block(event: CompetitionEvent) -> dict:
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
             "record": records.record_text(record), "season_best": records.season_best_text(event),
             "records_box": records.records_box(event, record), "advance_text": advance.advance_text(event),
+            "round_name": advance.first_round_name(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
             "attempt_cols": range(1, 7), "height_cols": range(14), "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),

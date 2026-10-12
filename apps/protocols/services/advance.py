@@ -113,3 +113,15 @@ def advance_text(event) -> str:
     if event.advance_time:
         text += f" и {event.advance_time} лучших по времени (q)"
     return text + " выходят в следующий круг"
+
+
+def first_round_name(event) -> str:
+    """Название круга в заголовке стартового протокола, только у видов с несколькими кругами."""
+    if not event.multi_round:
+        return ""
+    first = min((h.round for h in event.heats.all()), default=None)
+    if first is None:
+        return ""
+    if event.discipline.group in TECH:
+        return "Квалификация" if first != Heat.Round.FINAL else "Финал"
+    return {Heat.Round.HEATS: "Предварительные забеги", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}[first]

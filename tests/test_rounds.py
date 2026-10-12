@@ -84,7 +84,7 @@ def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_c
     SeasonBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.95",
                               date=date(comp.start_date.year, 1, 5))
     page = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
-    assert "СТАРТОВЫЙ ПРОТОКОЛ" in page and "6.80" in page and "6.95" in page
+    assert "Стартовый протокол" in page and "6.80" in page and "6.95" in page
     assert "Первые 2 из каждого забега (Q) и 2 лучших по времени (q)" in page
     assert "участие" not in page and "Партнёры" not in page
     assert page.count('class="recbox"') <= 1
