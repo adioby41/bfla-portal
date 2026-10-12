@@ -231,3 +231,26 @@ def first_round_name(event) -> str:
     if event.discipline.group in TECH:
         return "Квалификация" if first != Heat.Round.FINAL else "Финал"
     return {Heat.Round.HEATS: "Предварительные забеги", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}[first]
+
+
+def round_name(event, round_number: int) -> str:
+    """Название круга в заголовке стартового протокола этого круга."""
+    if event.discipline.group in TECH:
+        return "Квалификация" if round_number != Heat.Round.FINAL else "Финал"
+    return {Heat.Round.HEATS: "Предварительные забеги", Heat.Round.SEMI: "Полуфинал",
+            Heat.Round.FINAL: "Финал"}.get(round_number, "")
+
+
+def after_confirm(event) -> str:
+    """После утверждения круга формирует следующий по правилам выхода, если они заданы. Возвращает текст для секретаря."""
+    last = last_round(event)
+    if not event.multi_round or last is None or last >= Heat.Round.FINAL or not rules(event):
+        return ""
+    try:
+        count = build_from_rules(event)
+    except ValueError as error:
+        return f"Следующий круг не сформирован: {error}."
+    if not count:
+        return "Следующий круг не сформирован: нет прошедших, проверьте результаты."
+    names = ", ".join(sorted({h.label for h in event.heats.filter(round__gt=last)}))
+    return f"Следующий круг сформирован по правилам выхода ({names}): прошли {count}. Стартовый протокол и lynx.evt обновлены."

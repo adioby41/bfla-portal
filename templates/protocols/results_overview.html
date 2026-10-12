@@ -36,11 +36,11 @@
       <td><a href="{% url 'protocols:results' e.pk %}">{{ e.title }}</a></td>
       <td>{{ e.rounds|join:", " }}</td>
       <td class="mono">{{ e.n_done }} из {{ e.n_total }}</td>
-      <td>{% if e.results_official_at %}<span class="badge ok">утверждено</span>{% elif e.n_done %}<span class="badge warn">неофициально</span>{% else %}<span class="muted">нет</span>{% endif %}</td>
+      <td>{% if e.round_official %}<span class="badge ok">утверждено</span>{% elif e.results_official_at %}<span class="badge warn">новый круг ждёт результатов</span>{% elif e.n_done %}<span class="badge warn">неофициально</span>{% else %}<span class="muted">нет</span>{% endif %}</td>
       <td class="row-gap">
         <a class="small" href="{% url 'protocols:results' e.pk %}">править</a>
         {% if e.n_total %}<a class="small" href="{% url 'protocols:event_results_pdf' e.pk %}" target="_blank">протокол PDF</a>{% endif %}
-        {% if e.results_official_at %}
+        {% if e.round_official %}
         <form method="post" action="{% url 'protocols:confirm' e.pk %}">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="btn small">Снять утверждение</button></form>
         {% elif e.n_done %}
         <form method="post" action="{% url 'protocols:confirm' e.pk %}">{% csrf_token %}<button class="btn primary small"{% if not e.ready %} title="Не у всех есть результат"{% endif %}>Утвердить</button></form>

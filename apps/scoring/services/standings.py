@@ -25,13 +25,24 @@ def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
     return teams
 
 
+def _has_result(heat) -> bool:
+    return any(i.result_value is not None or i.status or i.attempts for i in heat.entries.all())
+
+
 def _final_items(event) -> list[HeatEntry]:
-    """Записи, по которым определены места вида: финал, а если его нет, все забеги вместе по времени."""
+    """Записи, по которым определены места вида: финал, если в нём уже есть результаты, иначе последний круг с
+    результатами (забеги вместе по времени)."""
     heats = list(event.heats.prefetch_related("entries__entry_row", "entries__athlete__region",
                                               "entries__athlete__region2", "entries__athlete__school"))
     finals = [h for h in heats if h.round == Heat.Round.FINAL]
-    items = [i for h in (finals or heats) for i in h.entries.all()]
-    if len(finals) > 1 and all(h.name for h in finals):
+    use_final = bool(finals) and (any(_has_result(h) for h in finals) or not any(_has_result(h) for h in heats))
+    if use_final:
+        used = finals
+    else:
+        with_results = sorted({h.round for h in heats if _has_result(h)})
+        used = [h for h in heats if h.round == with_results[-1]] if with_results else heats
+    items = [i for h in used for i in h.entries.all()]
+    if use_final and len(finals) > 1 and all(h.name for h in finals):
         # Финал А и Финал Б: места Финала Б продолжают места Финала А
         items, offset = [], 0
         for h in sorted(finals, key=lambda h: h.number):
@@ -41,8 +52,8 @@ def _final_items(event) -> list[HeatEntry]:
                     i.place += offset
             offset += len(part)
             items += part
-    if not finals and len(heats) > 1 and event.discipline.group not in ("jump_h", "jump_v", "throw"):
-        # забеги без финала: общий зачёт по времени
+    if not use_final and len(used) > 1 and event.discipline.group not in ("jump_h", "jump_v", "throw"):
+        # круг из нескольких забегов без финала: общий зачёт по времени
         ranked = rules.rank_track([(i.pk, i.result_value if not i.status else None) for i in items])
         places = {r.key: r.place for r in ranked}
         for item in items:

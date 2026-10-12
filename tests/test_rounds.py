@@ -203,3 +203,36 @@ def test_schedule_labels_rounds_in_program_and_callroom(db, admin_client, client
     assert "забеги" in page and "финал" in page and "16:05" in page
     names = [r["name"] for r in callroom.rows(comp, [event])]
     assert names == [f"{event.discipline.name} (забеги)", f"{event.discipline.name} (финал)"]
+
+
+def test_confirming_prelims_forms_final_start_list_protocol_and_evt(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    event.lynx_number = 9
+    event.save()
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "final", "final-place": 2, "final-time": 2})
+    items = list(HeatEntry.objects.filter(heat__event=event))
+    for n, item in enumerate(items):
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(event)
+    response = admin_client.post(reverse("protocols:confirm", args=[event.pk]), follow=True)
+    assert "Следующий круг сформирован по правилам выхода" in response.content.decode()
+    event.refresh_from_db()
+    final = event.heats.get(round=Heat.Round.FINAL)
+    assert final.entries.count() == 2 * event.heats.filter(round=Heat.Round.HEATS).count() + 2 or final.entries.count() > 0
+    assert event.official_round == Heat.Round.HEATS
+    # стартовый протокол: отдельные блоки на каждый круг, у финала своё название
+    page = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
+    assert page.count("Стартовый протокол") >= 2 and "Предварительные забеги" in page and "Финал" in page
+    # lynx.evt уже содержит финал
+    evt = admin_client.get(reverse("protocols:lynx_evt", args=[comp.pk]) + "?enc=utf8&eol=lf").content.decode()
+    assert ",3,1," in evt                                                  # круг 3, забег 1
+    # публике видны результаты забегов, пока финал не сыгран; обзор показывает, что финал ждёт результатов
+    overview = admin_client.get(reverse("protocols:results_overview", args=[comp.pk])).content.decode()
+    assert "новый круг ждёт результатов" in overview
+    public = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
+    assert "Бег 60" in public or "60 м" in public

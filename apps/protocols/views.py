@@ -97,8 +97,14 @@ def results_overview(request, competition_id):
         event.n_total = len(items)
         event.n_done = sum(1 for i in items if i.result_value is not None or i.status or i.attempts)
         event.rounds = sorted({h.get_round_display() if event.multi_round else "" for h in event.heats.all()} - {""})
-        event.ready = bool(items) and event.n_done == event.n_total
-        official += event.results_official_at is not None
+        last_items = [i for h in event.heats.all() if h.round == advance.last_round(event) for i in h.entries.all()]
+        event.n_total = len(last_items) if event.multi_round else len(items)
+        event.n_done = sum(1 for i in (last_items if event.multi_round else items)
+                           if i.result_value is not None or i.status or i.attempts)
+        event.ready = bool(last_items or items) and event.n_done == event.n_total
+        event.round_official = bool(event.results_official_at) and (
+            event.official_round is None or event.official_round == advance.last_round(event))
+        official += event.round_official
         key = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(key, []).append(event)
     team = []
@@ -114,17 +120,25 @@ def results_overview(request, competition_id):
 @login_required
 @require_POST
 def confirm_results(request, event_id):
-    """Секретарь утверждает результаты вида: только после этого они видны на публичной странице и идут в зачёт."""
+    """Секретарь утверждает результаты круга: после этого они видны публике, а следующий круг формируется по правилам."""
     _organizer(request)
-    event = get_object_or_404(CompetitionEvent, pk=event_id)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("discipline", "competition"), pk=event_id)
     if request.POST.get("action") == "withdraw":
         event.results_official_at = None
+        event.official_round = None
+        event.save(update_fields=["results_official_at", "official_round"])
         messages.info(request, "Утверждение снято: результаты вида скрыты с публичной страницы.")
     else:
-        event.results_official_at = timezone.now()
-        messages.success(request, "Результаты вида утверждены и опубликованы.")
-    event.save(update_fields=["results_official_at"])
+        _confirm_event(request, event)
     return redirect("protocols:results_overview", competition_id=event.competition_id)
+
+
+def _confirm_event(request, event) -> None:
+    event.results_official_at = timezone.now()
+    event.official_round = advance.last_round(event)
+    event.save(update_fields=["results_official_at", "official_round"])
+    text = advance.after_confirm(event)
+    messages.success(request, "Результаты утверждены и опубликованы." + (f" {text}" if text else ""))
 
 
 @login_required
@@ -133,11 +147,13 @@ def confirm_all_results(request, competition_id):
     _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
     count = 0
-    for event in competition.events.filter(results_official_at__isnull=True).prefetch_related("heats__entries"):
-        items = [i for h in event.heats.all() for i in h.entries.all()]
+    for event in competition.events.select_related("discipline", "competition").prefetch_related("heats__entries"):
+        last = advance.last_round(event)
+        if last is None or event.official_round == last or (event.results_official_at and event.official_round is None):
+            continue
+        items = [i for h in event.heats.all() if h.round == last for i in h.entries.all()]
         if items and all(i.result_value is not None or i.status or i.attempts for i in items):
-            event.results_official_at = timezone.now()
-            event.save(update_fields=["results_official_at"])
+            _confirm_event(request, event)
             count += 1
     messages.success(request, f"Утверждено видов: {count}. Виды с незаполненными результатами пропущены.")
     return redirect("protocols:results_overview", competition_id=competition.pk)
@@ -442,21 +458,38 @@ def _bfla_logo_uri() -> str:
     return Path(path).as_uri() if path else ""
 
 
+def _round_blocks(event: CompetitionEvent) -> list[dict]:
+    """Блоки протокола вида: один на каждый круг, если вид идёт в несколько кругов (стартовый протокол финала отдельный)."""
+    block = _event_block(event)
+    rounds_present = sorted({h.round for h in block["heats"]})
+    if not event.multi_round or len(rounds_present) <= 1:
+        return [block]
+    blocks = []
+    for n, round_number in enumerate(rounds_present):
+        part = dict(block)
+        part["heats"] = [h for h in block["heats"] if h.round == round_number]
+        part["round_name"] = advance.round_name(event, round_number)
+        part["advance_lines"] = block["advance_lines"] if n == 0 else []
+        blocks.append(part)
+    return blocks
+
+
 def _events_for_pdf(competition, day):
     events = (
         competition.events.select_related("discipline", "age_group")
         .filter(heats__isnull=False).distinct()
         .order_by("start_at", "lynx_number")
     )
-    return [_event_block(e) for e in events
-            if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)]
+    return [b for e in events
+            if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)
+            for b in _round_blocks(e)]
 
 
 def _event_pdf(request, event_id, kind):
     _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
-    return _pdf_response(request, [_event_block(event)], event.competition,
+    return _pdf_response(request, _round_blocks(event), event.competition,
                          f"{kind}_{event.lynx_number or event.pk}.pdf", kind)
 
 
