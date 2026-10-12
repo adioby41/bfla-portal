@@ -116,6 +116,10 @@ def rules(event) -> list[dict]:
         place, time = int(r.get("place") or 0), int(r.get("time") or 0)
         if dest in DEST and (place or time):
             out.append({"dest": dest, "place": place, "time": time, "start": str(r.get("start") or ""), "day": str(r.get("day") or "")})
+    for tier in out:                                    # день и время круга из программы
+        planned = next((p for p in (event.round_plan or []) if p.get("dest") == tier["dest"]), None)
+        if planned:
+            tier["start"], tier["day"] = planned.get("time", "") or tier["start"], planned.get("day", "") or tier["day"]
     if not out and event.advance_place:                 # прежнее правило из двух чисел
         out.append({"dest": "final", "place": event.advance_place, "time": event.advance_time or 0, "start": "", "day": ""})
     return out
@@ -173,6 +177,10 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
     last = last_round(event)
     if not tiers or last is None:
         raise ValueError("правила выхода не заданы")
+    ahead = [DEST_ROUND[t["dest"]] for t in tiers if DEST_ROUND[t["dest"]] > last]
+    if not ahead:
+        raise ValueError("для следующего круга нет правил выхода")
+    tiers = [t for t in tiers if DEST_ROUND[t["dest"]] == min(ahead)]       # переход в ближайший круг
     discipline = event.discipline
     lower = discipline.lower_is_better
     items = list(HeatEntry.objects.filter(heat__event=event, heat__round=last).select_related("entry_row", "heat"))
@@ -241,9 +249,19 @@ def round_name(event, round_number: int) -> str:
             Heat.Round.FINAL: "Финал"}.get(round_number, "")
 
 
+def planned_without_rules(event) -> list[str]:
+    """Круги, запланированные в программе, для которых не заданы правила выхода: старт этих кругов не формируется."""
+    have = {t["dest"] for t in rules(event)}
+    return [DEST[p["dest"]] for p in (event.round_plan or []) if p.get("dest") in DEST and p["dest"] not in have]
+
+
 def after_confirm(event) -> str:
     """После утверждения круга формирует следующий по правилам выхода, если они заданы. Возвращает текст для секретаря."""
     last = last_round(event)
+    missing = planned_without_rules(event)
+    if missing and (last or 0) < Heat.Round.FINAL:
+        return ("Правила выхода не заданы для: " + ", ".join(missing) +
+                ". Откройте страницу вида и заполните их, тогда стартовый список сформируется.")
     if not event.multi_round or last is None or last >= Heat.Round.FINAL or not rules(event):
         return ""
     try:

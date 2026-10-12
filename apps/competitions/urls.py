@@ -20,6 +20,8 @@ urlpatterns = [
     path("competitions/<int:pk>/callroom.pdf", views.callroom_pdf, name="callroom_pdf"),
     path("manage/<int:pk>/program/", manage_views.program, name="manage_program"),
     path("manage/<int:pk>/program/template.xlsx", manage_views.program_template, name="manage_program_template"),
+    path("manage/<int:pk>/program/events/<int:event_id>/rounds/<str:dest>/delete/", manage_views.delete_round,
+         name="manage_delete_round"),
     path("manage/<int:pk>/program/events/<int:event_id>/delete/", manage_views.delete_event,
          name="manage_delete_event"),
     path("manage/<int:pk>/program/groups/<int:group_id>/delete/", manage_views.delete_group,

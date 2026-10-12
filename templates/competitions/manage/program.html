@@ -52,16 +52,25 @@
     {% for field in event_form %}{% include "competitions/manage/_field.html" with field=field %}{% endfor %}
     <button class="btn small primary">Добавить вид</button>
   </form>
+  <div class="muted small">Вид в несколько кругов: сначала добавьте его с кругом «Забеги (первый круг)», потом тем же видом, полом и группой добавьте «Полуфинал», «Финал» или «Финал А» и «Финал Б» с датой и временем (финал может быть в другой день). Правила выхода задаются на странице вида, без них следующий круг не формируется.</div>
   {% endif %}
   <div class="table-scroll"><table class="list">
     <tr><th>Дата и время</th><th>Вид</th><th>Пол</th><th>Группа</th><th>Лимит «к»</th><th>Норматив</th><th></th></tr>
     {% for e in events %}
     <tr>
       <td class="mono">{% if e.start_at %}{{ e.start_at|date:"d.m H:i" }}{% else %}—{% endif %}</td>
-      <td>{{ e.discipline.name }}</td><td>{{ e.get_sex_display }}</td><td>{{ e.age_group.get_category_display }}</td>
+      <td>{{ e.discipline.name }}{% if e.multi_round %} <i class="muted">· забеги</i>{% endif %}</td><td>{{ e.get_sex_display }}</td><td>{{ e.age_group.get_category_display }}</td>
       <td class="mono">{{ e.team_limit|default:competition.team_limit }}</td><td class="mono">{{ e.standard }}</td>
       <td><form method="post" action="{% url 'competitions:manage_delete_event' competition.pk e.pk %}" class="inline" onsubmit="return confirm('Удалить вид из программы?')">{% csrf_token %}<button class="x" title="Удалить">×</button></form></td>
     </tr>
+    {% for p in e.plan_rows %}
+    <tr class="sub-row">
+      <td class="mono">{{ p.day|date:"d.m" }} {{ p.time }}</td>
+      <td><i class="muted">&nbsp;&nbsp;↳ {{ e.discipline.name }} · {{ p.label }}</i>{% if not p.has_rules %} <span class="badge warn">нет правил выхода</span>{% endif %}</td>
+      <td colspan="4"></td>
+      <td><form method="post" action="{% url 'competitions:manage_delete_round' competition.pk e.pk p.dest %}" class="inline">{% csrf_token %}<button class="x" title="Убрать круг">×</button></form></td>
+    </tr>
+    {% endfor %}
     {% empty %}<tr><td colspan="7" class="muted">Видов пока нет.</td></tr>{% endfor %}
   </table></div>
 </section>

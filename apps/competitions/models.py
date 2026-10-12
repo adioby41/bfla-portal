@@ -294,6 +294,8 @@ class CompetitionEvent(models.Model):
     callroom_open_min = models.PositiveSmallIntegerField("call room: за сколько минут до начала открывается регистрация",
                                                          null=True, blank=True)
     results_official_at = models.DateTimeField("результаты утверждены секретарём", null=True, blank=True)
+    round_plan = models.JSONField("запланированные круги вида", default=list, blank=True,
+                                  help_text="[{'dest': 'final', 'day': '2027-02-21', 'time': '16:05'}]")
     official_round = models.PositiveSmallIntegerField("последний утверждённый круг", null=True, blank=True)
     bar_heights = models.TextField("подъём высот (высота, шест)", blank=True,
                                    help_text="Высоты через пробел по возрастанию: 1.70 1.75 1.80")

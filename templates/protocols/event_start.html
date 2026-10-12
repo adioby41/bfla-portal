@@ -33,7 +33,26 @@
   </form>
 </section>
 {% endif %}
-{% if event.multi_round %}
+{% if event.multi_round and plan_mode %}
+<section class="card">
+  {% if missing_rules %}<div class="flash error">Не заданы правила выхода: {{ missing_rules|join:", " }}. Пока их нет, стартовый список следующего круга не формируется.</div>{% endif %}
+  <form method="post" action="{% url 'protocols:set_advance' event.pk %}" class="stack">{% csrf_token %}
+    <b>Правила выхода</b>
+    <input type="hidden" name="mode" value="plan">
+    <div class="muted small">Круги и их время заданы в программе соревнования. Здесь укажите, кто проходит: «по месту» это первые N каждого забега, «по времени» это ещё N лучших по времени из оставшихся. Для Финала Б считаются те, кто не попал в Финал А.</div>
+    {% for key, title in plan_panels %}
+    <div class="rule-panel stack">
+      <div class="muted">{{ title }}</div>
+      <div class="row-gap">
+        <label>По месту, первые N из каждого забега <input class="field mono" name="{{ key.name }}-place" value="{{ key.place|default:'' }}" style="width:70px"></label>
+        <label>По времени, ещё N лучших из оставшихся <input class="field mono" name="{{ key.name }}-time" value="{{ key.time|default:'' }}" style="width:70px"></label>
+      </div>
+    </div>
+    {% endfor %}
+    <div><button class="btn small">Сохранить правила</button></div>
+  </form>
+</section>
+{% elif event.multi_round %}
 <section class="card">
   <form method="post" action="{% url 'protocols:set_advance' event.pk %}" class="stack" id="advance-form">{% csrf_token %}
     <b>Куда выходят из этого круга</b>

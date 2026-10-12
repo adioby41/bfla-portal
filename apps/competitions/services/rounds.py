@@ -29,6 +29,14 @@ def parse_start(event, value: str, day: str = ""):
     return timezone.make_aware(datetime.combine(date_, time(hour, minute)))
 
 
+def plan(event) -> list[dict]:
+    """Запланированные в программе круги вида: [{"dest": "final", "day": "2027-02-21", "time": "16:05"}], по порядку кругов."""
+    from apps.protocols.services import advance
+
+    out = [e for e in (event.round_plan or []) if e.get("dest") in advance.DEST]
+    return sorted(out, key=lambda e: (advance.DEST_ROUND[e["dest"]], e["dest"]))
+
+
 def rows(event) -> list[dict]:
     """[{"start": datetime, "label": "финал", "key": ...}] по времени. У вида с одним кругом одна строка без подписи."""
     from apps.protocols.services import advance
@@ -58,11 +66,19 @@ def rows(event) -> list[dict]:
         first = items.get((first_round, ""))
         if first is not None and first["start"] is None:
             first["start"] = event.start_at
-    for tier in advance.rules(event):
+    for entry in plan(event):
+        round_number = advance.DEST_ROUND[entry["dest"]]
+        key = (round_number, advance.DEST_NAME.get(entry["dest"], ""))
+        if key in items:
+            continue
+        items[key] = {"start": parse_start(event, entry.get("time", ""), entry.get("day", "")),
+                      "label": DEST_LABEL[entry["dest"]], "key": key}
+    for tier in advance.rules(event):                  # круг, заданный только правилом, без строки в программе
         round_number = advance.DEST_ROUND[tier["dest"]]
         key = (round_number, advance.DEST_NAME.get(tier["dest"], ""))
         if key in items:
             continue
-        items[key] = {"start": parse_start(event, tier.get("start", ""), tier.get("day", "")), "label": DEST_LABEL[tier["dest"]], "key": key}
+        items[key] = {"start": parse_start(event, tier.get("start", ""), tier.get("day", "")),
+                      "label": DEST_LABEL[tier["dest"]], "key": key}
     result = [i for i in items.values() if i["start"] is not None]
     return sorted(result, key=lambda i: i["start"])

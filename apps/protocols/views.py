@@ -22,6 +22,7 @@ from apps.competitions.models import Competition, CompetitionEvent
 from .models import Heat, HeatEntry, ProtocolIssue
 from .services import documents, results, results_apply, start_lists
 from .services.naming import event_titles
+from apps.competitions.services import rounds as round_service
 from .services import advance
 from .services.pdf import PdfUnavailable, render_pdf
 
@@ -185,6 +186,16 @@ def event_start(request, event_id):
     else:
         mode = "final" if tiers else ""
     context["rule_mode"] = mode
+    plan = round_service.plan(event)
+    context["plan_mode"] = bool(plan)
+    context["missing_rules"] = advance.planned_without_rules(event)
+    if plan:
+        names = {"semi": "semi", "final": "final", "finalA": "a", "finalB": "b"}
+        context["plan_panels"] = [
+            ({"name": names[p["dest"]], **by_dest.get(p["dest"], {})},
+             f"{advance.DEST[p['dest']]}: {p.get('day', '')[8:10]}.{p.get('day', '')[5:7]} в {p.get('time', '')}. "
+             "Сколько проходит из предыдущего круга")
+            for p in plan]
     days = _program_days(event.competition)
     own_day = timezone.localtime(event.start_at).date().isoformat() if event.start_at else ""
     context["rule_days"] = [(d.isoformat(), f"{d:%d.%m} ({['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][d.weekday()]})")
@@ -310,6 +321,9 @@ def set_advance(request, event_id):
     program_days = {d.isoformat() for d in _program_days(event.competition)}
     mode = request.POST.get("mode", "")
     layout = {"semi": [("semi", "semi")], "final": [("final", "final")], "two": [("a", "finalA"), ("b", "finalB")]}
+    if mode == "plan":                                   # круги заданы в программе: правило на каждый
+        names = {"semi": "semi", "final": "final", "finalA": "a", "finalB": "b"}
+        layout["plan"] = [(names[p["dest"]], p["dest"]) for p in round_service.plan(event)]
     out = []
     for name, dest in layout.get(mode, []):
         place, time = number(f"{name}-place"), number(f"{name}-time")

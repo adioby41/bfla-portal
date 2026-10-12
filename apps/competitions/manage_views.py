@@ -129,6 +129,9 @@ class EventForm(forms.Form):
     at = forms.TimeField(label="Время", required=False, widget=forms.TimeInput(attrs={"type": "time"}))
     team_limit = forms.IntegerField(label="Свой лимит «к»", required=False, min_value=0)
     standard = forms.CharField(label="Норматив", required=False, max_length=20)
+    round = forms.ChoiceField(label="Круг", required=False, choices=[
+        ("", "Один круг"), ("heats", "Забеги (первый круг)"), ("semi", "Полуфинал"), ("final", "Финал"),
+        ("finalA", "Финал А"), ("finalB", "Финал Б")])
 
     def __init__(self, competition, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -225,11 +228,32 @@ def program(request, pk):
             start_at = None
             if d["day"]:
                 start_at = timezone.make_aware(datetime.combine(d["day"], d["at"] or datetime.min.time()))
-            _, created = CompetitionEvent.objects.update_or_create(
-                competition=competition, discipline=d["discipline"], age_group=d["age_group"], sex=d["sex"],
-                defaults={"start_at": start_at, "team_limit": d["team_limit"], "standard": d["standard"]})
-            messages.success(request, "Вид добавлен." if created else "Вид обновлён.")
-            return redirect("competitions:manage_program", pk=pk)
+            round_key = d["round"]
+            if round_key in ("semi", "final", "finalA", "finalB"):
+                event = CompetitionEvent.objects.filter(competition=competition, discipline=d["discipline"],
+                                                        age_group=d["age_group"], sex=d["sex"]).first()
+                if event is None:
+                    event_form.add_error("round", "Сначала добавьте этот вид с кругом «Забеги (первый круг)».")
+                elif not d["day"] or not d["at"]:
+                    event_form.add_error("round", "Для круга укажите дату и время.")
+                else:
+                    plan = [p for p in (event.round_plan or []) if p.get("dest") != round_key]
+                    plan.append({"dest": round_key, "day": d["day"].isoformat(), "time": d["at"].strftime("%H:%M")})
+                    event.round_plan = plan
+                    event.multi_round = True
+                    event.save(update_fields=["round_plan", "multi_round"])
+                    messages.success(request, "Круг добавлен в программу. Задайте правила выхода на странице вида, "
+                                              "без них следующий круг не сформируется.")
+                    return redirect("competitions:manage_program", pk=pk)
+            else:
+                defaults = {"start_at": start_at, "team_limit": d["team_limit"], "standard": d["standard"]}
+                if round_key == "heats":
+                    defaults["multi_round"] = True
+                _, created = CompetitionEvent.objects.update_or_create(
+                    competition=competition, discipline=d["discipline"], age_group=d["age_group"], sex=d["sex"],
+                    defaults=defaults)
+                messages.success(request, "Вид добавлен." if created else "Вид обновлён.")
+                return redirect("competitions:manage_program", pk=pk)
     elif action == "upload" and request.FILES.get("file"):
         try:
             parsed_groups, parsed_program = import_excel.parse_program(request.FILES["file"].read(),
@@ -245,10 +269,36 @@ def program(request, pk):
 
     events = competition.events.select_related("discipline", "age_group").order_by(
         "start_at", "discipline__sort_order", "sex")
+    from apps.protocols.services import advance as advance_rules
+    from .services import rounds as round_service
+
+    events = list(events)
+    for e in events:
+        have = {t["dest"] for t in advance_rules.rules(e)}
+        e.plan_rows = []
+        for p in round_service.plan(e):
+            try:
+                day = datetime.strptime(p.get("day", ""), "%Y-%m-%d").date()
+            except ValueError:
+                day = None
+            e.plan_rows.append({"dest": p["dest"], "day": day, "time": p.get("time", ""),
+                                "label": advance_rules.DEST[p["dest"]], "has_rules": p["dest"] in have})
     return render(request, "competitions/manage/program.html", {
         "competition": competition, "groups": groups, "events": events, "group_form": group_form,
         "event_form": event_form, "errors": errors,
     })
+
+
+@login_required
+@require_POST
+def delete_round(request, pk, event_id, dest):
+    """Убирает запланированный круг вида из программы."""
+    _federation(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id, competition_id=pk)
+    event.round_plan = [p for p in (event.round_plan or []) if p.get("dest") != dest]
+    event.save(update_fields=["round_plan"])
+    messages.success(request, "Круг убран из программы.")
+    return redirect("competitions:manage_program", pk=pk)
 
 
 @login_required

@@ -264,3 +264,59 @@ def test_final_can_be_on_another_program_day(db, admin_client, comp):
                       {"mode": "final", "final-place": 2, "final-start": "11:00", "final-day": "2030-01-01"})   # нет в программе
     event.refresh_from_db()
     assert advance.rules(event)[0]["day"] == ""
+
+
+def test_program_with_rounds_links_to_rules_and_blocks_start_without_them(db, admin_client, comp):
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    from apps.competitions.services import rounds
+
+    run = comp.events.get(discipline__code="run-60")
+    run.start_at = timezone.make_aware(datetime(2026, 5, 29, 14, 20))
+    run.save()
+    url = reverse("competitions:manage_program", args=[comp.pk])
+    base = {"action": "add_event", "event-discipline": run.discipline_id, "event-sex": run.sex,
+            "event-age_group": run.age_group_id}
+    # финал вида, которого нет в программе, добавить нельзя
+    from apps.competitions.models import CompetitionEvent, Discipline
+
+    hj = Discipline.objects.get(code="high-jump")
+    bad = admin_client.post(url, {"action": "add_event", "event-discipline": hj.pk, "event-sex": "F",
+                                  "event-age_group": run.age_group_id, "event-round": "final",
+                                  "event-day": "2026-05-30", "event-at": "11:00"})
+    assert "Сначала добавьте этот вид" in bad.content.decode()
+    assert not CompetitionEvent.objects.filter(competition=comp, discipline=hj).exists()
+    # забеги и финал в другой день
+    admin_client.post(url, {**base, "event-round": "heats", "event-day": "2026-05-29", "event-at": "14:20"})
+    admin_client.post(url, {**base, "event-round": "final", "event-day": "2026-05-30", "event-at": "11:00"})
+    run.refresh_from_db()
+    assert run.multi_round and run.round_plan == [{"dest": "final", "day": "2026-05-30", "time": "11:00"}]
+    page = admin_client.get(url).content.decode()
+    assert "нет правил выхода" in page                                          # связь с правилами видна сразу
+    # круг сразу попал в расписание
+    assert [(r["label"]) for r in rounds.rows(run)] == ["забеги", "финал"]
+    # без правил старт финала не формируется, секретарь предупреждён
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    items = list(HeatEntry.objects.filter(heat__event=run))
+    for n, item in enumerate(items):
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(run)
+    response = admin_client.post(reverse("protocols:confirm", args=[run.pk]), follow=True)
+    assert "Правила выхода не заданы для: Финал" in response.content.decode()
+    assert not run.heats.filter(round=Heat.Round.FINAL).exists()
+    start_page = admin_client.get(reverse("protocols:event", args=[run.pk])).content.decode()
+    assert "Не заданы правила выхода: Финал" in start_page and 'name="final-place"' in start_page
+    # правила заданы: утверждение формирует финал на время и день из программы
+    admin_client.post(reverse("protocols:set_advance", args=[run.pk]), {"mode": "plan", "final-place": 2, "final-time": 2})
+    run.refresh_from_db()
+    assert advance.rules(run)[0]["start"] == "11:00" and advance.rules(run)[0]["day"] == "2026-05-30"
+    admin_client.post(reverse("protocols:confirm", args=[run.pk]))
+    final = run.heats.get(round=Heat.Round.FINAL)
+    assert timezone.localtime(final.start_at).strftime("%d.%m %H:%M") == "30.05 11:00"
+    # правило «удалить круг» убирает его из программы
+    admin_client.post(reverse("competitions:manage_delete_round", args=[comp.pk, run.pk, "final"]))
+    run.refresh_from_db()
+    assert run.round_plan == []
