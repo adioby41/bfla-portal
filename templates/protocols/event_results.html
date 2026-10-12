@@ -59,6 +59,7 @@
   {% for heat in heats %}
   <section class="card stack">
     <h2>{% if heat.label %}{{ heat.label }}{% else %}Поток {{ heat.number }}{% endif %}
+      {% if not is_field %}<label class="small" title="Ручной хронометраж всего забега: время округляется до 0,1 с" style="white-space:nowrap"><input type="checkbox" name="hand-h{{ heat.pk }}" {% if heat.hand %}checked{% endif %}> р/х</label>{% endif %}
       {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}
@@ -79,7 +80,7 @@
           {% for n, a in item.slots %}<td><input class="field mono" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m }}" style="width:62px" aria-label="Попытка {{ n }}">{% if group == "jump_h" and not event.competition.is_indoor %}<input class="field mono" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w }}" style="width:62px" placeholder="ветер" aria-label="Ветер {{ n }}">{% endif %}</td>{% endfor %}
         {% else %}
           <td><input class="field mono" name="time-{{ item.pk }}" value="{% if item.result_value is not None %}{{ item.result|cut:'*' }}{% endif %}" style="width:92px" aria-label="Время">
-            <label class="small" title="Ручной хронометраж: время округляется до 0,1 с" style="white-space:nowrap"><input type="checkbox" name="hand-{{ item.pk }}" {% if item.manual %}checked{% endif %}> р/х</label></td>
+</td>
           <td><input class="field mono" name="react-{{ item.pk }}" value="{{ item.reaction|default_if_none:'' }}" style="width:70px" aria-label="Реакция">{% if item.false_start %} <b style="color:#c62828">фальстарт</b>{% endif %}</td>
         {% endif %}
         <td><input type="checkbox" name="rec-{{ item.pk }}" {% if item.record %}checked{% endif %} aria-label="Рекорд РБ"></td>

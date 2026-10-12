@@ -99,11 +99,26 @@ def fill_entry(group: str, item: HeatEntry, distance_m: int | None = None, indoo
     item.rank = ""
 
 
+BELARUS_NAMES = ("беларусь", "белоруссия", "республика беларусь")
+
+
+def is_belarusian(athlete) -> bool:
+    """Разряды присваиваются только белорусским спортсменам: иностранцы по принадлежности или гражданству без разряда."""
+    region = athlete.region
+    if region is not None and region.kind == "country" and region.name.strip().lower() not in BELARUS_NAMES:
+        return False
+    citizenship = athlete.citizenship
+    return citizenship is None or citizenship.name.strip().lower() in BELARUS_NAMES
+
+
 def _assign_ranks(event, items: list[HeatEntry]) -> None:
     d = event.discipline
     key = ranks.event_key(d.code, d.group, d.distance_m, getattr(d, "short_track", False))
     for item in items:
-        item.rank = "" if item.status else ranks.rank_for(key, event.sex, event.age_group.category, item.result_value)
+        if item.status or not is_belarusian(item.athlete):
+            item.rank = ""
+        else:
+            item.rank = ranks.rank_for(key, event.sex, event.age_group.category, item.result_value)
 
 
 def _rank_group(group: str, items: list[HeatEntry]) -> None:
@@ -179,7 +194,7 @@ def read_post(event, post) -> list[str]:
             item.result_value = seconds
             item.reaction = _reaction(post.get(f"react-{key}", ""))
             item.wind = None if event.competition.is_indoor else parse_wind(post.get(f"wind-h{item.heat_id}", ""))
-            item.manual = bool(post.get(f"hand-{key}"))
+            item.manual = bool(post.get(f"hand-h{item.heat_id}"))
         item.record = bool(post.get(f"rec-{key}"))
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
         item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind",

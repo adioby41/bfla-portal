@@ -541,3 +541,32 @@ def test_results_protocol_shows_points_for_team_scoring(db, admin_client, comp):
     comp.team_scoring = False
     comp.save()
     assert "Очки" not in admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
+
+
+def test_ranks_only_for_belarusian_athletes(db, admin_client, comp):
+    from apps.accounts.models import Region
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run = comp.events.get(discipline__code="run-60")
+    items = list(HeatEntry.objects.filter(heat__event=run).select_related("athlete"))
+    for item in items:
+        item.result_value = D("6.20")                       # результат на уровне высокого разряда у всех
+        item.save()
+    foreign_region, _ = Region.objects.get_or_create(name="Россия", defaults={"kind": "country"})
+    foreign_region.kind = "country"
+    foreign_region.save()
+    items[0].athlete.region = foreign_region
+    items[0].athlete.save()
+    results_apply.recompute_event(run)
+    items[0].refresh_from_db()
+    items[1].refresh_from_db()
+    assert items[0].rank == ""                              # иностранцу разряд не присваивается
+    assert items[1].rank != ""
+
+
+def test_hand_timing_checkbox_is_per_heat_on_results_page(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run = comp.events.get(discipline__code="run-60")
+    page = admin_client.get(reverse("protocols:results", args=[run.pk])).content.decode()
+    assert page.count('name="hand-h') == run.heats.count() and 'name="hand-' in page
+    assert not any(f'name="hand-{i.pk}"' in page for i in HeatEntry.objects.filter(heat__event=run))

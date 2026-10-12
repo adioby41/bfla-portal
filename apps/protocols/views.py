@@ -658,6 +658,7 @@ def event_results(request, event_id):
                 have = item.attempts or []
                 item.slots = [(n, (have[n - 1] if n <= len(have) else {"m": "", "w": ""})) for n in range(1, 7)]
         heat.wind_value = next((i.wind for i in heat.entries.all() if i.wind is not None), None)
+        heat.hand = any(i.manual for i in heat.entries.all())
     from apps.lynx.models import LiveAttempt
 
     live_pending = 0
