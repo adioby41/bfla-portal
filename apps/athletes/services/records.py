@@ -109,3 +109,29 @@ def season_best_text(event) -> str:
     if best is None:
         return ""
     return f"{best.result.strip()} {best.athlete.full_name}"
+
+
+def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
+    """ЛР и СБ спортсменов в этом виде: строки как в протоколе. СБ за сезон соревнования."""
+    from apps.athletes.models import PersonalBest, SeasonBest
+
+    ids = list(athlete_ids)
+    pb = {p.athlete_id: p.result.strip() for p in PersonalBest.objects.filter(athlete_id__in=ids,
+                                                                              discipline=event.discipline)}
+    sb = {s.athlete_id: s.result.strip() for s in SeasonBest.objects.filter(
+        athlete_id__in=ids, discipline=event.discipline, season=event.competition.start_date.year)}
+    return pb, sb
+
+
+def records_box(event, record) -> list[dict]:
+    """Строки рамки на первом листе стартового протокола: рекорд РБ и лучший результат сезона."""
+    rows = []
+    if record is not None:
+        label = "Рекорд РБ" if record.category == "RB" else f"Рекорд РБ {record.category}"
+        rows.append({"label": label, "result": record.result.strip(), "holder": record.athletes.strip(),
+                     "date": f"{record.date:%d.%m.%Y}" if record.date else ""})
+    best = season_best_text(event)
+    if best:
+        result, _, holder = best.partition(" ")
+        rows.append({"label": "Лучший в сезоне", "result": result, "holder": holder, "date": ""})
+    return rows

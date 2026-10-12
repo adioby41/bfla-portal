@@ -9,37 +9,43 @@
 {% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
 {% for b in blocks %}
 <section class="protocol{% if b.is_field %} field{% endif %}">
+  {% include "protocols/_pdf_foot.html" with no_sign=True %}
   {% include "protocols/_pdf_head.html" %}
-  {% if b.is_field %}<h1>ПРОТОКОЛ</h1>{% endif %}
+  <h1>СТАРТОВЫЙ ПРОТОКОЛ</h1>
+  <div class="event"><b>{{ b.title }}</b></div>
+  {% if b.advance_text %}<div class="advance">{{ b.advance_text }}</div>{% endif %}
+  {% if b.records_box %}
+  <table class="recbox">
+    <tr class="recbox-head"><th colspan="3">Рекорды</th></tr>
+    {% for r in b.records_box %}<tr><td class="recbox-label">{{ r.label }}</td><td class="recbox-result">{{ r.result }}</td><td>{{ r.holder }}</td><td class="recbox-date">{{ r.date }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
   {% for heat in b.heats %}
   <div class="heat">
-    <div class="event"><b>{{ b.title }}</b><span>{% if heat.start_at %}{{ heat.start_at|date:"d.m.Y" }}{% endif %}</span></div>
     <div class="meta">
-      <span>{{ heat.label }}</span>
-      <span>Начало: {% if heat.start_at %}{{ heat.start_at|time:"H.i" }}{% endif %}</span>
-      <span>{% if forloop.first %}{{ b.record_label }}{% if b.record %}: {{ b.record }}{% endif %}{% if b.season_best %} · Лучший в сезоне: {{ b.season_best }}{% endif %}{% endif %}</span>
+      <span class="heat-name">{{ heat.label|default:b.title }}</span>
+      <span>{% if heat.start_at %}{{ heat.start_at|date:"d.m.Y" }} · Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span>
     </div>
     {% if b.is_field %}
     <table>
-      <tr><th rowspan="2">№</th><th rowspan="2">Нагр.<br>№</th><th rowspan="2">Фамилия, Имя</th><th rowspan="2">Дата рожд.</th><th rowspan="2">Принадлежность</th><th rowspan="2" class="vert"><span>участие</span></th>
+      <tr><th rowspan="2">№</th><th rowspan="2">Нагр.<br>№</th><th rowspan="2">Фамилия, Имя</th><th rowspan="2">Дата рожд.</th><th rowspan="2">Принадлежность</th><th rowspan="2">PB</th><th rowspan="2">SB</th>
           <th colspan="8">Результаты попыток, м,см</th><th rowspan="2" class="grey">Лучший<br>результат</th><th rowspan="2">Место</th></tr>
       <tr><th>1</th><th>2</th><th>3</th><th class="grey">лучшая из 3-х</th><th class="grey">порядок</th><th>4</th><th>5</th><th>6</th></tr>
       {% for item in heat.entries.all %}
-      <tr><td class="c">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c">{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="{% if item.affiliation|length > 14 %}small{% else %}c{% endif %}">{{ item.affiliation }}</td><td class="c">{% if item.entry_row.participation == "k" %}к{% elif item.entry_row.participation == "l" %}л{% else %}в/к{% endif %}</td>
+      <tr><td class="c">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c">{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="{% if item.affiliation|length > 14 %}small{% else %}c{% endif %}">{{ item.affiliation }}</td><td class="c">{{ item.pb }}</td><td class="c">{{ item.sb }}</td>
           <td></td><td></td><td></td><td class="grey"></td><td class="grey"></td><td></td><td></td><td></td><td class="grey"></td><td></td></tr>
       {% endfor %}
     </table>
     {% else %}
     <table>
-      <tr><th>{% if b.has_lanes %}Дор.{% else %}№ п/п{% endif %}</th><th>№</th><th>Фамилия, имя спортсмена</th><th>Дата рожд.</th><th>Принадлежность</th><th>Результат</th><th>Реакция</th><th class="vert"><span>участие</span></th></tr>
+      <tr><th>{% if b.has_lanes %}Дор.{% else %}№ п/п{% endif %}</th><th>№</th><th>Фамилия, имя спортсмена</th><th>Дата рожд.</th><th>Принадлежность</th><th>PB</th><th>SB</th><th>Результат</th><th>Реакция</th></tr>
       {% for item in heat.entries.all %}
-      <tr><td class="c">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c">{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="{% if item.affiliation|length > 14 %}small{% else %}c{% endif %}">{{ item.affiliation }}</td><td style="width:22mm"></td><td style="width:14mm"></td><td class="c">{% if item.entry_row.participation == "k" %}к{% elif item.entry_row.participation == "l" %}л{% else %}в/к{% endif %}</td></tr>
+      <tr><td class="c">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c">{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="{% if item.affiliation|length > 14 %}small{% else %}c{% endif %}">{{ item.affiliation }}</td><td class="c">{{ item.pb }}</td><td class="c">{{ item.sb }}</td><td style="width:22mm"></td><td style="width:14mm"></td></tr>
       {% endfor %}
     </table>
     {% endif %}
   </div>
   {% endfor %}
-  {% include "protocols/_pdf_foot.html" with no_sign=True %}
 </section>
 {% empty %}
 <p>Стартовых протоколов пока нет. Нажмите «Сформировать старт».</p>

@@ -98,3 +98,18 @@ def build_next_round(event: CompetitionEvent, to_round: int, *, by_place: int, b
             HeatEntry(heat=heat, entry_row_id=key, athlete_id=by_row[key].athlete_id, position=position)
             for key, position in plan.positions.items()])
     return len(chosen)
+
+
+def advance_text(event) -> str:
+    """Как выходят дальше, печатается в стартовом протоколе первого круга: «Первые 2 из каждого забега (Q) и 2 по времени (q)»."""
+    if not event.multi_round or event.advance_place is None:
+        return ""
+    first = min((h.round for h in event.heats.all()), default=None)
+    if first is None or first == Heat.Round.FINAL:
+        return ""
+    if event.discipline.group in TECH:
+        return f"В финал выходят {event.advance_place} лучших по результату"
+    text = f"Первые {event.advance_place} из каждого забега (Q)"
+    if event.advance_time:
+        text += f" и {event.advance_time} лучших по времени (q)"
+    return text + " выходят в следующий круг"

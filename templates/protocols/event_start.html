@@ -17,6 +17,17 @@
   </div>
 </section>
 
+{% if event.multi_round %}
+<section class="card">
+  <form method="post" action="{% url 'protocols:set_advance' event.pk %}" class="row-gap">{% csrf_token %}
+    <b>Выход в следующий круг</b>
+    <label>По месту из каждого забега <input class="field mono" name="advance_place" value="{{ event.advance_place|default_if_none:'' }}" style="width:70px"></label>
+    <label>По времени ещё <input class="field mono" name="advance_time" value="{{ event.advance_time|default_if_none:'' }}" style="width:70px"></label>
+    <button class="btn small">Сохранить</button>
+    <span class="muted small">Печатается в стартовом протоколе, например «Первые 2 из каждого забега (Q) и 2 лучших по времени (q)».</span>
+  </form>
+</section>
+{% endif %}
 {% if heats %}
 <form method="post" action="{% url 'protocols:move' event.pk %}" class="stack">
   {% csrf_token %}

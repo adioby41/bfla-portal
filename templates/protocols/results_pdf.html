@@ -9,6 +9,7 @@
 {% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
 {% for b in blocks %}
 <section class="protocol{% if b.is_field %} field{% endif %}">
+  {% include "protocols/_pdf_foot.html" %}
   {% include "protocols/_pdf_head.html" %}
   <h1>ИТОГОВЫЙ ПРОТОКОЛ</h1>
   <div class="event"><b>{{ b.title }}</b><span>{% if b.event.start_at %}{{ b.event.start_at|date:"d.m.Y" }}{% endif %}</span></div>
@@ -38,7 +39,6 @@
   </div>
   {% endfor %}
   {% include "protocols/_legend.html" %}
-  {% include "protocols/_pdf_foot.html" %}
 </section>
 {% empty %}
 <p>Протоколов пока нет. Сформируйте старт.</p>

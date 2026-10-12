@@ -66,3 +66,25 @@ def test_results_section_confirm_hides_unofficial_from_public(db, admin_client, 
     admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "withdraw"})
     assert "7.10" not in client.get(public).content.decode()
     assert client.post(reverse("protocols:confirm", args=[event.pk])).status_code in (302, 403)
+
+
+def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_client, comp):
+    from datetime import date
+
+    from apps.athletes.models import PersonalBest, SeasonBest
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"advance_place": 2, "advance_time": 2})
+    event.refresh_from_db()
+    assert (event.advance_place, event.advance_time) == (2, 2)
+    athlete = HeatEntry.objects.filter(heat__event=event).first().athlete
+    PersonalBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.80", date=date(2025, 2, 1))
+    SeasonBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.95",
+                              date=date(comp.start_date.year, 1, 5))
+    page = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
+    assert "СТАРТОВЫЙ ПРОТОКОЛ" in page and "6.80" in page and "6.95" in page
+    assert "Первые 2 из каждого забега (Q) и 2 лучших по времени (q)" in page
+    assert "участие" not in page and "Партнёры" not in page
+    assert page.count('class="recbox"') <= 1

@@ -42,8 +42,13 @@ def _event_block(event: CompetitionEvent) -> dict:
         for item in heat.entries.all():
             item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
     record = records.record_for_event(event)
+    pbs, sbs = records.athlete_bests(event, {i.athlete_id for h in heats for i in h.entries.all()})
+    for heat in heats:
+        for item in heat.entries.all():
+            item.pb, item.sb = pbs.get(item.athlete_id, ""), sbs.get(item.athlete_id, "")
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
             "record": records.record_text(record), "season_best": records.season_best_text(event),
+            "records_box": records.records_box(event, record), "advance_text": advance.advance_text(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
             "attempt_cols": range(1, 7), "height_cols": range(14), "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),
@@ -212,6 +217,23 @@ def toggle_rounds(request, event_id):
     elif event.heats.count() == 1:
         event.heats.update(round=Heat.Round.FINAL)
     messages.success(request, "Вид пойдёт в несколько кругов." if event.multi_round else "Вид идёт одним кругом.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def set_advance(request, event_id):
+    """Правило выхода в следующий круг для стартового протокола: «первые N из забега и M по времени»."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id)
+
+    def number(name):
+        value = request.POST.get(name, "").strip()
+        return int(value) if value.isdigit() else None
+
+    event.advance_place, event.advance_time = number("advance_place"), number("advance_time")
+    event.save(update_fields=["advance_place", "advance_time"])
+    messages.success(request, "Правило выхода сохранено, оно печатается в стартовом протоколе.")
     return redirect("protocols:event", event_id=event.pk)
 
 
@@ -416,6 +438,8 @@ def event_results(request, event_id):
         last = advance.last_round(event)
         in_last = [h for h in block["heats"] if h.round == last]
         by_place, by_time = advance.default_advance(len(in_last), block["lanes"])
+        if event.advance_place:
+            by_place, by_time = event.advance_place, event.advance_time or 0
         if group in advance.TECH:
             by_place, by_time = advance.FINAL_SIZE_FIELD, 0
         block["advance"] = {"options": options, "by_place": by_place, "by_time": by_time,
