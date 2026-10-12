@@ -456,19 +456,19 @@ def _result_widths(block, team: bool) -> list:
     """Ширины столбцов итогового протокола, мм: сумма с внутренними отступами равна ширине страницы."""
     if block["is_field"]:                    # альбомная страница, 277 мм минус поля
         # место, порядок, №, фамилия, принадлежность, дата, попытки, результат, разряд [, участие]
-        fixed = [11, 10, 10, None, None, 22, 44, 18, 11] + ([8] if team else [])
+        fixed = [11, 10, 10, None, None, 22, 44, 18, 11] + ([8, 9] if team else [])
         page = 255
     else:
         react = block["show_reaction"]
         # место, дорожка, №, фамилия, принадлежность, дата, результат, разряд [, реакция][, участие]
-        fixed = [10, 9, 9, None, None, 21, 17, 9] + ([11] if react else []) + ([8] if team else [])
+        fixed = [10, 9, 9, None, None, 21, 17, 9] + ([11] if react else []) + ([8, 9] if team else [])
         page = 190
     free = page - 3 * len(fixed) - sum(w for w in fixed if w)
     name = round(free * 0.55)
     return [name if i == 3 else free - name if i == 4 else w for i, w in enumerate(fixed)]
 
 
-def _prepare_results(block):
+def _prepare_results(block, points=None):
     """Итоговый протокол: записи по местам, ветер забега, попытки текстом."""
     block["colw"] = _result_widths(block, block["event"].competition.team_scoring)
     for heat in block["heats"]:
@@ -478,6 +478,9 @@ def _prepare_results(block):
                 item.attempts_list = [f"{h} {cell}" for h, cell in sorted((item.attempts or {}).items(), key=lambda x: Decimal(x[0]))]
             else:
                 item.attempts_list = [(a.get("m") or "-") + (f" ({a['w']})" if a.get("w") else "") for a in (item.attempts or [])]
+        for item in items:
+            value = (points or {}).get(item.pk)
+            item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""
         heat.sorted_entries = sorted(items, key=lambda i: (i.place is None, i.place or 0, i.position))
         heat.wind_value = next((i.wind for i in items if i.wind is not None), None)
 
@@ -500,8 +503,13 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
         b["partners_uri"] = _image_uri(competition.partners_image)
     template = TEMPLATES[kind]
     if kind == ProtocolIssue.Kind.RESULTS:
+        points = {}
+        if competition.team_scoring:
+            from apps.scoring.services import standings as team_standings
+
+            points = team_standings.points_by_item(competition)
         for b in blocks:
-            _prepare_results(b)
+            _prepare_results(b, points)
     if len(blocks) == 1:
         filename = f"{blocks[0]['doc']['name']}.pdf"
     context = {"competition": competition, "blocks": blocks, "pdf": True}

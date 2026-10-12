@@ -6,7 +6,7 @@ from apps.competitions.models import Competition
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results as rules
 
-from .team import Result, Scoring, TeamTotal, score
+from .team import Result, Scoring, TeamTotal, base_points, score
 
 
 def scoring_for(competition: Competition) -> Scoring:
@@ -88,3 +88,13 @@ def scored_rows(total: TeamTotal, items: dict[int, HeatEntry], competition: Comp
         rows.append({"athlete": item.athlete, "event": item.heat.event, "place": s.result.place, "rank": s.result.rank,
                      "points": s.points, "record": s.result.record, "result": item.result})
     return rows
+
+
+def points_by_item(competition: Competition) -> dict[int, Decimal]:
+    """Очки, которые принёс результат команде: по таблице или местам, с коэффициентом разряда и бонусом за рекорд.
+    Только участники «к»; результаты, места по которым ещё не определены, очков не дают."""
+    scoring = scoring_for(competition)
+    out: dict[int, Decimal] = {}
+    for result, item in collect_results(competition):
+        out[item.pk] = base_points(result, scoring)
+    return out

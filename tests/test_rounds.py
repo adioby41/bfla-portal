@@ -521,3 +521,23 @@ def test_results_protocol_in_start_protocol_style(db, admin_client, comp):
     run = comp.events.get(discipline__code="run-60")
     page = admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
     assert "Итоговый протокол" in page and 'class="recbox"' in page and "Результат" in page and "colgroup" in page
+
+
+def test_results_protocol_shows_points_for_team_scoring(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.team_scoring = True
+    comp.scoring_system = "table1"
+    comp.save()
+    run = comp.events.get(discipline__code="run-60")
+    items = list(HeatEntry.objects.filter(heat__event=run).select_related("entry_row"))
+    for n, item in enumerate(items):
+        item.entry_row.participation = "k"
+        item.entry_row.save()
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(run)
+    page = admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
+    assert "Очки" in page and "<b>8</b>" in page                              # победитель: 8 очков по таблице №1
+    comp.team_scoring = False
+    comp.save()
+    assert "Очки" not in admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
