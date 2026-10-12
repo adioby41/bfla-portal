@@ -58,26 +58,30 @@ LANE_GROUPS = {
 def draw_lanes(ranked: list[Starter], lanes: int, rng: random.Random) -> dict[int, int]:
     """Дорожки по TR 20: лучшие 4 жребием на 3-6, следующие 2 на 7-8, последние 2 на 1-2.
 
-    Если спортсменов меньше, чем дорожек, свободными остаются крайние дорожки последних групп.
-    Для другого числа дорожек жребий среди всех дорожек.
+    Если спортсменов меньше, чем дорожек, дорожки идут подряд без пропусков, со второй: трое занимают 2, 3, 4,
+    пятеро на шести дорожках 2-6. Группы жеребьёвки сохраняются внутри занятых дорожек.
+    Для другого числа дорожек жребий среди занятых.
     """
     if len(ranked) > lanes:
         raise ValueError(f"в забеге {len(ranked)} спортсменов, а дорожек {lanes}")
+    count = len(ranked)
+    first = 2 if count + 1 <= lanes else 1
+    used = set(range(first, first + count))
     result: dict[int, int] = {}
     groups = LANE_GROUPS.get(lanes)
     if groups is None:
-        pool = list(range(1, lanes + 1))
+        pool = sorted(used)
         rng.shuffle(pool)
         return {s.key: pool[i] for i, s in enumerate(ranked)}
     rest = list(ranked)
-    for size, group_lanes in groups:
-        chunk, rest = rest[:size], rest[size:]
-        if not chunk:
-            break
-        pool = list(group_lanes)
-        rng.shuffle(pool)
-        for starter, lane in zip(chunk, pool):
+    for _, group_lanes in groups:
+        avail = [lane for lane in group_lanes if lane in used]
+        chunk, rest = rest[:len(avail)], rest[len(avail):]
+        rng.shuffle(avail)
+        for starter, lane in zip(chunk, avail):
             result[starter.key] = lane
+    for starter, lane in zip(rest, sorted(used - set(result.values()))):   # группы не покрыли занятые дорожки
+        result[starter.key] = lane
     return result
 
 

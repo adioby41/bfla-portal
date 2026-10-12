@@ -93,3 +93,13 @@ def test_result_format_and_spec():
     assert (walk.mask, format_result(Decimal("5130.2"), "time", walk)) == ("ч:мм:сс", "1:25:31")
     jump = result_spec("jump_h", "long-jump", None, "distance")
     assert (jump.mask, format_result(Decimal("7.4"), "distance", jump)) == ("м.см", "7.40")
+
+
+def test_short_heat_uses_consecutive_lanes_from_two():
+    for seed in range(8):
+        lanes = draw_lanes(starters(1, 2, 3), 6, random.Random(seed))
+        assert sorted(lanes.values()) == [2, 3, 4]
+        lanes = draw_lanes(starters(1, 2, 3, 4), 8, random.Random(seed))
+        assert sorted(lanes.values()) == [2, 3, 4, 5]
+    full = draw_lanes(starters(*range(1, 7)), 6, random.Random(1))
+    assert sorted(full.values()) == [1, 2, 3, 4, 5, 6]
