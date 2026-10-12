@@ -323,6 +323,7 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
     for b in blocks:
         b["doc"] = documents.issue(b["event"], kind, request.user)
         b["logo_uri"] = _image_uri(competition.protocol_logo)
+        b["bfla_uri"] = _bfla_logo_uri()
         b["partners_uri"] = _image_uri(competition.partners_image)
     template = TEMPLATES[kind]
     if kind == ProtocolIssue.Kind.RESULTS:
@@ -332,7 +333,7 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
         filename = f"{blocks[0]['doc']['name']}.pdf"
     context = {"competition": competition, "blocks": blocks, "pdf": True}
     try:
-        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
+        content = _render_blocks(template, context, request.build_absolute_uri("/"))
     except PdfUnavailable:
         # Без WeasyPrint (локально на Windows) отдаём ту же страницу для печати из браузера
         context["pdf"] = False
@@ -340,6 +341,33 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(filename)}"
     return response
+
+
+def _render_blocks(template, context, base_url) -> bytes:
+    """Каждый протокол рендерится отдельно, чтобы «Лист N из M» считался по протоколу; затем файлы склеиваются."""
+    blocks = context["blocks"]
+    if len(blocks) <= 1:
+        return render_pdf(template, context, base_url=base_url)
+    try:
+        from io import BytesIO
+
+        from pypdf import PdfWriter
+    except ImportError:                                  # без pypdf один файл: нумерация сквозная
+        return render_pdf(template, context, base_url=base_url)
+    writer = PdfWriter()
+    for block in blocks:
+        part = render_pdf(template, {**context, "blocks": [block]}, base_url=base_url)
+        writer.append(BytesIO(part))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def _bfla_logo_uri() -> str:
+    from django.contrib.staticfiles import finders
+
+    path = finders.find("img/logo-bfla.svg")
+    return Path(path).as_uri() if path else ""
 
 
 def _events_for_pdf(competition, day):

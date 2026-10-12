@@ -124,14 +124,17 @@ def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
 
 
 def records_box(event, record) -> list[dict]:
-    """Строки рамки на первом листе стартового протокола: рекорд РБ и лучший результат сезона."""
-    rows = []
+    """Рамка на первом листе стартового протокола: рекорд РБ и лучший результат сезона, прочерк если данных нет."""
     if record is not None:
         label = "Рекорд РБ" if record.category == "RB" else f"Рекорд РБ {record.category}"
-        rows.append({"label": label, "result": record.result.strip(), "holder": record.athletes.strip(),
-                     "date": f"{record.date:%d.%m.%Y}" if record.date else ""})
+        row = {"label": label, "result": record.result.strip() or "—", "holder": record.athletes.strip(),
+               "date": f"{record.date:%d.%m.%Y}" if record.date else ""}
+    else:
+        row = {"label": "Рекорд РБ", "result": "—", "holder": "", "date": ""}
     best = season_best_text(event)
     if best:
         result, _, holder = best.partition(" ")
-        rows.append({"label": "Лучший в сезоне", "result": result, "holder": holder, "date": ""})
-    return rows
+        season = {"label": "Лучший результат сезона", "result": result, "holder": holder, "date": ""}
+    else:
+        season = {"label": "Лучший результат сезона", "result": "—", "holder": "", "date": ""}
+    return [row, season]

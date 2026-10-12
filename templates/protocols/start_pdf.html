@@ -8,7 +8,7 @@
 <body>
 {% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
 {% for b in blocks %}
-<section class="protocol{% if b.is_field %} field{% endif %}">
+<section class="protocol">
   {% include "protocols/_pdf_foot.html" with no_sign=True %}
   {% include "protocols/_pdf_head.html" %}
   <div class="sl-top">
@@ -19,35 +19,22 @@
     {% with first=b.heats.0 %}{% if first.start_at %}<div class="sl-time"><small>Начало</small><span>{{ first.start_at|date:"d.m.Y" }}</span><b>{{ first.start_at|time:"H:i" }}</b></div>{% endif %}{% endwith %}
   </div>
   {% if b.advance_text %}<div class="qual"><b>Выход в следующий круг:</b>{{ b.advance_text }}</div>{% endif %}
-  {% if b.records_box %}
   <table class="recbox">
     {% for r in b.records_box %}<tr><td class="recbox-label">{{ r.label }}</td><td class="recbox-result">{{ r.result }}</td><td>{{ r.holder }}</td><td class="recbox-date">{{ r.date }}</td></tr>{% endfor %}
   </table>
-  {% endif %}
   {% for heat in b.heats %}
   <div class="heat">
     <div class="sl-heat">
       <b>{{ heat.label|default:b.title }}</b>
       <span>{% if heat.start_at %}{{ heat.start_at|date:"d.m.Y" }} · Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span>
     </div>
-    {% if b.is_field %}
-    <table class="sl fld">
-      <tr><th rowspan="2">№</th><th rowspan="2">Нагр. №</th><th rowspan="2">Фамилия, Имя</th><th rowspan="2">Принадлежность</th><th rowspan="2">Дата рожд.</th><th rowspan="2" class="r">PB</th><th rowspan="2" class="r">SB</th>
-          <th colspan="8" style="text-align:center">Результаты попыток, м,см</th><th rowspan="2" class="grey">Лучший результат</th><th rowspan="2">Место</th></tr>
-      <tr><th>1</th><th>2</th><th>3</th><th class="grey">лучшая из 3-х</th><th class="grey">порядок</th><th>4</th><th>5</th><th>6</th></tr>
-      {% for item in heat.entries.all %}
-      <tr><td class="num">{{ item.position }}</td><td>{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.display_name }}</td><td class="dim">{{ item.affiliation }}</td><td>{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="num">{{ item.pb }}</td><td class="num">{{ item.sb }}</td>
-          <td></td><td></td><td></td><td class="grey"></td><td class="grey"></td><td></td><td></td><td></td><td class="grey"></td><td></td></tr>
-      {% endfor %}
-    </table>
-    {% else %}
     <table class="sl">
-      <tr><th class="r" style="width:14mm">{% if b.has_lanes %}Дор.{% else %}№{% endif %}</th><th style="width:14mm">Нагр. №</th><th>Фамилия, имя</th><th>Принадлежность</th><th>Дата рождения</th><th class="r">PB</th><th class="r">SB</th></tr>
+      <colgroup><col style="width:15mm"><col style="width:18mm"><col style="width:62mm"><col style="width:38mm"><col style="width:29mm"><col style="width:14mm"><col style="width:14mm"></colgroup>
+      <tr><th class="r">{% if b.has_lanes %}Дор.{% else %}№{% endif %}</th><th class="c">Нагр. №</th><th>Фамилия, имя</th><th>Принадлежность</th><th>Дата рождения</th><th class="r">PB</th><th class="r">SB</th></tr>
       {% for item in heat.entries.all %}
-      <tr><td class="num">{{ item.position }}</td><td>{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.display_name }}</td><td>{{ item.affiliation }}</td><td>{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="num">{{ item.pb }}</td><td class="num">{{ item.sb }}</td></tr>
+      <tr><td class="r">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.display_name }}</td><td>{{ item.affiliation }}</td><td>{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="r">{{ item.pb }}</td><td class="r">{{ item.sb }}</td></tr>
       {% endfor %}
     </table>
-    {% endif %}
   </div>
   {% endfor %}
 </section>

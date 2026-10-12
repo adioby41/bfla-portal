@@ -7,5 +7,6 @@ openpyxl>=3.1
 whitenoise>=6.7
 Pillow>=11
 weasyprint>=63
+pypdf>=4
 pytest>=8
 pytest-django>=4.9
