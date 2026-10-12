@@ -123,7 +123,7 @@ def test_rules_final_a_and_b_by_time_and_standings_offset(db, admin_client, comp
                       {"mode": "two", "a-time": 4, "b-time": 2})
     event.refresh_from_db()
     assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4, "start": "", "day": "", "standard": ""}, {"dest": "finalB", "place": 0, "time": 2, "start": "", "day": "", "standard": ""}]
-    assert advance.advance_lines(event) == ["Финал А: 4 лучших по времени (q)", "Финал Б: следующие 2 по времени (q)"]
+    assert advance.advance_lines(event) == ["Финал А: 4 лучших по времени (qА)", "Финал Б: 5-6 место по времени (qБ)"]
     items = list(HeatEntry.objects.filter(heat__event=event))
     for n, item in enumerate(items):
         item.result_value = D("8") + D(n) / 10

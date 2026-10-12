@@ -144,7 +144,8 @@ def rules(event) -> list[dict]:
     return out
 
 
-def tier_text(event, tier: dict) -> str:
+def tier_text(event, tier: dict, offset: int | None = None) -> str:
+    """Строка правила для протокола. offset: сколько человек уже заняли предыдущие финалы (для «5-8 место»)."""
     place, time = tier["place"], tier["time"]
     if event.discipline.group in TECH:
         count = place or time
@@ -154,15 +155,16 @@ def tier_text(event, tier: dict) -> str:
         if standard:
             return f"{DEST[tier['dest']]}: выполнившие норматив {standard} м"
         return f"{DEST[tier['dest']]}: {count} лучших по результату"
+    mark = {"finalA": "qА", "finalB": "qБ"}.get(tier["dest"], "q")
     parts = []
     if place:
         parts.append(f"первые {place} из каждого забега (Q)")
     if time:
-        parts.append((f"{time} лучших" if not place else f"и {time} лучших") + " по времени (q)")
-        if place:
-            parts[-1] = parts[-1]
-        elif tier["dest"] in ("finalB",):
-            parts[-1] = f"следующие {time} по времени (q)"
+        if not place and tier["dest"] == "finalB" and offset is not None:
+            span = f"{offset + 1}" if time == 1 else f"{offset + 1}-{offset + time}"
+            parts.append(f"{span} место по времени ({mark})")
+        else:
+            parts.append((f"{time} лучших" if not place else f"и {time} лучших") + f" по времени ({mark})")
     return f"{DEST[tier['dest']]}: " + " ".join(parts)
 
 
@@ -173,7 +175,16 @@ def advance_lines(event) -> list[str]:
     first = min((h.round for h in event.heats.all()), default=None)
     if first is None or first == Heat.Round.FINAL:
         return []
-    return [tier_text(event, t) for t in rules(event)]
+    heat_count = len([h for h in event.heats.all() if h.round == first])
+    lines, taken = [], {}
+    for t in rules(event):
+        round_number = DEST_ROUND[t["dest"]]
+        lines.append(tier_text(event, t, taken.get(round_number)))
+        if taken.get(round_number, 0) is not None and heat_count:
+            taken[round_number] = taken.get(round_number, 0) + t["place"] * heat_count + t["time"]
+        else:
+            taken[round_number] = None if t["place"] else taken.get(round_number, 0) + t["time"]
+    return lines
 
 
 def qualify(rows: list[dict], tiers: list[dict], lower_is_better: bool) -> list[tuple[dict, list[dict]]]:
