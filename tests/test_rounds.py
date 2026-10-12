@@ -145,3 +145,17 @@ def test_rules_final_a_and_b_by_time_and_standings_offset(db, admin_client, comp
 
     placed = sorted(i.place for i in standings._final_items(event))
     assert placed == [1, 2, 3, 4, 5, 6]                      # места Финала Б продолжают места Финала А
+
+
+def test_event_start_page_structure_is_intact(db, admin_client, comp):
+    """Страница вида: шапка с кнопками, формы кругов и подъёма высот, таблица забегов; разметка сбалансирована."""
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    for multi in (False, True):
+        event.multi_round = multi
+        event.save()
+        page = admin_client.get(reverse("protocols:event", args=[event.pk])).content.decode()
+        assert page.count("<section") == page.count("</section>") and page.count("<form") == page.count("</form>")
+        assert "Жеребьёвка заново" in page and "Технический для судей" in page and "Сохранить правки" in page
+        assert ("Выход в следующий круг" in page) is multi
+        assert "Подъём высот" not in page
