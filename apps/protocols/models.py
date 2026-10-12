@@ -48,9 +48,9 @@ class Heat(models.Model):
         if self.is_field:
             name = "Квалификация" if self.round != self.Round.FINAL else "Финал"
             return f"{name}, группа {self.number}" if many else name
-        name = {self.Round.HEATS: "Предварительные", self.Round.SEMI: "Полуфинал", self.Round.FINAL: "Финал"}[self.round]
+        name = {self.Round.HEATS: "Забег", self.Round.SEMI: "Полуфинал", self.Round.FINAL: "Финал"}[self.round]
         if self.round == self.Round.HEATS:
-            return f"{name}, забег {self.number}"
+            return f"Забег {self.number}"
         return f"{name}, забег {self.number}" if many else name
 
 
