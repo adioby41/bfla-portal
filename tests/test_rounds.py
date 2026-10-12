@@ -570,3 +570,24 @@ def test_hand_timing_checkbox_is_per_heat_on_results_page(db, admin_client, comp
     page = admin_client.get(reverse("protocols:results", args=[run.pk])).content.decode()
     assert page.count('name="hand-h') == run.heats.count() and 'name="hand-' in page
     assert not any(f'name="hand-{i.pk}"' in page for i in HeatEntry.objects.filter(heat__event=run))
+
+
+def test_record_is_detected_automatically_and_column_removed(db, admin_client, comp):
+    from datetime import date
+
+    from apps.athletes.models import NationalRecord
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run = comp.events.get(discipline__code="run-60")
+    NationalRecord.objects.create(category="RB", sex=run.sex, source_name="60 м", discipline=run.discipline,
+                                  result="6.50", value=D("6.50"), athletes="Рекордсмен", date=date(2020, 1, 1))
+    items = list(HeatEntry.objects.filter(heat__event=run))
+    items[0].result_value, items[1].result_value = D("6.40"), D("6.80")
+    items[0].save()
+    items[1].save()
+    results_apply.recompute_event(run)
+    items[0].refresh_from_db()
+    items[1].refresh_from_db()
+    assert items[0].record and not items[1].record                      # рекорд поставлен автоматически
+    page = admin_client.get(reverse("protocols:results", args=[run.pk])).content.decode()
+    assert "<th>Рекорд РБ</th>" not in page and 'name="rec-' not in page

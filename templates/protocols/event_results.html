@@ -63,11 +63,11 @@
       {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}
-      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% elif is_field %}
-      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% else %}
-      <tr><th>{% if has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Время</th><th>Реакция</th><th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Пункт правил</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>{% if has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Время</th><th>Реакция</th><th>Снять очки</th><th>Статус</th><th>Пункт правил</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% endif %}
       {% for item in heat.entries.all %}
       <tr>
@@ -83,7 +83,6 @@
 </td>
           <td><input class="field mono" name="react-{{ item.pk }}" value="{{ item.reaction|default_if_none:'' }}" style="width:70px" aria-label="Реакция">{% if item.false_start %} <b style="color:#c62828">фальстарт</b>{% endif %}</td>
         {% endif %}
-        <td><input type="checkbox" name="rec-{{ item.pk }}" {% if item.record %}checked{% endif %} aria-label="Рекорд РБ"></td>
         <td><input class="field" name="void-{{ item.pk }}" value="{{ item.void_reason }}" style="width:130px" placeholder="причина" aria-label="Снять очки"></td>
         <td><select class="field" name="status-{{ item.pk }}"><option value="">—</option>{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></td>
         {% if not is_field %}<td><input class="field" name="snote-{{ item.pk }}" value="{{ item.status_note }}" style="width:90px" placeholder="TR 16.8" aria-label="Пункт правил"></td>{% endif %}

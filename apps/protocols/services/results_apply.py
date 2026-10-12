@@ -111,6 +111,17 @@ def is_belarusian(athlete) -> bool:
     return citizenship is None or citizenship.name.strip().lower() in BELARUS_NAMES
 
 
+def _beats_record(event, item, record) -> bool:
+    """Результат лучше рекорда Беларуси: рекорд ставится сам (+12 очков в командном зачёте). Попутный ветер больше +2,0
+    и иностранцы рекорд не ставят."""
+    if record is None or record.value is None or item.status or item.result_value is None:
+        return False
+    if rules.wind_not_for_records(item.wind) or not is_belarusian(item.athlete):
+        return False
+    lower = event.discipline.lower_is_better
+    return item.result_value < record.value if lower else item.result_value > record.value
+
+
 def _assign_ranks(event, items: list[HeatEntry]) -> None:
     d = event.discipline
     key = ranks.event_key(d.code, d.group, d.distance_m, getattr(d, "short_track", False))
@@ -139,9 +150,13 @@ def recompute_event(event) -> None:
     """Результат и места всех записей вида: в беге места по забегу, в технике по всему кругу; каждый круг отдельно."""
     group = event.discipline.group
     heats = list(event.heats.prefetch_related("entries"))
+    from apps.athletes.services import records as national_records
+
+    national = national_records.record_for_event(event)
     for heat in heats:
         for item in heat.entries.all():
             fill_entry(group, item, event.discipline.distance_m, event.competition.is_indoor)
+            item.record = item.record or _beats_record(event, item, national)
     rounds: dict[int, list] = {}
     for heat in heats:
         rounds.setdefault(heat.round, []).append(heat)
