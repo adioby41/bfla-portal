@@ -55,7 +55,7 @@ def test_pdf_pages_with_logo_partners_and_issuer(admin_client, comp):
     run60 = comp.events.get(discipline__code="run-60")
     for name, event, text in [
         ("protocols:event_pdf", lj, "Стартовый протокол"),
-        ("protocols:event_results_pdf", run60, "ИТОГОВЫЙ ПРОТОКОЛ"),
+        ("protocols:event_results_pdf", run60, "Итоговый протокол"),
         ("protocols:event_tech_pdf", lj, "ТЕХНИЧЕСКИЙ ПРОТОКОЛ"),
         ("protocols:event_tech_pdf", run60, "Рефери по бегам"),
     ]:

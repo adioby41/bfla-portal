@@ -452,8 +452,25 @@ FILE_PREFIX = {ProtocolIssue.Kind.START: "start", ProtocolIssue.Kind.RESULTS: "r
                ProtocolIssue.Kind.TECH: "tech"}
 
 
+def _result_widths(block, team: bool) -> list:
+    """Ширины столбцов итогового протокола, мм: сумма с внутренними отступами равна ширине страницы."""
+    if block["is_field"]:                    # альбомная страница, 277 мм минус поля
+        # место, порядок, №, фамилия, принадлежность, дата, попытки, результат, разряд [, участие]
+        fixed = [11, 10, 10, None, None, 22, 44, 18, 11] + ([8] if team else [])
+        page = 255
+    else:
+        react = block["show_reaction"]
+        # место, дорожка, №, фамилия, принадлежность, дата, результат, разряд [, реакция][, участие]
+        fixed = [10, 9, 9, None, None, 21, 17, 9] + ([11] if react else []) + ([8] if team else [])
+        page = 190
+    free = page - 3 * len(fixed) - sum(w for w in fixed if w)
+    name = round(free * 0.55)
+    return [name if i == 3 else free - name if i == 4 else w for i, w in enumerate(fixed)]
+
+
 def _prepare_results(block):
     """Итоговый протокол: записи по местам, ветер забега, попытки текстом."""
+    block["colw"] = _result_widths(block, block["event"].competition.team_scoring)
     for heat in block["heats"]:
         items = list(heat.entries.all())
         for item in items:

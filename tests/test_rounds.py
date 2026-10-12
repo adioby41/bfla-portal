@@ -506,3 +506,18 @@ def test_tech_protocols_order_header_and_participation_for_team_events(db, admin
     comp.team_scoring = False
     comp.save()
     assert "участие" not in admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
+
+
+def test_results_protocol_in_start_protocol_style(db, admin_client, comp):
+    from apps.protocols.views import _result_widths
+
+    for team in (False, True):
+        for react in (False, True):
+            w = _result_widths({"is_field": False, "show_reaction": react}, team)
+            assert sum(w) + 3 * len(w) == 190                            # ровно по ширине страницы
+        w = _result_widths({"is_field": True, "show_reaction": False}, team)
+        assert sum(w) + 3 * len(w) == 255
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run = comp.events.get(discipline__code="run-60")
+    page = admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
+    assert "Итоговый протокол" in page and 'class="recbox"' in page and "Результат" in page and "colgroup" in page
