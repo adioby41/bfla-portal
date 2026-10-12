@@ -108,7 +108,7 @@ def test_bar_heights_in_start_tech_protocols_and_results_entry(db, admin_client,
     start = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
     assert "Подъём высот" in start and "1.60 – 1.65 – 1.70 – 1.75 – 1.80" in start
     tech = admin_client.get(reverse("protocols:event_tech_pdf", args=[event.pk])).content.decode()
-    assert ">1.65<" in tech and 'colspan="5"' in tech
+    assert ">1.65<" in tech and 'colspan="3"' in tech and "Заявл. высота" in tech
     results = admin_client.get(reverse("protocols:results", args=[event.pk])).content.decode()
     assert "1.70" in results and "1.80" in results                # плановые высоты колонками сразу
     run = comp.events.get(discipline__code="run-60")

@@ -44,6 +44,7 @@ def _event_block(event: CompetitionEvent) -> dict:
             item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
     record = records.record_for_event(event)
     bar_heights = results_apply.clean_heights(event.bar_heights)
+    cols = bar_heights + [""] * 5 if bar_heights else [""] * 14        # все высоты по плану и пустые, чтобы вести дальше
     pbs, sbs = records.athlete_bests(event, {i.athlete_id for h in heats for i in h.entries.all()})
     for heat in heats:
         for item in heat.entries.all():
@@ -57,8 +58,8 @@ def _event_block(event: CompetitionEvent) -> dict:
                                   and event.discipline.distance_m <= 400),
             "wind_applies": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
                                  and event.discipline.distance_m <= 200 and not event.competition.is_indoor),
-            "attempt_cols": range(1, 7), "bar_heights": bar_heights, "height_cols": bar_heights or [""] * 14,
-            "height_small": len(bar_heights) > 16, "is_field": event.discipline.group in
+            "attempt_cols": range(1, 7), "bar_heights": bar_heights, "height_cols": cols,
+            "hj_cell_mm": round(min(4.6, 112 / (len(cols) * 3)), 2), "height_small": len(cols) > 12, "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),
             "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
 
