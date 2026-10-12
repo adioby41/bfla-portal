@@ -18,6 +18,7 @@ class Heat(models.Model):
     round = models.PositiveSmallIntegerField("круг", choices=Round.choices, default=Round.FINAL)
     number = models.PositiveSmallIntegerField("номер забега / потока", default=1)
     start_at = models.DateTimeField("начало", null=True, blank=True)
+    name = models.CharField("название забега (Финал А, Финал Б)", max_length=30, blank=True)
 
     class Meta:
         ordering = ["event", "round", "number"]
@@ -37,6 +38,8 @@ class Heat(models.Model):
         """Заголовок забега: «Забег 2», «Поток 1»; в видах с несколькими кругами ещё и круг: «Полуфинал, забег 1»,
         «Квалификация, группа 2», «Финал»."""
         event = self.event
+        if self.name:
+            return self.name
         if not event.multi_round:
             if self.is_field:
                 return f"Поток {self.number}" if event.heats.count() > 1 else ""

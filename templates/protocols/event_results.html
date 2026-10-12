@@ -21,6 +21,15 @@
 </section>
 {% endif %}
 
+{% if advance and rules_ready %}
+<section class="card">
+  <form method="post" action="{% url 'protocols:build_by_rules' event.pk %}" class="row-gap">{% csrf_token %}
+    <b>Следующий круг по правилам выхода</b>
+    <button class="btn primary small">Сформировать по правилам</button>
+    <span class="muted small">Правила заданы на странице старта вида (например, Финал А и Финал Б). Сначала сохраните результаты прошлого круга.</span>
+  </form>
+</section>
+{% endif %}
 {% if advance %}
 <section class="card">
   <form method="post" action="{% url 'protocols:next_round' event.pk %}" class="row-gap">{% csrf_token %}

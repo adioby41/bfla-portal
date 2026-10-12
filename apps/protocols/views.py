@@ -49,7 +49,7 @@ def _event_block(event: CompetitionEvent) -> dict:
             item.pb, item.sb = pbs.get(item.athlete_id, ""), sbs.get(item.athlete_id, "")
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
             "record": records.record_text(record), "season_best": records.season_best_text(event),
-            "records_box": records.records_box(event, record), "advance_text": advance.advance_text(event),
+            "records_box": records.records_box(event, record), "advance_lines": advance.advance_lines(event),
             "round_name": advance.first_round_name(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
             "attempt_cols": range(1, 7), "bar_heights": bar_heights, "height_cols": bar_heights or [""] * 14,
@@ -160,6 +160,9 @@ def event_start(request, event_id):
                               pk=event_id)
     context = _event_block(event)
     context["competition"] = event.competition
+    tiers = advance.rules(event)
+    context["rule_rows"] = (tiers + [{}] * 3)[:3] if len(tiers) < 3 else tiers[:4]
+    context["rule_dests"] = list(advance.DEST.items())
     return render(request, "protocols/event_start.html", context)
 
 
@@ -253,17 +256,39 @@ def set_heights(request, event_id):
 @login_required
 @require_POST
 def set_advance(request, event_id):
-    """Правило выхода в следующий круг для стартового протокола: «первые N из забега и M по времени»."""
+    """Правила выхода в следующий круг: до трёх строк «куда, по месту из забега, по времени»."""
     _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
+    out = []
+    for n in range(4):
+        dest = request.POST.get(f"dest-{n}", "")
+        place, time = request.POST.get(f"place-{n}", "").strip(), request.POST.get(f"time-{n}", "").strip()
+        place, time = int(place) if place.isdigit() else 0, int(time) if time.isdigit() else 0
+        if dest in advance.DEST and (place or time):
+            out.append({"dest": dest, "place": place, "time": time})
+    event.advance_rules = out
+    event.advance_place = event.advance_time = None
+    event.save(update_fields=["advance_rules", "advance_place", "advance_time"])
+    messages.success(request, "Правила выхода сохранены, они печатаются в стартовом протоколе.")
+    return redirect("protocols:event", event_id=event.pk)
 
-    def number(name):
-        value = request.POST.get(name, "").strip()
-        return int(value) if value.isdigit() else None
 
-    event.advance_place, event.advance_time = number("advance_place"), number("advance_time")
-    event.save(update_fields=["advance_place", "advance_time"])
-    messages.success(request, "Правило выхода сохранено, оно печатается в стартовом протоколе.")
+@login_required
+@require_POST
+def build_by_rules(request, event_id):
+    """Секретарь создаёт следующие круги по правилам выхода (полуфинал, финал или финалы А и Б)."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id)
+    try:
+        count = advance.build_from_rules(event)
+    except ValueError as error:
+        messages.error(request, str(error))
+        return redirect("protocols:results", event_id=event.pk)
+    if count:
+        messages.success(request, f"Следующий круг сформирован по правилам: прошли {count}. Файл lynx.evt обновлён, скачайте его заново.")
+    else:
+        messages.warning(request, "Никто не проходит: сначала внесите результаты прошлого круга.")
     return redirect("protocols:event", event_id=event.pk)
 
 
@@ -497,12 +522,15 @@ def event_results(request, event_id):
         last = advance.last_round(event)
         in_last = [h for h in block["heats"] if h.round == last]
         by_place, by_time = advance.default_advance(len(in_last), block["lanes"])
-        if event.advance_place:
-            by_place, by_time = event.advance_place, event.advance_time or 0
+        tiers = advance.rules(event)
+        block["rules_ready"] = bool(tiers)
+        if tiers:
+            by_place, by_time = tiers[0]["place"], tiers[0]["time"]
         if group in advance.TECH:
             by_place, by_time = advance.FINAL_SIZE_FIELD, 0
         block["advance"] = {"options": options, "by_place": by_place, "by_time": by_time,
                             "count": len(in_last), "field": group in advance.TECH}
+    block.setdefault("rules_ready", False)
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)

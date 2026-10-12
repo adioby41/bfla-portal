@@ -76,16 +76,17 @@ def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_c
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     event = comp.events.get(discipline__code="run-60")
     admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
-    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"advance_place": 2, "advance_time": 2})
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
+                      {"dest-0": "final", "place-0": 2, "time-0": 2})
     event.refresh_from_db()
-    assert (event.advance_place, event.advance_time) == (2, 2)
+    assert advance.rules(event) == [{"dest": "final", "place": 2, "time": 2}]
     athlete = HeatEntry.objects.filter(heat__event=event).first().athlete
     PersonalBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.80", date=date(2025, 2, 1))
     SeasonBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.95",
                               date=date(comp.start_date.year, 1, 5))
     page = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
     assert "Стартовый протокол" in page and "6.80" in page and "6.95" in page
-    assert "Первые 2 из каждого забега (Q) и 2 лучших по времени (q)" in page
+    assert "Финал: первые 2 из каждого забега (Q) и 2 лучших по времени (q)" in page
     assert "участие" not in page and "Партнёры" not in page
     assert page.count('class="recbox"') <= 1
 
@@ -112,3 +113,35 @@ def test_bar_heights_in_start_tech_protocols_and_results_entry(db, admin_client,
     assert "1.70" in results and "1.80" in results                # плановые высоты колонками сразу
     run = comp.events.get(discipline__code="run-60")
     assert admin_client.post(reverse("protocols:set_heights", args=[run.pk]), {"heights": "1.60"}).status_code == 403
+
+
+def test_rules_final_a_and_b_by_time_and_standings_offset(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
+                      {"dest-0": "finalA", "time-0": 4, "dest-1": "finalB", "time-1": 2})
+    event.refresh_from_db()
+    assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4}, {"dest": "finalB", "place": 0, "time": 2}]
+    assert advance.advance_lines(event) == ["Финал А: 4 лучших по времени (q)", "Финал Б: следующие 2 по времени (q)"]
+    items = list(HeatEntry.objects.filter(heat__event=event))
+    for n, item in enumerate(items):
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:build_by_rules", args=[event.pk]))
+    finals = list(event.heats.filter(round=Heat.Round.FINAL).order_by("number"))
+    assert [h.label for h in finals] == ["Финал А", "Финал Б"]
+    assert [h.entries.count() for h in finals] == [4, 2]
+    best = sorted(items, key=lambda i: i.result_value)[:6]
+    assert {e.athlete_id for e in finals[0].entries.all()} == {i.athlete_id for i in best[:4]}
+    assert {e.athlete_id for e in finals[1].entries.all()} == {i.athlete_id for i in best[4:]}
+    for h in finals:
+        for n, e in enumerate(h.entries.order_by("position")):
+            e.result_value = D("8") + D(n) / 10
+            e.save()
+    results_apply.recompute_event(event)
+    from apps.scoring.services import standings
+
+    placed = sorted(i.place for i in standings._final_items(event))
+    assert placed == [1, 2, 3, 4, 5, 6]                      # места Финала Б продолжают места Финала А

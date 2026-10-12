@@ -31,6 +31,16 @@ def _final_items(event) -> list[HeatEntry]:
                                               "entries__athlete__region2", "entries__athlete__school"))
     finals = [h for h in heats if h.round == Heat.Round.FINAL]
     items = [i for h in (finals or heats) for i in h.entries.all()]
+    if len(finals) > 1 and all(h.name for h in finals):
+        # Финал А и Финал Б: места Финала Б продолжают места Финала А
+        items, offset = [], 0
+        for h in sorted(finals, key=lambda h: h.number):
+            part = list(h.entries.all())
+            for i in part:
+                if i.place is not None:
+                    i.place += offset
+            offset += len(part)
+            items += part
     if not finals and len(heats) > 1 and event.discipline.group not in ("jump_h", "jump_v", "throw"):
         # забеги без финала: общий зачёт по времени
         ranked = rules.rank_track([(i.pk, i.result_value if not i.status else None) for i in items])

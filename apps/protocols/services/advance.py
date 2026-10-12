@@ -100,19 +100,121 @@ def build_next_round(event: CompetitionEvent, to_round: int, *, by_place: int, b
     return len(chosen)
 
 
-def advance_text(event) -> str:
-    """Как выходят дальше, печатается в стартовом протоколе первого круга: «Первые 2 из каждого забега (Q) и 2 по времени (q)»."""
-    if not event.multi_round or event.advance_place is None:
-        return ""
+DEST = {"semi": "Полуфинал", "final": "Финал", "finalA": "Финал А", "finalB": "Финал Б"}
+DEST_ROUND = {"semi": Heat.Round.SEMI, "final": Heat.Round.FINAL, "finalA": Heat.Round.FINAL, "finalB": Heat.Round.FINAL}
+DEST_NAME = {"finalA": "Финал А", "finalB": "Финал Б"}
+
+
+def rules(event) -> list[dict]:
+    """Правила выхода вида: [{"dest": "finalA", "place": 2, "time": 2}, ...]. place: первые N каждого забега по месту,
+    time: ещё столько лучших по времени из оставшихся. Порядок строк это порядок заполнения: сначала финал А."""
+    out = []
+    for r in event.advance_rules or []:
+        dest = r.get("dest")
+        place, time = int(r.get("place") or 0), int(r.get("time") or 0)
+        if dest in DEST and (place or time):
+            out.append({"dest": dest, "place": place, "time": time})
+    if not out and event.advance_place:                 # прежнее правило из двух чисел
+        out.append({"dest": "final", "place": event.advance_place, "time": event.advance_time or 0})
+    return out
+
+
+def tier_text(event, tier: dict) -> str:
+    place, time = tier["place"], tier["time"]
+    if event.discipline.group in TECH:
+        return f"{DEST[tier['dest']]}: {place or time} лучших по результату"
+    parts = []
+    if place:
+        parts.append(f"первые {place} из каждого забега (Q)")
+    if time:
+        parts.append((f"{time} лучших" if not place else f"и {time} лучших") + " по времени (q)")
+        if place:
+            parts[-1] = parts[-1]
+        elif tier["dest"] in ("finalB",):
+            parts[-1] = f"следующие {time} по времени (q)"
+    return f"{DEST[tier['dest']]}: " + " ".join(parts)
+
+
+def advance_lines(event) -> list[str]:
+    """Строки правил для стартового протокола первого круга; вид с одним кругом их не печатает."""
+    if not event.multi_round:
+        return []
     first = min((h.round for h in event.heats.all()), default=None)
     if first is None or first == Heat.Round.FINAL:
-        return ""
-    if event.discipline.group in TECH:
-        return f"В финал выходят {event.advance_place} лучших по результату"
-    text = f"Первые {event.advance_place} из каждого забега (Q)"
-    if event.advance_time:
-        text += f" и {event.advance_time} лучших по времени (q)"
-    return text + " выходят в следующий круг"
+        return []
+    return [tier_text(event, t) for t in rules(event)]
+
+
+def qualify(rows: list[dict], tiers: list[dict], lower_is_better: bool) -> list[tuple[dict, list[dict]]]:
+    """Кто куда проходит: по строкам правил по очереди, уже прошедшие в другой финал не берутся."""
+    ok = [r for r in rows if not r["status"] and r["value"] is not None]
+    taken: set[int] = set()
+    out = []
+    for tier in tiers:
+        free = [r for r in ok if id(r) not in taken]
+        by_place = [r for r in free if tier["place"] and r["place"] is not None and r["place"] <= tier["place"]]
+        rest = [r for r in free if r not in by_place]
+        rest.sort(key=lambda r: r["value"], reverse=not lower_is_better)
+        chosen = by_place + rest[: tier["time"]]
+        taken |= {id(r) for r in chosen}
+        out.append((tier, chosen))
+    return out
+
+
+@transaction.atomic
+def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) -> int:
+    """Создаёт следующие круги по правилам вида: полуфинал, финал или финалы А и Б. Возвращает число прошедших."""
+    from .start_lists import default_lanes, default_per_heat
+
+    rng = rng or random.Random()
+    tiers = rules(event)
+    last = last_round(event)
+    if not tiers or last is None:
+        raise ValueError("правила выхода не заданы")
+    discipline = event.discipline
+    lower = discipline.lower_is_better
+    items = list(HeatEntry.objects.filter(heat__event=event, heat__round=last).select_related("entry_row", "heat"))
+    rows = [{"item": i, "heat": i.heat_id, "place": i.place, "value": i.result_value, "status": i.status} for i in items]
+    if discipline.group in TECH:
+        picked = []
+        taken: set[int] = set()
+        for tier in tiers:
+            free = [r for r in rows if id(r) not in taken]
+            chosen = pick_best(free, tier["place"] or tier["time"], lower)
+            taken |= {id(r) for r in chosen}
+            picked.append((tier, chosen))
+    else:
+        picked = qualify(rows, tiers, lower)
+    lanes = event.lanes or default_lanes(event)
+    per_heat = event.per_heat or default_per_heat(event)
+    previous = max((h.start_at for h in event.heats.all() if h.start_at), default=None)
+    base = previous + timedelta(hours=1) if previous else None
+    number_in_round: dict[int, int] = {}
+    total = 0
+    for tier, chosen in picked:
+        if not chosen:
+            continue
+        to_round = DEST_ROUND[tier["dest"]]
+        if to_round <= last:
+            raise ValueError("этот круг уже сформирован")
+        starters = [Starter(key=r["item"].entry_row_id, seed=r["value"], athlete_id=r["item"].athlete_id) for r in chosen]
+        by_row = {r["item"].entry_row_id: r["item"] for r in chosen}
+        plans = plan_event(starters, lower_is_better=lower, lanes=lanes, per_heat=per_heat, rng=rng)
+        if to_round == Heat.Round.FINAL and len(plans) > 1:
+            raise ValueError(f"в «{DEST[tier['dest']]}» больше одного забега: уменьшите число прошедших")
+        for plan in plans:
+            number = number_in_round.get(to_round, 0) + 1
+            number_in_round[to_round] = number
+            start_at = base + timedelta(minutes=event.heat_interval * (number - 1)) if base else None
+            heat = Heat.objects.create(event=event, round=to_round, number=number, start_at=start_at,
+                                       name=DEST_NAME.get(tier["dest"], ""))
+            HeatEntry.objects.bulk_create([
+                HeatEntry(heat=heat, entry_row_id=key, athlete_id=by_row[key].athlete_id, position=position)
+                for key, position in plan.positions.items()])
+        total += len(chosen)
+    event.multi_round = True
+    event.save(update_fields=["multi_round"])
+    return total
 
 
 def first_round_name(event) -> str:

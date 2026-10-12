@@ -298,6 +298,7 @@ class CompetitionEvent(models.Model):
                                    help_text="Высоты через пробел по возрастанию: 1.70 1.75 1.80")
     advance_place = models.PositiveSmallIntegerField("выходят по месту из каждого забега", null=True, blank=True)
     advance_time = models.PositiveSmallIntegerField("выходят по времени", null=True, blank=True)
+    advance_rules = models.JSONField("правила выхода в следующий круг", default=list, blank=True)
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)
 
     class Meta:
