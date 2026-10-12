@@ -340,3 +340,6 @@ table.list.centered td .row-gap { align-items: center; }
 .tt-legend i.now { background: #232357; box-shadow: 0 0 0 2px #EDC168; border-color: #232357; }
 .tt-legend i.next { background: #fff; border: 1.5px solid #232357; }
 .tt-legend i.done { background: #F4F4F8; border-color: #E8E8F0; }
+
+.btn.accent { background: #232357; color: #fff; border-color: #232357; }
+.btn.accent:hover { background: #3A3BA8; border-color: #3A3BA8; }
