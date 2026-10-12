@@ -16,6 +16,11 @@
   .climate { margin: 1mm 0; }
   .heat + .heat { margin-top: 3mm; }
   .recbox { margin: 1mm 0 2mm; }
+  .sig2 { display: flex; justify-content: space-between; line-height: 2.3; margin-top: 3mm; }
+  .sig2 .line { width: 62mm; }
+  table.ff th.sm { font-size: 6.5pt; padding: 0; }
+  table.ff td.att { width: 17mm; }
+  table.ff td.grey, table.ff th.grey { background: #d9d9d9; }
   table.hj { table-layout: fixed; }
   table.hj th, table.hj td { font-size: 7.5pt; padding: 0.3pt 1pt; }
   table.hj th.hh { font-size: 7.5pt; font-weight: bold; text-align: center; }
@@ -56,11 +61,11 @@
       {% endfor %}
     </table>
     {% elif b.is_field %}
-    <table>
-      <tr><th rowspan="2">Порядок</th><th rowspan="2">№</th><th rowspan="2">Фамилия, Имя</th>{% for n in b.attempt_cols %}<th colspan="{% if b.group == 'jump_h' %}2{% else %}1{% endif %}">{{ n }}</th>{% endfor %}<th rowspan="2">Лучший<br>результат</th><th rowspan="2">Место</th></tr>
-      <tr>{% for n in b.attempt_cols %}{% if b.group == "jump_h" and not b.event.competition.is_indoor %}<th>м</th><th>ветер</th>{% else %}<th>м</th>{% endif %}{% endfor %}</tr>
+    <table class="ff">
+      <tr><th rowspan="2">№</th><th rowspan="2">№</th><th rowspan="2">Фамилия, Имя</th><th rowspan="2">Дата рожд.</th><th rowspan="2">Область</th>{% if competition.team_scoring %}<th rowspan="2" class="vert"><span>участие</span></th>{% endif %}<th colspan="{% if b.wind_field %}14{% else %}8{% endif %}">Результаты попыток, м,см</th><th rowspan="2" class="grey">Лучший<br>результат</th><th rowspan="2">Место</th></tr>
+      <tr>{% for n in b.attempt_cols %}{% if n == 4 %}<th class="grey sm">лучшая из 3-х</th><th class="grey sm">поря-док</th>{% endif %}<th{% if b.wind_field %} colspan="2"{% endif %}>{{ n }}</th>{% endfor %}</tr>
       {% for item in heat.entries.all %}
-      <tr><td class="c w">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td>{% for n in b.attempt_cols %}<td class="att"></td>{% if b.group == "jump_h" and not b.event.competition.is_indoor %}<td style="width:11mm"></td>{% endif %}{% endfor %}<td></td><td></td></tr>
+      <tr><td class="c w">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c small">{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="c small">{{ item.affiliation }}</td>{% if competition.team_scoring %}<td class="c small">{% if item.entry_row.participation == "k" %}к{% elif item.entry_row.participation == "l" %}л{% else %}в/к{% endif %}</td>{% endif %}{% for n in b.attempt_cols %}{% if n == 4 %}<td class="grey"></td><td class="grey"></td>{% endif %}<td class="att"></td>{% if b.wind_field %}<td style="width:10mm"></td>{% endif %}{% endfor %}<td class="grey"></td><td></td></tr>
       {% endfor %}
     </table>
     {% else %}
@@ -74,7 +79,7 @@
   </div>
   {% endfor %}
   <div class="judges">
-    {% if b.is_field %}Ст. судья <span class="line"></span> Секретарь судьи <span class="line"></span>
+    {% if b.is_field %}<div class="sig2"><div>Ст. судья <span class="line"></span><br>Секретарь <span class="line"></span></div><div>Судьи <span class="line"></span><br><span class="line" style="margin-left:11mm"></span><br><span class="line" style="margin-left:11mm"></span></div></div>
     {% else %}Старший судья <span class="line"></span> Рефери по бегам <span class="line"></span>{% endif %}
   </div>
 </section>

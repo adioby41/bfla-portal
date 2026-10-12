@@ -485,3 +485,12 @@ def test_pole_vault_tech_protocol_has_stands_column(db, admin_client, comp):
         HeatEntry.objects.create(heat=heat, entry_row=donor.entry_row, athlete=donor.athlete, position=1)
         pages[code] = admin_client.get(reverse("protocols:event_tech_pdf", args=[event.pk])).content.decode()
     assert "Стойки" in pages["pole-vault"] and "Стойки" not in pages["high-jump"]
+
+
+def test_field_tech_protocol_format_and_signatures(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    lj = comp.events.get(discipline__code="long-jump")
+    page = admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
+    assert "Область" in page and "Дата рожд." in page and "поря" in page and "лучшая из 3-х" in page
+    assert "Ст. судья" in page and "Секретарь" in page and "Судьи" in page
+    assert "Секретарь судьи" not in page and "Главный судья вида" not in page
