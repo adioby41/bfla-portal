@@ -76,8 +76,22 @@ def start_overview(request, competition_id):
         event.title = event_titles(event)[0]
         event.n_entered = rows_count.get(event.id, 0)
         event.n_started = sum(h.entries.count() for h in event.heats.all())
-        key = timezone.localtime(event.start_at).date() if event.start_at else None
-        days.setdefault(key, []).append(event)
+        event.problems = advance.setup_problems(event)
+        items = round_service.rows(event) if event.multi_round else []
+        if not items:
+            items = [{"start": event.start_at, "label": "", "key": None}]
+        for n, item in enumerate(items):
+            key = item["key"]
+            heats = [h for h in event.heats.all() if (h.round, h.name) == key] if isinstance(key, tuple) else \
+                list(event.heats.all())
+            round_number = key[0] if isinstance(key, tuple) else None
+            row = {"event": event, "start": item["start"], "label": item["label"], "first": n == 0,
+                   "heats": len(heats), "formed": bool(heats), "round": round_number,
+                   "started": sum(h.entries.count() for h in heats)}
+            day = timezone.localtime(item["start"]).date() if item["start"] else None
+            days.setdefault(day, []).append(row)
+    days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
+            sorted(days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
     return render(request, "protocols/start_overview.html", {"competition": competition, "days": days})
 
 
@@ -165,8 +179,12 @@ def confirm_all_results(request, competition_id):
 def build(request, competition_id):
     _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
-    total = start_lists.build_start(competition)
+    blocked = start_lists.blocked_events(competition)
+    total = start_lists.build_start(competition, enforce=True)
     messages.success(request, f"Старт сформирован: забегов и потоков {total}. Нагрудные номера выданы.")
+    if blocked:
+        names = "; ".join(f"{event_titles(e)[0]} ({', '.join(p)})" for e, p in blocked)
+        messages.error(request, f"Не сформирован старт видов, где не всё настроено: {names}.")
     return redirect("protocols:start", competition_id=competition.pk)
 
 
@@ -186,6 +204,9 @@ def event_start(request, event_id):
     else:
         mode = "final" if tiers else ""
     context["rule_mode"] = mode
+    context["is_tech"] = event.discipline.group in advance.TECH
+    context["tech_rule"] = by_dest.get("final", {})
+    context["problems"] = advance.setup_problems(event)
     plan = round_service.plan(event)
     context["plan_mode"] = bool(plan)
     context["missing_rules"] = advance.planned_without_rules(event)
@@ -215,6 +236,10 @@ def event_start(request, event_id):
 def redraw_event(request, event_id):
     _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
+    problems = advance.setup_problems(event)
+    if problems:
+        messages.error(request, "Старт вида не формируется: " + ", ".join(problems) + ".")
+        return redirect("protocols:event", event_id=event.pk)
     rows = [r for r in start_lists.start_rows(event.competition) if r.event_id == event.id]
     start_lists.build_event(event, rows, random.Random())
     messages.success(request, "Жеребьёвка вида проведена заново.")
@@ -328,11 +353,14 @@ def set_advance(request, event_id):
     for name, dest in layout.get(mode, []):
         place, time = number(f"{name}-place"), number(f"{name}-time")
         start = request.POST.get(f"{name}-start", "").strip()
+        standard = request.POST.get(f"{name}-standard", "").strip().replace(",", ".")
+        if event.discipline.group in advance.TECH:             # в технике: количество в финале и квалификационный норматив
+            place, time = number(f"{name}-count"), 0
         day = request.POST.get(f"{name}-day", "").strip()
         if day not in program_days:                      # только дни, в которых есть программа
             day = ""
-        if place or time:
-            out.append({"dest": dest, "place": place, "time": time, "start": start, "day": day})
+        if place or time or standard:
+            out.append({"dest": dest, "place": place, "time": time, "start": start, "day": day, "standard": standard})
     event.advance_rules = out
     event.advance_place = event.advance_time = None
     event.save(update_fields=["advance_rules", "advance_place", "advance_time"])
@@ -522,8 +550,12 @@ def _event_pdf(request, event_id, kind):
     _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
-    return _pdf_response(request, _round_blocks(event), event.competition,
-                         f"{kind}_{event.lynx_number or event.pk}.pdf", kind)
+    blocks = _round_blocks(event)
+    wanted = request.GET.get("round", "")
+    if wanted.isdigit():
+        picked = [b for b in blocks if any(h.round == int(wanted) for h in b["heats"])]
+        blocks = picked or blocks
+    return _pdf_response(request, blocks, event.competition, f"{kind}_{event.lynx_number or event.pk}.pdf", kind)
 
 
 def _competition_pdf(request, competition_id, kind):

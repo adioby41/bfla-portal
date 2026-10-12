@@ -79,7 +79,7 @@ def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_c
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
                       {"mode": "final", "final-place": 2, "final-time": 2})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "final", "place": 2, "time": 2, "start": "", "day": ""}]
+    assert advance.rules(event) == [{"dest": "final", "place": 2, "time": 2, "start": "", "day": "", "standard": ""}]
     athlete = HeatEntry.objects.filter(heat__event=event).first().athlete
     PersonalBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.80", date=date(2025, 2, 1))
     SeasonBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.95",
@@ -122,7 +122,7 @@ def test_rules_final_a_and_b_by_time_and_standings_offset(db, admin_client, comp
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
                       {"mode": "two", "a-time": 4, "b-time": 2})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4, "start": "", "day": ""}, {"dest": "finalB", "place": 0, "time": 2, "start": "", "day": ""}]
+    assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4, "start": "", "day": "", "standard": ""}, {"dest": "finalB", "place": 0, "time": 2, "start": "", "day": "", "standard": ""}]
     assert advance.advance_lines(event) == ["Финал А: 4 лучших по времени (q)", "Финал Б: следующие 2 по времени (q)"]
     items = list(HeatEntry.objects.filter(heat__event=event))
     for n, item in enumerate(items):
@@ -170,12 +170,12 @@ def test_advance_form_radio_modes(db, admin_client, comp):
     assert " checked" not in page.split('name="mode" value="semi"')[1].split("</div>")[0]            # пока ничего не выбрано
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "semi", "semi-place": 3, "semi-time": 4})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "semi", "place": 3, "time": 4, "start": "", "day": ""}]
+    assert advance.rules(event) == [{"dest": "semi", "place": 3, "time": 4, "start": "", "day": "", "standard": ""}]
     page = admin_client.get(reverse("protocols:event", args=[event.pk])).content.decode()
     assert 'value="semi" checked' in page
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "two", "a-place": 1, "b-place": 2, "semi-place": 9})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "finalA", "place": 1, "time": 0, "start": "", "day": ""}, {"dest": "finalB", "place": 2, "time": 0, "start": "", "day": ""}]
+    assert advance.rules(event) == [{"dest": "finalA", "place": 1, "time": 0, "start": "", "day": "", "standard": ""}, {"dest": "finalB", "place": 2, "time": 0, "start": "", "day": "", "standard": ""}]
 
 
 def test_schedule_labels_rounds_in_program_and_callroom(db, admin_client, client, comp):
@@ -298,7 +298,12 @@ def test_program_with_rounds_links_to_rules_and_blocks_start_without_them(db, ad
     # круг сразу попал в расписание
     assert [(r["label"]) for r in rounds.rows(run)] == ["забеги", "финал"]
     # без правил старт финала не формируется, секретарь предупреждён
-    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run.advance_rules = []
+    run.save()
+    from apps.protocols.services import start_lists
+
+    start_lists.build_start(comp, seed=1)                           # забеги формируются напрямую (в обход «!»)
+    run.heats.update(round=Heat.Round.HEATS)
     items = list(HeatEntry.objects.filter(heat__event=run))
     for n, item in enumerate(items):
         item.result_value = D("8") + D(n) / 10
@@ -320,3 +325,58 @@ def test_program_with_rounds_links_to_rules_and_blocks_start_without_them(db, ad
     admin_client.post(reverse("competitions:manage_delete_round", args=[comp.pk, run.pk, "final"]))
     run.refresh_from_db()
     assert run.round_plan == []
+
+
+def test_unconfigured_events_are_marked_and_blocked_from_start(db, admin_client, comp):
+    from apps.competitions.models import CompetitionEvent, Discipline
+
+    lj = comp.events.get(discipline__code="long-jump")
+    hj = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="high-jump"),
+                                         age_group=lj.age_group, sex="F")
+    run = comp.events.get(discipline__code="run-60")
+    run.multi_round = True
+    run.save()
+    assert advance.setup_problems(hj) == ["не задан подъём высот"]
+    assert advance.setup_problems(run) == ["не настроен выход в следующий круг"]
+    response = admin_client.post(reverse("protocols:build", args=[comp.pk]), follow=True)
+    page = response.content.decode()
+    assert "Не сформирован старт видов, где не всё настроено" in page
+    assert not run.heats.exists()                                   # забеги вида без правил не сформированы
+    overview = admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()
+    assert 'class="warn-mark"' in overview and "не задан подъём высот" in overview
+    assert admin_client.post(reverse("protocols:redraw", args=[run.pk])).status_code == 302
+    assert not run.heats.exists()
+    # подъём высот и правило сняли «!»
+    hj.bar_heights = "1.70 1.75"
+    hj.save()
+    assert advance.setup_problems(hj) == []
+    admin_client.post(reverse("protocols:set_advance", args=[run.pk]), {"mode": "final", "final-place": 2})
+    run.refresh_from_db()
+    assert advance.setup_problems(run) == []
+
+
+def test_start_overview_lists_final_round_row_and_round_pdf(db, admin_client, comp):
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    run = comp.events.get(discipline__code="run-60")
+    run.start_at = timezone.make_aware(datetime(2026, 5, 29, 14, 20))
+    run.multi_round = True
+    run.round_plan = [{"dest": "final", "day": "2026-05-30", "time": "11:00"}]
+    run.advance_rules = [{"dest": "final", "place": 2, "time": 0}]
+    run.save()
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    page = admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()
+    assert "· финал" in page and "не сформирован" in page and "11:00" in page
+
+
+def test_tech_final_by_standard_and_count(db):
+    from apps.protocols.services.advance import pick_final_tech
+
+    rows = [{"value": D(v), "status": ""} for v in ("7.50", "7.40", "7.10", "6.90", "6.80", "6.20")]
+    got = pick_final_tech(rows, "7.00", 2, False)                    # норматив выполнили трое, их больше числа 2
+    assert [r["value"] for r in got] == [D("7.50"), D("7.40"), D("7.10")]
+    got = pick_final_tech(rows, "7.45", 4, False)                    # норматив выполнил один, добор до 4 по результату
+    assert [r["value"] for r in got] == [D("7.50"), D("7.40"), D("7.10"), D("6.90")]
+    assert [r["value"] for r in pick_final_tech(rows, "", 2, False)] == [D("7.50"), D("7.40")]

@@ -22,7 +22,7 @@
   </div>
 </section>
 
-{% for day, events in days.items %}
+{% for day, rows in days.items %}
 <section class="card stack">
   <div class="comp">
     <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
@@ -30,17 +30,17 @@
   </div>
   <div class="table-scroll"><table class="list">
     <tr><th>№ Lynx</th><th>Время</th><th>Вид</th><th>Заявлено</th><th>В старте</th><th>Забегов</th><th></th></tr>
-    {% for e in events %}
-    <tr>
-      <td class="mono">{{ e.lynx_number|default:"—" }}</td>
-      <td class="mono">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% endif %}</td>
-      <td><a href="{% url 'protocols:event' e.pk %}">{{ e.title }}</a></td>
-      <td class="mono">{{ e.n_entered }}</td>
-      <td class="mono">{{ e.n_started }}{% if e.n_started != e.n_entered %} <span class="issue warning">≠</span>{% endif %}</td>
-      <td class="mono">{{ e.heats.all|length }}</td>
-      <td>{% if e.heats.all %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">Стартовый протокол</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">Технический протокол</a>{% endif %}</td>
+    {% for r in rows %}{% with e=r.event %}
+    <tr{% if not r.first %} class="sub-row"{% endif %}>
+      <td class="mono">{% if r.first %}{{ e.lynx_number|default:"—" }}{% endif %}</td>
+      <td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td>
+      <td>{% if e.problems and r.first %}<span class="warn-mark" title="{{ e.problems|join:'; ' }}">!</span> {% endif %}<a href="{% url 'protocols:event' e.pk %}">{{ e.title }}</a>{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}{% if e.problems and r.first %}<div class="small issue-text">{{ e.problems|join:"; " }}</div>{% endif %}</td>
+      <td class="mono">{% if r.first %}{{ e.n_entered }}{% endif %}</td>
+      <td class="mono">{% if r.formed %}{{ r.started }}{% if r.first and r.started != e.n_entered and not e.multi_round %} <span class="issue warning">≠</span>{% endif %}{% else %}—{% endif %}</td>
+      <td class="mono">{% if r.formed %}{{ r.heats }}{% else %}—{% endif %}</td>
+      <td>{% if r.formed %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}{% if r.round %}?round={{ r.round }}{% endif %}" target="_blank">Стартовый протокол</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}{% if r.round %}?round={{ r.round }}{% endif %}" target="_blank">Технический протокол</a>{% else %}<span class="muted small">не сформирован</span>{% endif %}</td>
     </tr>
-    {% endfor %}
+    {% endwith %}{% endfor %}
   </table></div>
 </section>
 {% empty %}

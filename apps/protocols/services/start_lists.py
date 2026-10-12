@@ -135,8 +135,21 @@ def build_relay_event(event: CompetitionEvent, rows: list[EntryRow], rng: random
     return heats
 
 
-def build_start(competition: Competition, seed: int | None = None) -> int:
-    """«Сформировать старт»: номера видов, нагрудные номера, забеги по всем видам. Возвращает число забегов."""
+def blocked_events(competition: Competition) -> list[tuple[CompetitionEvent, list[str]]]:
+    """Виды, у которых не настроены правила выхода или подъём высот: старт им не формируется."""
+    from .advance import setup_problems
+
+    out = []
+    for event in competition.events.select_related("discipline", "age_group", "competition"):
+        problems = setup_problems(event)
+        if problems:
+            out.append((event, problems))
+    return out
+
+
+def build_start(competition: Competition, seed: int | None = None, enforce: bool = False) -> int:
+    """«Сформировать старт»: номера видов, нагрудные номера, забеги по всем видам. Возвращает число забегов.
+    enforce: пропускать виды, у которых не настроены правила выхода или подъём высот."""
     rng = random.Random(seed)
     number_events(competition)
     give_bibs(competition)
@@ -149,7 +162,10 @@ def build_start(competition: Competition, seed: int | None = None) -> int:
         seen.add((row.athlete_id, row.event_id))
         rows_by_event.setdefault(row.event_id, []).append(row)
     total = 0
+    blocked = {e.pk for e, _ in blocked_events(competition)} if enforce else set()
     for event in competition.events.select_related("discipline", "competition"):
+        if event.pk in blocked:
+            continue
         if event.discipline.group == Discipline.Group.RELAY:
             total += len(build_relay_event(event, rows_by_event.get(event.id, []), rng))
             continue

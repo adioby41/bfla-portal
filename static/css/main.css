@@ -348,3 +348,7 @@ table.list.centered td .row-gap { align-items: center; }
 .radio input { accent-color: #232357; }
 .radio:has(input:checked) { border-color: #232357; background: #EEEEF8; }
 .rule-panel { padding: 12px 14px; border-left: 3px solid #EDC168; background: #FAFAFC; border-radius: 8px; }
+
+.warn-mark { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #C62828; color: #fff; font-weight: 800; font-size: 13px; }
+.issue-text { color: #C62828; margin-top: 2px; }
+tr.sub-row td { background: #FAFAFC; }

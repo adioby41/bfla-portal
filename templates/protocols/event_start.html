@@ -33,6 +33,7 @@
   </form>
 </section>
 {% endif %}
+{% if problems %}<section class="card"><div class="flash error">Старт этого вида не формируется: {{ problems|join:"; " }}.</div></section>{% endif %}
 {% if event.multi_round and plan_mode %}
 <section class="card">
   {% if missing_rules %}<div class="flash error">Не заданы правила выхода: {{ missing_rules|join:", " }}. Пока их нет, стартовый список следующего круга не формируется.</div>{% endif %}
@@ -44,12 +45,35 @@
     <div class="rule-panel stack">
       <div class="muted">{{ title }}</div>
       <div class="row-gap">
+        {% if is_tech %}
+        <label>Квалификационный норматив, м <input class="field mono" name="{{ key.name }}-standard" value="{{ key.standard|default:'' }}" style="width:90px"></label>
+        <label>Количество человек в финале <input class="field mono" name="{{ key.name }}-count" value="{{ key.place|default:'' }}" style="width:70px"></label>
+        {% else %}
         <label>По месту, первые N из каждого забега <input class="field mono" name="{{ key.name }}-place" value="{{ key.place|default:'' }}" style="width:70px"></label>
         <label>По времени, ещё N лучших из оставшихся <input class="field mono" name="{{ key.name }}-time" value="{{ key.time|default:'' }}" style="width:70px"></label>
+        {% endif %}
       </div>
+      {% if is_tech %}<div class="muted small">Выполнившие норматив проходят в финал все. Если их меньше, до указанного количества добирают лучшие по результату.</div>{% endif %}
     </div>
     {% endfor %}
     <div><button class="btn small">Сохранить правила</button></div>
+  </form>
+</section>
+{% elif event.multi_round and is_tech %}
+<section class="card">
+  <form method="post" action="{% url 'protocols:set_advance' event.pk %}" class="stack">{% csrf_token %}
+    <b>Выход в финал</b>
+    <input type="hidden" name="mode" value="final">
+    <div class="muted small">В технических видах из квалификации выходят только в финал: по квалификационному нормативу и/или по лучшим результатам до нужного количества человек. Выполнившие норматив проходят все, остальных добирают по результату.</div>
+    <div class="rule-panel stack">
+      <div class="row-gap">
+        <label>Квалификационный норматив, м <input class="field mono" name="final-standard" value="{{ tech_rule.standard|default:'' }}" style="width:90px"></label>
+        <label>Количество человек в финале <input class="field mono" name="final-count" value="{{ tech_rule.place|default:'' }}" style="width:70px"></label>
+        <label>День <select class="field" name="final-day">{% for value, label in rule_days %}<option value="{{ value }}"{% if tech_rule.day == value or not tech_rule.day and value == rule_own_day %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>Начало круга <input class="field mono" type="time" name="final-start" value="{{ tech_rule.start|default:'' }}" style="width:110px"></label>
+      </div>
+    </div>
+    <div><button class="btn small">Сохранить правило</button></div>
   </form>
 </section>
 {% elif event.multi_round %}

@@ -45,6 +45,24 @@ def pick_best(rows: list[dict], count: int, lower_is_better: bool) -> list[dict]
     return ok[:count]
 
 
+def pick_final_tech(rows: list[dict], standard: str, count: int, lower_is_better: bool) -> list[dict]:
+    """Финал в технических видах: выполнившие квалификационный норматив проходят все, а если их меньше нужного числа,
+    остальных добирают по лучшим результатам до количества человек в финале."""
+    ok = [r for r in rows if not r["status"] and r["value"] is not None]
+    ok.sort(key=lambda r: r["value"], reverse=not lower_is_better)
+    try:
+        limit = Decimal(str(standard).replace(",", ".")) if standard else None
+    except ArithmeticError:
+        limit = None
+    chosen = [r for r in ok if limit is not None and (r["value"] <= limit if lower_is_better else r["value"] >= limit)]
+    for r in ok:
+        if len(chosen) >= (count or 0):
+            break
+        if r not in chosen:
+            chosen.append(r)
+    return chosen
+
+
 def last_round(event: CompetitionEvent) -> int | None:
     rounds = list(event.heats.values_list("round", flat=True))
     return max(rounds) if rounds else None
@@ -115,20 +133,27 @@ def rules(event) -> list[dict]:
         dest = r.get("dest")
         place, time = int(r.get("place") or 0), int(r.get("time") or 0)
         if dest in DEST and (place or time):
-            out.append({"dest": dest, "place": place, "time": time, "start": str(r.get("start") or ""), "day": str(r.get("day") or "")})
+            out.append({"dest": dest, "place": place, "time": time, "start": str(r.get("start") or ""), "day": str(r.get("day") or ""),
+                        "standard": str(r.get("standard") or "")})
     for tier in out:                                    # день и время круга из программы
         planned = next((p for p in (event.round_plan or []) if p.get("dest") == tier["dest"]), None)
         if planned:
             tier["start"], tier["day"] = planned.get("time", "") or tier["start"], planned.get("day", "") or tier["day"]
     if not out and event.advance_place:                 # прежнее правило из двух чисел
-        out.append({"dest": "final", "place": event.advance_place, "time": event.advance_time or 0, "start": "", "day": ""})
+        out.append({"dest": "final", "place": event.advance_place, "time": event.advance_time or 0, "start": "", "day": "", "standard": ""})
     return out
 
 
 def tier_text(event, tier: dict) -> str:
     place, time = tier["place"], tier["time"]
     if event.discipline.group in TECH:
-        return f"{DEST[tier['dest']]}: {place or time} лучших по результату"
+        count = place or time
+        standard = tier.get("standard", "")
+        if standard and count:
+            return f"{DEST[tier['dest']]}: выполнившие норматив {standard} м, добор лучших до {count} человек"
+        if standard:
+            return f"{DEST[tier['dest']]}: выполнившие норматив {standard} м"
+        return f"{DEST[tier['dest']]}: {count} лучших по результату"
     parts = []
     if place:
         parts.append(f"первые {place} из каждого забега (Q)")
@@ -190,7 +215,7 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
         taken: set[int] = set()
         for tier in tiers:
             free = [r for r in rows if id(r) not in taken]
-            chosen = pick_best(free, tier["place"] or tier["time"], lower)
+            chosen = pick_final_tech(free, tier.get("standard", ""), tier["place"] or tier["time"], lower)
             taken |= {id(r) for r in chosen}
             picked.append((tier, chosen))
     else:
@@ -272,3 +297,17 @@ def after_confirm(event) -> str:
         return "Следующий круг не сформирован: нет прошедших, проверьте результаты."
     names = ", ".join(sorted({h.label for h in event.heats.filter(round__gt=last)}))
     return f"Следующий круг сформирован по правилам выхода ({names}): прошли {count}. Стартовый протокол и lynx.evt обновлены."
+
+
+def setup_problems(event) -> list[str]:
+    """Что не настроено у вида: без этого стартовый список не формируется (в списке видов у вида стоит «!»)."""
+    out = []
+    if event.discipline.group == "jump_v" and not (event.bar_heights or "").strip():
+        out.append("не задан подъём высот")
+    if event.multi_round:
+        missing = planned_without_rules(event)
+        if missing:
+            out.append("не заданы правила выхода: " + ", ".join(missing))
+        elif not rules(event):
+            out.append("не настроен выход в следующий круг")
+    return out

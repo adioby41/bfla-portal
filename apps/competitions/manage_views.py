@@ -130,7 +130,7 @@ class EventForm(forms.Form):
     team_limit = forms.IntegerField(label="Свой лимит «к»", required=False, min_value=0)
     standard = forms.CharField(label="Норматив", required=False, max_length=20)
     round = forms.ChoiceField(label="Круг", required=False, choices=[
-        ("", "Один круг"), ("heats", "Забеги (первый круг)"), ("semi", "Полуфинал"), ("final", "Финал"),
+        ("", "Один круг"), ("heats", "Забеги или квалификация (первый круг)"), ("semi", "Полуфинал"), ("final", "Финал"),
         ("finalA", "Финал А"), ("finalB", "Финал Б")])
 
     def __init__(self, competition, *args, **kwargs):
@@ -229,11 +229,13 @@ def program(request, pk):
             if d["day"]:
                 start_at = timezone.make_aware(datetime.combine(d["day"], d["at"] or datetime.min.time()))
             round_key = d["round"]
-            if round_key in ("semi", "final", "finalA", "finalB"):
+            if d["discipline"].group in ("jump_h", "jump_v", "throw") and round_key in ("semi", "finalA", "finalB"):
+                event_form.add_error("round", "В технических видах из квалификации выходят только в «Финал».")
+            elif round_key in ("semi", "final", "finalA", "finalB"):
                 event = CompetitionEvent.objects.filter(competition=competition, discipline=d["discipline"],
                                                         age_group=d["age_group"], sex=d["sex"]).first()
                 if event is None:
-                    event_form.add_error("round", "Сначала добавьте этот вид с кругом «Забеги (первый круг)».")
+                    event_form.add_error("round", "Сначала добавьте этот вид с первым кругом (забеги или квалификация).")
                 elif not d["day"] or not d["at"]:
                     event_form.add_error("round", "Для круга укажите дату и время.")
                 else:
