@@ -115,9 +115,9 @@ def rules(event) -> list[dict]:
         dest = r.get("dest")
         place, time = int(r.get("place") or 0), int(r.get("time") or 0)
         if dest in DEST and (place or time):
-            out.append({"dest": dest, "place": place, "time": time, "start": str(r.get("start") or "")})
+            out.append({"dest": dest, "place": place, "time": time, "start": str(r.get("start") or ""), "day": str(r.get("day") or "")})
     if not out and event.advance_place:                 # прежнее правило из двух чисел
-        out.append({"dest": "final", "place": event.advance_place, "time": event.advance_time or 0, "start": ""})
+        out.append({"dest": "final", "place": event.advance_place, "time": event.advance_time or 0, "start": "", "day": ""})
     return out
 
 
@@ -207,7 +207,7 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
         for plan in plans:
             number = number_in_round.get(to_round, 0) + 1
             number_in_round[to_round] = number
-            planned = rounds_schedule.parse_start(event, tier.get("start", ""))
+            planned = rounds_schedule.parse_start(event, tier.get("start", ""), tier.get("day", ""))
             first_start = planned or base
             start_at = first_start + timedelta(minutes=event.heat_interval * (number - 1)) if first_start else None
             heat = Heat.objects.create(event=event, round=to_round, number=number, start_at=start_at,

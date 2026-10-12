@@ -185,6 +185,11 @@ def event_start(request, event_id):
     else:
         mode = "final" if tiers else ""
     context["rule_mode"] = mode
+    days = _program_days(event.competition)
+    own_day = timezone.localtime(event.start_at).date().isoformat() if event.start_at else ""
+    context["rule_days"] = [(d.isoformat(), f"{d:%d.%m} ({['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][d.weekday()]})")
+                            for d in days]
+    context["rule_own_day"] = own_day
     context["rule_panels"] = [
         ({"mode": "semi", "name": "semi", **by_dest.get("semi", {})}, "Полуфинал"),
         ({"mode": "final", "name": "final", **by_dest.get("final", {})}, "Финал"),
@@ -281,6 +286,16 @@ def set_heights(request, event_id):
     return redirect("protocols:event", event_id=event.pk)
 
 
+def _program_days(competition) -> list:
+    """Дни, в которые у соревнования есть программа: по времени видов и забегов."""
+    days = set()
+    for e in competition.events.prefetch_related("heats"):
+        if e.start_at:
+            days.add(timezone.localtime(e.start_at).date())
+        days |= {timezone.localtime(h.start_at).date() for h in e.heats.all() if h.start_at}
+    return sorted(days)
+
+
 @login_required
 @require_POST
 def set_advance(request, event_id):
@@ -292,14 +307,18 @@ def set_advance(request, event_id):
         value = request.POST.get(name, "").strip()
         return int(value) if value.isdigit() else 0
 
+    program_days = {d.isoformat() for d in _program_days(event.competition)}
     mode = request.POST.get("mode", "")
     layout = {"semi": [("semi", "semi")], "final": [("final", "final")], "two": [("a", "finalA"), ("b", "finalB")]}
     out = []
     for name, dest in layout.get(mode, []):
         place, time = number(f"{name}-place"), number(f"{name}-time")
         start = request.POST.get(f"{name}-start", "").strip()
+        day = request.POST.get(f"{name}-day", "").strip()
+        if day not in program_days:                      # только дни, в которых есть программа
+            day = ""
         if place or time:
-            out.append({"dest": dest, "place": place, "time": time, "start": start})
+            out.append({"dest": dest, "place": place, "time": time, "start": start, "day": day})
     event.advance_rules = out
     event.advance_place = event.advance_time = None
     event.save(update_fields=["advance_rules", "advance_place", "advance_time"])

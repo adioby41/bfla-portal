@@ -14,16 +14,19 @@ DEST_LABEL = {"semi": "полуфинал", "final": "финал", "finalA": "ф
 ROUND_LABEL = {1: "забеги", 2: "полуфинал", 3: "финал"}
 
 
-def parse_start(event, value: str):
-    """«14:30» → время на дату начала вида."""
+def parse_start(event, value: str, day: str = ""):
+    """«14:30» → время на выбранный день, а без дня на дату начала вида."""
     if not value or event.start_at is None:
         return None
     try:
         hour, minute = (int(x) for x in value.split(":")[:2])
     except ValueError:
         return None
-    day = timezone.localtime(event.start_at).date()
-    return timezone.make_aware(datetime.combine(day, time(hour, minute)))
+    try:
+        date_ = datetime.strptime(day, "%Y-%m-%d").date() if day else timezone.localtime(event.start_at).date()
+    except ValueError:
+        date_ = timezone.localtime(event.start_at).date()
+    return timezone.make_aware(datetime.combine(date_, time(hour, minute)))
 
 
 def rows(event) -> list[dict]:
@@ -60,6 +63,6 @@ def rows(event) -> list[dict]:
         key = (round_number, advance.DEST_NAME.get(tier["dest"], ""))
         if key in items:
             continue
-        items[key] = {"start": parse_start(event, tier.get("start", "")), "label": DEST_LABEL[tier["dest"]], "key": key}
+        items[key] = {"start": parse_start(event, tier.get("start", ""), tier.get("day", "")), "label": DEST_LABEL[tier["dest"]], "key": key}
     result = [i for i in items.values() if i["start"] is not None]
     return sorted(result, key=lambda i: i["start"])
