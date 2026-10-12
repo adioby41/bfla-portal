@@ -26,7 +26,7 @@
 <section class="card stack">
   <div class="comp">
     <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
-    {% if day %}<a class="small" href="{% url 'protocols:competition_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Стартовые протоколы дня</a>{% endif %}
+    {% if day %}<a class="small" href="{% url 'protocols:competition_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Стартовые протоколы {{ day|date:"j E" }}</a>{% endif %}
   </div>
   <div class="table-scroll"><table class="list">
     <tr><th>№ Lynx</th><th>Время</th><th>Вид</th><th>Заявлено</th><th>В старте</th><th>Забегов</th><th></th></tr>
@@ -38,7 +38,7 @@
       <td class="mono">{{ e.n_entered }}</td>
       <td class="mono">{{ e.n_started }}{% if e.n_started != e.n_entered %} <span class="issue warning">≠</span>{% endif %}</td>
       <td class="mono">{{ e.heats.all|length }}</td>
-      <td>{% if e.heats.all %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">стартовый протокол</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">технический протокол</a>{% endif %}</td>
+      <td>{% if e.heats.all %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">Стартовый протокол</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">Технический протокол</a>{% endif %}</td>
     </tr>
     {% endfor %}
   </table></div>

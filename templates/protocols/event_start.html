@@ -49,7 +49,7 @@
   <section class="card stack">
     <h2>{% if heat.label %}{{ heat.label }}{% else %}Поток {{ heat.number }}{% endif %} <span class="muted">{% if heat.start_at %}{{ heat.start_at|time:"H:i" }}{% endif %}</span></h2>
     <div class="table-scroll"><table class="list start-table">
-      <tr><th>{% if has_lanes %}Дор.{% else %}№ п/п{% endif %}</th><th>Нагр. №</th><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Заявочный</th><th>Участие</th><th>Перенести: забег / {% if has_lanes %}дорожка{% else %}порядок{% endif %}</th></tr>
+      <tr><th>{% if has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Заявочный</th><th>Участие</th><th>Перенести: забег / {% if has_lanes %}дорожка{% else %}порядок{% endif %}</th></tr>
       {% for item in heat.entries.all %}
       <tr>
         <td class="mono">{{ item.position }}</td>

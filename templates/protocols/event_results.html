@@ -62,11 +62,11 @@
       {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}
-      <tr><th>Порядок</th><th>Нагр. №</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% elif is_field %}
-      <tr><th>Порядок</th><th>Нагр. №</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% else %}
-      <tr><th>{% if has_lanes %}Дор.{% else %}№{% endif %}</th><th>Нагр. №</th><th>Спортсмен</th><th>Время</th><th>Реакция</th><th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Пункт правил</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>{% if has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Время</th><th>Реакция</th><th>Рекорд РБ</th><th>Снять очки</th><th>Статус</th><th>Пункт правил</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% endif %}
       {% for item in heat.entries.all %}
       <tr>
