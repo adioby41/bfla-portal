@@ -150,10 +150,10 @@ class Competition(models.Model):
     regulations = models.FileField("положение", upload_to="competitions/", blank=True)
     photo_report_url = models.URLField("фотоотчёт (ссылка)", blank=True, help_text="Ссылка на альбом с фото соревнования")
     lynx_live = models.BooleanField("в эфире: принимать результаты из Lynx", default=False,
-                                    help_text="Одновременно в эфире одно соревнование: данные с портов Lynx пойдут в него")
+                                    help_text="Поставьте перед стартом, снимите после соревнования. Пока галочка стоит, данные с судейских ноутбуков Lynx идут в это соревнование и видны на странице «Онлайн». Без галочки данные только пишутся в журнал приёмника. В эфире одно соревнование на группу портов.")
     lynx_group = models.PositiveSmallIntegerField("группа портов Lynx", default=0, choices=[
         (0, "1: порты 2001–2031"), (1, "2: порты 2101–2131"), (2, "3: порты 2201–2231")],
-        help_text="Два соревнования одновременно: ноутбуки каждого шлют на порты своей группы")
+        help_text="Нужна, только если одновременно идут два соревнования: ноутбуки каждого шлют на порты своей группы. Если соревнование одно, оставьте «1».")
     rules_file = models.FileField("регламент", upload_to="competitions/", blank=True)
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True)
     contacts = models.TextField("контакты организатора", blank=True)
