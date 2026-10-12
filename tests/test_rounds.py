@@ -468,3 +468,20 @@ def test_secretary_can_edit_regulation_settings(db, client, comp):
     client.post(url, data)
     comp.refresh_from_db()
     assert (comp.bib_from, comp.bib_to) == (5, 300)
+
+
+def test_pole_vault_tech_protocol_has_stands_column(db, admin_client, comp):
+    from apps.competitions.models import CompetitionEvent, Discipline
+
+    lj = comp.events.get(discipline__code="long-jump")
+    donor = HeatEntry.objects.filter(heat__event=lj).first() or None
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    donor = HeatEntry.objects.filter(heat__event=lj).first()
+    pages = {}
+    for code in ("pole-vault", "high-jump"):
+        event = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code=code),
+                                                age_group=lj.age_group, sex="F", bar_heights="3.00 3.10")
+        heat = Heat.objects.create(event=event, round=Heat.Round.FINAL, number=1)
+        HeatEntry.objects.create(heat=heat, entry_row=donor.entry_row, athlete=donor.athlete, position=1)
+        pages[code] = admin_client.get(reverse("protocols:event_tech_pdf", args=[event.pk])).content.decode()
+    assert "Стойки" in pages["pole-vault"] and "Стойки" not in pages["high-jump"]

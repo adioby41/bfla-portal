@@ -59,6 +59,7 @@ def _event_block(event: CompetitionEvent) -> dict:
             "wind_applies": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
                                  and event.discipline.distance_m <= 200 and not event.competition.is_indoor),
             "attempt_cols": range(1, 7), "bar_heights": bar_heights, "height_cols": cols,
+            "is_pole": event.discipline.code == "pole-vault",
             "hj_cell_mm": round(min(4.6, 112 / (len(cols) * 3)), 2), "height_small": len(cols) > 12, "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),
             "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
