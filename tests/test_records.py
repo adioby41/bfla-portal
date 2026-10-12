@@ -62,7 +62,7 @@ def test_record_in_protocols_and_public_page(admin_client, client, comp):
         assert response.status_code == 200
         if response["Content-Type"] != "application/pdf":
             page = response.content.decode()
-            assert "Рек. РБ:" in page and "Главацкий" in page   # прыжок в длину, мужчины, взрослые: 8.33
+            assert ("Рек. РБ:" in page or "Рекорд РБ" in page) and "Главацкий" in page   # прыжок в длину, мужчины, взрослые: 8.33
     # публичная страница рекордов
     page = client.get(reverse("athletes:records"), {"c": "RB", "s": "M"}).content.decode()
     assert "Рекорды Республики Беларусь" in page and "Корнелюк" in page

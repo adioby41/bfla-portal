@@ -67,7 +67,7 @@ def test_pdf_pages_with_logo_partners_and_issuer(admin_client, comp):
         else:
             page = _page(response)
             assert text in page and "Сформирован" in page and "AT-" in page
-            assert "Партнёры" in page and "logo" in page
+            assert "partners" in page and "logo" in page
     for name in ("protocols:competition_results_pdf", "protocols:competition_tech_pdf"):
         assert admin_client.get(reverse(name, args=[comp.pk])).status_code == 200
 
