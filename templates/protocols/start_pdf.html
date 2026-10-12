@@ -31,7 +31,7 @@
     </div>
     <table class="sl">
       {% if competition.team_scoring %}<colgroup><col style="width:10mm"><col style="width:10mm"><col style="width:44mm"><col style="width:36mm"><col style="width:22mm"><col style="width:16mm"><col style="width:16mm"><col style="width:15mm"></colgroup>{% else %}<colgroup><col style="width:10mm"><col style="width:10mm"><col style="width:50mm"><col style="width:40mm"><col style="width:22mm"><col style="width:18.5mm"><col style="width:18.5mm"></colgroup>{% endif %}
-      <tr><th class="r">{% if b.has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th class="c">№</th><th>Фамилия, имя</th><th>Принадлежность</th><th>Дата рождения</th><th class="r">PB</th><th class="r">SB</th>{% if competition.team_scoring %}<th class="c">Уч.</th>{% endif %}</tr>
+      <tr><th class="r">{% if b.has_lanes %}Дор.{% else %}Поря-<br>док{% endif %}</th><th class="c">№</th><th>Фамилия, имя</th><th>Принадлежность</th><th>Дата рождения</th><th class="r">PB</th><th class="r">SB</th>{% if competition.team_scoring %}<th class="c">Уч.</th>{% endif %}</tr>
       {% for item in heat.entries.all %}
       <tr><td class="r">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.display_name }}</td><td>{{ item.affiliation }}</td><td>{{ item.athlete.birth_date|date:"d.m.Y" }}</td><td class="r">{{ item.pb }}</td><td class="r">{{ item.sb }}</td>{% if competition.team_scoring %}<td class="c">{% if item.entry_row.participation == "k" %}к{% elif item.entry_row.participation == "l" %}л{% else %}в/к{% endif %}</td>{% endif %}</tr>
       {% endfor %}

@@ -494,3 +494,15 @@ def test_field_tech_protocol_format_and_signatures(db, admin_client, comp):
     assert "Принадлежность" in page and "Дата рожд." in page and page.index("Принадлежность") < page.index("Дата рожд.") and "поря" in page and "лучшая из 3-х" in page
     assert "Ст. судья" in page and "Секретарь" in page and "Судьи" in page
     assert "Секретарь судьи" not in page and "Главный судья вида" not in page
+
+
+def test_tech_protocols_order_header_and_participation_for_team_events(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    lj = comp.events.get(discipline__code="long-jump")
+    comp.team_scoring = True
+    comp.save()
+    page = admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
+    assert "Поря-<br>док" in page and "участие" in page and "Пор." not in page
+    comp.team_scoring = False
+    comp.save()
+    assert "участие" not in admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
