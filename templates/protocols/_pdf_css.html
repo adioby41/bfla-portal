@@ -59,23 +59,24 @@
   .hdr .t3 { font-size: 11pt; margin-top: 1mm; }
   .sl-top { display: flex; justify-content: space-between; align-items: flex-end; margin: 2mm 0 3mm; }
   .sl-kind { font-size: 14pt; }
-  .sl-title { font-size: 21pt; font-weight: bold; line-height: 1.1; margin-top: 1mm; }
+  .sl-title { font-size: 18pt; font-weight: bold; line-height: 1.1; margin-top: 1mm; }
   .sl-time { text-align: right; white-space: nowrap; }
+  .sl-time .d { display: block; font-size: 10.5pt; margin-bottom: 1mm; }
   .sl-time small { display: block; font-size: 8.5pt; letter-spacing: .3pt; text-transform: uppercase; }
-  .sl-time b { font-size: 15pt; margin-left: 5mm; }
+  .sl-time b { font-size: 14pt; margin-left: 3mm; }
   .qual { font-size: 10.5pt; margin: 2mm 0 3mm; }
   .qual b { margin-right: 3mm; }
   .recbox { width: 100%; border: none; background: #e4e4e4; margin: 3mm 0 4mm; }
-  .recbox th, .recbox td { border: none; font-size: 10.5pt; padding: 1.2mm 3mm; text-align: left; }
-  .recbox-label { font-weight: bold; text-transform: uppercase; width: 48mm; }
+  .recbox th, .recbox td { border: none; font-size: 10pt; padding: 1mm 3mm; text-align: left; }
+  .recbox-label { font-weight: bold; text-transform: uppercase; width: 66mm; white-space: nowrap; }
   .recbox-result { font-weight: normal; width: 22mm; }
   .recbox-date { text-align: right; width: 30mm; }
-  .sl-heat { display: flex; justify-content: space-between; align-items: baseline; margin: 5mm 0 1.5mm; font-size: 11pt; }
-  .sl-heat b { font-size: 13pt; }
+  .sl-heat { display: flex; justify-content: space-between; align-items: baseline; margin: 4mm 0 1mm; font-size: 10.5pt; }
+  .sl-heat b { font-size: 12pt; }
   table.sl { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  table.sl th { border: 0.8pt solid #000; border-left: none; border-right: none; background: #fff; font-size: 10pt; font-weight: normal; padding: 2.5mm 2mm; text-align: left; }
+  table.sl th { border: 0.8pt solid #000; border-left: none; border-right: none; background: #fff; font-size: 9.5pt; font-weight: normal; padding: 2mm 1.5mm; text-align: left; }
   table.sl th.r, table.sl td.r { text-align: right; }
-  table.sl td { border: none; border-bottom: 0.8pt solid #000; font-size: 11.5pt; padding: 2.4mm 2mm; text-align: left; }
+  table.sl td { border: none; border-bottom: 0.8pt solid #000; font-size: 10.5pt; padding: 1.7mm 1.5mm; text-align: left; }
   table.sl td.nm { font-weight: bold; }
   table.sl td.num { text-align: right; width: 14mm; }
   table.sl td.dim { font-size: 10pt; }
@@ -83,6 +84,6 @@
   table.sl.fld td { font-size: 10pt; padding: 2mm 1.5mm; }
   table.sl th.c, table.sl td.c { text-align: center; }
   table.sl td.nm { overflow-wrap: anywhere; }
-  table.sl th, table.sl td { white-space: nowrap; overflow: hidden; text-overflow: clip; }
-  table.sl td.nm { white-space: normal; }
+  table.sl th, table.sl td { white-space: normal; }
+  table.sl td.r, table.sl th.r { white-space: nowrap; }
 </style>
