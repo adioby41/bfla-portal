@@ -281,8 +281,9 @@ def set_advance(request, event_id):
     out = []
     for name, dest in layout.get(mode, []):
         place, time = number(f"{name}-place"), number(f"{name}-time")
+        start = request.POST.get(f"{name}-start", "").strip()
         if place or time:
-            out.append({"dest": dest, "place": place, "time": time})
+            out.append({"dest": dest, "place": place, "time": time, "start": start})
     event.advance_rules = out
     event.advance_place = event.advance_time = None
     event.save(update_fields=["advance_rules", "advance_place", "advance_time"])

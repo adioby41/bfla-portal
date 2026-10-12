@@ -39,21 +39,17 @@ def _name(event, round_number: int | None) -> str:
 
 def rows(competition, events) -> list[dict]:
     """Строки расписания: по кругам вида, если кругов несколько; вид без времени пропускается."""
+    from . import rounds
+
     out = []
     for event in events:
-        heats = list(event.heats.all())
-        by_round: dict[int, list] = {}
-        for h in heats:
-            if h.start_at:
-                by_round.setdefault(h.round, []).append(h.start_at)
-        items = [(r, min(times)) for r, times in sorted(by_round.items())] if by_round else (
-            [(None, event.start_at)] if event.start_at else [])
-        multi = len(items) > 1 or (event.multi_round and items and items[0][0] is not None)
-        for round_number, start in items:
+        for item in rounds.rows(event):
+            start = item["start"]
             opens = start - timedelta(minutes=open_minutes(event))
+            name = event.discipline.name + (f" ({item['label']})" if item["label"] else "")
             out.append({
                 "event": event, "minutes": open_minutes(event), "sex": event.sex,
-                "sex_label": SEX.get(event.sex, ""), "name": _name(event, round_number if multi else None),
+                "sex_label": SEX.get(event.sex, ""), "name": name,
                 "start": timezone.localtime(start), "open": timezone.localtime(opens),
                 "close": timezone.localtime(opens + timedelta(minutes=CLOSE_AFTER)),
                 "exit": timezone.localtime(opens + timedelta(minutes=EXIT_AFTER)),

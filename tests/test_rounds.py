@@ -79,7 +79,7 @@ def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_c
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
                       {"mode": "final", "final-place": 2, "final-time": 2})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "final", "place": 2, "time": 2}]
+    assert advance.rules(event) == [{"dest": "final", "place": 2, "time": 2, "start": ""}]
     athlete = HeatEntry.objects.filter(heat__event=event).first().athlete
     PersonalBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.80", date=date(2025, 2, 1))
     SeasonBest.objects.create(athlete=athlete, discipline=event.discipline, result="6.95",
@@ -122,7 +122,7 @@ def test_rules_final_a_and_b_by_time_and_standings_offset(db, admin_client, comp
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
                       {"mode": "two", "a-time": 4, "b-time": 2})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4}, {"dest": "finalB", "place": 0, "time": 2}]
+    assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4, "start": ""}, {"dest": "finalB", "place": 0, "time": 2, "start": ""}]
     assert advance.advance_lines(event) == ["Финал А: 4 лучших по времени (q)", "Финал Б: следующие 2 по времени (q)"]
     items = list(HeatEntry.objects.filter(heat__event=event))
     for n, item in enumerate(items):
@@ -170,9 +170,36 @@ def test_advance_form_radio_modes(db, admin_client, comp):
     assert " checked" not in page.split('name="mode" value="semi"')[1].split("</div>")[0]            # пока ничего не выбрано
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "semi", "semi-place": 3, "semi-time": 4})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "semi", "place": 3, "time": 4}]
+    assert advance.rules(event) == [{"dest": "semi", "place": 3, "time": 4, "start": ""}]
     page = admin_client.get(reverse("protocols:event", args=[event.pk])).content.decode()
     assert 'value="semi" checked' in page
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "two", "a-place": 1, "b-place": 2, "semi-place": 9})
     event.refresh_from_db()
-    assert advance.rules(event) == [{"dest": "finalA", "place": 1, "time": 0}, {"dest": "finalB", "place": 2, "time": 0}]
+    assert advance.rules(event) == [{"dest": "finalA", "place": 1, "time": 0, "start": ""}, {"dest": "finalB", "place": 2, "time": 0, "start": ""}]
+
+
+def test_schedule_labels_rounds_in_program_and_callroom(db, admin_client, client, comp):
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    from apps.competitions.services import callroom, rounds
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    event.start_at = timezone.make_aware(datetime(2026, 5, 29, 14, 20))
+    event.save()
+    comp.published = True
+    comp.save()
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))             # забеги берут новое время вида
+    event.refresh_from_db()
+    assert rounds.rows(event)[0]["label"] == ""                    # один круг: подписи нет
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "final", "final-place": 2, "final-start": "16:05"})
+    event.refresh_from_db()
+    got = [(r["start"].astimezone().strftime("%H:%M"), r["label"]) for r in rounds.rows(event)]
+    assert got == [("14:20", "забеги"), ("16:05", "финал")]
+    page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=program").content.decode()
+    assert "забеги" in page and "финал" in page and "16:05" in page
+    names = [r["name"] for r in callroom.rows(comp, [event])]
+    assert names == [f"{event.discipline.name} (забеги)", f"{event.discipline.name} (финал)"]

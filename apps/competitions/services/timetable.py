@@ -67,18 +67,21 @@ def build(competition, events, now: datetime | None = None, fit_width: int | Non
     """День → {"lanes", "hours", "marker", "width", ...}. fit_width: уместить шкалу в столько пикселей (для PDF),
     иначе 4 пикселя на минуту с прокруткой."""
     now = now or timezone.now()
+    from . import rounds
+
     per_day: dict = {}
     for event in events:
-        starts = [h.start_at for h in event.heats.all() if h.start_at]
-        start = min(starts) if starts else event.start_at
-        if start is None:
-            continue
         athletes = sum(h.entries.count() for h in event.heats.all())
-        end = start + duration(event, athletes)
-        if starts and event.discipline.group not in FIELD_GROUPS:
-            end = max(end, max(starts) + timedelta(minutes=max(event.heat_interval, 5)))
-        start, end = timezone.localtime(start), timezone.localtime(end)
-        per_day.setdefault(start.date(), []).append((lane_name(event), Bar(event.short_label, start, end)))
+        for item in rounds.rows(event):
+            start = item["start"]
+            end = start + duration(event, athletes)
+            if event.discipline.group not in FIELD_GROUPS:
+                key = item["key"]
+                in_round = [h for h in event.heats.all() if (h.round, h.name) == key] if isinstance(key, tuple) else []
+                end = start + timedelta(minutes=max(event.heat_interval, 5) * max(len(in_round), 1))
+            start, end = timezone.localtime(start), timezone.localtime(end)
+            title = event.short_label + (f" · {item['label']}" if item["label"] else "")
+            per_day.setdefault(start.date(), []).append((lane_name(event), Bar(title, start, end)))
     result = {}
     for day, items in sorted(per_day.items()):
         first = min(b.start for _, b in items).replace(minute=0, second=0, microsecond=0)

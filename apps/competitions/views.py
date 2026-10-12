@@ -118,6 +118,17 @@ def detail(request, pk):
     for event in events:
         key = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(key, []).append(event)
+    program_days: dict = {}
+    if tab == "program":
+        from apps.competitions.services import rounds as round_rows
+
+        for event in events.prefetch_related("heats"):
+            items = round_rows.rows(event) or [{"start": event.start_at, "label": ""}]
+            for item in items:
+                day = timezone.localtime(item["start"]).date() if item["start"] else None
+                program_days.setdefault(day, []).append({"event": event, "start": item["start"], "label": item["label"]})
+        program_days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
+                        sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
 
     team_table = []
     if tab == "team" and competition.team_scoring:
@@ -151,6 +162,7 @@ def detail(request, pk):
         "competition": competition,
         "tab": tab,
         "days": days,
+        "program_days": program_days,
         "entered": entered,
         "show_entered": show_entered,
         "organization": organization,

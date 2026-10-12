@@ -48,6 +48,7 @@
       <div class="row-gap">
         <label>По месту, первые N из каждого забега <input class="field mono" name="{{ key.name }}-place" value="{{ key.place|default:'' }}" style="width:70px"></label>
         <label>По времени, ещё N лучших из оставшихся <input class="field mono" name="{{ key.name }}-time" value="{{ key.time|default:'' }}" style="width:70px"></label>
+        <label>Начало круга <input class="field mono" type="time" name="{{ key.name }}-start" value="{{ key.start|default:'' }}" style="width:110px"></label>
       </div>
     </div>
     {% endfor %}
