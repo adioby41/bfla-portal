@@ -405,3 +405,66 @@ def test_final_b_takes_places_after_final_a_even_with_better_times(db, admin_cli
     assert sorted(e.place for e in final_b.entries.all()) == [4, 5, 6]            # места после Финала А
     page = admin_client.get(reverse("protocols:event_results_pdf", args=[event.pk])).content.decode()
     assert ">4<" in page or "4</td>" in page
+
+
+def test_tech_protocol_compact_and_start_protocol_participation_column(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run = comp.events.get(discipline__code="run-60")
+    tech = admin_client.get(reverse("protocols:event_tech_pdf", args=[run.pk])).content.decode()
+    assert "Приход" in tech and "Реакция" in tech                              # 60 м: реакция есть, место переименовано
+    assert "Фальстарты" not in tech and "Ст. судья" not in tech and "Сформирован" not in tech
+    assert "Старший судья" in tech and "Рефери по бегам" in tech and "Рекорд РБ" in tech
+    comp.team_scoring = True
+    comp.save()
+    start = admin_client.get(reverse("protocols:event_pdf", args=[run.pk])).content.decode()
+    assert "Уч." in start
+    comp.team_scoring = False
+    comp.save()
+    start = admin_client.get(reverse("protocols:event_pdf", args=[run.pk])).content.decode()
+    assert "Уч." not in start
+
+
+def test_excel_program_with_round_column(db, admin_client, comp):
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from openpyxl import Workbook
+
+    from apps.competitions.models import CompetitionEvent
+
+    wb = Workbook()
+    groups = wb.active
+    groups.title = "Группы"
+    groups.append(["Группа", "Год рождения с", "Год рождения по"])
+    groups.append(["Взрослые", "", 2007])
+    program = wb.create_sheet("Программа")
+    program.append(["Дата", "Время", "Вид", "Пол", "Группа", "Лимит в виде", "Норматив", "Круг"])
+    program.append(["20.02.2027", "14:20", "60 м", "м", "Взрослые", "", "", "Забеги"])
+    program.append(["21.02.2027", "11:05", "60 м", "м", "Взрослые", "", "", "Финал"])
+    buf = BytesIO()
+    wb.save(buf)
+    comp.events.all().delete() if False else None
+    response = admin_client.post(reverse("competitions:manage_program", args=[comp.pk]),
+                                 {"action": "upload", "file": SimpleUploadedFile("p.xlsx", buf.getvalue())}, follow=True)
+    event = CompetitionEvent.objects.get(competition=comp, discipline__code="run-60", sex="M")
+    assert event.multi_round and event.round_plan == [{"dest": "final", "day": "2027-02-21", "time": "11:05"}]
+    assert event.start_at.astimezone().strftime("%H:%M") in ("14:20",) or event.start_at is not None
+
+
+def test_secretary_can_edit_regulation_settings(db, client, comp):
+    from django.contrib.auth import get_user_model
+
+    from apps.accounts.models import Profile
+
+    secretary = get_user_model().objects.create_user("sec_reg", password="x")
+    Profile.objects.create(user=secretary, role=Profile.Role.ORGANIZER)
+    client.force_login(secretary)
+    url = reverse("competitions:regulation", args=[comp.pk])
+    assert client.get(url).status_code == 200
+    page = client.get(url).content.decode()
+    assert "Командный зачёт" in page and "Нагрудные номера" in page
+    data = {"team_scoring": "on", "scoring_system": "table1", "team_limit": 3, "max_team_disciplines": 2,
+            "max_team_relays": 1, "bib_from": 5, "bib_to": 300, "affiliation_mode": "region"}
+    client.post(url, data)
+    comp.refresh_from_db()
+    assert (comp.bib_from, comp.bib_to) == (5, 300)

@@ -47,7 +47,8 @@ class CompetitionForm(forms.ModelForm):
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
         for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
                      "max_team_relays", "scoring_min_rank", "lynx_group"):
-            self.fields[name].required = False
+            if name in self.fields:
+                self.fields[name].required = False
 
     class Meta:
         model = Competition
@@ -115,6 +116,16 @@ class CompetitionForm(forms.ModelForm):
         return data
 
 
+class RegulationForm(CompetitionForm):
+    """Часть настроек «по положению», которую правит секретарь: командный зачёт, лимиты, номера, принадлежность."""
+
+    class Meta(CompetitionForm.Meta):
+        fields = ["team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays",
+                  "scoring_min_rank", "team_limit", "max_team_disciplines", "max_team_relays", "bib_from", "bib_to",
+                  "affiliation_mode"]
+        widgets = {}
+
+
 class AgeGroupForm(forms.ModelForm):
     class Meta:
         model = AgeGroup
@@ -165,6 +176,19 @@ def competitions_template(request):
     response = HttpResponse(import_excel.competitions_template(), content_type=XLSX)
     response["Content-Disposition"] = 'attachment; filename="meropriyatiya_shablon.xlsx"'
     return response
+
+
+@login_required
+def regulation(request, pk):
+    """Настройки соревнования «по положению» для секретаря: командный зачёт, лимиты, нагрудные номера, принадлежность."""
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=pk)
+    form = RegulationForm(request.POST or None, instance=competition)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Настройки по положению сохранены.")
+        return redirect("competitions:regulation", pk=competition.pk)
+    return render(request, "competitions/manage/regulation.html", {"form": form, "competition": competition})
 
 
 @login_required

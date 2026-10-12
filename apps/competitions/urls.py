@@ -16,6 +16,7 @@ urlpatterns = [
     path("manage/new/", manage_views.edit, name="manage_new"),
     path("manage/<int:pk>/", manage_views.edit, name="manage_edit"),
     path("manage/<int:pk>/delete/", manage_views.delete, name="manage_delete"),
+    path("manage/<int:pk>/regulation/", manage_views.regulation, name="regulation"),
     path("manage/<int:pk>/callroom/", manage_views.callroom_edit, name="callroom_edit"),
     path("competitions/<int:pk>/callroom.pdf", views.callroom_pdf, name="callroom_pdf"),
     path("manage/<int:pk>/program/", manage_views.program, name="manage_program"),

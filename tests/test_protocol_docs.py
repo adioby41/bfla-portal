@@ -57,7 +57,7 @@ def test_pdf_pages_with_logo_partners_and_issuer(admin_client, comp):
         ("protocols:event_pdf", lj, "Стартовый протокол"),
         ("protocols:event_results_pdf", run60, "ИТОГОВЫЙ ПРОТОКОЛ"),
         ("protocols:event_tech_pdf", lj, "ТЕХНИЧЕСКИЙ ПРОТОКОЛ"),
-        ("protocols:event_tech_pdf", run60, "Старший судья на финише"),
+        ("protocols:event_tech_pdf", run60, "Рефери по бегам"),
     ]:
         response = admin_client.get(reverse(name, args=[event.pk]))
         assert response.status_code == 200
@@ -66,8 +66,10 @@ def test_pdf_pages_with_logo_partners_and_issuer(admin_client, comp):
             assert ".pdf" in response["Content-Disposition"] and "AT-" in response["Content-Disposition"]
         else:
             page = _page(response)
-            assert text in page and "Сформирован" in page and "AT-" in page
-            assert "partners" in page and "logo" in page
+            assert text in page
+            if name != "protocols:event_tech_pdf":                     # у технического протокола нет подвала и логотипов
+                assert "Сформирован" in page and "AT-" in page
+                assert "partners" in page and "logo" in page
     for name in ("protocols:competition_results_pdf", "protocols:competition_tech_pdf"):
         assert admin_client.get(reverse(name, args=[comp.pk])).status_code == 200
 

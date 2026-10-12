@@ -17,6 +17,7 @@
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые протоколы</a>
     <a class="btn small" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические для судей</a>
     <a class="btn primary small" href="{% url 'protocols:results_overview' competition.pk %}">Результаты</a>
+    <a class="btn small" href="{% url 'competitions:regulation' competition.pk %}">Настройки по положению</a>
     <a class="btn small" href="{% url 'competitions:callroom_edit' competition.pk %}">Call room</a>
     <a class="btn small" href="{% url 'competitions:timetable' competition.pk %}">Тех. расписание</a>
   </div>

@@ -53,6 +53,10 @@ def _event_block(event: CompetitionEvent) -> dict:
             "records_box": records.records_box(event, record), "advance_lines": advance.advance_lines(event),
             "round_name": advance.first_round_name(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
+            "show_reaction": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
+                                  and event.discipline.distance_m <= 400),
+            "wind_applies": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
+                                 and event.discipline.distance_m <= 200 and not event.competition.is_indoor),
             "attempt_cols": range(1, 7), "bar_heights": bar_heights, "height_cols": bar_heights or [""] * 14,
             "height_small": len(bar_heights) > 16, "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),

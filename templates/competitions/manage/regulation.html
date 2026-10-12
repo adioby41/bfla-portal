@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Настройки по положению · {{ competition.name }}{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a></div>
+    <h1>Настройки по положению</h1>
+    <div class="comp-meta">{{ competition.name }}. Командный зачёт, лимиты, нагрудные номера и принадлежность в протоколах.</div>
+  </div>
+</section>
+<form method="post" class="stack">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="card stack">
+    <h2>По положению</h2>
+    <div class="sub">Командный зачёт</div>
+    {% include "competitions/manage/_field.html" with field=form.team_scoring %}
+    <div class="form-grid cols-3">
+      {% include "competitions/manage/_field.html" with field=form.scoring_system %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_custom %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_best_n %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_relays %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_min_rank %}
+    </div>
+    <div class="form-grid cols-3">
+      {% include "competitions/manage/_field.html" with field=form.team_limit %}
+      {% include "competitions/manage/_field.html" with field=form.max_team_disciplines %}
+      {% include "competitions/manage/_field.html" with field=form.max_team_relays %}
+    </div>
+    <div class="sub">Нагрудные номера</div>
+    <div class="form-grid cols-3">
+      {% include "competitions/manage/_field.html" with field=form.bib_from %}
+      {% include "competitions/manage/_field.html" with field=form.bib_to %}
+    </div>
+    <div class="sub">Принадлежность в протоколах</div>
+    <div class="form-grid cols-3">
+      {% include "competitions/manage/_field.html" with field=form.affiliation_mode %}
+    </div>
+    <div class="sub">Что блокирует заявку</div>
+    <div class="check-row">
+      {% include "competitions/manage/_field.html" with field=form.license_blocks %}
+      {% include "competitions/manage/_field.html" with field=form.antidoping_blocks %}
+      {% include "competitions/manage/_field.html" with field=form.school_required %}
+    </div>
+  </section>
+  <div><button class="btn primary">Сохранить</button></div>
+</form>
+{% endblock %}

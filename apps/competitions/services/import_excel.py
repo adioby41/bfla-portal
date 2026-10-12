@@ -23,7 +23,9 @@ COMPETITION_HEADER = ["Название", "Тип", "Формат", "Город"
                       "Приём заявок до", "Принадлежность", "Лимит в виде", "Видов на спортсмена", "Контакты",
                       "Командный зачёт"]
 GROUPS_HEADER = ["Группа", "Год рождения с", "Год рождения по"]
-PROGRAM_HEADER = ["Дата", "Время", "Вид", "Пол", "Группа", "Лимит в виде", "Норматив"]
+PROGRAM_HEADER = ["Дата", "Время", "Вид", "Пол", "Группа", "Лимит в виде", "Норматив", "Круг"]
+ROUNDS = {"": "", "один круг": "", "забеги": "heats", "квалификация": "heats", "полуфинал": "semi",
+          "финал": "final", "финал а": "finalA", "финал б": "finalB"}
 
 
 @dataclass
@@ -164,7 +166,7 @@ def parse_program(content: bytes, disciplines: dict[str, str]) -> tuple[Parsed, 
         groups.rows.append({"category": category, "birth_year_from": _int(raw["Год рождения с"]),
                             "birth_year_to": _int(raw["Год рождения по"])})
     known_groups = {g["category"] for g in groups.rows}
-    for idx, raw in _sheet_rows(content, "Программа", PROGRAM_HEADER):
+    for idx, raw in _sheet_rows(content, "Программа", PROGRAM_HEADER, optional_tail=1):
         errors = []
         day, at = _date(raw["Дата"]), _time(raw["Время"])
         code = disciplines.get(_text(raw["Вид"]).lower())
@@ -178,6 +180,9 @@ def parse_program(content: bytes, disciplines: dict[str, str]) -> tuple[Parsed, 
             errors.append(f"вида «{_text(raw['Вид'])}» нет в справочнике дисциплин")
         if sex is None:
             errors.append("пол м или ж")
+        round_text = _text(raw.get("Круг", "")).lower()
+        if round_text not in ROUNDS:
+            errors.append("круг: забеги, квалификация, полуфинал, финал, финал А, финал Б или пусто")
         if category is None:
             errors.append("группа U14, U16, U18, U20, U23 или Взрослые")
         elif category not in known_groups:
@@ -186,7 +191,8 @@ def parse_program(content: bytes, disciplines: dict[str, str]) -> tuple[Parsed, 
             program.errors.append(f"Программа, строка {idx}: " + "; ".join(errors))
             continue
         program.rows.append({"date": day, "time": at, "discipline": code, "sex": sex, "category": category,
-                             "team_limit": _int(raw["Лимит в виде"]), "standard": _text(raw["Норматив"])})
+                             "team_limit": _int(raw["Лимит в виде"]), "standard": _text(raw["Норматив"]),
+                             "round": ROUNDS.get(round_text, "")})
     return groups, program
 
 
@@ -231,7 +237,8 @@ def program_template(disciplines: list[str]) -> bytes:
     _list(ws, "A", ["U14", "U16", "U18", "U20", "U23", "Взрослые"], 20)
     program = wb.create_sheet("Программа")
     _styled(program, PROGRAM_HEADER)
-    program.append(["20.02.2027", "10:00", "60 м", "м", "Взрослые", "", ""])
+    program.append(["20.02.2027", "14:20", "60 м", "м", "Взрослые", "", "", "Забеги"])
+    program.append(["20.02.2027", "16:05", "60 м", "м", "Взрослые", "", "", "Финал"])
     program.column_dimensions["C"].width = 28
     names = wb.create_sheet("Дисциплины")
     for i, name in enumerate(disciplines, start=1):
@@ -242,6 +249,7 @@ def program_template(disciplines: list[str]) -> bytes:
     program.add_data_validation(dv)
     _list(program, "D", ["м", "ж"], 500)
     _list(program, "E", ["U14", "U16", "U18", "U20", "U23", "Взрослые"], 500)
+    _list(program, "H", ["Забеги", "Квалификация", "Полуфинал", "Финал", "Финал А", "Финал Б"], 500)
     for r in range(2, 501):
         program.cell(r, 2).number_format = "@"
     buf = BytesIO()

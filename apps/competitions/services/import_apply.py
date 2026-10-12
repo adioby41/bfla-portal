@@ -45,12 +45,27 @@ def apply_program(competition: Competition, groups: list[dict], program: list[di
             competition=competition, category=g["category"],
             defaults={"birth_year_from": g["birth_year_from"], "birth_year_to": g["birth_year_to"]})
     codes = {d.code: d for d in Discipline.objects.all()}
-    for row in program:
+    # сначала первые круги и виды в один круг, потом следующие круги вида (полуфинал, финал, финал А и Б)
+    ordered = sorted(program, key=lambda r: r.get("round", "") in ("semi", "final", "finalA", "finalB"))
+    for row in ordered:
         start_at = datetime.combine(row["date"], row["time"], tzinfo=tz) if row["time"] else None
-        CompetitionEvent.objects.update_or_create(
-            competition=competition, discipline=codes[row["discipline"]], age_group=by_cat[row["category"]],
-            sex=row["sex"], defaults={"start_at": start_at, "team_limit": row["team_limit"],
-                                      "standard": row["standard"]})
+        round_key = row.get("round", "")
+        lookup = dict(competition=competition, discipline=codes[row["discipline"]], age_group=by_cat[row["category"]],
+                      sex=row["sex"])
+        if round_key in ("semi", "final", "finalA", "finalB"):
+            event = CompetitionEvent.objects.filter(**lookup).first()
+            if event is None or row["time"] is None:
+                continue                                   # круг без первого круга или без времени пропускается
+            plan = [p for p in (event.round_plan or []) if p.get("dest") != round_key]
+            plan.append({"dest": round_key, "day": row["date"].isoformat(), "time": row["time"].strftime("%H:%M")})
+            event.round_plan = plan
+            event.multi_round = True
+            event.save(update_fields=["round_plan", "multi_round"])
+            continue
+        defaults = {"start_at": start_at, "team_limit": row["team_limit"], "standard": row["standard"]}
+        if round_key == "heats":
+            defaults["multi_round"] = True
+        CompetitionEvent.objects.update_or_create(defaults=defaults, **lookup)
 
 
 def program_template() -> bytes:

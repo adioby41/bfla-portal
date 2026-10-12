@@ -20,7 +20,7 @@
   </div>
   {% for heat in b.heats %}
   <div class="heat">
-    <div class="meta"><span>{{ heat.label }}</span><span>{% if heat.start_at %}Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span><span>{% if not b.event.competition.is_indoor %}Ветер: {% if heat.wind_value is not None %}{{ heat.wind_value }}{% else %}<span class="fill" style="width:12mm"></span>{% endif %}{% endif %}</span></div>
+    <div class="meta"><span>{{ heat.label }}</span><span>{% if heat.start_at %}Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span><span>{% if b.wind_applies %}Ветер: {% if heat.wind_value is not None %}{{ heat.wind_value }}{% else %}<span class="fill" style="width:12mm"></span>{% endif %}{% endif %}</span></div>
     {% if b.is_field %}
     <table>
       <tr><th>Место</th><th>№</th><th>Фамилия, Имя</th><th>Дата рожд.</th><th>Принадлежность</th><th>Порядок</th><th>Попытки</th><th>Результат</th><th>Разряд</th><th class="vert"><span>участие</span></th></tr>
