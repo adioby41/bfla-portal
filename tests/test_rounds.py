@@ -77,7 +77,7 @@ def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_c
     event = comp.events.get(discipline__code="run-60")
     admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
-                      {"dest-0": "final", "place-0": 2, "time-0": 2})
+                      {"mode": "final", "final-place": 2, "final-time": 2})
     event.refresh_from_db()
     assert advance.rules(event) == [{"dest": "final", "place": 2, "time": 2}]
     athlete = HeatEntry.objects.filter(heat__event=event).first().athlete
@@ -120,7 +120,7 @@ def test_rules_final_a_and_b_by_time_and_standings_offset(db, admin_client, comp
     event = comp.events.get(discipline__code="run-60")
     admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
     admin_client.post(reverse("protocols:set_advance", args=[event.pk]),
-                      {"dest-0": "finalA", "time-0": 4, "dest-1": "finalB", "time-1": 2})
+                      {"mode": "two", "a-time": 4, "b-time": 2})
     event.refresh_from_db()
     assert advance.rules(event) == [{"dest": "finalA", "place": 0, "time": 4}, {"dest": "finalB", "place": 0, "time": 2}]
     assert advance.advance_lines(event) == ["Финал А: 4 лучших по времени (q)", "Финал Б: следующие 2 по времени (q)"]
@@ -157,5 +157,22 @@ def test_event_start_page_structure_is_intact(db, admin_client, comp):
         page = admin_client.get(reverse("protocols:event", args=[event.pk])).content.decode()
         assert page.count("<section") == page.count("</section>") and page.count("<form") == page.count("</form>")
         assert "Жеребьёвка заново" in page and "Технический для судей" in page and "Сохранить правки" in page
-        assert ("Выход в следующий круг" in page) is multi
+        assert ("Куда выходят из этого круга" in page) is multi
         assert "Подъём высот" not in page
+
+
+def test_advance_form_radio_modes(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    page = admin_client.get(reverse("protocols:event", args=[event.pk])).content.decode()
+    assert 'name="mode" value="semi"' in page and 'value="two"' in page and "Выберите, куда выходят" in page
+    assert " checked" not in page.split('name="mode" value="semi"')[1].split("</div>")[0]            # пока ничего не выбрано
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "semi", "semi-place": 3, "semi-time": 4})
+    event.refresh_from_db()
+    assert advance.rules(event) == [{"dest": "semi", "place": 3, "time": 4}]
+    page = admin_client.get(reverse("protocols:event", args=[event.pk])).content.decode()
+    assert 'value="semi" checked' in page
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "two", "a-place": 1, "b-place": 2, "semi-place": 9})
+    event.refresh_from_db()
+    assert advance.rules(event) == [{"dest": "finalA", "place": 1, "time": 0}, {"dest": "finalB", "place": 2, "time": 0}]

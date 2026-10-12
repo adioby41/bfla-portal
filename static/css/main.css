@@ -343,3 +343,8 @@ table.list.centered td .row-gap { align-items: center; }
 
 .btn.accent { background: #232357; color: #fff; border-color: #232357; }
 .btn.accent:hover { background: #3A3BA8; border-color: #3A3BA8; }
+
+.radio { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #CFCFCF; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.radio input { accent-color: #232357; }
+.radio:has(input:checked) { border-color: #232357; background: #EEEEF8; }
+.rule-panel { padding: 12px 14px; border-left: 3px solid #EDC168; background: #FAFAFC; border-radius: 8px; }

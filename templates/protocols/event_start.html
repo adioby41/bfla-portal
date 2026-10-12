@@ -35,18 +35,36 @@
 {% endif %}
 {% if event.multi_round %}
 <section class="card">
-  <form method="post" action="{% url 'protocols:set_advance' event.pk %}" class="stack">{% csrf_token %}
-    <b>Выход в следующий круг</b>
-    <div class="muted small">Строки заполняются сверху вниз: сначала Финал А, потом Финал Б. «По месту» это первые N каждого забега, «по времени» это ещё N лучших по времени из оставшихся. Примеры: «Финал: по времени 8» (8 лучших по времени); «Финал А: по времени 4» и «Финал Б: по времени 2»; «Финал: по месту 2, по времени 2».</div>
-    {% for row in rule_rows %}
+  <form method="post" action="{% url 'protocols:set_advance' event.pk %}" class="stack" id="advance-form">{% csrf_token %}
+    <b>Куда выходят из этого круга</b>
     <div class="row-gap">
-      <select class="field" name="dest-{{ forloop.counter0 }}" aria-label="Куда">{% for value, name in rule_dests %}<option value="{{ value }}"{% if row.dest == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-      <label>по месту <input class="field mono" name="place-{{ forloop.counter0 }}" value="{{ row.place|default:'' }}" style="width:70px"></label>
-      <label>по времени <input class="field mono" name="time-{{ forloop.counter0 }}" value="{{ row.time|default:'' }}" style="width:70px"></label>
+      <label class="radio"><input type="radio" name="mode" value="semi"{% if rule_mode == "semi" %} checked{% endif %}> Полуфинал</label>
+      <label class="radio"><input type="radio" name="mode" value="final"{% if rule_mode == "final" %} checked{% endif %}> Финал</label>
+      <label class="radio"><input type="radio" name="mode" value="two"{% if rule_mode == "two" %} checked{% endif %}> Два финала (А и Б)</label>
+    </div>
+    {% for key, title in rule_panels %}
+    <div class="rule-panel stack" data-mode="{{ key.mode }}"{% if rule_mode != key.mode %} hidden{% endif %}>
+      <div class="muted">{{ title }}</div>
+      <div class="row-gap">
+        <label>По месту, первые N из каждого забега <input class="field mono" name="{{ key.name }}-place" value="{{ key.place|default:'' }}" style="width:70px"></label>
+        <label>По времени, ещё N лучших из оставшихся <input class="field mono" name="{{ key.name }}-time" value="{{ key.time|default:'' }}" style="width:70px"></label>
+      </div>
     </div>
     {% endfor %}
+    <div class="muted small rule-hint"{% if rule_mode %} hidden{% endif %}>Выберите, куда выходят спортсмены, и появятся поля правил. Примеры: «Финал: по времени 8»; «Финал А: по времени 4» и «Финал Б: по времени 2»; «Финал: по месту 2, по времени 2». Финал А заполняется первым, из оставшихся набирается Финал Б.</div>
     <div><button class="btn small">Сохранить правила</button></div>
   </form>
+  <script>
+    (function () {
+      var form = document.getElementById("advance-form");
+      function show() {
+        var chosen = form.querySelector('input[name="mode"]:checked');
+        form.querySelectorAll(".rule-panel").forEach(function (p) { p.hidden = !chosen || p.dataset.mode !== chosen.value; });
+        form.querySelector(".rule-hint").hidden = !!chosen;
+      }
+      form.querySelectorAll('input[name="mode"]').forEach(function (r) { r.addEventListener("change", show); });
+    })();
+  </script>
 </section>
 {% endif %}
 {% if heats %}

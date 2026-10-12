@@ -161,8 +161,20 @@ def event_start(request, event_id):
     context = _event_block(event)
     context["competition"] = event.competition
     tiers = advance.rules(event)
-    context["rule_rows"] = (tiers + [{}] * 3)[:3] if len(tiers) < 3 else tiers[:4]
-    context["rule_dests"] = list(advance.DEST.items())
+    by_dest = {t["dest"]: t for t in tiers}
+    if "finalA" in by_dest or "finalB" in by_dest:
+        mode = "two"
+    elif "semi" in by_dest:
+        mode = "semi"
+    else:
+        mode = "final" if tiers else ""
+    context["rule_mode"] = mode
+    context["rule_panels"] = [
+        ({"mode": "semi", "name": "semi", **by_dest.get("semi", {})}, "Полуфинал"),
+        ({"mode": "final", "name": "final", **by_dest.get("final", {})}, "Финал"),
+        ({"mode": "two", "name": "a", **by_dest.get("finalA", {})}, "Финал А: самые сильные"),
+        ({"mode": "two", "name": "b", **by_dest.get("finalB", {})}, "Финал Б: следующие после Финала А"),
+    ]
     return render(request, "protocols/event_start.html", context)
 
 
@@ -256,15 +268,20 @@ def set_heights(request, event_id):
 @login_required
 @require_POST
 def set_advance(request, event_id):
-    """Правила выхода в следующий круг: до трёх строк «куда, по месту из забега, по времени»."""
+    """Правила выхода: выбран режим (полуфинал, финал, два финала), для него заполняются «по месту» и «по времени»."""
     _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
+
+    def number(name):
+        value = request.POST.get(name, "").strip()
+        return int(value) if value.isdigit() else 0
+
+    mode = request.POST.get("mode", "")
+    layout = {"semi": [("semi", "semi")], "final": [("final", "final")], "two": [("a", "finalA"), ("b", "finalB")]}
     out = []
-    for n in range(4):
-        dest = request.POST.get(f"dest-{n}", "")
-        place, time = request.POST.get(f"place-{n}", "").strip(), request.POST.get(f"time-{n}", "").strip()
-        place, time = int(place) if place.isdigit() else 0, int(time) if time.isdigit() else 0
-        if dest in advance.DEST and (place or time):
+    for name, dest in layout.get(mode, []):
+        place, time = number(f"{name}-place"), number(f"{name}-time")
+        if place or time:
             out.append({"dest": dest, "place": place, "time": time})
     event.advance_rules = out
     event.advance_place = event.advance_time = None
