@@ -259,7 +259,7 @@ table.list.centered td .row-gap { align-items: center; }
 .doc-tile:hover { border-color: var(--navy); box-shadow: 0 2px 8px rgba(35, 35, 87, .15); }
 .doc-tile small { display: block; font-weight: 400; color: #777; font-size: 12px; }
 .doc-tile.reg { background: #EEF2FD; } .doc-tile.rules { background: #EAF6EE; } .doc-tile.sched { background: #FDF1E7; }
-.doc-tile.photo { background: #F3EBFB; }
+.doc-tile.photo { background: #F3EBFB; } .doc-tile.callroom { background: #ECECF6; }
 
 /* Программа: одинаковые столбцы в каждом дне */
 .program-table { table-layout: fixed; width: 100%; }
@@ -313,19 +313,30 @@ table.list.centered td .row-gap { align-items: center; }
 @keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(30,142,78,.5); } 70% { box-shadow: 0 0 0 10px rgba(30,142,78,0); } 100% { box-shadow: 0 0 0 0 rgba(30,142,78,0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
-.tt { overflow-x: auto; }
-.tt-head, .tt-lane { display: flex; border-top: 1px solid #e4e4ea; min-width: 900px; }
-.tt-name { flex: 0 0 150px; padding: 8px; font-weight: 600; font-size: 13px; }
-.tt-grid { position: relative; flex: 1; }
-.tt-head .tt-grid { height: 24px; }
-.tt-head .tt-grid span { position: absolute; top: 4px; font-size: 11px; color: #6b6b7b; transform: translateX(-50%); }
-.tt-bar { position: absolute; height: 30px; box-sizing: border-box; border-radius: 8px; padding: 6px 8px; font-size: 12px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #3A3BA8; color: #fff; margin-top: 2px; }
-.tt-bar.now { background: #1E8E4E; }
-.tt-bar.next { background: #EDC168; color: #232357; }
-.tt-bar.done { background: #b9b9c6; color: #fff; }
-.tt-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #EC602F; }
 
 .photofinish { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
 .photofinish > img:first-child { max-width: 100%; border-radius: 12px; }
 .photofinish .top3 { margin: 0; padding-left: 20px; }
 .photofinish .partners { max-width: 360px; width: 100%; }
+
+.tt-wrap { overflow-x: auto; border: 1px solid #E3E3EA; border-radius: 14px; background: #fff; }
+.tt-row { display: flex; border-top: 1px solid #ECECF2; }
+.tt-row:first-child { border-top: 0; }
+.tt-name { flex: 0 0 170px; position: sticky; left: 0; z-index: 3; background: #F7F7FB; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #232357; border-right: 1px solid #E3E3EA; box-sizing: border-box; }
+.tt-head .tt-name { background: #F7F7FB; }
+.tt-grid { position: relative; flex: 0 0 auto; }
+.tt-head { height: 30px; border-bottom: 1px solid #E3E3EA; }
+.tt-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid #ECECF2; padding: 8px 0 0 6px; font-size: 11px; color: #7A7A8C; font-family: "IBM Plex Mono", monospace; }
+.tt-line { position: absolute; top: 0; bottom: 0; border-left: 1px solid #F0F0F6; }
+.tt-bar { position: absolute; height: 40px; box-sizing: border-box; border-radius: 10px; padding: 3px 9px; font-size: 12px; line-height: 16px; overflow: hidden; background: #EEEEF8; color: #232357; border: 1px solid #D5D6EE; }
+.tt-bar b { display: block; font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 500; opacity: .75; }
+.tt-bar span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tt-bar.next { background: #fff; border: 1.5px solid #232357; }
+.tt-bar.now { background: #232357; color: #fff; border-color: #232357; box-shadow: 0 0 0 3px #EDC168; }
+.tt-bar.done { background: #F4F4F8; color: #9A9AAA; border-color: #E8E8F0; }
+.tt-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #EC602F; z-index: 2; }
+.tt-legend { display: flex; gap: 16px; font-size: 12px; color: #6b6b7b; flex-wrap: wrap; }
+.tt-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid #D5D6EE; background: #EEEEF8; }
+.tt-legend i.now { background: #232357; box-shadow: 0 0 0 2px #EDC168; border-color: #232357; }
+.tt-legend i.next { background: #fff; border: 1.5px solid #232357; }
+.tt-legend i.done { background: #F4F4F8; border-color: #E8E8F0; }

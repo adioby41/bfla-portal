@@ -110,8 +110,7 @@ class Competition(models.Model):
         "командный зачёт", default=True,
         help_text="Выключите для личных соревнований: нет командного зачёта, лимитов на число спортсменов и участия «к»")
     # Диапазон нагрудных номеров: номера выдаются по порядку при формировании окончательных заявок
-    callroom_track_min = models.PositiveSmallIntegerField("call room: бег, за сколько минут до старта", default=40)
-    callroom_field_min = models.PositiveSmallIntegerField("call room: техника, за сколько минут до начала", default=60)
+    callroom_published_at = models.DateTimeField("расписание call room опубликовано", null=True, blank=True)
     bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
     bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
     # Командный зачёт по положению (только для командных соревнований)
@@ -292,6 +291,8 @@ class CompetitionEvent(models.Model):
                                              help_text="Пусто: по умолчанию для дисциплины и сезона")
     per_heat = models.PositiveSmallIntegerField("человек в забеге без дорожек", null=True, blank=True)
     heat_interval = models.PositiveSmallIntegerField("минут между забегами", default=5)
+    callroom_open_min = models.PositiveSmallIntegerField("call room: за сколько минут до начала открывается регистрация",
+                                                         null=True, blank=True)
     results_official_at = models.DateTimeField("результаты утверждены секретарём", null=True, blank=True)
     advance_place = models.PositiveSmallIntegerField("выходят по месту из каждого забега", null=True, blank=True)
     advance_time = models.PositiveSmallIntegerField("выходят по времени", null=True, blank=True)

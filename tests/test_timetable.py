@@ -9,7 +9,7 @@ from apps.competitions.services import timetable
 from tests.test_start_lists import comp  # noqa: F401
 
 
-def test_timetable_marks_now_next_and_stacks_overlaps(db, client, comp):
+def test_timetable_marks_now_next_and_stacks_overlaps(db, client, admin_client, comp):
     start = timezone.make_aware(datetime(2026, 5, 29, 12, 0))
     run = comp.events.get(discipline__code="run-60")
     jump = comp.events.get(discipline__code="long-jump")
@@ -24,6 +24,9 @@ def test_timetable_marks_now_next_and_stacks_overlaps(db, client, comp):
     names = [lane.name for lane in day["lanes"]]
     assert names[0] == "Беговая дорожка" and len(names) == 2
     assert day["lanes"][0].bars[0].state == "now" and day["lanes"][1].bars[0].state == "next"
-    assert day["marker"] is not None and 0 < day["marker"] < 100
-    page = client.get(reverse("competitions:timetable", args=[comp.pk])).content.decode()
-    assert "Беговая дорожка" in page and "tt-bar" in page
+    assert day["marker"] is not None and day["marker"] < day["width"]
+    page = admin_client.get(reverse("competitions:timetable", args=[comp.pk])).content.decode()
+    assert "Беговая дорожка" in page and "tt-bar" in page and "Скачать PDF" in page
+    assert admin_client.get(reverse("competitions:timetable", args=[comp.pk]) + "?pdf=1").status_code == 200
+    assert client.get(reverse("competitions:timetable", args=[comp.pk])).status_code in (302, 403)   # публике нельзя
+    assert "Тех. расписание" not in client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()

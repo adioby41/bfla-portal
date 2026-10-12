@@ -1,5 +1,8 @@
 
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
@@ -115,9 +118,6 @@ def detail(request, pk):
     for event in events:
         key = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(key, []).append(event)
-    from apps.competitions.services import callroom
-
-    callroom_days = callroom.schedule(competition, events) if tab in ("info", "program") else {}
 
     team_table = []
     if tab == "team" and competition.team_scoring:
@@ -151,7 +151,6 @@ def detail(request, pk):
         "competition": competition,
         "tab": tab,
         "days": days,
-        "callroom_days": callroom_days,
         "entered": entered,
         "show_entered": show_entered,
         "organization": organization,
@@ -164,12 +163,49 @@ def detail(request, pk):
     return render(request, "competitions/detail.html", context)
 
 
+@login_required
 def timetable(request, pk):
-    """Техническое расписание: виды на графике по секторам, что идёт сейчас и что дальше."""
+    """Техническое расписание: виды на графике по секторам, что идёт сейчас и что дальше. Только организаторам."""
     from apps.competitions.services import timetable as tt
+    from apps.protocols.services.pdf import PdfUnavailable, render_pdf
 
-    competition = get_object_or_404(Competition, pk=pk, published=True)
+    if not is_organizer(request.user):
+        raise PermissionDenied("Техническое расписание видят организаторы")
+    competition = get_object_or_404(Competition, pk=pk)
     events = competition.events.select_related("discipline", "age_group").prefetch_related("heats__entries")
+    if request.GET.get("pdf"):
+        context = {"competition": competition, "table": tt.build(competition, events, fit_width=1000)}
+        try:
+            content = render_pdf("competitions/timetable_pdf.html", context, base_url=request.build_absolute_uri("/"))
+        except PdfUnavailable:
+            return render(request, "competitions/timetable_pdf.html", context)
+        response = HttpResponse(content, content_type="application/pdf")
+        response["Content-Disposition"] = "inline; filename*=UTF-8''timetable.pdf"
+        return response
     table = tt.build(competition, events)
     template = "competitions/_timetable.html" if request.headers.get("HX-Request") else "competitions/timetable.html"
     return render(request, template, {"competition": competition, "table": table})
+
+
+
+def callroom_pdf(request, pk):
+    """PDF расписания call room: публике после публикации, организатору всегда (предпросмотр)."""
+    from apps.competitions.services import callroom
+    from apps.protocols.services.pdf import PdfUnavailable, render_pdf
+
+    competition = get_object_or_404(Competition, pk=pk)
+    organizer = is_organizer(request.user)
+    if competition.callroom_published_at is None and not organizer:
+        raise Http404("Расписание call room ещё не опубликовано")
+    events = competition.events.select_related("discipline", "age_group").prefetch_related("heats")
+    context = {"competition": competition, "days": callroom.by_day(competition, events), "pdf": True,
+               "draft": competition.callroom_published_at is None}
+    template = "competitions/callroom_pdf.html"
+    try:
+        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
+    except PdfUnavailable:
+        context["pdf"] = False
+        return render(request, template, context)
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = "inline; filename*=UTF-8''callroom.pdf"
+    return response

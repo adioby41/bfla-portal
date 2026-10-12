@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Call room · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a></div>
+    <h1>Расписание call room</h1>
+    <div class="comp-meta">Предварительное расписание построено от начала видов: бег за 26 минут, барьеры за 29, прыжки в длину и тройной за 40, высота за 45, шест за 56, метания за 35. Окончание регистрации на 10 минут позже начала, выход из call room ещё на 3. Поправьте минуты у нужных видов, посмотрите PDF и опубликуйте: оно появится на странице мероприятия рядом с положением и расписанием.</div>
+    <div class="row-gap">{% if competition.callroom_published_at %}<span class="badge ok">опубликовано {{ competition.callroom_published_at|date:"d.m H:i" }}</span>{% else %}<span class="badge warn">не опубликовано</span>{% endif %}</div>
+  </div>
+  <div class="comp-side"><a class="btn small" href="{% url 'competitions:callroom_pdf' competition.pk %}" target="_blank">Посмотреть PDF</a></div>
+</section>
+<form method="post" class="stack">{% csrf_token %}
+  {% for day, t in days.items %}
+  <section class="card stack">
+    <h2>{{ day|date:"j E, l" }}</h2>
+    <div class="table-scroll"><table class="list">
+      <tr><th>Вид</th><th>Пол</th><th>Начало</th><th>Минут до начала</th><th>Начало регистрации</th><th>Окончание</th><th>Выход</th></tr>
+      {% for r in t.all %}<tr>
+        <td><b>{{ r.name }}</b></td><td>{{ r.sex_label }}</td><td class="mono">{{ r.start|time:"H:i" }}</td>
+        <td><input class="field mono" name="open-{{ r.event.pk }}" value="{{ r.minutes }}" style="width:70px" aria-label="Минут до начала"></td>
+        <td class="mono"><b>{{ r.open|time:"H:i" }}</b></td><td class="mono">{{ r.close|time:"H:i" }}</td><td class="mono">{{ r.exit|time:"H:i" }}</td>
+      </tr>{% endfor %}
+    </table></div>
+  </section>
+  {% empty %}
+  <section class="card">У видов нет времени начала. Сформируйте старт или задайте время в программе.</section>
+  {% endfor %}
+  <div class="row-gap">
+    <button class="btn" name="action" value="save">Сохранить минуты</button>
+    {% if competition.callroom_published_at %}
+    <button class="btn primary" name="action" value="publish_changes">Сохранить и опубликовать изменения</button>
+    <button class="btn" name="action" value="unpublish">Снять с публикации</button>
+    {% else %}
+    <button class="btn primary" name="action" value="publish">Всё верно, опубликовать</button>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}

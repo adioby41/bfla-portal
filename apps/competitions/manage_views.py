@@ -46,7 +46,7 @@ class CompetitionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
         for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
-                     "max_team_relays", "scoring_min_rank", "lynx_group", "callroom_track_min", "callroom_field_min"):
+                     "max_team_relays", "scoring_min_rank", "lynx_group"):
             self.fields[name].required = False
 
     class Meta:
@@ -54,7 +54,7 @@ class CompetitionForm(forms.ModelForm):
         fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
                   "entries_deadline", "published", "entries_public", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
-                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group", "callroom_track_min", "callroom_field_min"]
+                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -311,3 +311,40 @@ def venues(request, pk=None):
         return redirect("competitions:manage_venues")
     return render(request, "competitions/manage/venues.html",
                   {"venues": Venue.objects.all(), "form": form, "editing": instance})
+
+
+@login_required
+def callroom_edit(request, pk):
+    """Секретарь: предварительное расписание call room, правка минут у видов, публикация."""
+    from .services import callroom
+
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=pk)
+    events = list(competition.events.select_related("discipline", "age_group").prefetch_related("heats"))
+    if request.method == "POST":
+        for event in events:
+            value = request.POST.get(f"open-{event.pk}", "").strip()
+            minutes = int(value) if value.isdigit() and 0 < int(value) < 240 else None
+            if value == "" or minutes is not None:
+                event.callroom_open_min = minutes if value != "" else None
+                event.save(update_fields=["callroom_open_min"])
+        action = request.POST.get("action")
+        if action == "publish":
+            competition.callroom_published_at = timezone.now()
+            competition.save(update_fields=["callroom_published_at"])
+            messages.success(request, "Расписание call room опубликовано: оно появилось на странице мероприятия.")
+        elif action == "unpublish":
+            competition.callroom_published_at = None
+            competition.save(update_fields=["callroom_published_at"])
+            messages.info(request, "Расписание call room снято с публикации.")
+        elif action == "publish_changes" and competition.callroom_published_at:
+            competition.callroom_published_at = timezone.now()
+            competition.save(update_fields=["callroom_published_at"])
+            messages.success(request, "Изменения опубликованы.")
+        else:
+            messages.success(request, "Минуты сохранены.")
+        return redirect("competitions:callroom_edit", pk=competition.pk)
+    days = callroom.by_day(competition, events)
+    return render(request, "competitions/callroom_edit.html", {
+        "competition": competition, "days": days,
+        "no_time": [e for e in events if not callroom.rows(competition, [e])]})

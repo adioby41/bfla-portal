@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Call room · {{ competition.name }}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm 12mm; }
+  body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 10pt; color: #1b1b2f; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-size: 13pt; text-align: center; margin: 0 0 2mm; letter-spacing: .5pt; }
+  .sub { text-align: center; font-size: 10pt; margin: 0 0 1mm; }
+  .day { text-align: center; font-size: 12pt; font-weight: bold; margin: 5mm 0 4mm; }
+  .draft { text-align: center; color: #b3261e; font-size: 9pt; margin-bottom: 2mm; }
+  h2 { font-size: 11pt; margin: 6mm 0 2mm; padding: 1.5mm 3mm; background: #232357; color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #e6e6f0; font-size: 8.5pt; font-weight: bold; text-align: center; padding: 2mm; border: 0.5pt solid #8a8aa0; }
+  td { padding: 1.8mm 2mm; border: 0.5pt solid #8a8aa0; font-size: 10pt; text-align: center; }
+  td.name { text-align: left; font-weight: bold; }
+  tr:nth-child(even) td { background: #f6f6fa; }
+  .screen-note { background: #fff4d6; padding: 8px 12px; margin-bottom: 12px; }
+  @media print { .screen-note { display: none; } }
+</style>
+</head>
+<body>
+{% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
+{% for day, t in days.items %}
+<section class="page">
+  <h1>РАСПИСАНИЕ</h1>
+  <div class="sub">работы комнаты регистрации участников (CALL ROOM)</div>
+  <div class="sub">{{ competition.name }}</div>
+  <div class="sub">({{ competition.city }}, {{ competition.start_date|date:"j" }}-{{ competition.end_date|date:"j E Y" }} г.)</div>
+  <div class="day">{{ day|date:"l, d.m.Y" }}</div>
+  {% if draft %}<div class="draft">Предварительное расписание, не опубликовано</div>{% endif %}
+  {% for title, rows in t.sections %}{% if rows %}
+  <h2>{{ title }}</h2>
+  <table>
+    <tr><th style="width:44%">Вид</th><th>Начало<br>регистрации</th><th>Окончание<br>регистрации</th><th>Выход из<br>Call Room</th><th>Начало<br>соревнований</th></tr>
+    {% for r in rows %}<tr><td class="name">{{ r.name }}</td><td>{{ r.open|time:"G:i" }}</td><td>{{ r.close|time:"G:i" }}</td><td>{{ r.exit|time:"G:i" }}</td><td><b>{{ r.start|time:"G:i" }}</b></td></tr>{% endfor %}
+  </table>
+  {% endif %}{% endfor %}
+</section>
+<section class="page">
+  <h1>РАСПИСАНИЕ CALL ROOM</h1>
+  <div class="day">{{ day|date:"l, d.m.Y" }}: все виды по времени</div>
+  <table>
+    <tr><th style="width:38%">Вид</th><th>Пол</th><th>Начало<br>регистрации</th><th>Окончание<br>регистрации</th><th>Выход из<br>Call Room</th><th>Начало<br>соревнований</th></tr>
+    {% for r in t.all %}<tr><td class="name">{{ r.name }}</td><td>{{ r.sex_label }}</td><td>{{ r.open|time:"G:i" }}</td><td>{{ r.close|time:"G:i" }}</td><td>{{ r.exit|time:"G:i" }}</td><td><b>{{ r.start|time:"G:i" }}</b></td></tr>{% endfor %}
+  </table>
+</section>
+{% empty %}
+<p>У видов нет времени начала, расписание построить нельзя.</p>
+{% endfor %}
+</body>
+</html>

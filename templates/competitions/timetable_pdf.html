@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Техническое расписание · {{ competition.name }}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: "Liberation Sans", Arial, sans-serif; color: #232357; }
+  h1 { font-size: 14pt; margin: 0 0 1mm; }
+  .sub { font-size: 9pt; color: #6b6b7b; margin-bottom: 3mm; }
+  h2 { font-size: 11pt; margin: 4mm 0 2mm; }
+  .day { page-break-inside: avoid; margin-bottom: 6mm; }
+  .tt-wrap { border: 0.6pt solid #C9C9D8; }
+  .tt-row { display: flex; border-top: 0.6pt solid #E3E3EA; }
+  .tt-row:first-child { border-top: 0; }
+  .tt-name { flex: 0 0 170px; padding: 10px 8px; font-weight: bold; font-size: 9pt; background: #F7F7FB; border-right: 0.6pt solid #C9C9D8; box-sizing: border-box; }
+  .tt-grid { position: relative; flex: 0 0 auto; }
+  .tt-head { height: 22px; border-bottom: 0.6pt solid #C9C9D8; }
+  .tt-tick { position: absolute; top: 0; bottom: 0; border-left: 0.6pt solid #E3E3EA; padding: 5px 0 0 3px; font-size: 7pt; color: #6b6b7b; }
+  .tt-line { position: absolute; top: 0; bottom: 0; border-left: 0.6pt solid #F0F0F6; }
+  .tt-bar { position: absolute; height: 40px; box-sizing: border-box; border-radius: 6px; padding: 3px 5px; font-size: 7.5pt; line-height: 1.15; overflow: hidden; background: #EEEEF8; border: 0.6pt solid #B9BAE0; }
+  .tt-bar b { display: block; font-size: 7pt; font-weight: normal; color: #5a5a78; }
+  .tt-bar span { display: block; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Техническое расписание</h1>
+<div class="sub">{{ competition.name }} · {{ competition.city }}</div>
+{% for day, t in table.items %}
+<div class="day">
+  <h2>{{ day|date:"j E, l" }}</h2>
+  <div class="tt-wrap">
+    <div class="tt-row tt-head"><div class="tt-name">Сектор</div><div class="tt-grid" style="width:{{ t.width }}px">{% for h in t.hours %}<div class="tt-tick" style="left:{{ h.left }}px">{{ h.label }}</div>{% endfor %}</div></div>
+    {% for lane in t.lanes %}
+    <div class="tt-row" style="height:{{ lane.height }}px">
+      <div class="tt-name">{{ lane.name }}</div>
+      <div class="tt-grid" style="width:{{ t.width }}px">
+        {% for h in t.hours %}<div class="tt-line" style="left:{{ h.left }}px"></div>{% endfor %}
+        {% for b in lane.bars %}<div class="tt-bar" style="left:{{ b.left }}px;width:{{ b.width }}px;top:{{ b.top }}px"><b>{{ b.start|time:"H:i" }}-{{ b.end|time:"H:i" }}</b><span>{{ b.title }}</span></div>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% empty %}
+<p>В программе нет видов с временем начала.</p>
+{% endfor %}
+</body>
+</html>
