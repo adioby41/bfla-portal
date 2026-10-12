@@ -20,6 +20,7 @@ urlpatterns = [
     path("results/event/<int:event_id>/", views.event_results, name="results"),
     path("start/event/<int:event_id>/", views.event_start, name="event"),
     path("results/event/<int:event_id>/next-round/", views.next_round, name="next_round"),
+    path("start/event/<int:event_id>/heights/", views.set_heights, name="set_heights"),
     path("start/event/<int:event_id>/advance/", views.set_advance, name="set_advance"),
     path("start/event/<int:event_id>/rounds/", views.toggle_rounds, name="toggle_rounds"),
     path("start/event/<int:event_id>/redraw/", views.redraw_event, name="redraw"),

@@ -294,6 +294,8 @@ class CompetitionEvent(models.Model):
     callroom_open_min = models.PositiveSmallIntegerField("call room: за сколько минут до начала открывается регистрация",
                                                          null=True, blank=True)
     results_official_at = models.DateTimeField("результаты утверждены секретарём", null=True, blank=True)
+    bar_heights = models.TextField("подъём высот (высота, шест)", blank=True,
+                                   help_text="Высоты через пробел по возрастанию: 1.70 1.75 1.80")
     advance_place = models.PositiveSmallIntegerField("выходят по месту из каждого забега", null=True, blank=True)
     advance_time = models.PositiveSmallIntegerField("выходят по времени", null=True, blank=True)
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)

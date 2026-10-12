@@ -42,6 +42,7 @@ def _event_block(event: CompetitionEvent) -> dict:
         for item in heat.entries.all():
             item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
     record = records.record_for_event(event)
+    bar_heights = results_apply.clean_heights(event.bar_heights)
     pbs, sbs = records.athlete_bests(event, {i.athlete_id for h in heats for i in h.entries.all()})
     for heat in heats:
         for item in heat.entries.all():
@@ -51,7 +52,8 @@ def _event_block(event: CompetitionEvent) -> dict:
             "records_box": records.records_box(event, record), "advance_text": advance.advance_text(event),
             "round_name": advance.first_round_name(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
-            "attempt_cols": range(1, 7), "height_cols": range(14), "is_field": event.discipline.group in
+            "attempt_cols": range(1, 7), "bar_heights": bar_heights, "height_cols": bar_heights or [""] * 14,
+            "height_small": len(bar_heights) > 16, "is_field": event.discipline.group in
             ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),
             "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
 
@@ -218,6 +220,33 @@ def toggle_rounds(request, event_id):
     elif event.heats.count() == 1:
         event.heats.update(round=Heat.Round.FINAL)
     messages.success(request, "Вид пойдёт в несколько кругов." if event.multi_round else "Вид идёт одним кругом.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def set_heights(request, event_id):
+    """Подъём высот в высоту и с шестом: списком или по шагу «от, до, шаг»; идёт в протоколы и в ввод результатов."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent.objects.select_related("discipline"), pk=event_id)
+    if event.discipline.group != "jump_v":
+        raise PermissionDenied("Подъём высот только для высоты и шеста")
+    heights = results_apply.clean_heights(request.POST.get("heights", ""))
+    start, end, step = (request.POST.get(k, "").strip().replace(",", ".") for k in ("from", "to", "step"))
+    if start and end and step:
+        try:
+            lo, hi, st = Decimal(start), Decimal(end), Decimal(step) / (100 if Decimal(step) >= 1 else 1)
+        except ArithmeticError:
+            lo = hi = st = Decimal(0)
+        if st > 0 and hi >= lo and (hi - lo) / st <= 60:
+            value, generated = lo, []
+            while value <= hi:
+                generated.append(f"{value:.2f}")
+                value += st
+            heights = sorted(set(heights) | set(generated), key=Decimal)
+    event.bar_heights = " ".join(heights)
+    event.save(update_fields=["bar_heights"])
+    messages.success(request, f"Подъём высот сохранён: {len(heights)}." if heights else "Подъём высот очищен.")
     return redirect("protocols:event", event_id=event.pk)
 
 
@@ -445,6 +474,7 @@ def event_results(request, event_id):
     if group == "jump_v":
         stored = {h for heat in block["heats"] for item in heat.entries.all() for h in (item.attempts or {})}
         stored |= set(results_apply.clean_heights(request.GET.get("heights", "").replace("+", " ")))
+        stored |= set(results_apply.clean_heights(event.bar_heights))
         heights = sorted(stored, key=Decimal)
     for heat in block["heats"]:
         for item in heat.entries.all():

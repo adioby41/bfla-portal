@@ -6,6 +6,7 @@
 {% include "protocols/_pdf_css.html" %}
 <style>
   td.w { height: 8mm; }
+  th.hs { font-size: 6.5pt; padding: 0; }
   td.att { width: 17mm; }
   .judges { margin-top: 4mm; font-size: 9pt; line-height: 1.9; }
   .judges span.line { width: 50mm; }
@@ -29,8 +30,8 @@
     <div class="meta"><span>{{ heat.label }}</span><span>{% if heat.start_at %}Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span><span>{% if not b.is_field and not b.event.competition.is_indoor %}Ветер: <span class="fill" style="width:12mm"></span>{% endif %}</span></div>
     {% if b.group == "jump_v" %}
     <table>
-      <tr><th rowspan="2">Порядок</th><th rowspan="2">Нагр.<br>№</th><th rowspan="2">Фамилия, Имя</th><th colspan="14">Высоты, м. О — взята, Х — не взята, — пропуск</th><th rowspan="2">Лучший<br>результат</th><th rowspan="2">Место</th></tr>
-      <tr>{% for h in b.height_cols %}<th class="w" style="width:11mm"></th>{% endfor %}</tr>
+      <tr><th rowspan="2">Порядок</th><th rowspan="2">Нагр.<br>№</th><th rowspan="2">Фамилия, Имя</th><th colspan="{{ b.height_cols|length }}">Высоты, м. О — взята, Х — не взята, — пропуск</th><th rowspan="2">Лучший<br>результат</th><th rowspan="2">Место</th></tr>
+      <tr>{% for h in b.height_cols %}<th class="w{% if b.height_small %} hs{% endif %}" style="width:11mm">{{ h }}</th>{% endfor %}</tr>
       {% for item in heat.entries.all %}
       <tr><td class="c w">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td>{% for h in b.height_cols %}<td></td>{% endfor %}<td></td><td></td></tr>
       {% endfor %}

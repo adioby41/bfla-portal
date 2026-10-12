@@ -10,7 +10,23 @@
   <div class="comp-side">
     <form method="post" action="{% url 'protocols:redraw' event.pk %}" onsubmit="return confirm('Провести жеребьёвку вида заново?')">{% csrf_token %}<button class="btn small">Жеребьёвка заново</button></form>
     <a class="btn primary small" href="{% url 'protocols:event_pdf' event.pk %}" target="_blank">PDF</a>
-    <form method="post" action="{% url 'protocols:toggle_rounds' event.pk %}">{% csrf_token %}<button class="btn small" title="Забеги, полуфинал, финал или квалификация и финал">{% if event.multi_round %}Один круг{% else %}Несколько кругов{% endif %}</button></form>
+    <form method="post" action="{% url 'protocols:toggle_rounds' event.pk %}">{% csrf_token %}<button class="btn small" title="Забеги, полуфинал, финал или квалификация и финал">{% if event.discipline.group == "jump_v" %}
+<section class="card">
+  <form method="post" action="{% url 'protocols:set_heights' event.pk %}" class="stack">{% csrf_token %}
+    <b>Подъём высот</b>
+    <label>Высоты через пробел <input class="field mono" name="heights" value="{{ bar_heights|join:' ' }}" placeholder="1.70 1.75 1.80 1.85"></label>
+    <div class="row-gap">
+      <span class="muted small">или добавить по шагу:</span>
+      <label>от, м <input class="field mono" name="from" style="width:80px" placeholder="1.60"></label>
+      <label>до, м <input class="field mono" name="to" style="width:80px" placeholder="2.10"></label>
+      <label>шаг, см <input class="field mono" name="step" style="width:70px" placeholder="5"></label>
+      <button class="btn small">Сохранить подъём</button>
+    </div>
+    <span class="muted small">Подъём печатается в стартовом протоколе и стоит колонками в техническом протоколе и при вводе результатов. Шаг можно менять: высоты правятся списком.</span>
+  </form>
+</section>
+{% endif %}
+{% if event.multi_round %}Один круг{% else %}Несколько кругов{% endif %}</button></form>
     <a class="btn small" href="{% url 'protocols:results' event.pk %}">Результаты</a>
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый бланк</a>
     <a class="btn small" href="{% url 'protocols:event_tech_pdf' event.pk %}" target="_blank">Технический для судей</a>

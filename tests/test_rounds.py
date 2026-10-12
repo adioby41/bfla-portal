@@ -88,3 +88,27 @@ def test_start_protocol_has_title_records_box_pb_sb_and_advance_rule(db, admin_c
     assert "Первые 2 из каждого забега (Q) и 2 лучших по времени (q)" in page
     assert "участие" not in page and "Партнёры" not in page
     assert page.count('class="recbox"') <= 1
+
+
+def test_bar_heights_in_start_tech_protocols_and_results_entry(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    from apps.competitions.models import CompetitionEvent, Discipline
+
+    lj = comp.events.get(discipline__code="long-jump")
+    event = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="high-jump"),
+                                            age_group=lj.age_group, sex="F")
+    donor = HeatEntry.objects.filter(heat__event=lj).first()
+    heat = Heat.objects.create(event=event, round=Heat.Round.FINAL, number=1)
+    HeatEntry.objects.create(heat=heat, entry_row=donor.entry_row, athlete=donor.athlete, position=1)
+    url = reverse("protocols:set_heights", args=[event.pk])
+    admin_client.post(url, {"from": "1.60", "to": "1.75", "step": "5", "heights": "1.80"})
+    event.refresh_from_db()
+    assert event.bar_heights == "1.60 1.65 1.70 1.75 1.80"
+    start = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
+    assert "Подъём высот" in start and "1.60 – 1.65 – 1.70 – 1.75 – 1.80" in start
+    tech = admin_client.get(reverse("protocols:event_tech_pdf", args=[event.pk])).content.decode()
+    assert ">1.65<" in tech and 'colspan="5"' in tech
+    results = admin_client.get(reverse("protocols:results", args=[event.pk])).content.decode()
+    assert "1.70" in results and "1.80" in results                # плановые высоты колонками сразу
+    run = comp.events.get(discipline__code="run-60")
+    assert admin_client.post(reverse("protocols:set_heights", args=[run.pk]), {"heights": "1.60"}).status_code == 403

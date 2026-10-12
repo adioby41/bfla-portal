@@ -19,6 +19,7 @@
     {% with first=b.heats.0 %}{% if first.start_at %}<div class="sl-time"><span class="d">{{ first.start_at|date:"d.m.Y" }}</span><small style="display:inline">Начало</small><b>{{ first.start_at|time:"H:i" }}</b></div>{% endif %}{% endwith %}
   </div>
   {% if b.advance_text %}<div class="qual"><b>Выход в следующий круг:</b>{{ b.advance_text }}</div>{% endif %}
+  {% if b.bar_heights %}<div class="qual"><b>Подъём высот:</b>{{ b.bar_heights|join:" – " }}</div>{% endif %}
   <table class="recbox">
     {% for r in b.records_box %}<tr><td class="recbox-label">{{ r.label }}</td><td class="recbox-result">{{ r.result }}</td><td>{{ r.holder }}</td><td class="recbox-date">{{ r.date }}</td></tr>{% endfor %}
   </table>
