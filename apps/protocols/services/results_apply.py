@@ -136,6 +136,16 @@ def recompute_event(event) -> None:
         else:
             for heat in same_round:
                 _rank_group(group, list(heat.entries.all()))
+    for same_round in rounds.values():
+        # Финал А и Финал Б: Финал Б занимает места после Финала А, даже если результат в нём лучше
+        if len(same_round) > 1 and all(h.name for h in same_round):
+            offset = 0
+            for heat in sorted(same_round, key=lambda h: h.number):
+                entries = list(heat.entries.all())
+                for item in entries:
+                    if item.place is not None:
+                        item.place += offset
+                offset += len(entries)
     for heat in heats:
         _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():

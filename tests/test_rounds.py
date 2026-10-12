@@ -380,3 +380,28 @@ def test_tech_final_by_standard_and_count(db):
     got = pick_final_tech(rows, "7.45", 4, False)                    # норматив выполнил один, добор до 4 по результату
     assert [r["value"] for r in got] == [D("7.50"), D("7.40"), D("7.10"), D("6.90")]
     assert [r["value"] for r in pick_final_tech(rows, "", 2, False)] == [D("7.50"), D("7.40")]
+
+
+def test_final_b_takes_places_after_final_a_even_with_better_times(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "two", "a-time": 3, "b-time": 3})
+    items = list(HeatEntry.objects.filter(heat__event=event))
+    for n, item in enumerate(items):
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:build_by_rules", args=[event.pk]))
+    final_a, final_b = list(event.heats.filter(round=Heat.Round.FINAL).order_by("number"))
+    for e in final_a.entries.all():                      # в Финале А результаты хуже, чем в Финале Б
+        e.result_value = D("9") + D(e.position) / 10
+        e.save()
+    for e in final_b.entries.all():
+        e.result_value = D("7") + D(e.position) / 10
+        e.save()
+    results_apply.recompute_event(event)
+    assert sorted(e.place for e in final_a.entries.all()) == [1, 2, 3]
+    assert sorted(e.place for e in final_b.entries.all()) == [4, 5, 6]            # места после Финала А
+    page = admin_client.get(reverse("protocols:event_results_pdf", args=[event.pk])).content.decode()
+    assert ">4<" in page or "4</td>" in page
