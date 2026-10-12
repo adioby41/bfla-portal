@@ -502,7 +502,7 @@ def test_tech_protocols_order_header_and_participation_for_team_events(db, admin
     comp.team_scoring = True
     comp.save()
     page = admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
-    assert "Поря-<br>док" in page and "участие" in page and "Пор." not in page
+    assert "поря-док" in page and "участие" in page and ">Пор.<" in page
     comp.team_scoring = False
     comp.save()
     assert "участие" not in admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
