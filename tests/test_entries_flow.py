@@ -194,8 +194,11 @@ def test_rows_added_after_submit_are_not_entered_until_resent(client, setup):
     client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a0.pk, "event": setup["run60"].pk})
     client.post(reverse("entries:update_row", args=[entry.pk, entry.rows.get().pk]), {"seed_result": "7.20"})
     client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
+    # отправленную заявку нельзя править, пока её не отозвали
     client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a1.pk, "event": setup["run60"].pk})
-    assert [r.athlete for r in EntryRow.entered(setup["comp"])] == [a0]
+    assert not entry.rows.filter(athlete=a1).exists()
+    client.post(reverse("entries:withdraw", args=[entry.pk]))
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": a1.pk, "event": setup["run60"].pk})
     page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
     assert "Не отправлена" in page
     new = entry.rows.get(athlete=a1)

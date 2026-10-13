@@ -33,6 +33,9 @@ def _entry_for(request, pk) -> Entry:
     return entry
 
 
+SENT_STATUSES = (Entry.Status.SUBMITTED, Entry.Status.REVIEW, Entry.Status.ACCEPTED)
+
+
 def _can_edit(request, entry: Entry) -> bool:
     """Предварительную заявку правят представитель команды (до дедлайна) и администратор федерации (всегда).
     Секретарь её не правит: у него окончательная заявка."""
@@ -43,9 +46,9 @@ def _can_edit(request, entry: Entry) -> bool:
     # Когда секретарь открыл окончательную заявку, команда её больше не меняет
     if entry.final_opened_at:
         return False
-    # Отозванную заявку можно править и подать заново, пока приём открыт
-    # Принятую заявку команда тоже может дополнить, пока идёт приём: после отправки изменений она снова на проверке
-    if entry.status == Entry.Status.REJECTED:
+    # Отправленную заявку представитель не правит: её нужно отозвать, после этого править и отправить заново.
+    # И отзывать, и править можно только пока идёт приём заявок
+    if entry.status in SENT_STATUSES or entry.status == Entry.Status.REJECTED:
         return False
     return entry.competition.entries_open()
 
@@ -154,6 +157,7 @@ def _rows_context(request, entry: Entry) -> dict:
         "n_unsent": sum(r.status == EntryRow.Status.DRAFT for r in active),
         "limits": limits,
         "can_edit": _can_edit(request, entry),
+        "can_withdraw": entry.status in SENT_STATUSES and entry.competition.entries_open() and not entry.final_opened_at,
         "after_deadline": _after_deadline(entry),
         "is_organizer": is_organizer(request.user),
         "has_relays": any(e.discipline.is_relay for e in entry.competition.events.select_related("discipline")),

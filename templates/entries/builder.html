@@ -14,6 +14,8 @@
     {% if competition.entries_open %}<span class="badge open">Приём заявок</span>{% else %}<span class="badge closed">Заявка закрыта</span>{% endif %}
     <span class="badge">Статус: {{ entry.get_status_display|lower }}</span>
     {% if entry.status == "withdrawn" and can_edit %}<span class="muted">Заявка отозвана. Внесите изменения и отправьте её снова.</span>{% endif %}
+    {% if can_withdraw %}<div class="muted" style="max-width:320px">Заявка отправлена и не редактируется. Чтобы внести изменения, отзовите её (пока идёт приём), поправьте и отправьте заново.</div>
+    <form method="post" action="{% url 'entries:withdraw' entry.pk %}" onsubmit="return confirm('Отозвать заявку, чтобы её изменить?')">{% csrf_token %}<button class="btn small">Отозвать, чтобы изменить</button></form>{% endif %}
     <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
     {% if entry.comment %}<div class="issue warning" style="max-width:320px">{{ entry.comment }}</div>{% endif %}
     {% url 'entries:export' entry.pk as excel_url %}{% include "entries/_icon_excel.html" with url=excel_url %}
