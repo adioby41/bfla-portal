@@ -9,10 +9,16 @@
   <div class="muted">Ошибка в карточке? Нажмите «Правка»: карточка изменится после решения федерации. Оплата членского, НАДА и договоры: кнопка «Документ».</div>
   <nav class="tabs">
     <a href="?tab=athletes" class="{% if tab == 'athletes' %}on{% endif %}">Спортсмены · {{ counts.athletes }}</a>
-    <a href="?tab=new" class="{% if tab == 'new' %}on{% endif %}">Новые · {{ counts.new }}{% if counts.new_pending %} (на проверке {{ counts.new_pending }}){% endif %}</a>
-    <a href="?tab=changes" class="{% if tab == 'changes' %}on{% endif %}">Правки · {{ counts.changes }}{% if counts.changes_pending %} (на проверке {{ counts.changes_pending }}){% endif %}</a>
-    <a href="?tab=documents" class="{% if tab == 'documents' %}on{% endif %}">Документы · {{ counts.documents }}{% if counts.documents_pending %} (на проверке {{ counts.documents_pending }}){% endif %}</a>
+    <a href="?tab=new" class="{% if tab == 'new' %}on{% endif %}">Новые{% if counts.new_pending %} · {{ counts.new_pending }}{% endif %}</a>
+    <a href="?tab=changes" class="{% if tab == 'changes' %}on{% endif %}">Правки{% if counts.changes_pending %} · {{ counts.changes_pending }}{% endif %}</a>
+    <a href="?tab=documents" class="{% if tab == 'documents' %}on{% endif %}">Документы{% if counts.documents_pending %} · {{ counts.documents_pending }}{% endif %}</a>
   </nav>
+  {% if tab != "athletes" %}
+  <nav class="tabs">
+    <a href="?tab={{ tab }}" class="{% if not archive %}on{% endif %}">Ждут ответа</a>
+    <a href="?tab={{ tab }}&show=archive" class="{% if archive %}on{% endif %}">Архив (ответ получен)</a>
+  </nav>
+  {% endif %}
     {% if tab == "athletes" %}
   <form method="get" class="filters">
     <input type="hidden" name="tab" value="athletes">
@@ -33,7 +39,7 @@
         <td class="mono">{{ d.valid_until|date:"d.m.Y"|default:"—" }}</td>
         <td><span class="badge{% if d.status == 'accepted' %} ok{% elif d.status == 'rejected' %} err{% endif %}">{{ d.get_status_display }}</span></td>
         <td class="small">{{ d.review_comment }}</td></tr>
-    {% empty %}<tr><td colspan="6" class="muted">Документов пока не присылали. Кнопка «Документ» у спортсмена на вкладке «Спортсмены».</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">{% if archive %}Архив пуст.{% else %}Ничего не ждёт ответа. Кнопка «Документ» у спортсмена на вкладке «Спортсмены».{% endif %}</td></tr>
     {% endfor %}
   </table></div>
 </section>
@@ -50,7 +56,7 @@
         <td>{% if r.source == "file" %}файл{% else %}сайт{% endif %}</td>
         <td><span class="badge{% if r.status == 'accepted' %} ok{% elif r.status == 'rejected' %} err{% endif %}">{{ r.get_status_display }}</span>{% if r.duplicate_note and r.status == "pending" %}<div class="muted small">проверяют: {{ r.duplicate_note }}</div>{% endif %}</td>
         <td class="small">{{ r.review_comment }}{% if r.created_athlete %} <a href="{% url 'athletes:detail' r.created_athlete.pk %}">в базе</a>{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="6" class="muted">Вы пока не добавляли новых спортсменов. Кнопка «Добавить спортсмена».</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">{% if archive %}Архив пуст.{% else %}Ничего не ждёт ответа. Кнопка «Добавить спортсмена» вверху.{% endif %}</td></tr>
     {% endfor %}
   </table></div>
 </section>
@@ -69,7 +75,7 @@
       <td><span class="badge{% if r.status == 'accepted' %} ok{% elif r.status == 'rejected' %} err{% endif %}">{{ r.get_status_display }}</span></td>
       <td class="small">{{ r.review_comment }}</td>
     </tr>
-    {% empty %}<tr><td colspan="5" class="muted">Правок пока нет. Кнопка «Правка» у спортсмена на вкладке «Спортсмены».</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">{% if archive %}Архив пуст.{% else %}Ничего не ждёт ответа. Кнопка «Правка» у спортсмена на вкладке «Спортсмены».{% endif %}</td></tr>
     {% endfor %}
   </table></div>
 </section>

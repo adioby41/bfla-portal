@@ -64,23 +64,29 @@ def my_athletes(request):
         })
     tab = request.GET.get("tab")
     tab = tab if tab in ("changes", "documents", "new") else "athletes"
+    archive = request.GET.get("show") == "archive"            # ответ получен: архив вкладки
+    pending, answered = AthleteChangeRequest.Status.PENDING, ("accepted", "rejected")
     requests_qs = AthleteChangeRequest.objects.filter(organization=organization)
     documents_qs = DocumentSubmission.objects.filter(organization=organization)
-    requests_ = requests_qs.select_related("athlete")[:50] if tab == "changes" else []
-    documents = documents_qs.select_related("athlete", "region2")[:50] if tab == "documents" else []
     new_qs = NewAthleteRequest.objects.filter(organization=organization)
-    new_requests = new_qs.select_related("possible_duplicate", "created_athlete", "region")[:100] if tab == "new" else []
+
+    def pick(qs):
+        return qs.exclude(status=pending) if archive else qs.filter(status=pending)
+
+    requests_ = pick(requests_qs).select_related("athlete")[:100] if tab == "changes" else []
+    documents = pick(documents_qs).select_related("athlete", "region2")[:100] if tab == "documents" else []
+    new_requests = pick(new_qs).select_related("possible_duplicate", "created_athlete", "region")[:100] if tab == "new" else []
     counts = {
-        "new": new_qs.count(), "new_pending": new_qs.filter(status=NewAthleteRequest.Status.PENDING).count(),
         "athletes": len(rows),
-        "changes": requests_qs.count(),
-        "changes_pending": requests_qs.filter(status=AthleteChangeRequest.Status.PENDING).count(),
-        "documents": documents_qs.count(),
-        "documents_pending": documents_qs.filter(status=DocumentSubmission.Status.PENDING).count(),
+        "new_pending": new_qs.filter(status=pending).count(), "new_archive": new_qs.exclude(status=pending).count(),
+        "changes_pending": requests_qs.filter(status=pending).count(),
+        "changes_archive": requests_qs.exclude(status=pending).count(),
+        "documents_pending": documents_qs.filter(status=pending).count(),
+        "documents_archive": documents_qs.exclude(status=pending).count(),
     }
     return render(request, "athletes/my_athletes.html", {
         "organization": organization, "rows": rows, "q": q, "requests": requests_, "documents": documents, "new_requests": new_requests,
-        "today": today, "tab": tab, "counts": counts})
+        "today": today, "tab": tab, "counts": counts, "archive": archive})
 
 
 @login_required

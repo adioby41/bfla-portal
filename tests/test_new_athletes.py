@@ -97,7 +97,10 @@ def test_admin_decides_create_existing_reject_and_permissions(client, admin_clie
     client.post(reverse("athletes:add"), _form(setup, last_name="Лишний", birth_date="2008-01-01"))
     third = NewAthleteRequest.objects.get(last_name="Лишний")
     admin_client.post(reverse("athletes:new_decide", args=[third.pk]), {"action": "reject", "comment": "не наш"})
-    mine = client.get(reverse("athletes:my") + "?tab=new").content.decode()
+    waiting = client.get(reverse("athletes:my") + "?tab=new").content.decode()
+    assert "Принята" not in waiting and "Ничего не ждёт ответа" in waiting          # ответ получен: заявки в архиве
+    assert "Новые · " not in waiting                                              # число только у неотвеченных
+    mine = client.get(reverse("athletes:my") + "?tab=new&show=archive").content.decode()
     assert "Принята" in mine and "Отклонена" in mine and "не наш" in mine
     assert client.get(reverse("athletes:review")).status_code == 403
 
@@ -129,3 +132,13 @@ def test_my_entries_moves_past_competitions_to_archive(client, setup):
     assert "Тестовый чемпионат" in current and "Прошедший старт" not in current and "Архив · 1" in current
     archive = client.get(reverse("entries:my") + "?tab=archive").content.decode()
     assert "Прошедший старт" in archive and "Тестовый чемпионат" not in archive
+
+
+def test_my_athletes_tab_counts_only_unanswered(client, setup):
+    client.force_login(setup["rep"])
+    client.post(reverse("athletes:add"), _form(setup))
+    page = client.get(reverse("athletes:my")).content.decode()
+    assert "Новые · 1" in page and "Правки ·" not in page and "Документы ·" not in page
+    assert "Архив (ответ получен)" not in page                                    # переключатель только внутри вкладок заявок
+    inside = client.get(reverse("athletes:my") + "?tab=new").content.decode()
+    assert "Ждут ответа" in inside and "Архив (ответ получен)" in inside and "Новиков" in inside
