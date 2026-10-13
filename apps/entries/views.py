@@ -71,7 +71,14 @@ def my_entries(request):
             )
             .order_by("-competition__start_date")
         )
-    return render(request, "entries/my_entries.html", {"entries": entries, "organization": organization})
+    # Соревнование, которое уже прошло по датам, уходит в архив
+    today = timezone.localdate()
+    archive_qs = entries.filter(competition__end_date__lt=today)
+    current_qs = entries.exclude(competition__end_date__lt=today)
+    tab = "archive" if request.GET.get("tab") == "archive" else "current"
+    return render(request, "entries/my_entries.html", {
+        "entries": archive_qs if tab == "archive" else current_qs, "organization": organization, "tab": tab,
+        "n_current": current_qs.count(), "n_archive": archive_qs.count()})
 
 
 @login_required

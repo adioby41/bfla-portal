@@ -109,3 +109,23 @@ def test_admin_nav_highlights_review_tab_when_there_are_pending_items(client, ad
     client.post(reverse("athletes:add"), _form(setup))
     page = admin_client.get(reverse("competitions:home")).content.decode()
     assert "has-pending" in page and 'class="pending-badge">1<' in page and "новые спортсмены 1" in page
+
+
+def test_my_entries_moves_past_competitions_to_archive(client, setup):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.competitions.models import Competition
+    from apps.entries.models import Entry
+
+    today = timezone.localdate()
+    old = Competition.objects.create(name="Прошедший старт", city="Минск", start_date=today - timedelta(days=10),
+                                     end_date=today - timedelta(days=9), entries_deadline=timezone.now() - timedelta(days=20))
+    Entry.objects.create(competition=old, organization=setup["rep"].profile.organization)
+    Entry.objects.create(competition=setup["comp"], organization=setup["rep"].profile.organization)
+    client.force_login(setup["rep"])
+    current = client.get(reverse("entries:my")).content.decode()
+    assert "Тестовый чемпионат" in current and "Прошедший старт" not in current and "Архив · 1" in current
+    archive = client.get(reverse("entries:my") + "?tab=archive").content.decode()
+    assert "Прошедший старт" in archive and "Тестовый чемпионат" not in archive

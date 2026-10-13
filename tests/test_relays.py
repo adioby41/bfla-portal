@@ -68,7 +68,7 @@ def test_relays_are_not_part_of_the_preliminary_entry(client, setup):
     men, mixed, run_f, girls = _world(setup)
     entry = _submitted_entry(client, setup, run_f, girls)
     page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
-    assert "Эстафеты</a>" in page and "relay-card" not in page         # ссылка на отдельную страницу, редактора в заявке нет
+    assert "Эстафеты</a>" not in page and "relay-card" not in page     # в предварительной заявке эстафет нет совсем
     boys = setup["athletes"]
     _post_squad(client, entry, men, boys[:4])
     page = client.get(reverse("entries:builder", args=[entry.pk])).content.decode()
