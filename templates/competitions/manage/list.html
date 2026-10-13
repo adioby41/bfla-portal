@@ -27,6 +27,10 @@
 </section>{% endif %}
 
 <section class="card">
+  <nav class="tabs">
+    <a href="?tab=current" class="{% if tab == 'current' %}on{% endif %}">Актуальные · {{ n_current }}</a>
+    <a href="?tab=past" class="{% if tab == 'past' %}on{% endif %}">Прошедшие · {{ n_past }}</a>
+  </nav>
   <div class="table-scroll"><table class="list centered">
     <tr><th>Даты</th><th>Соревнование</th><th>Формат</th><th>Приём до</th><th>Статус</th><th></th></tr>
     {% for c in competitions %}

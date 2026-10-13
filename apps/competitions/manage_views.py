@@ -153,6 +153,11 @@ class EventForm(forms.Form):
 def manage(request):
     _organizer(request)
     competitions = Competition.objects.prefetch_related("age_groups").order_by("-start_date")
+    # Соревнование, которое уже завершилось по датам, уходит во вкладку «Прошедшие»
+    today = timezone.localdate()
+    past = competitions.filter(end_date__lt=today)
+    current = competitions.exclude(end_date__lt=today)
+    tab = "past" if request.GET.get("tab") == "past" else "current"
     errors = []
     if request.method == "POST" and request.FILES.get("file"):
         _federation(request)
@@ -167,7 +172,9 @@ def manage(request):
                 messages.success(request, f"Мероприятий создано: {created}, обновлено: {updated}. "
                                           "Программу каждого добавьте на странице «Программа».")
                 return redirect("competitions:manage")
-    return render(request, "competitions/manage/list.html", {"competitions": competitions, "errors": errors})
+    return render(request, "competitions/manage/list.html", {
+        "competitions": past if tab == "past" else current, "errors": errors, "tab": tab,
+        "n_current": current.count(), "n_past": past.count()})
 
 
 @login_required

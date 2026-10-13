@@ -591,3 +591,19 @@ def test_record_is_detected_automatically_and_column_removed(db, admin_client, c
     assert items[0].record and not items[1].record                      # рекорд поставлен автоматически
     page = admin_client.get(reverse("protocols:results", args=[run.pk])).content.decode()
     assert "<th>Рекорд РБ</th>" not in page and 'name="rec-' not in page
+
+
+def test_manage_list_moves_finished_competitions_to_past_tab(db, admin_client, comp):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.competitions.models import Competition
+
+    today = timezone.localdate()
+    old = Competition.objects.create(name="Давний турнир", city="Минск", start_date=today - timedelta(days=5),
+                                     end_date=today - timedelta(days=4), entries_deadline=timezone.now() - timedelta(days=9))
+    page = admin_client.get(reverse("competitions:manage")).content.decode()
+    assert "Давний турнир" not in page and "Прошедшие · 1" in page
+    past = admin_client.get(reverse("competitions:manage") + "?tab=past").content.decode()
+    assert "Давний турнир" in past
