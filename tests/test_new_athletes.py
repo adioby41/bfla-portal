@@ -100,3 +100,12 @@ def test_admin_decides_create_existing_reject_and_permissions(client, admin_clie
     mine = client.get(reverse("athletes:my") + "?tab=new").content.decode()
     assert "Принята" in mine and "Отклонена" in mine and "не наш" in mine
     assert client.get(reverse("athletes:review")).status_code == 403
+
+
+def test_admin_nav_highlights_review_tab_when_there_are_pending_items(client, admin_client, setup):
+    page = admin_client.get(reverse("competitions:home")).content.decode()
+    assert "has-pending" not in page and "pending-badge" not in page
+    client.force_login(setup["rep"])
+    client.post(reverse("athletes:add"), _form(setup))
+    page = admin_client.get(reverse("competitions:home")).content.decode()
+    assert "has-pending" in page and 'class="pending-badge">1<' in page and "новые спортсмены 1" in page
