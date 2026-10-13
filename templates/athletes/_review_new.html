@@ -1,0 +1,29 @@
+{% for item in items %}
+<section class="card stack">
+  <div class="comp">
+    <div class="comp-info">
+      <h2>{{ item.last_name }} {{ item.first_name }} {{ item.middle_name }}</h2>
+      <div class="muted">{{ item.organization|default:"" }} · {{ item.submitted_by|default:"" }} · {{ item.created_at|date:"d.m.Y H:i" }} · {% if item.source == "file" %}из файла{% else %}с сайта{% endif %}</div>
+      <div>{{ item.get_sex_display }}, {{ item.birth_date|date:"d.m.Y" }}, {{ item.region }}{% if item.school %}, {{ item.school }}{% endif %}{% if item.coaches_text %}, тренеры: {{ item.coaches_text }}{% endif %}</div>
+      {% if item.comment %}<div>«{{ item.comment }}»</div>{% endif %}
+    </div>
+    {% if item.status != "pending" %}<span class="badge{% if item.status == 'accepted' %} ok{% else %} err{% endif %}">{{ item.get_status_display }}{% if item.reviewed_by %} · {{ item.reviewed_by }}{% endif %}</span>{% endif %}
+  </div>
+  {% if item.possible_duplicate %}
+  <div class="flash error">Похож на спортсмена из базы: <a href="{% url 'athletes:detail' item.possible_duplicate.pk %}">{{ item.possible_duplicate.last_name }} {{ item.possible_duplicate.first_name }}</a>, {{ item.possible_duplicate.birth_date|date:"d.m.Y" }}, {{ item.possible_duplicate.affiliation }}. {{ item.duplicate_note|capfirst }}.</div>
+  {% else %}<div class="muted">В базе похожих не найдено.</div>{% endif %}
+  {% if item.status == "pending" %}
+  <form method="post" action="{% url 'athletes:new_decide' item.pk %}" class="row-gap">
+    {% csrf_token %}
+    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" style="min-width:280px">
+    <button class="btn primary small" name="action" value="create">Создать спортсмена</button>
+    {% if item.possible_duplicate %}<button class="btn small" name="action" value="existing">Это он, связать с найденным</button>{% endif %}
+    <button class="btn small" name="action" value="reject">Отклонить</button>
+  </form>
+  {% else %}
+  <div class="muted">{% if item.created_athlete %}В базе: <a href="{% url 'athletes:detail' item.created_athlete.pk %}">{{ item.created_athlete.full_name }}</a>. {% endif %}{{ item.review_comment }}</div>
+  {% endif %}
+</section>
+{% empty %}
+<section class="card muted">Заявок нет.</section>
+{% endfor %}

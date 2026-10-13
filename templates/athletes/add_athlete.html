@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Добавить спортсмена · Портал БФЛА{% endblock %}
+{% block nav_my_athletes %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted"><a href="{% url 'athletes:my' %}">← Мои спортсмены</a> · {{ organization }}</div>
+  <h1>Добавить спортсмена</h1>
+  <div class="muted">Перед отправкой система сверяет спортсмена с базой. Если он уже есть, добавлять не нужно: выберите его в заявке. Новые спортсмены попадают в базу после проверки федерацией.</div>
+</section>
+<section class="card stack">
+  <h2>Через форму</h2>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-grid cols-3">
+      {% for field in form %}{% include "competitions/manage/_field.html" with field=field %}{% endfor %}
+    </div>
+    <div><button class="btn primary">Отправить на проверку</button></div>
+  </form>
+</section>
+<section class="card stack">
+  <h2>Файлом Excel</h2>
+  <div class="muted">Колонки: фамилия, имя, отчество, фамилия и имя латиницей, пол (м или ж), дата рождения дд.мм.гггг, регион (пусто: регион вашей организации), учреждение, тренеры. Если в файле есть ошибки, он не принимается целиком, показываются номера строк.</div>
+  <form method="post" action="{% url 'athletes:upload' %}" enctype="multipart/form-data" class="row-gap">
+    {% csrf_token %}
+    <a class="btn small" href="{% url 'athletes:add_template' %}">Скачать шаблон</a>
+    <input type="file" name="file" accept=".xlsx" required>
+    <button class="btn small primary">Загрузить</button>
+  </form>
+</section>
+{% endblock %}

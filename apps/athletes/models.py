@@ -413,3 +413,50 @@ class NationalRecord(models.Model):
 
     def __str__(self):
         return f"{self.get_category_display()} {self.source_name}: {self.result}"
+
+
+class NewAthleteRequest(models.Model):
+    """Заявка представителя команды на нового спортсмена. В базе спортсмен появляется после решения администратора."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ждёт решения"
+        ACCEPTED = "accepted", "Принята"
+        REJECTED = "rejected", "Отклонена"
+
+    organization = models.ForeignKey(Organization, verbose_name="от организации", on_delete=models.SET_NULL,
+                                     null=True, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="добавил", on_delete=models.SET_NULL,
+                                     null=True, related_name="+")
+    source = models.CharField("откуда", max_length=10, default="site")        # site или file
+    last_name = models.CharField("фамилия", max_length=100)
+    first_name = models.CharField("имя", max_length=100)
+    middle_name = models.CharField("отчество", max_length=100, blank=True)
+    last_name_lat = models.CharField("фамилия латиницей", max_length=100, blank=True)
+    first_name_lat = models.CharField("имя латиницей", max_length=100, blank=True)
+    sex = models.CharField("пол", max_length=1, choices=Sex.choices)
+    birth_date = models.DateField("дата рождения")
+    region = models.ForeignKey(Region, verbose_name="принадлежность", on_delete=models.PROTECT, related_name="+")
+    school = models.ForeignKey(SportsSchool, verbose_name="учреждение", on_delete=models.SET_NULL, null=True,
+                               blank=True, related_name="+")
+    coaches_text = models.CharField("тренеры", max_length=255, blank=True)
+    comment = models.CharField("комментарий представителя", max_length=500, blank=True)
+    # Найденное в базе похожее: администратор решает, это он же или новый спортсмен
+    possible_duplicate = models.ForeignKey(Athlete, verbose_name="возможный дубль", on_delete=models.SET_NULL,
+                                           null=True, blank=True, related_name="+")
+    duplicate_note = models.CharField("чем похож", max_length=200, blank=True)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_athlete = models.ForeignKey(Athlete, verbose_name="спортсмен в базе", on_delete=models.SET_NULL,
+                                        null=True, blank=True, related_name="+")
+    review_comment = models.CharField("ответ администратора", max_length=255, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="решение принял", on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField("решение", null=True, blank=True)
+    created_at = models.DateTimeField("создана", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "заявка на нового спортсмена"
+        verbose_name_plural = "заявки на новых спортсменов"
+
+    def __str__(self):
+        return f"{self.last_name} {self.first_name} ({self.birth_date:%d.%m.%Y})"

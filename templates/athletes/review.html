@@ -6,11 +6,14 @@
   <h1>Правки</h1>
   <nav class="tabs">
     <a href="?tab=athletes" class="{% if tab == 'athletes' %}on{% endif %}">Спортсмены{% if counts.athletes %} ({{ counts.athletes }}){% endif %}</a>
+    <a href="?tab=new" class="{% if tab == 'new' %}on{% endif %}">Новые спортсмены{% if counts.new %} ({{ counts.new }}){% endif %}</a>
     <a href="?tab=documents" class="{% if tab == 'documents' %}on{% endif %}">Документы{% if counts.documents %} ({{ counts.documents }}){% endif %}</a>
     <a href="?tab=coaches" class="{% if tab == 'coaches' %}on{% endif %}">Тренеры</a>
   </nav>
   {% if tab == "athletes" %}
     <div class="muted">Предложения представителей команд по карточкам спортсменов. «Принять» сразу обновляет карточку.</div>
+  {% elif tab == "new" %}
+    <div class="muted">Заявки представителей на новых спортсменов. Система уже сверила каждую с базой: если нашла похожего, он показан ниже. «Создать» добавляет спортсмена в базу, «Это он» связывает заявку с найденным, ничего не создавая.</div>
   {% elif tab == "documents" %}
     <div class="muted">Оплата членского, сертификаты НАДА и договоры о второй области. «Принять» создаёт документ спортсмена до указанной даты. Договор включает вторую область до даты окончания, потом спортсмен выступает только за первую.</div>
   {% else %}
@@ -21,6 +24,7 @@
   {% endif %}
 </section>
 {% if tab == "athletes" %}{% include "athletes/_review_changes.html" %}
+{% elif tab == "new" %}{% include "athletes/_review_new.html" %}
 {% elif tab == "documents" %}{% include "athletes/_review_docs.html" %}
 {% else %}{% include "athletes/_review_coaches.html" %}{% endif %}
 {% endblock %}

@@ -13,7 +13,8 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import is_federation_admin, user_organization
 from apps.entries.services.checks import organization_athletes
 
-from .models import Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission
+from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission,
+                     NewAthleteRequest)
 from .services import changes as change_service
 from .services import coach_tools, submissions
 from .services.documents import expires_soon
@@ -62,12 +63,15 @@ def my_athletes(request):
             "nada_soon": nada_until is not None and expires_soon(nada_until, today),
         })
     tab = request.GET.get("tab")
-    tab = tab if tab in ("changes", "documents") else "athletes"
+    tab = tab if tab in ("changes", "documents", "new") else "athletes"
     requests_qs = AthleteChangeRequest.objects.filter(organization=organization)
     documents_qs = DocumentSubmission.objects.filter(organization=organization)
     requests_ = requests_qs.select_related("athlete")[:50] if tab == "changes" else []
     documents = documents_qs.select_related("athlete", "region2")[:50] if tab == "documents" else []
+    new_qs = NewAthleteRequest.objects.filter(organization=organization)
+    new_requests = new_qs.select_related("possible_duplicate", "created_athlete", "region")[:100] if tab == "new" else []
     counts = {
+        "new": new_qs.count(), "new_pending": new_qs.filter(status=NewAthleteRequest.Status.PENDING).count(),
         "athletes": len(rows),
         "changes": requests_qs.count(),
         "changes_pending": requests_qs.filter(status=AthleteChangeRequest.Status.PENDING).count(),
@@ -75,7 +79,7 @@ def my_athletes(request):
         "documents_pending": documents_qs.filter(status=DocumentSubmission.Status.PENDING).count(),
     }
     return render(request, "athletes/my_athletes.html", {
-        "organization": organization, "rows": rows, "q": q, "requests": requests_, "documents": documents,
+        "organization": organization, "rows": rows, "q": q, "requests": requests_, "documents": documents, "new_requests": new_requests,
         "today": today, "tab": tab, "counts": counts})
 
 
@@ -108,13 +112,19 @@ def review_list(request):
     """Раздел «Правки» для администратора федерации: вкладки «Спортсмены», «Документы», «Тренеры»."""
     _federation(request)
     tab = request.GET.get("tab")
-    tab = tab if tab in ("documents", "coaches") else "athletes"
+    tab = tab if tab in ("documents", "coaches", "new") else "athletes"
     context = {"tab": tab}
     if tab == "athletes":
         status = request.GET.get("status", AthleteChangeRequest.Status.PENDING)
         context.update(status=status, statuses=AthleteChangeRequest.Status.choices,
                        items=AthleteChangeRequest.objects.filter(status=status).select_related(
                            "athlete", "organization", "proposed_by", "reviewed_by")[:200])
+    elif tab == "new":
+        status = request.GET.get("status", NewAthleteRequest.Status.PENDING)
+        context.update(status=status, statuses=NewAthleteRequest.Status.choices,
+                       items=NewAthleteRequest.objects.filter(status=status).select_related(
+                           "organization", "submitted_by", "reviewed_by", "region", "school",
+                           "possible_duplicate__region", "created_athlete")[:200])
     elif tab == "documents":
         status = request.GET.get("status", DocumentSubmission.Status.PENDING)
         items = list(DocumentSubmission.objects.filter(status=status).select_related(
@@ -127,6 +137,7 @@ def review_list(request):
     context["counts"] = {
         "athletes": AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count(),
         "documents": DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count(),
+        "new": NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count(),
     }
     return render(request, "athletes/review.html", context)
 
