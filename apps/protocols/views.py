@@ -539,7 +539,10 @@ def _render_blocks(template, context, base_url) -> bytes:
     for block in blocks:
         part = render_pdf(template, {**context, "blocks": [block]}, base_url=base_url)
         writer.append(BytesIO(part))
-    writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)   # логотипы не дублируются в файле
+    try:
+        writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)   # логотипы не дублируются в файле
+    except Exception:  # noqa: BLE001  не критично: файл просто будет больше
+        pass
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
