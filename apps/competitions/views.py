@@ -186,7 +186,7 @@ def timetable(request, pk):
     competition = get_object_or_404(Competition, pk=pk)
     events = competition.events.select_related("discipline", "age_group").prefetch_related("heats__entries")
     if request.GET.get("pdf"):
-        context = {"competition": competition, "table": tt.build(competition, events, fit_width=1000)}
+        context = {"competition": competition, "table": tt.build(competition, events, fit_width=830)}
         try:
             content = render_pdf("competitions/timetable_pdf.html", context, base_url=request.build_absolute_uri("/"))
         except PdfUnavailable:
