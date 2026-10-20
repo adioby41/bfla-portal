@@ -19,8 +19,8 @@
 }
 
 # Приложение «Гардероб» (отдельный проект /opt/wardrobe-bot). Его web-контейнер в сети edge под именем wardrobe-web.
-# WARDROBE_ADDRESS в .env, например wardrobe.dziamidzik.online. Без переменной блок слушает только wardrobe.localhost.
-{$WARDROBE_ADDRESS:wardrobe.localhost} {
+# Адрес по умолчанию — wardrobe.dziamidzik.online (без перезапуска Caddy, хватает caddy reload); WARDROBE_ADDRESS в .env его меняет.
+{$WARDROBE_ADDRESS:wardrobe.dziamidzik.online} {
 	encode gzip
 	reverse_proxy wardrobe-web:8080
 }
