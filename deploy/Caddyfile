@@ -3,6 +3,13 @@
 	encode gzip
 	# Картинки соревнований, положения и фото отдаёт Caddy напрямую.
 	# Сертификаты, договоры и присланные документы идут в Django: там проверяются права.
+	# Итоговый отчёт Минского полумарафона 2026: статическая страница, содержимое зашифровано паролем (StatiCrypt).
+	redir /mpm2026 /mpm2026/
+	handle /mpm2026/* {
+		header X-Robots-Tag "noindex, nofollow"
+		root * /srv/reports
+		file_server
+	}
 	@public_media path /media/competitions/* /media/athletes/*
 	handle @public_media {
 		root * /srv
