@@ -68,6 +68,19 @@ services:
     volumes:
       - lynx_logs:/app/lynx_logs
 
+  # Личное приложение «Жизнь» (life.dziamidzik.online): страница из deploy/reports/life,
+  # данные в томе life_data, пароль LIFE_PASSWORD в .env. Python без зависимостей.
+  life:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: python /app/server.py
+    environment:
+      LIFE_PASSWORD: ${LIFE_PASSWORD:-}
+    volumes:
+      - ./deploy/life-api:/app:ro
+      - ./deploy/reports/life:/site:ro
+      - life_data:/data
+
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -93,6 +106,7 @@ networks:
     external: true
 
 volumes:
+  life_data:
   lynx_logs:
   pgdata:
   media:

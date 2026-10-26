@@ -40,3 +40,11 @@
 	root * /srv/reports/travel
 	file_server
 }
+
+# Личное приложение «Жизнь»: привычки, цели, книги, тренировки. Отдаёт контейнер life (deploy/life-api),
+# он же закрывает сайт паролем LIFE_PASSWORD. LIFE_ADDRESS в .env меняет адрес; по умолчанию life.dziamidzik.online.
+{$LIFE_ADDRESS:life.dziamidzik.online} {
+	encode gzip
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy life:8090
+}
