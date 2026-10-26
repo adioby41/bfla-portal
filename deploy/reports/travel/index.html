@@ -17,7 +17,7 @@
   #days button { flex: none; font: inherit; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
   #days button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   #map { flex: 1; min-height: 300px; }
-  #list { max-height: 34vh; overflow-y: auto; padding: 8px max(12px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  #list { height: 30vh; flex: none; overflow-y: auto; padding: 8px max(12px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
   #list ol { margin: 0; padding-left: 22px; }
   #list li { padding: 3px 0; cursor: pointer; }
   #list li small { color: var(--muted); display: block; }
@@ -34,7 +34,7 @@
 </head>
 <body>
 <header>
-  <h1>Гуанчжоу, 29.10-06.11 <a href="guangzhou-places.kml" style="font-size:12px;font-weight:400;color:var(--accent);margin-left:8px">Точки для Organic Maps</a></h1>
+  <h1>Гуанчжоу, 29.10-06.11 <a href="plan.html" style="font-size:12px;font-weight:600;color:#fff;background:var(--accent);padding:3px 10px;border-radius:999px;text-decoration:none;margin-left:8px">План</a> <a href="guangzhou-places.kml" style="font-size:12px;font-weight:400;color:var(--accent);margin-left:8px">Точки для Organic Maps</a></h1>
   <div id="days"></div>
 </header>
 <div id="map"></div>
@@ -86,14 +86,38 @@ function tLat(x,y){let r=-100+2*x+3*y+0.2*y*y+0.1*x*y+0.2*Math.sqrt(Math.abs(x))
 function tLng(x,y){let r=300+x+2*y+0.1*x*x+0.1*x*y+0.1*Math.sqrt(Math.abs(x));r+=(20*Math.sin(6*x*Math.PI)+20*Math.sin(2*x*Math.PI))*2/3;r+=(20*Math.sin(x*Math.PI)+40*Math.sin(x/3*Math.PI))*2/3;r+=(150*Math.sin(x/12*Math.PI)+300*Math.sin(x/30*Math.PI))*2/3;return r;}
 function gcj2wgs(lat,lng){if(outOfChina(lat,lng))return[lat,lng];const a=6378245.0,ee=0.00669342162296594323;let dLat=tLat(lng-105,lat-35),dLng=tLng(lng-105,lat-35);const rad=lat/180*Math.PI;let m=Math.sin(rad);m=1-ee*m*m;const s=Math.sqrt(m);dLat=(dLat*180)/((a*(1-ee))/(m*s)*Math.PI);dLng=(dLng*180)/(a/s*Math.cos(rad)*Math.PI);return[lat-dLat,lng-dLng];}
 
-const map = L.map('map',{zoomControl:true});
+const map = L.map('map',{zoomControl:true}).setView([23.12,113.29],12);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const layer = L.layerGroup().addTo(map);
 const ll = k => gcj2wgs(P[k][0],P[k][1]);
 // Amap работает в GCJ-02, поэтому сюда идут исходные координаты без пересчёта
-const amap = k => { const p=P[k], n=encodeURIComponent(p[2]);
-  return '<div class="amap"><a href="https://uri.amap.com/marker?position='+p[1]+','+p[0]+'&name='+n+'&coordinate=gaode&callnative=1" target="_blank" rel="noopener">Открыть в Amap</a>'
-       + '<a href="https://uri.amap.com/navigation?to='+p[1]+','+p[0]+','+n+'&mode=bus&coordinate=gaode&callnative=1" target="_blank" rel="noopener">Маршрут в Amap</a></div>'; };
+// Кнопки открывают приложение Amap (高德地图). Координаты в GCJ-02, поэтому dev=0 (без пересчёта).
+// Если приложения нет или это компьютер, через 1,5 с открывается веб-версия.
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(UA);
+function amapLinks(k){
+  const p=P[k], lat=p[0], lon=p[1], n=encodeURIComponent(p[2]), src='travel';
+  return {
+    view: IS_IOS ? 'iosamap://viewMap?sourceApplication='+src+'&poiname='+n+'&lat='+lat+'&lon='+lon+'&dev=0'
+        : IS_ANDROID ? 'androidamap://viewMap?sourceApplication='+src+'&poiname='+n+'&lat='+lat+'&lon='+lon+'&dev=0' : null,
+    route: IS_IOS ? 'iosamap://path?sourceApplication='+src+'&dlat='+lat+'&dlon='+lon+'&dname='+n+'&dev=0&t=1'
+        : IS_ANDROID ? 'amapuri://route/plan/?sourceApplication='+src+'&dlat='+lat+'&dlon='+lon+'&dname='+n+'&dev=0&t=1' : null,
+    webView: 'https://uri.amap.com/marker?position='+lon+','+lat+'&name='+n+'&coordinate=gaode&callnative=1',
+    webRoute: 'https://uri.amap.com/navigation?to='+lon+','+lat+','+n+'&mode=bus&coordinate=gaode&callnative=1'
+  };
+}
+function openAmap(k, kind){
+  const l=amapLinks(k), app=kind==='route'?l.route:l.view, web=kind==='route'?l.webRoute:l.webView;
+  if(!app){ window.open(web,'_blank','noopener'); return; }
+  let left=false; const onHide=()=>{ left=true; };
+  document.addEventListener('visibilitychange', onHide, {once:true});
+  window.addEventListener('pagehide', onHide, {once:true});
+  location.href=app;
+  setTimeout(()=>{ if(!left && !document.hidden) location.href=web; }, 1500);
+}
+const amap = k => '<div class="amap"><a href="#" onclick="openAmap(\''+k+'\',\'view\');return false">Открыть в Amap</a>'
+  + '<a href="#" onclick="openAmap(\''+k+'\',\'route\');return false">Маршрут в Amap</a></div>';
 // Фото с Wikimedia Commons (свободная лицензия). В Китае без VPN могут не загрузиться, тогда просто скрываются.
 const IMG = {
   airport:'Guangzhou_Baiyun_International_Airport_Terminal_2.jpg',
@@ -128,20 +152,25 @@ function show(i){
     D.forEach(d=>L.polyline(d[1].map(ll),{color:'#8a948f',weight:2,opacity:.5}).addTo(layer));
     const keys=Object.keys(P);
     keys.forEach(k=>L.marker(ll(k),{icon:icon('•',k!=='hotel'&&k!=='fair')}).bindPopup(pop(k,P[k][2])).addTo(layer));
-    map.fitBounds(L.latLngBounds(keys.filter(k=>k!=='airport'&&k!=='safari').map(ll)),{padding:[20,20]});
     listEl.innerHTML='Выбери день, чтобы увидеть маршрут. Нажми на точку, чтобы увидеть подсказку.';
+    map.invalidateSize();
+    map.fitBounds(L.latLngBounds(keys.filter(k=>k!=='airport'&&k!=='safari').map(ll)),{padding:[20,20]});
     return;
   }
   const ids=D[i][1];
   L.polyline(ids.map(ll),{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#c4471f',weight:4,opacity:.85,dashArray:'8 6'}).addTo(layer);
   const ms=ids.map((k,n)=>L.marker(ll(k),{icon:icon(n+1)}).bindPopup(pop(k,(n+1)+'. '+P[k][2])).addTo(layer));
-  map.fitBounds(L.latLngBounds(ids.map(ll)),{padding:[40,40],maxZoom:15});
   listEl.innerHTML='<ol>'+ids.map((k,n)=>'<li data-n="'+n+'">'+P[k][2]+'<small>'+P[k][3]+'</small>'+photo(k)+amap(k)+'</li>').join('')+'</ol>';
+  map.invalidateSize();
+  map.fitBounds(L.latLngBounds(ids.map(ll)),{padding:[40,40],maxZoom:15});
   listEl.querySelectorAll('li').forEach(li=>li.onclick=e=>{if(e.target.tagName==='A')return;const m=ms[+li.dataset.n];map.setView(m.getLatLng(),16);m.openPopup();});
 }
 daysEl.innerHTML='<button>Все</button>'+D.map(d=>'<button>'+d[0]+'</button>').join('');
 [...daysEl.children].forEach((b,j)=>b.onclick=()=>show(j-1));
-show(-1);
+function start(){ map.invalidateSize(); const m=/^#d(\d)$/.exec(location.hash); show(m && +m[1] < D.length ? +m[1] : -1); }
+window.addEventListener('hashchange', start);
+if (document.readyState === 'complete') requestAnimationFrame(start); else window.addEventListener('load', () => requestAnimationFrame(start));
+try { new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map')); } catch (e) {}
 </script>
 </body>
 </html>
