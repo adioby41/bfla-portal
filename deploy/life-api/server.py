@@ -2,7 +2,9 @@
 
 Один процесс без зависимостей:
 - отдаёт страницу из SITE_DIR (deploy/reports/life);
-- хранит состояние приложения одним JSON-файлом: GET/PUT /api/state;
+- хранит состояние приложения одним JSON-файлом: GET/PUT /api/state.
+  У базы есть номер версии rev: сохранение поверх устаревшей версии получает 409
+  и свежие данные, приложение сливает изменения и сохраняет ещё раз;
 - закрывает всё паролем из LIFE_PASSWORD (.env), вход запоминается в cookie на год;
 - раз в день кладёт копию данных в /data/backups (хранит 60 последних).
 
@@ -151,12 +153,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, b'{"error":"bad json"}')
         with lock:
             os.makedirs(DATA_DIR, exist_ok=True)
+            current = {}
+            if os.path.exists(STATE):
+                with open(STATE, encoding="utf-8") as f:
+                    current = json.load(f)
+            cur_rev = int(current.get("rev") or 0)
+            # Сохраняем только поверх той версии, которую видело устройство.
+            # Иначе отдаём свежую базу: старая вкладка не затрёт чужие изменения.
+            if current and int(data.get("rev") or 0) != cur_rev:
+                body = json.dumps({"error": "conflict", "state": current}, ensure_ascii=False).encode()
+                return self._send(409, body)
             backup()
+            data["rev"] = cur_rev + 1
             tmp = STATE + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
             os.replace(tmp, STATE)
-        return self._send(200, b'{"ok":true}')
+        return self._send(200, json.dumps({"ok": True, "rev": data["rev"]}).encode())
 
     def log_message(self, fmt, *args):
         pass
