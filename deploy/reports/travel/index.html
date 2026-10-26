@@ -91,9 +91,33 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribu
 const layer = L.layerGroup().addTo(map);
 const ll = k => gcj2wgs(P[k][0],P[k][1]);
 // Amap работает в GCJ-02, поэтому сюда идут исходные координаты без пересчёта
-const amap = k => { const p=P[k], n=encodeURIComponent(p[2]);
-  return '<div class="amap"><a href="https://uri.amap.com/marker?position='+p[1]+','+p[0]+'&name='+n+'&coordinate=gaode&callnative=1" target="_blank" rel="noopener">Открыть в Amap</a>'
-       + '<a href="https://uri.amap.com/navigation?to='+p[1]+','+p[0]+','+n+'&mode=bus&coordinate=gaode&callnative=1" target="_blank" rel="noopener">Маршрут в Amap</a></div>'; };
+// Кнопки открывают приложение Amap (高德地图). Координаты в GCJ-02, поэтому dev=0 (без пересчёта).
+// Если приложения нет или это компьютер, через 1,5 с открывается веб-версия.
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(UA);
+function amapLinks(k){
+  const p=P[k], lat=p[0], lon=p[1], n=encodeURIComponent(p[2]), src='travel';
+  return {
+    view: IS_IOS ? 'iosamap://viewMap?sourceApplication='+src+'&poiname='+n+'&lat='+lat+'&lon='+lon+'&dev=0'
+        : IS_ANDROID ? 'androidamap://viewMap?sourceApplication='+src+'&poiname='+n+'&lat='+lat+'&lon='+lon+'&dev=0' : null,
+    route: IS_IOS ? 'iosamap://path?sourceApplication='+src+'&dlat='+lat+'&dlon='+lon+'&dname='+n+'&dev=0&t=1'
+        : IS_ANDROID ? 'amapuri://route/plan/?sourceApplication='+src+'&dlat='+lat+'&dlon='+lon+'&dname='+n+'&dev=0&t=1' : null,
+    webView: 'https://uri.amap.com/marker?position='+lon+','+lat+'&name='+n+'&coordinate=gaode&callnative=1',
+    webRoute: 'https://uri.amap.com/navigation?to='+lon+','+lat+','+n+'&mode=bus&coordinate=gaode&callnative=1'
+  };
+}
+function openAmap(k, kind){
+  const l=amapLinks(k), app=kind==='route'?l.route:l.view, web=kind==='route'?l.webRoute:l.webView;
+  if(!app){ window.open(web,'_blank','noopener'); return; }
+  let left=false; const onHide=()=>{ left=true; };
+  document.addEventListener('visibilitychange', onHide, {once:true});
+  window.addEventListener('pagehide', onHide, {once:true});
+  location.href=app;
+  setTimeout(()=>{ if(!left && !document.hidden) location.href=web; }, 1500);
+}
+const amap = k => '<div class="amap"><a href="#" onclick="openAmap(\''+k+'\',\'view\');return false">Открыть в Amap</a>'
+  + '<a href="#" onclick="openAmap(\''+k+'\',\'route\');return false">Маршрут в Amap</a></div>';
 // Фото с Wikimedia Commons (свободная лицензия). В Китае без VPN могут не загрузиться, тогда просто скрываются.
 const IMG = {
   airport:'Guangzhou_Baiyun_International_Airport_Terminal_2.jpg',
