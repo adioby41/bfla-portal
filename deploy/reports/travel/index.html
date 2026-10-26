@@ -34,7 +34,7 @@
 </head>
 <body>
 <header>
-  <h1>Гуанчжоу, 29.10-06.11 <a href="guangzhou-places.kml" style="font-size:12px;font-weight:400;color:var(--accent);margin-left:8px">Точки для Organic Maps</a></h1>
+  <h1>Гуанчжоу, 29.10-06.11 <a href="plan.html" style="font-size:12px;font-weight:600;color:#fff;background:var(--accent);padding:3px 10px;border-radius:999px;text-decoration:none;margin-left:8px">План</a> <a href="guangzhou-places.kml" style="font-size:12px;font-weight:400;color:var(--accent);margin-left:8px">Точки для Organic Maps</a></h1>
   <div id="days"></div>
 </header>
 <div id="map"></div>
@@ -167,7 +167,8 @@ function show(i){
 }
 daysEl.innerHTML='<button>Все</button>'+D.map(d=>'<button>'+d[0]+'</button>').join('');
 [...daysEl.children].forEach((b,j)=>b.onclick=()=>show(j-1));
-function start(){ map.invalidateSize(); show(-1); }
+function start(){ map.invalidateSize(); const m=/^#d(\d)$/.exec(location.hash); show(m && +m[1] < D.length ? +m[1] : -1); }
+window.addEventListener('hashchange', start);
 if (document.readyState === 'complete') requestAnimationFrame(start); else window.addEventListener('load', () => requestAnimationFrame(start));
 try { new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map')); } catch (e) {}
 </script>

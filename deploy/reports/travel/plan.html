@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>План поездки в Гуанчжоу</title>
+<style>
+  :root { --bg:#f6f7f5; --card:#ffffff; --fg:#1d2321; --muted:#5d6763; --line:#d9ddd9; --accent:#c4471f; --soft:#fbeee8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141917; --card:#1b2220; --fg:#e8ece9; --muted:#9aa5a0; --line:#2c3431; --accent:#ef7a50; --soft:#2b1f1a; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 28px 0 10px; }
+  h3 { font-size: 15px; margin: 0; }
+  a { color: var(--accent); }
+  .btn { display: inline-block; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; text-decoration: none; font-size: 13px; }
+  .note { color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+  .wx { font-size: 12px; background: var(--soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; }
+  .day-head .btn { margin-left: auto; padding: 3px 10px; font-size: 12px; }
+  ul.check { list-style: none; margin: 0; padding: 0; }
+  ul.check li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+  ul.check li:first-child { border-top: 0; }
+  ul.check input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  ul.check li.done span { color: var(--muted); text-decoration: line-through; }
+  .tbl { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; background: var(--soft); }
+  td:first-child { font-weight: 600; min-width: 120px; }
+  .zh { font-family: "PingFang SC", "Noto Sans SC", sans-serif; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Гуанчжоу, 28.10-06.11</h1>
+    <a class="btn" href="./">Карта</a>
+  </header>
+  <p class="note">Отель: REZEN GRANDEE, Tianhe Road 236, ресепшен на 30-м этаже. Адрес для таксиста: <span class="zh">广州市天河区天河路236号 30楼</span>. Метро рядом: <b>Shipaiqiao</b>, 3-я линия. Время в пути примерное, точнее покажет DiDi или Amap. Галочки сохраняются в этом браузере.</p>
+
+  <h2>Основные маршруты</h2>
+  <div class="tbl"><table>
+    <tr><th>Откуда - куда</th><th>Метро</th><th>Такси DiDi</th></tr>
+    <tr><td>Аэропорт - отель</td><td>От Airport North (T2) по 3-й линии до Tiyu Xilu. Там пересадка на поезд 3-й линии в сторону Tianhe Coach Terminal, одна остановка до Shipaiqiao. Около 50-60 мин</td><td>около 45 мин</td></tr>
+    <tr><td>Отель - выставка</td><td>Shipaiqiao, 3-я линия до Kecun, пересадка на 8-ю до Xingangdong (зона A) или Pazhou (зоны B, C), 35-40 мин</td><td>20-30 мин, 40-60 юаней</td></tr>
+    <tr><td>Отель - Дуншанькоу</td><td>3-я линия до Tiyu Xilu, 1-я до Dongshankou (выход F), около 20 мин</td><td>около 15 мин</td></tr>
+    <tr><td>Отель - Wanguo Outlets</td><td>3-я линия до Tiyu Xilu, 1-я до Gongyuanqian, 2-я до Jiangnanxi (выход E), 35-40 мин</td><td>20-25 мин</td></tr>
+    <tr><td>Отель - Пекинская улица</td><td>3-я линия до Tiyu Xilu, 1-я до Gongyuanqian, 25-30 мин</td><td>20 мин</td></tr>
+    <tr><td>Отель - Chimelong Safari</td><td>Shipaiqiao, 3-я линия без пересадок до Hanxi Changlong (выходы D, E), около 45 мин, дальше бесплатный шаттл</td><td>около 40 мин</td></tr>
+  </table></div>
+
+  <h2>Перед вылетом</h2>
+  <div class="card"><ul class="check">
+    <li><span>Паспорт: срок действия не меньше 6 месяцев. Белорусам виза в Китай не нужна до 30 дней</span></li>
+    <li><span><b>Электронная миграционная карта (Arrival Card).</b> Заполнить 28.10 в Шереметьево перед вылетом SU 220, её подают в течение 24 часов до прилёта. Бесплатно, только через официальные каналы: сайт s.nia.gov.cn/ArrivalCardFillingPC/, приложение «NIA 12367» или мини-программа в Alipay. Понадобятся паспорт, номер рейса SU 220 и адрес отеля. Если не успел, можно заполнить на месте в аэропорту</span></li>
+    <li><span>Предрегистрация покупателя на buyer.cantonfair.org.cn, сохранить QR-код или квитанцию в телефоне и распечатать</span></li>
+    <li><span>Визитки на английском, их просят при выдаче бейджа</span></li>
+    <li><span>Проверить, что все рейсы на одном билете (один номер билета на SU 221 и B2 992). Тогда багаж оформят сразу до Минска, а при опоздании пересадят бесплатно</span></li>
+    <li><span>eSIM с китайским или роуминговым интернетом, VPN установить и проверить дома</span></li>
+    <li><span>Alipay: привязать карту, проверить оплату. Запасной вариант: вторая карта и немного наличных юаней</span></li>
+    <li><span>Поставить Amap (高德地图) и скачать офлайн-карту Гуанчжоу в Organic Maps</span></li>
+    <li><span>Скачать приложение Canton Fair, посмотреть план залов</span></li>
+    <li><span>Список нужных товаров и шаблон записей по стендам</span></li>
+  </ul></div>
+
+  <h2>По дням</h2>
+  <p class="note">На выставке 4-5 часов: выезд из отеля в 9:20, на месте к 10:00, уезжаешь около 14:30-15:00. Погода по прогнозу на 26.10, на 5-6 ноября прогноза пока нет. Жарко почти всё время: вода, кепка, крем.</p>
+
+  <section class="card"><div class="day-head"><h3>28.10, ср. Вылет</h3></div><ul class="check">
+    <li><span>13:30 быть в аэропорту Минск</span></li>
+    <li><span>15:25 SU 1843 до Москвы, прилёт в SVO терминал B</span></li>
+    <li><span>Пересадка 2 ч 50 мин: переход в терминал C, паспортный контроль на выезд</span></li>
+    <li><span>19:50 SU 220 до Гуанчжоу</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>29.10, чт. Прилёт</h3><span class="wx">+32° / +23°, солнце</span><a class="btn" href="./#d0">На карте</a></div><ul class="check">
+    <li><span>10:00 прилёт в CAN, терминал 2. Сразу включить VPN, проверить Alipay</span></li>
+    <li><span>В аэропорту есть пункты выдачи бейджей Canton Fair. Если работают, забрать бейдж сразу: паспорт, QR-код предрегистрации, визитка</span></li>
+    <li><span>Метро или такси до отеля, оставить вещи на ресепшене (заселение с 15:00)</span></li>
+    <li><span>Обед и прогулка у отеля: Taikoo Hui, Tianhe Road</span></li>
+    <li><span>15:00 заселение</span></li>
+    <li><span>Вечер: <b>HARMAY</b> в молле OneLink Walk, пара минут пешком от отеля. Косметика, миниатюры люксовых брендов, подарки</span></li>
+    <li><span>Лечь пораньше</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>30.10, пт. Старый город</h3><span class="wx">+33° / +24°, солнце</span><a class="btn" href="./#d1">На карте</a></div>
+    <p class="note">Выставка закрыта. Всё по цепочке с запада на восток. Если бейдж не забрал в аэропорту, заберёшь 31.10 утром в комплексе (зоны B, C, D, офис зоны C у выхода C станции Pazhou).</p><ul class="check">
+    <li><span>Утро: дим-самы в <b>Taotaoju</b> (Dishifu Road), винтажный зал, отмечен гидом Michelin. Завтрак в отеле можно пропустить</span></li>
+    <li><span><b>Академия клана Чэнь</b> (станция Chen Clan Academy, 1-я линия): резьба по дереву, камню и керамике</span></li>
+    <li><span><b>Храм Шести баньянов</b> с Цветочной пагодой, открыт до 17:00. После осмотра пройтись по переулкам вокруг, оттуда лучшие виды на пагоду</span></li>
+    <li><span><b>Мемориальный зал Сунь Ятсена</b>: здание и площадь, внутрь по желанию, 10 юаней</span></li>
+    <li><span><b>Парк Юэсю</b>: памятник Пяти баранам, городская стена, подъём на холм с видом на город. В парке есть тень</span></li>
+    <li><span>Вечер: круиз по Жемчужной реке от пристани Тяньцзы у Пекинской улицы</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>31.10, сб. Выставка, день 1</h3><span class="wx">+32° / +22°, облачно</span><a class="btn" href="./#d2">На карте</a></div><ul class="check">
+    <li><span>10:00-15:00 <b>зона A</b>: спортивная и повседневная одежда, павильоны 6.1, 7.1, 1.1Y. Метро до Xingangdong. Фото и визитки, без торга</span></li>
+    <li><span>После: отдых в отеле, днём самая жара</span></li>
+    <li><span>Вечер: площадь Хуачэн, Canton Tower и набережная Хайсиньша, от отеля 3 остановки по 3-й линии до станции Canton Tower</span></li>
+    <li><span>Фото у <b>южных ворот Canton Tower</b>: мост с круглым проёмом, через который видно башню</span></li>
+    <li><span><b>Canton Tower Wharf</b>: набережная у подножия башни, вечером огни города на реке</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>01.11, вс. Выставка, день 2</h3><span class="wx">+29° / +21°, утром ливни</span><a class="btn" href="./#d3">На карте</a></div><ul class="check">
+    <li><span>10:00-15:00 <b>зона B</b>: спорт, туризм и отдых, павильоны 11.1, 12.1, 13.1. Инвентарь для лёгкой атлетики, фитнес, наградная продукция. Метро до Pazhou. Бери зонт</span></li>
+    <li><span>Сразу после выставки: <b>рынок электроники Haiyin</b> (Dashatou Sanma Road). Ехать на DiDi, рынок дневной</span></li>
+    <li><span>Дуншанькоу, прогулка около 2 км: метро Dongshankou (выход F), Shuqian Road, Miaoqian West Street (шоурумы и кофейни, Bad Market в доме 9), Donghu Road, Xinhepu Road с виллами у канала, Xuguyuan Road</span></li>
+    <li><span>Кофе: <b>SEED DOWN Shidang Coffee</b>, стритовая кофейня с котиками</span></li>
+    <li><span>Ужин: <b>Yiji Noodle Restaurant</b>, лапша там же на Miaoqian West Street</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>02.11, пн. Выставка, день 3</h3><span class="wx">+26° / +19°, солнце</span><a class="btn" href="./#d4">На карте</a></div><ul class="check">
+    <li><span>10:00-15:00 <b>зона B, открытые площадки</b> 9.0, 12.0, 13.0: уличные тренажёры и крупное оборудование. Остаток времени на павильоны 11.1-13.1</span></li>
+    <li><span>Сразу с выставки: <b>Юнциньфан</b>. Первым делом <b>родовой дом Брюса Ли</b>, пока не закрылся</span></li>
+    <li><span>Кофе: <b>OFFWINTER</b>, кофейня-шоурум с террасой на третьем этаже</span></li>
+    <li><span>По пути к Шамяню: Yangqing Street и <b>рынок трав Цинпин</b>, рынок дневной</span></li>
+    <li><span>На закат: <b>остров Шамянь</b>. Заглянуть в Starbucks в стиле виниловых пластинок</span></li>
+    <li><span>Ужин: Shangxiajiu, уличная еда</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>03.11, вт. Выставка, день 4</h3><span class="wx">+26° / +19°, солнце</span><a class="btn" href="./#d5">На карте</a></div><ul class="check">
+    <li><span>10:00-15:00 повторно к лучшим 5-7 поставщикам, торг и образцы</span></li>
+    <li><span>После: <b>Wanguo Outlets</b> (Jiangnanxi, выход E), открыт до 22:00, паспорт для возврата налога</span></li>
+    <li><span>Вечер: Пекинская улица и <b>древняя мостовая под стеклом</b>, мини-зоопарк, ужин кантонской кухней</span></li>
+    <li><span><b>Храм Дафо</b>: вход свободный, успеть до 21:30</span></li>
+    <li><span>Минут 15 пешком до <b>собора Святого Сердца</b>: гранитная готика, красив и вечером</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>04.11, ср. Выставка, день 5</h3><span class="wx">+30° / +21°, солнце</span><a class="btn" href="./#d6">На карте</a></div><ul class="check">
+    <li><span>10:00-14:30 последний день, договорённости по образцам, добор пропущенного</span></li>
+    <li><span>После: ТЦ у отеля на Tianhe Road. <b>Taikoo Hui</b>: премиум. <b>Tee Mall</b> и <b>Grandview Mall</b>: массовые марки, в Grandview большой океанариум</span></li>
+    <li><span>Ужин там же</span></li>
+    <li><span>Вечер: свести таблицу поставщиков, лечь пораньше перед сафари</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>05.11, чт. Chimelong Safari Park</h3><span class="wx">прогноза пока нет</span><a class="btn" href="./#d7">На карте</a></div><ul class="check">
+    <li><span>Заранее купить билет в приложении Chimelong или на Trip.com, около 350 юаней</span></li>
+    <li><span>8:30 завтрак, 9:00 выезд. Метро от Shipaiqiao по 3-й линии <b>без пересадок</b> до <b>Hanxi Changlong</b>, около 45 мин, дальше бесплатный шаттл</span></li>
+    <li><span>9:30 открытие. Сначала <b>панды</b>, пока прохладнее и меньше людей</span></li>
+    <li><span><b>Парковый поезд</b> через зону, где свободно гуляют жирафы, зебры, львы</span></li>
+    <li><span>Коалы, белые тигры и остальное по карте парка. Обед в парке</span></li>
+    <li><span>17:00-18:00 обратно, парк закрывается в 18:00</span></li>
+    <li><span>Вечер: собрать вещи, проверить вес багажа (2 места по 23 кг)</span></li>
+  </ul></section>
+
+  <section class="card"><div class="day-head"><h3>06.11, пт. Вылет</h3><a class="btn" href="./#d8">На карте</a></div><ul class="check">
+    <li><span>7:00 завтрак, 8:00 выезд на такси, утром пробки</span></li>
+    <li><span>9:00-9:30 быть в аэропорту, терминал 2</span></li>
+    <li><span>11:50 SU 221 до Москвы</span></li>
+    <li><span>В SVO пересадка 1 ч 5 мин на B2 992, сидеть ближе к выходу, не задерживаться</span></li>
+    <li><span>19:45 Минск</span></li>
+  </ul></section>
+</div>
+<script>
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('gz-plan') || '{}'); } catch (e) {}
+  document.querySelectorAll('ul.check li').forEach((li, i) => {
+    const id = 'c' + i, box = document.createElement('input');
+    box.type = 'checkbox'; box.id = id; box.checked = !!saved[id];
+    li.classList.toggle('done', box.checked);
+    box.addEventListener('change', () => {
+      li.classList.toggle('done', box.checked); saved[id] = box.checked;
+      try { localStorage.setItem('gz-plan', JSON.stringify(saved)); } catch (e) {}
+    });
+    li.prepend(box);
+  });
+</script>
+</body>
+</html>
