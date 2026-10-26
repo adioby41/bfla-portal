@@ -31,3 +31,12 @@
 	encode gzip
 	reverse_proxy wardrobe-web:8080
 }
+
+# Личная карта поездки в Гуанчжоу: статическая страница из deploy/reports/travel.
+# TRAVEL_ADDRESS в .env меняет адрес; по умолчанию travel.dziamidzik.online.
+{$TRAVEL_ADDRESS:travel.dziamidzik.online} {
+	encode gzip
+	header X-Robots-Tag "noindex, nofollow"
+	root * /srv/reports/travel
+	file_server
+}
