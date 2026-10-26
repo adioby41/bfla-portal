@@ -48,6 +48,12 @@ body{
   font-size:15px; line-height:1.45; overflow-x:hidden;
 }
 button,input,select,textarea{font:inherit;color:inherit}
+:root{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark}}
+select option{background:#fff;color:#1d1a26}
+:root[data-theme="dark"] select option{background:#1e1a2a;color:#f1eef8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) select option{background:#1e1a2a;color:#f1eef8}}
 button{cursor:pointer;border:0;background:none;padding:0}
 
 /* ---------- aurora background ---------- */
@@ -179,7 +185,7 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 .task.done .chk svg{opacity:1}
 .task.done .t{text-decoration:line-through;color:var(--ink3)}
 .task .t{flex:1;min-width:0;font-weight:500}
-.task .meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.task .meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:50%}
 .task .x{opacity:0;color:var(--ink3);width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
 .task:hover .x{opacity:1}
 .task .x svg{width:14px;height:14px}
@@ -236,7 +242,7 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 .heat div[title]:hover{outline:2px solid var(--violet2)}
 
 /* goals */
-.goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px;align-items:start}
 .goal{padding:22px;position:relative;overflow:hidden}
 .goal .glow{position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;filter:blur(40px);opacity:.5;pointer-events:none}
 .goal h3{margin:8px 0 4px;font-size:19px;letter-spacing:-.02em}
@@ -244,6 +250,28 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 .goal .pr{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .goal .pr .bar{flex:1}
 .goal .pr b{font-size:14px;width:42px;text-align:right}
+
+/* global goals */
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
+.gg{padding:18px 18px 14px;border-radius:24px;display:flex;flex-direction:column;gap:10px}
+.gg h3{margin:0;font-size:17px;letter-spacing:-.01em;line-height:1.3}
+.gg.done{opacity:.72}
+.gg.done h3{text-decoration:line-through;text-decoration-color:rgba(63,196,174,.7)}
+.gg .pr{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink3);font-weight:600}
+.gg .pr .bar{flex:1;height:8px}
+.gg details{border-top:1px solid var(--line2);padding-top:8px}
+.gg summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2);padding:4px 0}
+.gg summary::-webkit-details-marker{display:none}
+.gg summary:before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:.2s;margin:0 4px 0 2px}
+.gg details[open] summary:before{transform:rotate(45deg)}
+.gg .tasks{margin:8px 0 10px;gap:6px}
+.gg .task{padding:8px 10px;border-radius:14px}
+.gg .task .chk{width:22px;height:22px}
+.gg .task .t{font-size:14px}
+.gbadge{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--g-mint);box-shadow:0 6px 14px -8px #2aa892}
+.gbadge svg{width:15px;height:15px}
+.ghead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:4px 0 14px}
+.ghead h2{margin:0;font-size:24px;letter-spacing:-.02em}
 
 /* quote */
 .qcard{padding:24px;background:var(--g-aurora);border-radius:var(--r);color:#2a2340;position:relative;overflow:hidden;box-shadow:var(--shadow)}
@@ -291,6 +319,10 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 @media (max-width:760px){
   header.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.72)}
   :root[data-theme="dark"] header.top{background:rgba(30,26,40,.85)}
+  :root:not([data-theme="light"]) header.top{background:rgba(255,255,255,.72)}
+}
+@media (max-width:760px) and (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) header.top{background:rgba(30,26,40,.85)}
   .hero .stats{grid-template-columns:repeat(2,1fr)!important}
   .wrap{padding:14px 14px 120px}
   header.top{padding:8px 8px 8px 14px;top:8px}
@@ -383,7 +415,7 @@ function seed(){
     habits:[],
     log:{},
     goals:[
-      {id:g1,title:'Пробежать первый марафон',area:'Спорт',horizon:'Год',why:'Финиш 42,2 км',done:false},
+      {id:g1,title:'Пробежать первый марафон',area:'Спорт',horizon:'Год',why:'Финиш 42,2 км',done:false,scope:'current'},
       {id:g2,title:'Научиться плавать',area:'Спорт',horizon:'Квартал',why:'Уверенно проплыть 400 м',done:false},
     ],
     tasks:[
@@ -424,49 +456,158 @@ const CATALOG = [
   ['Вредные · отмечаешь срывы','bad',[['sweets','Сладкое'],['social','Соцсети больше часа'],['fastfood','Фастфуд'],['alcohol','Алкоголь'],['smoke','Курение'],['latefood','Еда после 21:00']]],
 ];
 
+/* ================== глобальные цели ================== */
+const GLOBAL_GOALS = [
+  ['Выкупить свою квартиру','Финансы',['Посчитать остаток и срок выплаты','Выбрать стратегию: досрочное погашение или накопление','Откладывать фиксированную сумму каждый месяц','Закрыть долг полностью']],
+  ['Найти своего человека','Личное',['Понять, какой человек мне нужен','Раз в неделю новое знакомство или встреча','Новые места и компании: клуб, секция, поездки']],
+  ['Построить успешный бизнес','Бизнес',['Выбрать нишу и проверить спрос','Посчитать стартовый бюджет','Найти первых 10 клиентов','Зарегистрировать компанию','Выйти на стабильную прибыль']],
+  ['Вылечить зубы','Здоровье',['Записаться на консультацию к стоматологу','Получить план лечения и смету','Пройти лечение','Профчистка раз в полгода']],
+  ['Купить новую машину','Финансы',['Выбрать модель и бюджет','Накопить первый взнос','Тест-драйв','Купить']],
+  ['Трое детей','Семья',['Найти своего человека','Финансовая подушка на 6 месяцев','Жильё для большой семьи']],
+  ['Побывать в 50 странах','Путешествия',['Швейцария','Индонезия (Бали)','Япония','Составить список посещённых стран']],
+  ['Построить большой дом с баней и бассейном','Дом',['Выбрать участок','Проект дома','Бюджет и финансирование','Стройка','Баня и бассейн']],
+  ['Свободно говорить по-английски','Развитие',['Определить текущий уровень','Занятия с преподавателем 2 раза в неделю','Уровень B1','Уровень B2','Разговорная практика с носителями']],
+  ['Пассивный доход 5000$ в месяц','Финансы',['Посчитать текущий пассивный доход','Финансовая подушка на 6 месяцев','Составить инвестиционный план','Первые 500$ в месяц','2000$ в месяц','5000$ в месяц']],
+  ['Подняться на Эверест','Спорт',['Трек к базовому лагерю Эвереста','Курс альпинизма','Восхождение на Эльбрус','Восхождение на восьмитысячник','Эверест']],
+  ['Завести собаку','Личное',[],true],
+];
+function migrate(){
+  let ch = false;
+  S.goals.forEach(g=>{ if(!g.scope){ g.scope='current'; ch=true; } });
+  if (!S.globalV) {
+    GLOBAL_GOALS.forEach(([title,area,steps,done],i)=>{
+      const id = 'gg'+i;
+      S.goals.push({id,title,area,scope:'global',done:!!done,why:''});
+      steps.forEach((t,j)=>S.tasks.push({id:`gg${i}-${j}`,title:t,when:'later',done:false,goal:id}));
+    });
+    S.globalV = 1; ch = true;
+  }
+  if (S.globalV < 2) { // похудеть до 80 кг
+    const id = 'gg-weight';
+    S.goals.push({id,title:'Похудеть до 80 кг',area:'Здоровье',scope:'global',done:false,why:''});
+    ['Взвешиваться раз в неделю, утром натощак','Питание по плану: доставка еды на месяц','Зал 3 раза в неделю','Первые −3 кг','Половина пути','80 кг'].forEach((t,j)=>S.tasks.push({id:`${id}-${j}`,title:t,when:'later',done:false,goal:id}));
+    S.globalV = 2; ch = true;
+  }
+  if (!S.smallV) { // небольшие текущие цели
+    const china = 'sg-china', gym = 'sg-gym', food = 'sg-food';
+    S.goals.push(
+      {id:china,title:'Поездка в Китай',area:'Работа',horizon:'Месяц',scope:'current',done:false,why:'Кантонская выставка, 29 октября – 6 ноября'},
+      {id:gym,title:'Купить абонемент в зал',area:'Спорт',horizon:'Месяц',scope:'current',done:false,why:'Сразу после возвращения из Китая'},
+      {id:food,title:'Заказать доставку еды на месяц',area:'Здоровье',horizon:'Месяц',scope:'current',done:false,why:''});
+    [['Собрать вещи и документы',china,'week'],['Список поставщиков и товаров для выставки',china,'week'],
+     ['Выбрать зал рядом с домом или работой',gym,'later'],['Купить абонемент',gym,'later'],
+     ['Сравнить сервисы доставки и цены',food,'later'],['Оформить заказ на месяц',food,'later']]
+      .forEach(([t,g,w],j)=>S.tasks.push({id:`sg-t${j}`,title:t,when:w,done:false,goal:g}));
+    S.smallV = 1; ch = true;
+  }
+  return ch;
+}
+
 /* ================== storage & sync ================== */
+// Одна база на сервере для всех устройств. У базы есть номер версии (rev):
+// устройство сохраняет только поверх той версии, которую видело, иначе сервер
+// отвечает 409 и отдаёт свежие данные. Так старая вкладка не затрёт новое.
 const LS = 'life-state-v1';
-let S, serverMode = false, saveTimer = null, lastSync = null;
+let S, serverMode = false, saveTimer = null, rev = 0, dirty = false, pushing = false;
+
+async function fetchState(timeout){
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), timeout||6000);
+  try {
+    const r = await fetch('api/state', {cache:'no-store', signal:ctl.signal});
+    if (r.status===401) { location.reload(); throw new Error('auth'); }
+    if (!r.ok) throw new Error('http '+r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+let base = null;
+function adopt(j){ S = j; rev = j.rev || 0; base = JSON.parse(JSON.stringify(j)); try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) {} }
 
 async function load(){
   try {
-    const ctl = new AbortController(); setTimeout(()=>ctl.abort(), 4000);
-    const r = await fetch('api/state', {cache:'no-store', signal:ctl.signal});
-    if (r.status===401) { location.reload(); return; }
-    if (r.ok) {
-      const j = await r.json();
-      serverMode = true;
-      if (j && j.v) { S = j; localStorage.setItem(LS, JSON.stringify(S)); setSync(); return; }
-    }
+    const j = await fetchState(5000);
+    serverMode = true;
+    if (j && j.v) { adopt(j); setSync(); return; }
   } catch(e) {}
   try { S = JSON.parse(localStorage.getItem(LS)); } catch(e) { S = null; }
-  if (!S || !S.v) { S = seed(); }
-  if (serverMode) pushNow();
+  if (!S || !S.v) S = seed();
+  if (serverMode) { rev = 0; dirty = true; pushNow(); } // база на сервере пустая: кладём первую версию
   setSync();
 }
 function save(){
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) {}
-  if (serverMode) { clearTimeout(saveTimer); saveTimer = setTimeout(pushNow, 600); setSync('pending'); }
+  if (!serverMode) return;
+  dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(pushNow, 500); setSync('pending');
 }
 async function pushNow(){
+  if (pushing) { clearTimeout(saveTimer); saveTimer = setTimeout(pushNow, 400); return; }
+  pushing = true;
   try {
-    const r = await fetch('api/state', {method:'PUT', headers:{'content-type':'application/json'}, body: JSON.stringify(S)});
+    const body = JSON.stringify(Object.assign({}, S, {rev}));
+    const r = await fetch('api/state', {method:'PUT', headers:{'content-type':'application/json'}, body});
     if (r.status===401) { location.reload(); return; }
-    if (r.ok) { lastSync = new Date(); setSync(); } else setSync('err');
+    if (r.status===409) { // кто-то успел сохранить с другого устройства: сливаем и сохраняем ещё раз
+      const j = await r.json();
+      const merged = mergeStates(base, S, j.state);
+      adopt(j.state); S = merged; dirty = true; render();
+      pushing = false; return pushNow();
+    }
+    if (!r.ok) throw new Error('http '+r.status);
+    const j = await r.json(); rev = j.rev; S.rev = rev; base = JSON.parse(JSON.stringify(S)); dirty = false; setSync();
+  } catch(e) { setSync('err'); setTimeout(()=>{ if (dirty) pushNow(); }, 5000); }
+  finally { pushing = false; }
+}
+// Трёхстороннее слияние: base — что было на сервере, когда мы начали править,
+// mine — наша версия, theirs — свежая с сервера. Наши изменения накладываются поверх чужих.
+const COLLS = ['habits','goals','tasks','books','quotes','workouts','wishes'];
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+function mergeStates(base, mine, theirs){
+  base = base || {};
+  const out = JSON.parse(JSON.stringify(theirs));
+  for (const k of COLLS) {
+    const b = new Map((base[k]||[]).map(x=>[x.id,x])), m = new Map((mine[k]||[]).map(x=>[x.id,x]));
+    let arr = out[k] || [];
+    for (const [id,x] of m) {               // добавили или изменили у нас
+      if (b.has(id) && same(b.get(id), x)) continue;
+      const i = arr.findIndex(y=>y.id===id);
+      if (i>=0) arr[i] = x; else arr.push(x);
+    }
+    for (const id of b.keys()) if (!m.has(id)) arr = arr.filter(y=>y.id!==id); // удалили у нас
+    out[k] = arr;
+  }
+  out.log = out.log || {};
+  const days = new Set([...Object.keys(mine.log||{}), ...Object.keys(base.log||{})]);
+  for (const d of days) {
+    const bd = (base.log||{})[d] || {h:{}}, md = (mine.log||{})[d] || {h:{}};
+    const td = out.log[d] = out.log[d] || {h:{},mood:'',pages:0,note:'',grat:''};
+    td.h = td.h || {};
+    for (const f of ['mood','pages','note','grat']) if (!same(md[f], bd[f])) td[f] = md[f];
+    for (const h of new Set([...Object.keys(md.h||{}), ...Object.keys(bd.h||{})])) if (!!(md.h||{})[h] !== !!(bd.h||{})[h]) td.h[h] = !!(md.h||{})[h];
+  }
+  for (const k of Object.keys(mine)) if (!COLLS.includes(k) && k!=='log' && k!=='rev' && !same(mine[k], base[k])) out[k] = mine[k];
+  return out;
+}
+
+async function pull(){
+  if (!serverMode || dirty || pushing || document.visibilityState!=='visible') return;
+  const el = document.activeElement;
+  if (el && (el.tagName==='INPUT' || el.tagName==='TEXTAREA' || el.isContentEditable)) return; // не мешаем печатать
+  try {
+    const j = await fetchState();
+    if (j && j.v && (j.rev||0) > rev && !dirty) { adopt(j); render(); }
+    setSync();
   } catch(e) { setSync('err'); }
 }
 function setSync(st){
   const el = document.getElementById('sync');
-  if (!serverMode) { el.className='sync local'; el.querySelector('span').textContent='На этом устройстве'; el.title='Данные хранятся в браузере'; return; }
+  if (!serverMode) { el.className='sync local'; el.querySelector('span').textContent='На этом устройстве'; el.title='Сервер недоступен, данные пока в браузере'; return; }
   if (st==='pending') { el.className='sync'; el.querySelector('span').textContent='Сохраняю…'; return; }
   if (st==='err') { el.className='sync local'; el.querySelector('span').textContent='Нет связи'; return; }
-  el.className='sync ok'; el.querySelector('span').textContent='Синхронизировано';
+  el.className='sync ok'; el.querySelector('span').textContent='Синхронизировано'; el.title='Одна база для всех устройств';
 }
-// подтягиваем изменения с другого устройства при возврате во вкладку
-document.addEventListener('visibilitychange', async ()=>{
-  if (document.visibilityState!=='visible' || !serverMode) return;
-  try { const r = await fetch('api/state',{cache:'no-store'}); if (r.ok){ const j=await r.json(); if (j&&j.v){ S=j; render(); } } } catch(e){}
-});
+document.addEventListener('visibilitychange', pull);
+window.addEventListener('focus', pull);
+setInterval(pull, 15000);
+window.addEventListener('beforeunload', e=>{ if (dirty) { pushNow(); e.preventDefault(); } });
 
 function dayLog(d=today()){ if(!S.log[d]) S.log[d]={h:{},mood:'',pages:0,note:'',grat:''}; return S.log[d]; }
 function goodHabits(){ return S.habits.filter(h=>h.type==='good'); }
@@ -531,8 +672,8 @@ const WT = {
 const WHEN = {today:'Сегодня',week:'На неделе',later:'Позже',inbox:'Входящие'};
 const PRIO = {high:['Важно','r'],mid:['Средне','p'],low:['Низко','']};
 
-function taskRow(t){
-  const g = t.goal && S.goals.find(x=>x.id===t.goal);
+function taskRow(t, opt){
+  const g = !(opt&&opt.noGoal) && t.goal && S.goals.find(x=>x.id===t.goal);
   return `<div class="task ${t.done?'done':''}" data-task="${t.id}">
     <button class="chk" data-act="toggleTask" data-id="${t.id}" aria-label="Готово">${I.check}</button>
     <div class="t">${esc(t.title)}</div>
@@ -711,9 +852,37 @@ function vHabits(){
   </div>`;
 }
 
+let openGoals = new Set();
+document.addEventListener('toggle', e=>{ const d=e.target; if(d && d.dataset && d.dataset.gid){ d.open ? openGoals.add(d.dataset.gid) : openGoals.delete(d.dataset.gid); } }, true);
+const AREA_CHIP = {'Финансы':'p','Здоровье':'m','Спорт':'m','Бизнес':'v','Развитие':'v','Личное':'r','Семья':'r','Путешествия':'m','Дом':'p','Работа':'v'};
+function focusButtons(t){
+  if (t.done || t.when==='today' || t.when==='week') return '';
+  return `<button class="chip v" data-act="moveTask" data-id="${t.id}" data-when="week" title="Добавить в фокус на эту неделю">В фокус</button>`;
+}
+function globalCard(g){
+  const ts = S.tasks.filter(t=>t.goal===g.id), dn = ts.filter(t=>t.done).length;
+  const p = g.done ? 1 : (ts.length ? dn/ts.length : 0);
+  const open = openGoals.has(g.id);
+  return `<div class="glass gg ${g.done?'done':''}">
+    <div class="row"><span class="chip ${AREA_CHIP[g.area]||''}">${esc(g.area||'')}</span><span class="spacer"></span>
+      ${g.done?`<span class="gbadge" title="Достигнута">${I.check}</span>`:''}
+      <button class="iconbtn" style="width:30px;height:30px" data-act="goalDone" data-id="${g.id}" title="${g.done?'Вернуть в работу':'Отметить достигнутой'}">${g.done?I.shuffle:I.check}</button>
+      <button class="iconbtn" style="width:30px;height:30px" data-act="delGoal" data-id="${g.id}" aria-label="Удалить">${I.trash}</button></div>
+    <h3>${esc(g.title)}</h3>
+    <div class="pr"><div class="bar ${p>=1?'mint':''}"><i style="width:${p*100}%"></i></div><span>${g.done?'готово':ts.length?`${dn} / ${ts.length}`:'нет шагов'}</span></div>
+    <details data-gid="${g.id}" ${open?'open':''}><summary>Подзадачи${ts.length?` · ${ts.length}`:''}</summary>
+      <div class="tasks">${ts.map(t=>taskRow(t,{noGoal:true}).replace('<div class="meta">','<div class="meta">'+focusButtons(t))).join('')}</div>
+      <form class="field" data-form="task" data-goal="${g.id}"><input name="title" placeholder="Новая подзадача…" required autocomplete="off"><input type="hidden" name="when" value="later"><button class="btn round sm" aria-label="Добавить">${I.plus}</button></form>
+    </details>
+  </div>`;
+}
+
 function vGoals(){
   const glows=['#a597ff','#8fe9d8','#ffc6b4','#f6b9e0','#9ccbff'];
-  const active=S.goals.filter(g=>!g.done), done=S.goals.filter(g=>g.done);
+  const globals=S.goals.filter(g=>g.scope==='global').sort((a,b)=>(a.done-b.done));
+  const gDone=globals.filter(g=>g.done).length;
+  const cur=S.goals.filter(g=>g.scope!=='global');
+  const active=cur.filter(g=>!g.done), done=cur.filter(g=>g.done);
   const inbox=S.tasks.filter(t=>t.when==='inbox'&&!t.done);
   const goalCard=(g,i)=>{const p=goalProgress(g.id); const ts=S.tasks.filter(t=>t.goal===g.id);
     return `<div class="glass goal"><div class="glow" style="background:${glows[i%glows.length]}"></div>
@@ -723,17 +892,32 @@ function vGoals(){
       <h3>${esc(g.title)}</h3>
       ${g.why?`<div class="why">${esc(g.why)}</div>`:''}
       <div class="pr"><div class="bar ${p>=1?'mint':''}"><i style="width:${(p||0)*100}%"></i></div><b>${p==null?'—':Math.round(p*100)+'%'}</b></div>
-      <div class="tasks">${ts.map(taskRow).join('')}</div>
+      <div class="tasks">${ts.map(t=>taskRow(t,{noGoal:true}).replace('<div class="meta">','<div class="meta">'+focusButtons(t))).join('')}</div>
       <form class="field" data-form="task" data-goal="${g.id}"><input name="title" placeholder="Шаг к цели…" required autocomplete="off"><input type="hidden" name="when" value="later"><button class="btn round sm">${I.plus}</button></form>
     </div>`;};
   return `<div class="grid">
-    <div class="c12"><div class="goals">${active.map(goalCard).join('')}
+    <div class="c12">
+      <div class="ghead"><div><div class="section-label" style="margin:0 0 4px">Мечты и большие цели</div><h2>Глобальные цели</h2></div><span class="spacer"></span>
+        <span class="chip m">${gDone} из ${globals.length} достигнуто</span></div>
+      <div class="ggrid">${globals.map(globalCard).join('')}
+        <div class="glass gg" style="border-style:dashed;justify-content:center">
+          <h3>Новая глобальная цель</h3>
+          <form data-form="goal" style="display:grid;gap:8px"><input type="hidden" name="scope" value="global">
+            <input class="plain" name="title" placeholder="Например, пробежать Бостонский марафон" required>
+            <div class="row"><select class="plain" name="area">${Object.keys(AREA_CHIP).map(a=>`<option>${a}</option>`).join('')}</select><button class="btn round" aria-label="Добавить">${I.plus}</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="c12">
+      <div class="ghead" style="margin-top:14px"><div><div class="section-label" style="margin:0 0 4px">Месяц, квартал, год</div><h2>Текущие цели</h2></div></div>
+      <div class="goals">${active.map(goalCard).join('')}
       <div class="glass goal" style="border-style:dashed">
         <h3 style="margin-top:0">Новая цель</h3><p class="sub">Разбей её на шаги, прогресс посчитается сам</p>
         <form data-form="goal" style="display:grid;gap:10px">
           <input class="plain" name="title" placeholder="Например, пробежать полумарафон из 1:40" required>
           <input class="plain" name="why" placeholder="Как пойму, что достиг">
-          <div class="row"><select class="plain" name="area"><option>Спорт</option><option>Работа</option><option>Развитие</option><option>Финансы</option><option>Личное</option></select>
+          <div class="row"><select class="plain" name="area">${Object.keys(AREA_CHIP).map(a=>`<option>${a}</option>`).join('')}</select>
           <select class="plain" name="horizon"><option>Месяц</option><option selected>Квартал</option><option>Год</option></select></div>
           <button class="btn">${I.plus}Добавить цель</button>
         </form>
@@ -748,7 +932,7 @@ function vGoals(){
       ${S.wishes.map(w=>`<div class="list-row"><button class="chk" style="width:24px;height:24px;border-radius:50%;border:2px solid var(--mint);display:grid;place-items:center;${w.done?'background:var(--g-mint);border-color:transparent;color:#fff':''}" data-act="wishDone" data-id="${w.id}">${w.done?I.check.replace('<svg','<svg style="width:13px;height:13px"'):''}</button><span style="flex:1;font-weight:600;${w.done?'text-decoration:line-through;color:var(--ink3)':''}">${esc(w.title)}</span>${w.price?`<span class="chip m">${esc(w.price)}</span>`:''}<button class="iconbtn" style="width:32px;height:32px" data-act="delWish" data-id="${w.id}">${I.trash}</button></div>`).join('')||'<div class="empty">Добавь первое желание</div>'}
       <form class="field" data-form="wish" style="margin-top:12px"><input name="title" placeholder="Что хочу…" required autocomplete="off"><input name="price" placeholder="Цена" style="flex:0 0 90px" autocomplete="off"><button class="btn mint round sm">${I.plus}</button></form>
     </div>
-    ${done.length?`<div class="c12"><div class="section-label">Достигнуто</div><div class="goals">${done.map(goalCard).join('')}</div></div>`:''}
+    ${done.length?`<div class="c12"><div class="section-label">Текущие цели: достигнуто</div><div class="goals">${done.map(goalCard).join('')}</div></div>`:''}
   </div>`;
 }
 
@@ -925,7 +1109,7 @@ document.addEventListener('submit', e=>{
   switch(f.dataset.form){
     case 'task': S.tasks.unshift({id:uid(),title:v.title.trim(),when:v.when||'today',done:false,goal:f.dataset.goal||null}); break;
     case 'habit': S.habits.push({id:uid(),name:v.name.trim(),type:v.type}); break;
-    case 'goal': S.goals.push({id:uid(),title:v.title.trim(),why:v.why.trim(),area:v.area,horizon:v.horizon,done:false}); toast('Цель добавлена, теперь добавь шаги'); break;
+    case 'goal': { const gid=uid(); S.goals.push({id:gid,title:v.title.trim(),why:(v.why||'').trim(),area:v.area,horizon:v.horizon||'',scope:v.scope||'current',done:false}); if(v.scope==='global') openGoals.add(gid); } toast('Цель добавлена, теперь добавь шаги'); break;
     case 'book': S.books.push({id:uid(),title:v.title.trim(),author:v.author.trim(),total:+v.total||0,read:0,status:bookFilter==='done'?'want':bookFilter,rating:0}); break;
     case 'quote': S.quotes.unshift({id:uid(),text:v.text.trim(),book:v.book}); break;
     case 'wish': S.wishes.push({id:uid(),title:v.title.trim(),price:v.price.trim(),done:false}); break;
@@ -938,7 +1122,7 @@ document.addEventListener('submit', e=>{
 /* ================== start ================== */
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
-load().then(()=>{ dayLog(); if(!S.habits.length && !S.pickedOnce) pickerOpen=true; render(); });
+load().then(()=>{ if (migrate()) save(); dayLog(); if(!S.habits.length && !S.pickedOnce) pickerOpen=true; render(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && pickerOpen){ pickerOpen=false; S.pickedOnce=true; save(); render(); } });
 // новый день, если вкладка открыта через полночь
 let lastDay=today(); setInterval(()=>{ if(today()!==lastDay){ lastDay=today(); render(); } },60000);
