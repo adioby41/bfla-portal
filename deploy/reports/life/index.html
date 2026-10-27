@@ -344,6 +344,8 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 .cat .habits{gap:8px}
 .pill.pick{padding:9px 14px 9px 9px;font-size:13.5px}
 .modal .foot{position:sticky;bottom:-26px;margin:22px -26px -26px;padding:16px 26px;display:flex;align-items:center;gap:12px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line)}
+.modal .foot{flex-wrap:wrap;gap:8px}
+@media (max-width:760px){.modal .sheet{padding:20px}.modal .foot{margin:20px -20px -20px;padding:14px 20px;bottom:-20px}.modal .foot .spacer{display:none}.modal .foot .btn:last-child{flex:1}}
 
 /* mobile */
 @media (max-width:980px){
@@ -710,12 +712,30 @@ const WT = {
 const WHEN = {today:'Сегодня',week:'На неделе',later:'Позже',inbox:'Входящие'};
 const PRIO = {high:['Важно','r'],mid:['Средне','p'],low:['Низко','']};
 
+function dueText(d){
+  const t = today(), diff = Math.round((new Date(d+'T12:00:00') - new Date(t+'T12:00:00'))/864e5);
+  if (diff < 0) return `просрочено · ${fmtDate(d)}`;
+  if (diff === 0) return 'сегодня';
+  if (diff === 1) return 'завтра';
+  if (diff < 7) return `${DOW[new Date(d+'T12:00:00').getDay()]}, ${fmtDate(d)}`;
+  return `до ${fmtDate(d)}`;
+}
+function dueChip(t){
+  const inFocus = t.when==='today' || t.when==='week';
+  if (t.due) {
+    const cls = t.done ? '' : t.due < today() ? 'r' : t.due === today() ? 'p' : 'm';
+    return `<button class="chip ${cls}" data-act="focusTask" data-id="${t.id}" title="Изменить срок">${esc(dueText(t.due))}</button>`;
+  }
+  return inFocus && !t.done ? `<button class="chip" data-act="focusTask" data-id="${t.id}" title="Поставить срок">+ срок</button>` : '';
+}
+function inTodayGroup(t){ return t.when==='today' || (t.due && t.due <= today()); }
+
 function taskRow(t, opt){
   const g = !(opt&&opt.noGoal) && t.goal && S.goals.find(x=>x.id===t.goal);
   return `<div class="task ${t.done?'done':''}" data-task="${t.id}">
     <button class="chk" data-act="toggleTask" data-id="${t.id}" aria-label="Готово">${I.check}</button>
     <div class="t">${esc(t.title)}</div>
-    <div class="meta">${t.prio&&PRIO[t.prio]&&PRIO[t.prio][1]?`<span class="chip ${PRIO[t.prio][1]}">${PRIO[t.prio][0]}</span>`:''}${g?`<span class="chip v">${esc(g.title.length>18?g.title.slice(0,17)+'…':g.title)}</span>`:''}</div>
+    <div class="meta">${t.prio==='high'&&!t.done?`<span class="chip r">Важно</span>`:''}${dueChip(t)}${g?`<span class="chip v">${esc(g.title.length>18?g.title.slice(0,17)+'…':g.title)}</span>`:''}</div>
     <button class="x" data-act="delTask" data-id="${t.id}" aria-label="Удалить">${I.x}</button>
   </div>`;
 }
@@ -844,7 +864,7 @@ function vToday(){
         <h2>Фокус<span class="chip v">${focus.filter(t=>!t.done).length} в работе</span></h2>
         <p class="sub">Сегодня и на этой неделе</p>
         <div class="tasks">
-          ${['today','week'].map(w=>{const arr=focus.filter(t=>t.when===w); return arr.length?`<div class="grp">${WHEN[w]}</div>`+arr.map(taskRow).join(''):''}).join('') || '<div class="empty">Пусто. Добавь первую задачу ниже</div>'}
+          ${['today','week'].map(w=>{const arr=focus.filter(t=>w==='today'?inTodayGroup(t):!inTodayGroup(t)).sort((a,b)=>(a.done-b.done)||((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:0)||((b.prio==='high')-(a.prio==='high'))); return arr.length?`<div class="grp">${WHEN[w]}</div>`+arr.map(taskRow).join(''):''}).join('') || '<div class="empty">Пусто. Добавь первую задачу ниже</div>'}
         </div>
         ${addTaskForm()}
       </div>
@@ -927,7 +947,7 @@ document.addEventListener('toggle', e=>{ const d=e.target; if(d && d.dataset && 
 const AREA_CHIP = {'Финансы':'p','Здоровье':'m','Спорт':'m','Бизнес':'v','Развитие':'v','Личное':'r','Семья':'r','Путешествия':'m','Дом':'p','Работа':'v'};
 function focusButtons(t){
   if (t.done || t.when==='today' || t.when==='week') return '';
-  return `<button class="chip v" data-act="moveTask" data-id="${t.id}" data-when="week" title="Добавить в фокус на эту неделю">В фокус</button>`;
+  return `<button class="chip v" data-act="focusTask" data-id="${t.id}" title="Добавить в фокус и поставить срок">В фокус</button>`;
 }
 function globalCard(g){
   const ts = S.tasks.filter(t=>t.goal===g.id), dn = ts.filter(t=>t.done).length;
@@ -1096,6 +1116,31 @@ function vWorkouts(){
 }
 
 /* ================== render ================== */
+let focusTaskId = null;
+function vFocusModal(){
+  const t = focusTaskId && S.tasks.find(x=>x.id===focusTaskId);
+  if (!t) return '';
+  const d = today(), g = t.goal && S.goals.find(x=>x.id===t.goal);
+  const sunday = addDays(weekStart(d), 6);
+  const quick = [['Сегодня',d],['Завтра',addDays(d,1)],['До конца недели',sunday],['Через неделю',addDays(d,7)]];
+  const inFocus = t.when==='today'||t.when==='week';
+  return `<div class="modal" data-act="closeFocus"><div class="glass sheet" data-stop style="width:min(460px,100%)">
+    <div class="row"><h2 style="margin:0">${inFocus?'Срок задачи':'В фокус'}</h2><span class="spacer"></span><button class="iconbtn" data-act="closeFocus" aria-label="Закрыть">${I.x}</button></div>
+    <p style="font-weight:700;font-size:16px;margin:14px 0 2px">${esc(t.title)}</p>
+    ${g?`<p class="sub" style="margin:0 0 16px">${esc(g.title)}</p>`:'<div style="height:12px"></div>'}
+    <div class="section-label" style="margin-top:0">Когда сделать</div>
+    <div class="habits">${quick.map(([l,v])=>`<button class="pill pick ${t.due===v?'on':''}" data-act="setDue" data-id="${t.id}" data-v="${v}"><span class="dot">${I.check}</span>${l}</button>`).join('')}</div>
+    <div class="section-label">Или выбери дату</div>
+    <div class="row"><input class="plain" type="date" min="${d}" value="${t.due||''}" data-act="dueInput" data-id="${t.id}" style="flex:1"></div>
+    <div class="section-label">Приоритет</div>
+    <button class="pill pick bad ${t.prio==='high'?'on':''}" data-act="togglePrio" data-id="${t.id}"><span class="dot">${I.check}</span>Важно</button>
+    <div class="foot" style="margin-top:22px">
+      ${inFocus?`<button class="btn ghost sm" data-act="unfocus" data-id="${t.id}">Убрать из фокуса</button>`:''}
+      ${t.due?`<button class="btn ghost sm" data-act="setDue" data-id="${t.id}" data-v="">Без срока</button>`:''}
+      <span class="spacer"></span><button class="btn" data-act="closeFocus">Готово</button></div>
+  </div></div>`;
+}
+
 let pickerOpen = false;
 function vPicker(){
   if(!pickerOpen) return '';
@@ -1121,8 +1166,8 @@ function vPicker(){
 const VIEWS = {today:vToday, habits:vHabits, goals:vGoals, books:vBooks, workouts:vWorkouts};
 function render(){
   renderTabs();
-  document.getElementById('modal').innerHTML = vPicker();
-  document.body.style.overflow = pickerOpen ? 'hidden' : '';
+  document.getElementById('modal').innerHTML = vPicker() || vFocusModal();
+  document.body.style.overflow = (pickerOpen || focusTaskId) ? 'hidden' : '';
   for (const k in VIEWS){ const el=document.getElementById('v-'+k); if(k===tab){ el.innerHTML=VIEWS[k](); el.classList.add('on'); } else { el.classList.remove('on'); el.innerHTML=''; } }
 }
 
@@ -1143,6 +1188,11 @@ document.addEventListener('click', e=>{
     case 'toggleTask': { const t=T(); t.done=!t.done; t.doneOn=t.done?today():null; if(t.done) toast('Готово, так держать'); break; }
     case 'delTask': S.tasks=S.tasks.filter(x=>x.id!==id); break;
     case 'moveTask': T().when=a.dataset.when; break;
+    case 'focusTask': { const t=T(); if(!(t.when==='today'||t.when==='week')) t.when='week'; focusTaskId=id; break; }
+    case 'closeFocus': if(a.classList.contains('modal') && e.target.closest('[data-stop]')) return; focusTaskId=null; render(); return;
+    case 'setDue': { const t=T(); const v=a.dataset.v; t.due = (t.due===v||!v) ? '' : v; if(t.due){ t.when = t.due<=today() ? 'today' : 'week'; } break; }
+    case 'togglePrio': { const t=T(); t.prio = t.prio==='high' ? '' : 'high'; break; }
+    case 'unfocus': { const t=T(); t.when = t.goal ? 'later' : 'inbox'; t.due=''; focusTaskId=null; toast('Убрано из фокуса'); break; }
     case 'plusPages': { const b=B(); b.read=Math.min(b.total||Infinity,(b.read||0)+10); const l=dayLog(); l.pages=(l.pages||0)+10; if(l.pages>=10) l.h.read=true; if(b.total&&b.read>=b.total){ b.status='done'; b.finished=today(); toast('Книга дочитана'); } else toast('+10 страниц'); break; }
     case 'rate': B().rating = +a.dataset.n; break;
     case 'delBook': if(!confirm('Удалить книгу?')) return; S.books=S.books.filter(x=>x.id!==id); break;
@@ -1162,6 +1212,7 @@ document.addEventListener('click', e=>{
 document.addEventListener('change', e=>{
   const a=e.target.closest('[data-act]');
   if (e.target.name==='feel'){ e.target.closest('.moods').querySelectorAll('.mood').forEach(m=>m.classList.toggle('on',m.querySelector('input').checked)); return; }
+  if(a && a.dataset.act==='dueInput'){ const t=S.tasks.find(x=>x.id===a.dataset.id); t.due=a.value||''; if(t.due) t.when = t.due<=today() ? 'today' : 'week'; save(); render(); return; }
   if(!a) return; const id=a.dataset.id, b=S.books.find(x=>x.id===id);
   if(a.dataset.act==='setPages'){ const v=Math.max(0,+a.value||0); const diff=v-(b.read||0); b.read=v; if(diff>0){ const l=dayLog(); l.pages=(l.pages||0)+diff; if(l.pages>=10) l.h.read=true; } if(b.total&&b.read>=b.total){b.status='done';b.finished=today();} }
   else if(a.dataset.act==='setStatus'){ b.status=a.value; if(b.status==='done'){ b.finished=today(); if(b.total) b.read=b.total; } if(b.status==='reading'&&!b.started) b.started=today(); }
@@ -1196,7 +1247,7 @@ document.addEventListener('submit', e=>{
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 load().then(()=>{ if (migrate()) save(); dayLog(); if(!S.habits.length && !S.pickedOnce) pickerOpen=true; render(); });
-document.addEventListener('keydown', e=>{ if(e.key==='Escape' && pickerOpen){ pickerOpen=false; S.pickedOnce=true; save(); render(); } });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && focusTaskId){ focusTaskId=null; render(); return; } if(e.key==='Escape' && pickerOpen){ pickerOpen=false; S.pickedOnce=true; save(); render(); } });
 // новый день, если вкладка открыта через полночь
 let lastDay=today(); setInterval(()=>{ if(today()!==lastDay){ lastDay=today(); render(); } },60000);
 </script>
