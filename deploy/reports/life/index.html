@@ -299,6 +299,26 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 
 /* mood */
 .moods{display:flex;gap:8px}
+.score{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.score button{aspect-ratio:1;max-height:46px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-weight:700;font-size:15px;color:var(--ink2);transition:.15s}
+.score button:hover{transform:translateY(-1px)}
+.score button.on{color:#fff;border-color:transparent;box-shadow:0 8px 18px -10px rgba(60,40,90,.6)}
+.score-hint{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:6px;font-weight:600}
+.score-val{margin-left:auto;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0}
+.dayfields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.dayfields label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--ink3)}
+.dayfields label.bad span{color:#c23a50}
+.dayfields label.good span{color:#1f8f7d}
+:root[data-theme="dark"] .dayfields label.bad span{color:#ff9fae}:root[data-theme="dark"] .dayfields label.good span{color:#8ee6d6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .dayfields label.bad span{color:#ff9fae}:root:not([data-theme="light"]) .dayfields label.good span{color:#8ee6d6}}
+.dayfields textarea{min-height:84px}
+.moodbars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:110px;margin-top:14px}
+.moodbars div{border-radius:8px 8px 4px 4px;min-height:4px;background:var(--line2);position:relative}
+.moodbars-x{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:6px;font-size:10px;color:var(--ink3);text-align:center}
+@media (max-width:760px){
+  .score{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .dayfields{grid-template-columns:1fr}
+}
 .mood{flex:1;padding:10px 6px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--ink2);text-align:center}
 .mood.on{color:#fff}
 .mood.on[data-v="Отлично"]{background:var(--g-mint)}
@@ -598,7 +618,7 @@ function mergeStates(base, mine, theirs){
     const bd = (base.log||{})[d] || {h:{}}, md = (mine.log||{})[d] || {h:{}};
     const td = out.log[d] = out.log[d] || {h:{},mood:'',pages:0,note:'',grat:''};
     td.h = td.h || {};
-    for (const f of ['mood','pages','note','grat']) if (!same(md[f], bd[f])) td[f] = md[f];
+    for (const f of ['mood','score','bad','pages','note','grat']) if (!same(md[f], bd[f])) td[f] = md[f];
     for (const h of new Set([...Object.keys(md.h||{}), ...Object.keys(bd.h||{})])) if (!!(md.h||{})[h] !== !!(bd.h||{})[h]) td.h[h] = !!(md.h||{})[h];
   }
   for (const k of Object.keys(mine)) if (!COLLS.includes(k) && k!=='log' && k!=='rev' && !same(mine[k], base[k])) out[k] = mine[k];
@@ -627,7 +647,7 @@ window.addEventListener('focus', pull);
 setInterval(pull, 15000);
 window.addEventListener('beforeunload', e=>{ if (dirty) { pushNow(); e.preventDefault(); } });
 
-function dayLog(d=today()){ if(!S.log[d]) S.log[d]={h:{},mood:'',pages:0,note:'',grat:''}; return S.log[d]; }
+function dayLog(d=today()){ if(!S.log[d]) S.log[d]={h:{},mood:'',score:0,pages:0,note:'',bad:'',grat:''}; return S.log[d]; }
 function goodHabits(){ return S.habits.filter(h=>h.type==='good'); }
 function badHabits(){ return S.habits.filter(h=>h.type==='bad'); }
 function dayPct(d){ const l=S.log[d]; const g=goodHabits(); if(!l||!g.length) return 0; return g.filter(h=>l.h[h.id]).length/g.length; }
@@ -735,6 +755,16 @@ function bookControls(b){
 }
 
 /* ================== views ================== */
+const SCORE_WORDS = ['','Ужасно','Очень плохо','Плохо','Так себе','Средне','Нормально','Хорошо','Очень хорошо','Отлично','Лучший день'];
+function scoreColor(n){
+  if (n<=3) return 'linear-gradient(135deg,#ff9fae,#e5566b)';
+  if (n<=5) return 'linear-gradient(135deg,#ffd29a,#f5a35a)';
+  if (n<=7) return 'linear-gradient(135deg,#b3a8ff,#7563f2)';
+  return 'linear-gradient(135deg,#8fe9d8,#36bba4)';
+}
+// старые записи «Отлично / Нормально / Плохо» показываем как оценку
+function dayScore(l){ if(!l) return 0; if(l.score) return l.score; return {'Отлично':9,'Нормально':6,'Плохо':3}[l.mood]||0; }
+
 function vToday(){
   const now=new Date(), d=today(), l=dayLog(d);
   const h=now.getHours();
@@ -799,9 +829,14 @@ function vToday(){
         </div>
         <div class="dayring">${ring(p,132,12,'violet')}<div class="num"><div><b>${Math.round(p*100)}%</b><span>день</span></div></div></div>
       </div>
-      <div class="section-label">Как прошёл день</div>
-      <div class="moods">${['Отлично','Нормально','Плохо'].map(m=>`<button class="mood ${l.mood===m?'on':''}" data-act="mood" data-v="${m}">${m}</button>`).join('')}</div>
-      <textarea class="plain" style="margin-top:10px" placeholder="Главное за день, за что благодарен…" data-edit="note">${esc(l.note||'')}</textarea>
+      ${(()=>{ const sc=dayScore(l); return `
+      <div class="section-label row">Как прошёл день<span class="score-val" style="color:var(--ink2)">${sc?`${sc} из 10 · ${SCORE_WORDS[sc]}`:'оцени от 1 до 10'}</span></div>
+      <div class="score">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="${n===sc?'on':''}" style="${n===sc?`background:${scoreColor(n)}`:''}" data-act="score" data-v="${n}" aria-label="Оценка ${n}">${n}</button>`).join('')}</div>
+      <div class="score-hint"><span>ужасно</span><span>лучший день</span></div>
+      <div class="dayfields">
+        <label class="good"><span>Что было хорошо</span><textarea class="plain" placeholder="Главное за день, за что благодарен…" data-edit="note">${esc(l.note||'')}</textarea></label>
+        <label class="bad"><span>Что было плохо</span><textarea class="plain" placeholder="${sc&&sc<=4?'Что пошло не так? Выпиши, станет легче':'Что расстроило или пошло не так…'}" data-edit="bad">${esc(l.bad||'')}</textarea></label>
+      </div>`; })()}
     </div>
 
     <div class="c5" style="display:grid;gap:18px;align-content:start">
@@ -836,6 +871,9 @@ function vHabits(){
     const st=[fut?'opacity:.25':'', p>0?`background:rgba(117,99,242,${(.18+p*.82).toFixed(2)})`:'', x===d?'outline:2px solid var(--violet)':''].filter(Boolean).join(';');
     cells.push(`<div ${fut?'':`title="${fmtDate(x)}: ${Math.round(p*100)}%"`} style="${st}"></div>`); }
   const avg7 = days.reduce((a,x)=>a+dayPct(x),0)/7;
+  const moodDays = [...Array(14)].map((_,i)=>addDays(d,i-13));
+  const scored = moodDays.map(x=>dayScore(S.log[x])).filter(Boolean);
+  const moodAvg = scored.length ? (Math.round(scored.reduce((a,b)=>a+b,0)/scored.length*10)/10).toString().replace('.',',') : '';
   const slips7 = days.reduce((a,x)=>a+b.filter(h=>S.log[x]&&S.log[x].h[h.id]).length,0);
   const best = g.map(h=>[h,streak(h.id,'good')]).sort((a,c)=>c[1]-a[1])[0];
   return `<div class="grid">
@@ -860,6 +898,12 @@ function vHabits(){
           <div class="stat"><b>${slips7}</b><span>${plural(slips7,'срыв','срыва','срывов')}</span></div>
         </div>
         ${best&&best[1]>0?`<p class="sub" style="margin:12px 0 0">Лучшая серия: <b style="color:var(--ink)">${esc(best[0].name)}</b>, ${best[1]} ${plural(best[1],'день','дня','дней')} подряд</p>`:''}
+      </div>
+      <div class="glass card">
+        <h2>Настроение${moodAvg?`<span class="chip">${moodAvg} в среднем</span>`:''}</h2><p class="sub">Оценка дня за 2 недели</p>
+        ${moodDays.some(x=>dayScore(S.log[x]))?`<div class="moodbars">${moodDays.map(x=>{const n=dayScore(S.log[x]);return `<div title="${fmtDate(x)}: ${n||'нет оценки'}" style="height:${n*10}%;${n?`background:${scoreColor(n)}`:''}"></div>`}).join('')}</div>
+        <div class="moodbars-x">${moodDays.map((x,i)=>`<span>${i%2?'':new Date(x+'T12:00:00').getDate()}</span>`).join('')}</div>`:'<div class="empty">Оценивай день на главной, здесь появится график</div>'}
+        ${(()=>{const bads=moodDays.slice().reverse().filter(x=>S.log[x]&&(S.log[x].bad||'').trim()).slice(0,3);return bads.length?`<div class="section-label">Что было плохо</div>${bads.map(x=>`<div class="list-row" style="align-items:flex-start"><span class="chip r" style="flex:none">${fmtDate(x)}</span><span style="font-size:14px">${esc(S.log[x].bad)}</span></div>`).join('')}`:''})()}
       </div>
       <div class="glass card">
         <h2>5 недель</h2><p class="sub">Чем темнее, тем больше привычек выполнено</p>
@@ -1095,6 +1139,7 @@ document.addEventListener('click', e=>{
     case 'habit': { const l=dayLog(); l.h[id]=!l.h[id]; if(id==='read' && l.h[id] && !l.pages) {} break; }
     case 'habitDay': { const l=dayLog(a.dataset.d); l.h[id]=!l.h[id]; break; }
     case 'mood': { const l=dayLog(); l.mood = l.mood===a.dataset.v ? '' : a.dataset.v; break; }
+    case 'score': { const l=dayLog(); const n=+a.dataset.v; l.score = dayScore(l)===n ? 0 : n; l.mood=''; break; }
     case 'toggleTask': { const t=T(); t.done=!t.done; t.doneOn=t.done?today():null; if(t.done) toast('Готово, так держать'); break; }
     case 'delTask': S.tasks=S.tasks.filter(x=>x.id!==id); break;
     case 'moveTask': T().when=a.dataset.when; break;
@@ -1127,7 +1172,9 @@ let editTimer;
 document.addEventListener('input', e=>{
   const k=e.target.dataset.edit; if(!k) return;
   clearTimeout(editTimer);
-  editTimer=setTimeout(()=>{ if(k==='reminder') S.reminder=e.target.innerText.trim(); if(k==='note') dayLog().note=e.target.value; save(); },400);
+  // текст сразу в данные (не потеряется при нажатии на оценку), сохранение чуть позже
+  if(k==='reminder') S.reminder=e.target.innerText.trim(); if(k==='note') dayLog().note=e.target.value; if(k==='bad') dayLog().bad=e.target.value;
+  editTimer=setTimeout(save,400);
 });
 document.addEventListener('submit', e=>{
   const f=e.target.closest('[data-form]'); if(!f) return; e.preventDefault();
