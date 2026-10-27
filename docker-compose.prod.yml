@@ -70,12 +70,18 @@ services:
 
   # Личное приложение «Жизнь» (life.dziamidzik.online): страница из deploy/reports/life,
   # данные в томе life_data, пароль LIFE_PASSWORD в .env. Python без зависимостей.
+  # Необязательно: LIFE_TG_TOKEN (Telegram-бот), LIFE_GEMINI_KEY или LIFE_ANTHROPIC_KEY (ИИ-разбор).
   life:
     image: python:3.12-alpine
     restart: unless-stopped
     command: python /app/server.py
     environment:
       LIFE_PASSWORD: ${LIFE_PASSWORD:-}
+      LIFE_TG_TOKEN: ${LIFE_TG_TOKEN:-}
+      LIFE_TG_TIME: ${LIFE_TG_TIME:-21:30}
+      LIFE_GEMINI_KEY: ${LIFE_GEMINI_KEY:-}
+      LIFE_ANTHROPIC_KEY: ${LIFE_ANTHROPIC_KEY:-}
+      LIFE_AI_MODEL: ${LIFE_AI_MODEL:-}
     volumes:
       - ./deploy/life-api:/app:ro
       - ./deploy/reports/life:/site:ro
