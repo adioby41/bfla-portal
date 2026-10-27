@@ -464,6 +464,29 @@ nav.tabs button{white-space:nowrap}
 .aitext{margin-top:14px;white-space:pre-wrap;font-size:14.5px;line-height:1.55;padding:16px 18px;border-radius:18px;background:var(--glass2);border:1px solid var(--line)}
 .tgsteps{margin:6px 0 0;padding-left:20px;font-size:14px;display:grid;gap:6px;color:var(--ink2)}
 
+.task .t{cursor:pointer}
+.task .pomos{margin-left:8px;color:#f0788f;font-size:9px;letter-spacing:2px;vertical-align:middle}
+.task .pomo{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;color:#e5566b;background:rgba(240,120,143,.12);opacity:.75;transition:.15s}
+.task .pomo:hover{opacity:1;transform:scale(1.06)}
+.task .pomo svg{width:12px;height:12px;margin-left:2px}
+.chip.est{background:rgba(79,209,189,.12);color:#1f8f7d;border-color:rgba(79,209,189,.25)}
+:root[data-theme="dark"] .chip.est{color:#8ee6d6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chip.est{color:#8ee6d6}}
+.rdot{width:12px;height:12px;border-radius:50%;flex:none;background:#e5566b;box-shadow:0 0 0 4px rgba(229,86,107,.16);margin-right:4px;transition:.2s}
+.rdot.ok{background:#36bba4;box-shadow:0 0 0 4px rgba(54,187,164,.18)}
+.reviewbar{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:20px;margin-bottom:14px;flex-wrap:wrap}
+.reviewbar .rdot{margin:0 4px}
+
+.evs{display:grid;gap:2px}
+.ev{display:grid;grid-template-columns:52px 4px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0}
+.ev-t{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;line-height:1.25}
+.ev-t span{display:block;font-weight:500;font-size:12px;color:var(--ink3)}
+.ev-b{align-self:stretch;border-radius:4px;background:var(--g-violet)}
+.ev.live .ev-b{background:var(--g-mint)}
+.ev.past{opacity:.5}
+.ev-n{font-weight:600;font-size:14px}
+.ev-l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 /* modal */
 .modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(40,30,60,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .25s ease}
 .modal .sheet{width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:26px;background:rgba(250,248,253,.86)}
@@ -900,10 +923,15 @@ function dueText(d){
 function dueChip(t){
   const inFocus = t.when==='today' || t.when==='week';
   if (t.due) {
-    const cls = t.done ? '' : t.due < today() ? 'r' : t.due === today() ? 'p' : 'm';
-    return `<button class="chip ${cls}" data-act="focusTask" data-id="${t.id}" title="Изменить срок">${esc(dueText(t.due))}</button>`;
+    const late = t.done ? 0 : Math.round((new Date(today()+'T12:00:00') - new Date(t.due+'T12:00:00'))/864e5);
+    if (late > 0) {
+      const a = Math.min(1, .35 + late*0.09); // чем дольше, тем темнее
+      return `<button class="chip late" style="background:rgba(214,58,82,${a.toFixed(2)});color:${a>.55?'#fff':'#b02a40'};border-color:transparent" data-act="editTask" data-id="${t.id}" title="Просрочено с ${fmtDate(t.due)}">просрочено ${late} ${plural(late,'день','дня','дней')}</button>`;
+    }
+    const cls = t.done ? '' : t.due === today() ? 'p' : 'm';
+    return `<button class="chip ${cls}" data-act="editTask" data-id="${t.id}" title="Изменить срок">${esc(dueText(t.due))}</button>`;
   }
-  return inFocus && !t.done ? `<button class="chip" data-act="focusTask" data-id="${t.id}" title="Поставить срок">+ срок</button>` : '';
+  return inFocus && !t.done ? `<button class="chip" data-act="editTask" data-id="${t.id}" title="Поставить срок">+ срок</button>` : '';
 }
 function inTodayGroup(t){ return t.when==='today' || (t.due && t.due <= today()); }
 
@@ -911,10 +939,31 @@ function taskRow(t, opt){
   const g = !(opt&&opt.noGoal) && t.goal && S.goals.find(x=>x.id===t.goal);
   return `<div class="task ${t.done?'done':''}" data-task="${t.id}">
     <button class="chk" data-act="toggleTask" data-id="${t.id}" aria-label="Готово">${I.check}</button>
-    <div class="t">${esc(t.title)}</div>
-    <div class="meta">${t.prio==='high'&&!t.done?`<span class="chip r">Важно</span>`:''}${dueChip(t)}${g?`<span class="chip v">${esc(g.title.length>18?g.title.slice(0,17)+'…':g.title)}</span>`:''}</div>
+    <div class="t" data-act="editTask" data-id="${t.id}" title="Открыть задачу">${esc(t.title)}${t.pomos?`<span class="pomos" title="Помидоров: ${t.pomos}">${'●'.repeat(Math.min(t.pomos,8))}</span>`:''}</div>
+    <div class="meta">${t.est&&!t.done?`<span class="chip est">${t.est} мин</span>`:''}${t.repeat?`<span class="chip" title="Повторяется ${REPEAT_TXT[t.repeat]}">↻ ${REPEAT_SHORT[t.repeat]}</span>`:''}${t.prio==='high'&&!t.done?`<span class="chip r">Важно</span>`:''}${dueChip(t)}${g?`<span class="chip v">${esc(g.title.length>18?g.title.slice(0,17)+'…':g.title)}</span>`:''}</div>
+    ${!t.done && (t.when==='today'||t.when==='week'||(t.due&&t.due<=addDays(weekStart(today()),6))) ? `<button class="pomo" data-act="pomo" data-id="${t.id}" title="Помидор: 25 минут работы и 5 отдыха" aria-label="Запустить помидор">${I.play}</button>` : ''}
     <button class="x" data-act="delTask" data-id="${t.id}" aria-label="Удалить">${I.x}</button>
   </div>`;
+}
+const REPEAT_TXT = {day:'каждый день', week:'каждую неделю', '2week':'раз в две недели', month:'каждый месяц', year:'каждый год'};
+const REPEAT_SHORT = {day:'день', week:'неделя', '2week':'2 нед', month:'месяц', year:'год'};
+function addPeriod(d, r){
+  const x = new Date(d+'T12:00:00');
+  if (r==='day') x.setDate(x.getDate()+1);
+  if (r==='week') x.setDate(x.getDate()+7);
+  if (r==='2week') x.setDate(x.getDate()+14);
+  if (r==='month') { const day=x.getDate(); x.setDate(1); x.setMonth(x.getMonth()+1); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth()+1, 0).getDate())); }
+  if (r==='year') x.setFullYear(x.getFullYear()+1);
+  return iso(x);
+}
+// Повтор «после выполнения»: следующая копия появляется, только когда закрыл текущую
+function spawnNext(t){
+  if (!t.repeat || t.nextId) return;
+  let due = addPeriod(t.due || today(), t.repeat);
+  while (due <= today()) due = addPeriod(due, t.repeat);
+  const n = {id:uid(), title:t.title, when: due <= addDays(weekStart(today()),6) ? 'week' : 'later', due, repeat:t.repeat, est:t.est, prio:t.prio, goal:t.goal, done:false};
+  t.nextId = n.id; S.tasks.push(n);
+  return n;
 }
 function addTaskForm(extra=''){
   return `<form class="field" data-form="task" ${extra}>
@@ -962,7 +1011,7 @@ function scoreColor(n){
 // старые записи «Отлично / Нормально / Плохо» показываем как оценку
 function dayScore(l){ if(!l) return 0; if(l.score) return l.score; return {'Отлично':9,'Нормально':6,'Плохо':3}[l.mood]||0; }
 
-let qShift = 0;
+let qShift = 0, estFilter = 0;
 function vToday(){
   const now=new Date(), d=today(), l=dayLog(d);
   const h=now.getHours();
@@ -974,7 +1023,8 @@ function vToday(){
   const g=goodHabits(), b=badHabits(), p=dayPct(d), doneN=g.filter(x=>l.h[x.id]).length;
   const q = S.quotes.length ? S.quotes[(((doy + qShift) % S.quotes.length) + S.quotes.length) % S.quotes.length] : null;
   const qb = q && S.books.find(x=>x.id===q.book);
-  const focus = S.tasks.filter(t=>(t.when==='today'||t.when==='week') && (!t.done || t.doneOn===d));
+  const weekEnd = addDays(weekStart(d),6);
+  const focus = S.tasks.filter(t=>(t.when==='today'||t.when==='week'||(t.due&&t.due<=weekEnd&&t.when!=='inbox')) && (!t.done || t.doneOn===d));
   const reading = S.books.filter(x=>x.status==='reading').sort((a,b)=>(b.read/b.total||0)-(a.read/a.total||0));
   const ws = weekStart(d);
   const wk = S.workouts.filter(w=>w.date>=ws);
@@ -1041,11 +1091,13 @@ function vToday(){
     <div class="c5" style="display:grid;gap:18px;align-content:start">
       ${ritualsCard()}
       ${journeyToday()}
+      ${calCard()}
       <div class="glass card">
         <h2>Фокус<span class="chip v">${focus.filter(t=>!t.done).length} в работе</span></h2>
-        <p class="sub">Сегодня и на этой неделе</p>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin:2px 0 12px"><span class="sub" style="margin:0">Сегодня и на этой неделе</span><span class="spacer"></span>
+          <div class="seg">${[[0,'Все'],[5,'до 5 мин'],[15,'до 15'],[60,'до часа']].map(([v,l])=>`<button class="${estFilter===v?'on':''}" data-act="estFilter" data-v="${v}">${l}</button>`).join('')}</div></div>
         <div class="tasks">
-          ${['today','week'].map(w=>{const arr=focus.filter(t=>w==='today'?inTodayGroup(t):!inTodayGroup(t)).sort((a,b)=>(a.done-b.done)||((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:0)||((b.prio==='high')-(a.prio==='high'))); return arr.length?`<div class="grp">${WHEN[w]}</div>`+arr.map(taskRow).join(''):''}).join('') || '<div class="empty">Пусто. Добавь первую задачу ниже</div>'}
+          ${['today','week'].map(w=>{const arr=focus.filter(t=>w==='today'?inTodayGroup(t):!inTodayGroup(t)).filter(t=>!estFilter||(t.est&&t.est<=estFilter)).sort((a,b)=>(a.done-b.done)||((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:0)||((b.prio==='high')-(a.prio==='high'))); return arr.length?`<div class="grp">${WHEN[w]}</div>`+arr.map(taskRow).join(''):''}).join('') || '<div class="empty">Пусто. Добавь первую задачу ниже</div>'}
         </div>
         ${addTaskForm()}
       </div>
@@ -1133,12 +1185,30 @@ function focusButtons(t){
   if (t.done || t.when==='today' || t.when==='week') return '';
   return `<button class="chip v" data-act="focusTask" data-id="${t.id}" title="Добавить в фокус и поставить срок">В фокус</button>`;
 }
+function isReviewed(g){ return g.done || (g.reviewed && g.reviewed >= weekStart(today())); }
+function reviewDot(g){
+  if (g.done) return '';
+  const ok = isReviewed(g);
+  return `<button class="rdot ${ok?'ok':''}" data-act="review" data-id="${g.id}" title="${ok?`Проверена ${fmtDate(g.reviewed)}. Нажми, чтобы снять`:'Не проверена на этой неделе. Нажми, когда посмотришь'}" aria-label="${ok?'Проверена':'Отметить проверенной'}"></button>`;
+}
+function reviewBar(){
+  const act = S.goals.filter(g=>!g.done), n = act.filter(isReviewed).length;
+  const wd = new Date().getDay();
+  return `<div class="glass reviewbar ${n===act.length&&act.length?'ok':''}">
+    <div class="rdot ${n===act.length&&act.length?'ok':''}" style="pointer-events:none"></div>
+    <div style="flex:1;min-width:0"><b>Обзор недели: ${n} из ${act.length} ${plural(act.length,'цели','целей','целей')} проверено</b>
+      <div class="muted" style="font-size:12px">${n===act.length&&act.length?'Все цели просмотрены, хорошая неделя':`Раз в неделю пройдись по целям: есть ли следующий шаг, не застряло ли. ${wd===0||wd===6?'Сегодня как раз выходной':''}`}</div></div>
+    <div class="bar" style="width:120px;height:8px"><i style="width:${act.length?n/act.length*100:0}%;background:var(--g-mint)"></i></div>
+    ${n<act.length?`<button class="chip" data-act="reviewAll">Отметить все</button>`:''}
+  </div>`;
+}
+
 function globalCard(g){
   const ts = S.tasks.filter(t=>t.goal===g.id), dn = ts.filter(t=>t.done).length;
   const p = g.done ? 1 : (ts.length ? dn/ts.length : 0);
   const open = openGoals.has(g.id);
   return `<div class="glass gg ${g.done?'done':''}">
-    <div class="row"><span class="chip ${AREA_CHIP[g.area]||''}">${esc(g.area||'')}</span><span class="spacer"></span>
+    <div class="row">${reviewDot(g)}<span class="chip ${AREA_CHIP[g.area]||''}">${esc(g.area||'')}</span><span class="spacer"></span>
       ${g.done?`<span class="gbadge" title="Достигнута">${I.check}</span>`:''}
       <button class="iconbtn" style="width:30px;height:30px" data-act="goalDone" data-id="${g.id}" title="${g.done?'Вернуть в работу':'Отметить достигнутой'}">${g.done?I.shuffle:I.check}</button>
       <button class="iconbtn" style="width:30px;height:30px" data-act="delGoal" data-id="${g.id}" aria-label="Удалить">${I.trash}</button></div>
@@ -1160,7 +1230,7 @@ function vGoals(){
   const inbox=S.tasks.filter(t=>t.when==='inbox'&&!t.done);
   const goalCard=(g,i)=>{const p=goalProgress(g.id); const ts=S.tasks.filter(t=>t.goal===g.id);
     return `<div class="glass goal"><div class="glow" style="background:${glows[i%glows.length]}"></div>
-      <div class="row"><span class="chip v">${esc(g.area||'')}</span><span class="chip">${esc(g.horizon||'')}</span><span class="spacer"></span>
+      <div class="row">${reviewDot(g)}<span class="chip v">${esc(g.area||'')}</span><span class="chip">${esc(g.horizon||'')}</span><span class="spacer"></span>
       <button class="iconbtn" style="width:32px;height:32px" data-act="goalDone" data-id="${g.id}" title="${g.done?'Вернуть в работу':'Цель достигнута'}">${g.done?I.shuffle:I.check}</button>
       <button class="iconbtn" style="width:32px;height:32px" data-act="delGoal" data-id="${g.id}" aria-label="Удалить">${I.trash}</button></div>
       <h3>${esc(g.title)}</h3>
@@ -1173,6 +1243,7 @@ function vGoals(){
     <div class="c12">
       <div class="ghead"><div><div class="section-label" style="margin:0 0 4px">Мечты и большие цели</div><h2>Глобальные цели</h2></div><span class="spacer"></span>
         <span class="chip m">${gDone} из ${globals.length} достигнуто</span></div>
+      ${reviewBar()}
       <div class="ggrid">${globals.map(globalCard).join('')}
         <div class="glass gg" style="border-style:dashed;justify-content:center">
           <h3>Новая глобальная цель</h3>
@@ -1373,6 +1444,7 @@ function plTick(){
 }
 function plMarkStep(){
   const st = PL.r.steps[PL.i]; PL.done.push(st.id);
+  if (PL.r.taskId && st.work) { const t=S.tasks.find(x=>x.id===PL.r.taskId); if(t){ t.pomos=(t.pomos||0)+1; save(); } }
   if (!PL.virtual && st.habit && S.habits.some(h=>h.id===st.habit)) { dayLog().h[st.habit] = true; save(); }
 }
 function plNext(auto){
@@ -1386,6 +1458,12 @@ function plFinish(){
   if (!PL.virtual) { const l = dayLog(); l.rit = Object.assign({}, l.rit, {[PL.r.id]: true}); save(); }
   const mins = Math.round((Date.now()-PL.t0)/60000);
   PL.finished = true;
+  if (PL.r.taskId) { const t=S.tasks.find(x=>x.id===PL.r.taskId);
+    document.getElementById('player').innerHTML = `<div class="pl glass"><div class="pl-done" style="background:linear-gradient(135deg,#ff9f7a,#e5566b)">${I.check}</div><h2 style="font-size:24px;margin:18px 0 6px">Помидор закончен</h2>
+      <p class="sub">${esc(t?t.title:'')}${t&&t.pomos?` · всего ${t.pomos}`:''}</p>
+      <div class="pl-btns"><button class="btn ghost" data-pact="again">${I.play}Ещё помидор</button>${t&&!t.done?`<button class="btn" data-pact="taskdone">${I.check}Задача сделана</button>`:''}</div>
+      <button class="chip" style="margin-top:14px" data-pact="close">Закрыть</button></div>`;
+    render(); return; }
   document.getElementById('player').innerHTML = `<div class="pl glass"><div class="pl-done">${I.check}</div><h2 style="font-size:26px;margin:18px 0 6px">${PL.virtual?'Готово':'Ритуал пройден'}</h2>
     <p class="sub">${esc(PL.r.name)} · ${PL.done.length} ${plural(PL.done.length,'шаг','шага','шагов')} · ${mins||1} мин</p><button class="btn" style="margin-top:18px;min-width:180px" data-pact="close">Закрыть</button></div>`;
   render();
@@ -1412,13 +1490,18 @@ function plRender(){
   </div>`;
   document.body.style.overflow = 'hidden';
 }
+function pomoStart(t){
+  plStart({id:'pomo', name:'Помидор', taskId:t.id, steps:[{id:'w',t:t.title,min:25,work:true},{id:'r',t:'Перерыв: встань, пройдись, вода',min:5}]}, true);
+}
 function plClose(){ clearInterval(plTimer); keepAwake(false); PL = null; document.getElementById('player').innerHTML=''; document.body.style.overflow=''; }
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-pact]'); if(!b || !PL) return;
   const a = b.dataset.pact;
-  if (a==='close') { if (!PL.finished && PL.done.length && !PL.virtual && !confirm('Прервать ритуал? Пройденные шаги сохранятся')) return; plClose(); render(); }
+  if (a==='close') { if (!PL.finished && PL.done.length && !PL.virtual && !PL.r.taskId && !confirm('Прервать ритуал? Пройденные шаги сохранятся')) return; plClose(); render(); }
   if (a==='pause') { PL.paused = !PL.paused; PL.last = Date.now(); plRender(); }
   if (a==='next') plNext(false);
+  if (a==='again') { const t=S.tasks.find(x=>x.id===PL.r.taskId); plClose(); if(t) pomoStart(t); }
+  if (a==='taskdone') { const t=S.tasks.find(x=>x.id===PL.r.taskId); plClose(); if(t&&!t.done){ t.done=true; t.doneOn=today(); const n=spawnNext(t); save(); toast(n?`Готово. Следующий раз ${dueText(n.due)}`:'Задача закрыта'); } render(); }
 });
 
 /* ================== мини-курсы ================== */
@@ -1497,9 +1580,38 @@ function journeysCard(){
   </div>`;
 }
 
+/* ================== Google Календарь ================== */
+let CAL = null, calErr = '', calBusy = false, calShowSetup = false;
+async function loadCal(){
+  try { const r = await fetch(`api/calendar?from=${today()}&to=${addDays(today(),1)}`, {cache:'no-store'}); if (r.ok) { CAL = await r.json(); render(); } } catch(e){}
+}
+function calCard(){
+  if (!SRV) return '';
+  const connected = CAL && CAL.connected;
+  if (!connected || calShowSetup) return `<div class="glass card"><h2>Календарь${connected?'<span class="chip m">подключён</span>':''}</h2>
+    <p class="sub">Встречи из Google Календаря будут рядом с задачами. Нужна секретная ссылка iCal</p>
+    <ol class="tgsteps"><li>Открой <b>calendar.google.com</b> на компьютере, шестерёнка → <b>Настройки</b>.</li><li>Слева выбери свой календарь, пролистай до <b>«Секретный адрес в формате iCal»</b> и скопируй.</li><li>Вставь сюда. Ссылка хранится только на сервере.</li></ol>
+    <form class="field" data-form="calurl" style="margin-top:12px"><input name="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" required><button class="btn round sm" ${calBusy?'disabled':''} aria-label="Подключить">${I.check}</button></form>
+    ${calErr?`<p class="sub" style="color:#c23a50;margin:8px 0 0">${esc(calErr)}</p>`:''}
+    ${connected?`<div class="row" style="margin-top:10px"><button class="chip" data-act="calOff">Отключить календарь</button><span class="spacer"></span><button class="chip" data-act="calSetup">Отмена</button></div>`:''}
+  </div>`;
+  if (CAL.error) return `<div class="glass card"><h2>Календарь</h2><p class="sub" style="color:#c23a50">${esc(CAL.error)}</p><button class="chip" data-act="calSetup">Поменять ссылку</button></div>`;
+  const ev = CAL.events||[], d0=today(), d1=addDays(d0,1);
+  const now = new Date(), hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const row = e => { const past = e.date===d0 && !e.allday && e.end && e.end < hm; const live = e.date===d0 && !e.allday && e.start<=hm && (!e.end||e.end>hm);
+    return `<div class="ev ${past?'past':''} ${live?'live':''}"><div class="ev-t">${e.allday?'весь день':`${e.start}<span>${e.end}</span>`}</div><div class="ev-b"></div><div style="min-width:0"><div class="ev-n">${esc(e.title)}</div>${e.loc?`<div class="muted ev-l">${esc(e.loc)}</div>`:''}${live?'<span class="chip m" style="margin-top:4px">идёт сейчас</span>':''}</div></div>`; };
+  const t = ev.filter(e=>e.date<=d0 && e.endDate>=d0), tm = ev.filter(e=>e.date===d1);
+  return `<div class="glass card"><h2>Календарь<span class="chip">${t.length} ${plural(t.length,'встреча','встречи','встреч')} сегодня</span></h2>
+    <div class="evs">${t.map(row).join('') || '<div class="empty">Сегодня встреч нет</div>'}</div>
+    ${tm.length?`<div class="grp" style="margin-top:12px">Завтра</div><div class="evs">${tm.slice(0,4).map(row).join('')}${tm.length>4?`<div class="muted" style="font-size:12px;padding:4px 0 0 64px">и ещё ${tm.length-4}</div>`:''}</div>`:''}
+    <div class="row" style="margin-top:8px"><span class="spacer"></span><button class="chip" data-act="calSetup">Настройки</button></div>
+  </div>`;
+}
+
 /* ================== ИИ-разбор и Telegram ================== */
 let SRV = null, aiBusy = false, aiErr = '';
-async function loadStatus(){ try { const r = await fetch('api/status',{cache:'no-store'}); if (r.ok) { SRV = await r.json(); render(); } } catch(e){} }
+async function loadStatus(){ try { const r = await fetch('api/status',{cache:'no-store'}); if (r.ok) { SRV = await r.json(); render(); if (SRV.cal) loadCal(); } } catch(e){} }
+setInterval(()=>{ if (SRV && SRV.cal && document.visibilityState==='visible') loadCal(); }, 300000);
 function aiCard(){
   const a = S.ai;
   const md = t => esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/^[-*]\s+/gm,'• ');
@@ -1750,25 +1862,33 @@ function vReport(){
 let focusTaskId = null;
 function vFocusModal(){
   const t = focusTaskId && S.tasks.find(x=>x.id===focusTaskId);
+  const EST = [5,15,30,60,120];
   if (!t) return '';
   const d = today(), g = t.goal && S.goals.find(x=>x.id===t.goal);
   const sunday = addDays(weekStart(d), 6);
   const quick = [['Сегодня',d],['Завтра',addDays(d,1)],['До конца недели',sunday],['Через неделю',addDays(d,7)]];
   const inFocus = t.when==='today'||t.when==='week';
   return `<div class="modal" data-act="closeFocus"><div class="glass sheet" data-stop style="width:min(460px,100%)">
-    <div class="row"><h2 style="margin:0">${inFocus?'Срок задачи':'В фокус'}</h2><span class="spacer"></span><button class="iconbtn" data-act="closeFocus" aria-label="Закрыть">${I.x}</button></div>
-    <p style="font-weight:700;font-size:16px;margin:14px 0 2px">${esc(t.title)}</p>
+    <div class="row"><h2 style="margin:0">Задача</h2><span class="spacer"></span><button class="iconbtn" data-act="closeFocus" aria-label="Закрыть">${I.x}</button></div>
+    <input class="plain" style="font-weight:700;font-size:16px;margin:14px 0 4px" value="${esc(t.title)}" data-act="taskTitle" data-id="${t.id}" aria-label="Название задачи">
     ${g?`<p class="sub" style="margin:0 0 16px">${esc(g.title)}</p>`:'<div style="height:12px"></div>'}
     <div class="section-label" style="margin-top:0">Когда сделать</div>
     <div class="habits">${quick.map(([l,v])=>`<button class="pill pick ${t.due===v?'on':''}" data-act="setDue" data-id="${t.id}" data-v="${v}"><span class="dot">${I.check}</span>${l}</button>`).join('')}</div>
     <div class="section-label">Или выбери дату</div>
     <div class="row"><input class="plain" type="date" min="${d}" value="${t.due||''}" data-act="dueInput" data-id="${t.id}" style="flex:1"></div>
+    <div class="section-label">Повторять после выполнения</div>
+    <div class="habits">${[['','нет'],['day','каждый день'],['week','каждую неделю'],['2week','раз в 2 недели'],['month','каждый месяц'],['year','каждый год']].map(([v,l])=>`<button class="pill pick ${(t.repeat||'')===v?'on':''}" data-act="setRepeat" data-id="${t.id}" data-v="${v}"><span class="dot">${I.check}</span>${l}</button>`).join('')}</div>
+    ${t.repeat?`<p class="sub" style="margin:6px 0 0">Новая копия появится, когда закроешь эту, со сроком через ${REPEAT_TXT[t.repeat].replace('каждый ','').replace('каждую ','')}</p>`:''}
+    <div class="section-label">Сколько займёт</div>
+    <div class="habits">${EST.map(m=>`<button class="pill pick ${t.est===m?'on':''}" data-act="setEst" data-id="${t.id}" data-v="${m}"><span class="dot">${I.check}</span>${m<60?m+' мин':m/60+' ч'}</button>`).join('')}</div>
     <div class="section-label">Приоритет</div>
     <button class="pill pick bad ${t.prio==='high'?'on':''}" data-act="togglePrio" data-id="${t.id}"><span class="dot">${I.check}</span>Важно</button>
-    <div class="foot" style="margin-top:22px">
-      ${inFocus?`<button class="btn ghost sm" data-act="unfocus" data-id="${t.id}">Убрать из фокуса</button>`:''}
-      ${t.due?`<button class="btn ghost sm" data-act="setDue" data-id="${t.id}" data-v="">Без срока</button>`:''}
-      <span class="spacer"></span><button class="btn" data-act="closeFocus">Готово</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:18px">
+      ${!t.done?`<button class="chip v" data-act="pomo" data-id="${t.id}">▶ Помидор 25 мин</button>`:''}
+      ${inFocus?`<button class="chip" data-act="unfocus" data-id="${t.id}">Убрать из фокуса</button>`:`<button class="chip" data-act="toFocus" data-id="${t.id}">В фокус на неделю</button>`}
+      ${t.due?`<button class="chip" data-act="setDue" data-id="${t.id}" data-v="">Без срока</button>`:''}
+    </div>
+    <div class="foot" style="margin-top:16px"><span class="spacer"></span><button class="btn" data-act="closeFocus">Готово</button></div>
   </div></div>`;
 }
 
@@ -1816,7 +1936,18 @@ document.addEventListener('click', e=>{
     case 'habitDay': { const l=dayLog(a.dataset.d); l.h[id]=!l.h[id]; break; }
     case 'mood': { const l=dayLog(); l.mood = l.mood===a.dataset.v ? '' : a.dataset.v; break; }
     case 'score': { const l=dayLog(); const n=+a.dataset.v; l.score = dayScore(l)===n ? 0 : n; l.mood=''; break; }
-    case 'toggleTask': { const t=T(); t.done=!t.done; t.doneOn=t.done?today():null; if(t.done) toast('Готово, так держать'); break; }
+    case 'toggleTask': { const t=T(); t.done=!t.done; t.doneOn=t.done?today():null;
+      if (t.done) { const n=spawnNext(t); toast(n?`Готово. Следующий раз ${dueText(n.due)}`:'Готово, так держать'); }
+      else if (t.nextId) { const n=S.tasks.find(x=>x.id===t.nextId); if(n&&!n.done){ S.tasks=S.tasks.filter(x=>x.id!==n.id); } delete t.nextId; }
+      break; }
+    case 'editTask': focusTaskId=id; break;
+    case 'toFocus': { const t=T(); t.when='week'; break; }
+    case 'setRepeat': { const t=T(); if(a.dataset.v) t.repeat=a.dataset.v; else delete t.repeat; break; }
+    case 'setEst': { const t=T(); const v=+a.dataset.v; if(t.est===v) delete t.est; else t.est=v; break; }
+    case 'estFilter': estFilter=+a.dataset.v; render(); return;
+    case 'pomo': { const t=T(); focusTaskId=null; render(); pomoStart(t); return; }
+    case 'review': { const g=S.goals.find(x=>x.id===id); if(isReviewed(g)) delete g.reviewed; else g.reviewed=today(); break; }
+    case 'reviewAll': S.goals.filter(g=>!g.done).forEach(g=>g.reviewed=today()); toast('Обзор недели завершён'); break;
     case 'delTask': S.tasks=S.tasks.filter(x=>x.id!==id); break;
     case 'quote': qShift += +a.dataset.v; render(); return;
     case 'ritStart': { const r=S.rituals.find(x=>x.id===id); if(r&&r.steps.length) plStart(r,false); return; }
@@ -1831,6 +1962,8 @@ document.addEventListener('click', e=>{
     case 'jStop': if(!confirm('Остановить курс?')) return; S.journey=null; break;
     case 'jDone': { const n=jDoneCount(); S.journey.done[n]=today(); if(n+1>=7){ S.journeyDone=Object.assign({},S.journeyDone,{[S.journey.id]:today()}); toast('Курс пройден'); } else toast('День '+(n+1)+' из 7 сделан'); break; }
     case 'aiRun': aiRun(); return;
+    case 'calSetup': calShowSetup=!calShowSetup; calErr=''; render(); return;
+    case 'calOff': (async()=>{ await fetch('api/calendar/url',{method:'POST',headers:{'content-type':'application/json'},body:'{"url":""}'}); CAL={connected:false}; SRV.cal=false; calShowSetup=false; render(); })(); return;
     case 'rpDays': rpDays = +a.dataset.v; render(); return;
     case 'moveTask': T().when=a.dataset.when; break;
     case 'focusTask': { const t=T(); if(!(t.when==='today'||t.when==='week')) t.when='week'; focusTaskId=id; break; }
@@ -1865,6 +1998,7 @@ document.addEventListener('change', e=>{
       if(f==='t') st.t=a.value.trim()||st.t; if(f==='min') st.min=Math.max(1,Math.min(120,+a.value||1));
       if(f==='habit'){ delete st.habit; delete st.breath; if(a.value==='__breath') st.breath=true; else if(a.value) st.habit=a.value; } }
     save(); render(); return; }
+  if(a && a.dataset.act==='taskTitle'){ const t=S.tasks.find(x=>x.id===a.dataset.id); t.title=a.value.trim()||t.title; save(); render(); return; }
   if(a && a.dataset.act==='setPer'){ const h=S.habits.find(x=>x.id===a.dataset.id); const n=+a.value; if(n) h.per=n; else delete h.per; save(); render(); return; }
   if(!a) return; const id=a.dataset.id, b=S.books.find(x=>x.id===id);
   if(a.dataset.act==='setPages'){ const v=Math.max(0,+a.value||0); const diff=v-(b.read||0); b.read=v; if(diff>0){ const l=dayLog(); l.pages=(l.pages||0)+diff; if(l.pages>=10) l.h.read=true; } if(b.total&&b.read>=b.total){b.status='done';b.finished=today();} }
@@ -1882,6 +2016,8 @@ document.addEventListener('input', e=>{
 });
 document.addEventListener('submit', e=>{
   const f=e.target.closest('[data-form]'); if(!f) return; e.preventDefault();
+  if (f.dataset.form==='calurl') { const url=new FormData(f).get('url'); calBusy=true; calErr=''; render();
+    (async()=>{ try { const r=await fetch('api/calendar/url',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||'ошибка'); SRV.cal=true; calShowSetup=false; await loadCal(); toast('Календарь подключён'); } catch(err){ calErr=err.message; } calBusy=false; render(); })(); return; }
   const v=Object.fromEntries(new FormData(f).entries());
   switch(f.dataset.form){
     case 'task': S.tasks.unshift({id:uid(),title:v.title.trim(),when:v.when||'today',done:false,goal:f.dataset.goal||null}); break;

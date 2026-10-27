@@ -7,6 +7,7 @@
   и свежие данные, приложение сливает изменения и сохраняет ещё раз;
 - закрывает всё паролем из LIFE_PASSWORD (.env), вход запоминается в cookie на год;
 - раз в день кладёт копию данных в /data/backups (хранит 60 последних);
+- GET /api/calendar, POST /api/calendar/url: встречи из Google Календаря по ссылке iCal (cal.py);
 - POST /api/ai/review: ИИ-разбор недели (ai.py, ключ LIFE_GEMINI_KEY или LIFE_ANTHROPIC_KEY);
 - Telegram-бот с вечерней карточкой дня (tgbot.py, токен LIFE_TG_TOKEN).
 
@@ -25,6 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai  # noqa: E402
 import store  # noqa: E402
 import tgbot  # noqa: E402
+import cal  # noqa: E402
+from urllib.parse import urlparse, parse_qs as qs  # noqa: E402
 
 DATA_DIR = store.DATA_DIR
 SITE_DIR = os.environ.get("LIFE_SITE", "/site")
@@ -127,10 +130,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._login_page()
         if path == "/api/state":
             return self._send(200, json.dumps(store.read_state(), ensure_ascii=False).encode())
+        if path == "/api/calendar":
+            q = qs(urlparse(self.path).query)
+            d1 = (q.get("from") or [store.today()])[0]
+            d2 = (q.get("to") or [store.add_days(d1, 6)])[0]
+            if not cal.get_url():
+                return self._send(200, b'{"connected":false}')
+            try:
+                evs = cal.events(d1, d2)
+            except Exception as e:
+                return self._send(200, json.dumps({"connected": True, "error": f"Не удалось прочитать календарь: {e}"}, ensure_ascii=False).encode())
+            return self._send(200, json.dumps({"connected": True, "events": evs}, ensure_ascii=False).encode())
         if path == "/api/status":
             c = tgbot.cfg()
             return self._send(200, json.dumps({
-                "ai": ai.provider(), "tg": bool(tgbot.TOKEN), "tgBound": bool(c.get("chat")), "tgTime": tgbot.REMIND_AT,
+                "ai": ai.provider(), "cal": bool(cal.get_url()), "tg": bool(tgbot.TOKEN), "tgBound": bool(c.get("chat")), "tgTime": tgbot.REMIND_AT,
             }).encode())
         if path in ("/", "/index.html"):
             with open(os.path.join(SITE_DIR, "index.html"), "rb") as f:
@@ -138,6 +152,19 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
+        if self.path.split("?")[0] == "/api/calendar/url":
+            if not self._authed():
+                return self._send(401, b'{"error":"auth"}')
+            n = min(int(self.headers.get("Content-Length") or 0), 8192)
+            try:
+                url = json.loads(self.rfile.read(n) or b"{}").get("url", "")
+                cal.set_url(url)
+                if url:
+                    cal.fetch(force=True)
+            except Exception as e:
+                cal.set_url("")
+                return self._send(400, json.dumps({"error": str(e) if isinstance(e, ValueError) else f"Не получилось прочитать календарь по этой ссылке: {e}"}, ensure_ascii=False).encode())
+            return self._send(200, b'{"ok":true}')
         if self.path.split("?")[0] == "/api/ai/review":
             if not self._authed():
                 return self._send(401, b'{"error":"auth"}')

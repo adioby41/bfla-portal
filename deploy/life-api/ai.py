@@ -80,6 +80,13 @@ def summary(state, d_end=None):
         lines.append("Тренировок не было.")
     pages = sum(int((log.get(d) or {}).get("pages") or 0) for d in days)
     lines.append(f"Прочитано страниц: {pages}.")
+    try:
+        import cal
+        evs = cal.events(days[0], days[-1]) if cal.get_url() else None
+        if evs:
+            lines.append(f"Встреч в календаре за неделю: {len(evs)}.")
+    except Exception:
+        pass
     rit = [d for d in days if (log.get(d) or {}).get("rit")]
     if state.get("rituals"):
         lines.append(f"Ритуалы пройдены в {len(rit)} днях из 7.")
