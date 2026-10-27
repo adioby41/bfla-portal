@@ -6,7 +6,9 @@
   У базы есть номер версии rev: сохранение поверх устаревшей версии получает 409
   и свежие данные, приложение сливает изменения и сохраняет ещё раз;
 - закрывает всё паролем из LIFE_PASSWORD (.env), вход запоминается в cookie на год;
-- раз в день кладёт копию данных в /data/backups (хранит 60 последних).
+- раз в день кладёт копию данных в /data/backups (хранит 60 последних);
+- POST /api/ai/review: ИИ-разбор недели (ai.py, ключ LIFE_GEMINI_KEY или LIFE_ANTHROPIC_KEY);
+- Telegram-бот с вечерней карточкой дня (tgbot.py, токен LIFE_TG_TOKEN).
 
 Если LIFE_PASSWORD не задан, сайт показывает подсказку и никого не пускает.
 """
@@ -14,20 +16,20 @@ import hashlib
 import hmac
 import json
 import os
-import shutil
-import threading
+import sys
 import time
-from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
-DATA_DIR = os.environ.get("LIFE_DATA", "/data")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ai  # noqa: E402
+import store  # noqa: E402
+import tgbot  # noqa: E402
+
+DATA_DIR = store.DATA_DIR
 SITE_DIR = os.environ.get("LIFE_SITE", "/site")
 PASSWORD = os.environ.get("LIFE_PASSWORD", "")
-STATE = os.path.join(DATA_DIR, "state.json")
-BACKUPS = os.path.join(DATA_DIR, "backups")
 MAX_BYTES = 5 * 1024 * 1024
-KEEP_BACKUPS = 60
 COOKIE = "life_auth"
 PUBLIC_FILES = {
     "/apple-touch-icon.png": "image/png",
@@ -38,7 +40,6 @@ PUBLIC_FILES = {
     "/favicon.ico": "image/png",
     "/manifest.webmanifest": "application/manifest+json",
 }
-lock = threading.Lock()
 
 
 def token():
@@ -70,16 +71,6 @@ background:linear-gradient(135deg,#a597ff,#7563f2);box-shadow:0 12px 24px -14px 
 <form method="post" action="/login"><h1>Жизнь</h1><p>%MSG%</p>
 <input type="password" name="password" placeholder="Пароль" autofocus autocomplete="current-password" %DIS%>
 <button %DIS%>Войти</button>%ERR%</form></body></html>"""
-
-
-def backup():
-    os.makedirs(BACKUPS, exist_ok=True)
-    target = os.path.join(BACKUPS, f"state-{date.today().isoformat()}.json")
-    if os.path.exists(STATE) and not os.path.exists(target):
-        shutil.copy2(STATE, target)
-        old = sorted(f for f in os.listdir(BACKUPS) if f.startswith("state-"))
-        for f in old[:-KEEP_BACKUPS]:
-            os.remove(os.path.join(BACKUPS, f))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -135,17 +126,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(401, b'{"error":"auth"}')
             return self._login_page()
         if path == "/api/state":
-            with lock:
-                if not os.path.exists(STATE):
-                    return self._send(200, b"{}")
-                with open(STATE, "rb") as f:
-                    return self._send(200, f.read())
+            return self._send(200, json.dumps(store.read_state(), ensure_ascii=False).encode())
+        if path == "/api/status":
+            c = tgbot.cfg()
+            return self._send(200, json.dumps({
+                "ai": ai.provider(), "tg": bool(tgbot.TOKEN), "tgBound": bool(c.get("chat")), "tgTime": tgbot.REMIND_AT,
+            }).encode())
         if path in ("/", "/index.html"):
             with open(os.path.join(SITE_DIR, "index.html"), "rb") as f:
                 return self._send(200, f.read(), "text/html; charset=utf-8")
         return self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
+        if self.path.split("?")[0] == "/api/ai/review":
+            if not self._authed():
+                return self._send(401, b'{"error":"auth"}')
+            try:
+                text = ai.review(store.read_state())
+            except ai.AIError as e:
+                return self._send(503, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
+            return self._send(200, json.dumps({"text": text, "summary": ai.summary(store.read_state())}, ensure_ascii=False).encode())
         if self.path.split("?")[0] != "/login" or not PASSWORD:
             return self._send(404, b"not found", "text/plain")
         n = min(int(self.headers.get("Content-Length") or 0), 4096)
@@ -171,25 +171,14 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict) and data.get("v")
         except Exception:
             return self._send(400, b'{"error":"bad json"}')
-        with lock:
-            os.makedirs(DATA_DIR, exist_ok=True)
-            current = {}
-            if os.path.exists(STATE):
-                with open(STATE, encoding="utf-8") as f:
-                    current = json.load(f)
-            cur_rev = int(current.get("rev") or 0)
-            # Сохраняем только поверх той версии, которую видело устройство.
-            # Иначе отдаём свежую базу: старая вкладка не затрёт чужие изменения.
-            if current and int(data.get("rev") or 0) != cur_rev:
-                body = json.dumps({"error": "conflict", "state": current}, ensure_ascii=False).encode()
-                return self._send(409, body)
-            backup()
-            data["rev"] = cur_rev + 1
-            tmp = STATE + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False)
-            os.replace(tmp, STATE)
-        return self._send(200, json.dumps({"ok": True, "rev": data["rev"]}).encode())
+        # Сохраняем только поверх той версии, которую видело устройство.
+        # Иначе отдаём свежую базу: старая вкладка не затрёт чужие изменения (и отметки бота).
+        try:
+            rev = store.write_state(data, data.get("rev"))
+        except store.Conflict as c:
+            body = json.dumps({"error": "conflict", "state": c.current}, ensure_ascii=False).encode()
+            return self._send(409, body)
+        return self._send(200, json.dumps({"ok": True, "rev": rev}).encode())
 
     def log_message(self, fmt, *args):
         pass
@@ -197,5 +186,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8090"))
-    print(f"life on :{port}, data in {DATA_DIR}, password {'set' if PASSWORD else 'NOT SET'}", flush=True)
+    print(f"life on :{port}, data in {DATA_DIR}, password {'set' if PASSWORD else 'NOT SET'}, ai {ai.provider() or 'off'}", flush=True)
+    tgbot.start()
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
