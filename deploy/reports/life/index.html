@@ -170,7 +170,10 @@ nav.tabs button.on{background:var(--g-violet);color:#fff;box-shadow:0 8px 20px -
 .field{display:flex;align-items:center;gap:8px;background:var(--glass2);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 18px;box-shadow:inset 0 1px 2px rgba(60,40,90,.06)}
 .field input,.field select{flex:1;min-width:0;border:0;background:transparent;outline:none;height:38px}
 .field select{flex:none;appearance:none;padding:0 10px;font-weight:600;color:var(--ink2);cursor:pointer}
-input.plain,select.plain,textarea.plain{width:100%;border:1px solid var(--line);background:var(--glass2);border-radius:14px;padding:10px 14px;outline:none}
+input[type=date].plain{-webkit-appearance:none;appearance:none;min-width:0;display:block;min-height:42px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.formgrid>*{min-width:0}
+input.plain,select.plain,textarea.plain{width:100%;min-width:0;border:1px solid var(--line);background:var(--glass2);border-radius:14px;padding:10px 14px;outline:none}
 textarea.plain{resize:vertical;min-height:70px;border-radius:16px}
 input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123,108,246,.5);box-shadow:0 0 0 4px rgba(123,108,246,.12)}
 .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:end}
@@ -236,6 +239,16 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
 .cell.on svg{opacity:1}
 .cell.bad.on{background:linear-gradient(135deg,#ff9fae,#e5566b);box-shadow:0 6px 14px -8px #e5566b}
 .wkwrap{overflow-x:auto;margin:0 -6px;padding:0 6px}
+.wk-list{display:none}
+.wkl-head,.wkl-cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wkl-head{position:sticky;top:76px;z-index:2;padding:6px 0;margin-bottom:4px}
+.wkl-head span{text-align:center;font-size:11px;font-weight:600;color:var(--ink3);text-transform:uppercase;line-height:1.25}
+.wkl-head span.today{color:var(--violet)}
+.wkl-row{padding:10px 0;border-bottom:1px solid var(--line2)}
+.wkl-row:last-child{border-bottom:0}
+.wkl-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-bottom:8px}
+.wkl-name .muted{font-size:12px;font-weight:600;margin-left:auto}
+.wkl-cells .cell{width:100%;height:auto;aspect-ratio:1;max-height:44px;border-radius:12px}
 
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:360px}
 .heat div{aspect-ratio:1;border-radius:9px;background:var(--line2);position:relative}
@@ -317,26 +330,31 @@ input.plain:focus,textarea.plain:focus,.field:focus-within{border-color:rgba(123
   .c4,.c5,.c6,.c7,.c8{grid-column:span 12}
 }
 @media (max-width:760px){
-  header.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.72)}
-  :root[data-theme="dark"] header.top{background:rgba(30,26,40,.85)}
-  :root:not([data-theme="light"]) header.top{background:rgba(255,255,255,.72)}
-}
-@media (max-width:760px) and (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]) header.top{background:rgba(30,26,40,.85)}
-  .hero .stats{grid-template-columns:repeat(2,1fr)!important}
   .wrap{padding:14px 14px 120px}
-  header.top{padding:8px 8px 8px 14px;top:8px}
+  header.top{padding:8px 8px 8px 14px;top:8px;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.78)}
   nav.tabs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));margin:0;justify-content:space-between;z-index:30;padding:6px;
     background:var(--glass);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);box-shadow:var(--shadow)}
-  nav.tabs button{flex:1;flex-direction:column;gap:3px;padding:8px 2px;font-size:10.5px}
+  nav.tabs button{flex:1;flex-direction:column;gap:3px;padding:8px 2px;font-size:10.5px;min-width:0}
   nav.tabs button svg{width:20px;height:20px}
   .top-actions{margin-left:auto}
   .sync span{display:none}
   .card,.goal{padding:18px}
   .hero{padding:22px}
-  .stats{grid-template-columns:repeat(3,1fr)}
-  .cell{width:30px;height:30px;border-radius:10px}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hero .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .wk-table{display:none}
+  .wk-list{display:block}
+  .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .task .meta{max-width:45%}
 }
+@media (max-width:760px){
+  nav.tabs{background:rgba(255,255,255,.8)}
+  :root[data-theme="dark"] header.top,:root[data-theme="dark"] nav.tabs{background:rgba(30,26,40,.88)}
+}
+@media (max-width:760px) and (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) header.top,:root:not([data-theme="light"]) nav.tabs{background:rgba(30,26,40,.88)}
+}
+html,body{max-width:100%;overflow-x:hidden}
 .view{display:none;animation:fade .35s ease}
 .view.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -749,7 +767,7 @@ function vToday(){
         <div class="stat"><b>${Math.round(p*100)}%</b><span>привычек</span></div>
         <div class="stat"><b>${focus.filter(t=>!t.done).length}</b><span>${plural(focus.filter(t=>!t.done).length,'задача','задачи','задач')} в фокусе</span></div>
         <div class="stat"><b>${l.pages||0}</b><span>страниц сегодня</span></div>
-        <div class="stat"><b>${b.length?Math.min(...b.map(x=>streak(x.id,'bad'))):0}</b><span>дней без срывов</span></div>
+        <div class="stat"><b>${b.length?Math.min(...b.map(x=>streak(x.id,'bad'))):0}</b><span>${plural(b.length?Math.min(...b.map(x=>streak(x.id,'bad'))):0,'день','дня','дней')} без срывов</span></div>
       </div>
     </div>
 
@@ -809,6 +827,8 @@ function vHabits(){
   const g=goodHabits(), b=badHabits();
   const pct30 = h => { let n=0; for(let i=0;i<30;i++){ const l=S.log[addDays(d,-i)]; if(l&&l.h[h.id]) n++; } return n; };
   const rowH = (h,bad)=>`<tr><td class="name">${esc(h.name)}</td>${days.map(x=>{const on=S.log[x]&&S.log[x].h[h.id];return `<td><button class="cell ${bad?'bad':''} ${on?'on':''}" data-act="habitDay" data-id="${h.id}" data-d="${x}" aria-label="${esc(h.name)} ${x}">${bad?I.x:I.check}</button></td>`}).join('')}<td class="pct">${bad?`${streak(h.id,'bad')} дн без`:`${Math.round(pct30(h)/30*100)}%`}</td></tr>`;
+  const rowM = (h,bad)=>`<div class="wkl-row"><div class="wkl-name">${esc(h.name)}<span class="muted">${bad?`${streak(h.id,'bad')} ${plural(streak(h.id,'bad'),'день','дня','дней')} без`:`${Math.round(pct30(h)/30*100)}% за 30 дн`}</span></div>
+    <div class="wkl-cells">${days.map(x=>{const on=S.log[x]&&S.log[x].h[h.id];return `<button class="cell ${bad?'bad':''} ${on?'on':''}" data-act="habitDay" data-id="${h.id}" data-d="${x}" aria-label="${esc(h.name)} ${x}">${bad?I.x:I.check}</button>`}).join('')}</div></div>`;
   const head = `<tr><th></th>${days.map(x=>{const dd=new Date(x+'T12:00:00');return `<th class="${x===d?'today':''}">${DOW[dd.getDay()]}<br>${dd.getDate()}</th>`}).join('')}<th></th></tr>`;
   // heatmap 5 недель
   const start = addDays(weekStart(d),-28), cells=[];
@@ -822,7 +842,13 @@ function vHabits(){
     <div class="glass card c8">
       <h2>Неделя</h2><p class="sub">Нажми на клетку, чтобы отметить любой день. Справа процент за 30 дней</p>
       ${!S.habits.length?`<div class="empty">Привычки не выбраны<br><button class="btn sm" style="margin-top:12px" data-act="openPicker">${I.plus}Выбрать привычки</button></div>`:''}
-      <div class="wkwrap"><table class="wk">${head}${g.map(h=>rowH(h,false)).join('')}
+      <div class="wk-list">
+        <div class="wkl-head glass" style="border-radius:14px;padding:6px">${days.map(x=>{const dd=new Date(x+'T12:00:00');return `<span class="${x===d?'today':''}">${DOW[dd.getDay()]}<br>${dd.getDate()}</span>`}).join('')}</div>
+        ${g.map(h=>rowM(h,false)).join('')}
+        ${b.length?`<div class="section-label" style="margin:16px 0 0">Вредные · отмечай срывы</div>`:''}
+        ${b.map(h=>rowM(h,true)).join('')}
+      </div>
+      <div class="wkwrap wk-table"><table class="wk">${head}${g.map(h=>rowH(h,false)).join('')}
         ${b.length?`<tr><td colspan="9"><div class="section-label" style="margin:12px 0 2px">Вредные · отмечай срывы</div></td></tr>`:''}
         ${b.map(h=>rowH(h,true)).join('')}</table></div>
     </div>
@@ -991,7 +1017,7 @@ function vWorkouts(){
   return `<div class="grid">
     <div class="glass card c5">
       <h2>Записать тренировку</h2><p class="sub">Займёт десять секунд</p>
-      <form data-form="workout" class="formgrid" style="grid-template-columns:1fr 1fr">
+      <form data-form="workout" class="formgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <label>Дата<input class="plain" type="date" name="date" value="${d}" required></label>
         <label>Вид<select class="plain" name="type">${Object.keys(WT).map(t=>`<option>${t}</option>`).join('')}</select></label>
         <label>Минут<input class="plain" type="number" name="min" min="0" placeholder="45" required></label>
@@ -1004,7 +1030,7 @@ function vWorkouts(){
     </div>
     <div class="c7" style="display:grid;gap:18px;align-content:start">
       <div class="glass card">
-        <div class="row"><h2>Минуты по неделям</h2><span class="spacer"></span><span class="chip m">${monthN} ${plural(monthN,'тренировка','тренировки','тренировок')} · ${(Math.round(monthKm*10)/10).toString().replace('.',',')} км за месяц</span></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px"><h2>Минуты по неделям</h2><span class="spacer"></span><span class="chip m">${monthN} ${plural(monthN,'тренировка','тренировки','тренировок')} · ${(Math.round(monthKm*10)/10).toString().replace('.',',')} км за месяц</span></div>
         <svg class="chart" viewBox="0 0 ${W} ${H}"><defs>
           <linearGradient id="bv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3a8ff"/><stop offset="1" stop-color="#6c5af0"/></linearGradient>
           <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8ecdf"/><stop offset="1" stop-color="#4cc3ae"/></linearGradient></defs>${bars}</svg>
