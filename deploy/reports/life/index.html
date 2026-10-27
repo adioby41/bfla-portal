@@ -352,6 +352,10 @@ nav.tabs button{white-space:nowrap}
   nav.tabs button svg{width:19px;height:19px}
 }
 
+.qnav{display:flex;align-items:center;gap:6px;margin-top:10px;font-style:normal}
+.qnav .iconbtn{width:30px;height:30px;font-size:18px;line-height:1;font-weight:600;color:var(--ink2)}
+.qnav span{font-size:12px;color:var(--ink3);margin-left:4px;font-style:normal}
+
 /* modal */
 .modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(40,30,60,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .25s ease}
 .modal .sheet{width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:26px;background:rgba(250,248,253,.86)}
@@ -529,6 +533,24 @@ const GLOBAL_GOALS = [
   ['Подняться на Эверест','Спорт',['Трек к базовому лагерю Эвереста','Курс альпинизма','Восхождение на Эльбрус','Восхождение на восьмитысячник','Эверест']],
   ['Завести собаку','Личное',[],true],
 ];
+const MORE_QUOTES = [
+  ['Каждое действие — это голос за того человека, которым вы хотите стать.','Атомные привычки'],
+  ['Привычки — это сложные проценты самосовершенствования.','Атомные привычки'],
+  ['Никогда не пропускайте дважды.','Атомные привычки'],
+  ['Цель не прочитать книгу, а стать читателем. Цель не пробежать марафон, а стать бегуном.','Атомные привычки'],
+  ['Успех — это результат ежедневных привычек, а не разовых преобразований.','Атомные привычки'],
+  ['Хорошо обращаться с деньгами — это мало про ум и много про поведение.','Психология денег'],
+  ['Богатство — это то, чего вы не видите.','Психология денег'],
+  ['Самый сложный финансовый навык — остановить постоянно отодвигающуюся планку.','Психология денег'],
+  ['Ничто в жизни не важно настолько, насколько вам кажется, пока вы об этом думаете.','Думай медленно'],
+  ['Мы можем быть слепы к очевидному и слепы к собственной слепоте.','Думай медленно'],
+  ['Если вы не планируете свой день, это сделает кто-то другой.','Неотвлекаемые'],
+  ['Отвлечение — всё, что уводит от задуманного. Тяга — всё, что к нему приближает.','Неотвлекаемые'],
+  ['Когда вы замедляетесь, мир замедляется вместе с вами.','Замедли шаг'],
+  ['Эго — враг того, чего вы хотите, и того, что у вас уже есть.','Эго'],
+  ['Свобода — это когда кто-то тебя не любит.','Смелость не нравиться'],
+  ['Все проблемы — это проблемы межличностных отношений.','Смелость не нравиться'],
+];
 function migrate(){
   let ch = false;
   S.goals.forEach(g=>{ if(!g.scope){ g.scope='current'; ch=true; } });
@@ -545,6 +567,15 @@ function migrate(){
     S.goals.push({id,title:'Похудеть до 80 кг',area:'Здоровье',scope:'global',done:false,why:''});
     ['Взвешиваться раз в неделю, утром натощак','Питание по плану: доставка еды на месяц','Зал 3 раза в неделю','Первые −3 кг','Половина пути','80 кг'].forEach((t,j)=>S.tasks.push({id:`${id}-${j}`,title:t,when:'later',done:false,goal:id}));
     S.globalV = 2; ch = true;
+  }
+  if (!S.quotesV) { // больше цитат из книг на полке
+    const byTitle = t => (S.books.find(b=>b.title.toLowerCase().startsWith(t.toLowerCase()))||{}).id || null;
+    const have = new Set(S.quotes.map(q=>q.text.replace(/[«».]/g,'').trim()));
+    MORE_QUOTES.forEach(([text,book],i)=>{
+      if (have.has(text.replace(/[«».]/g,'').trim())) return;
+      S.quotes.push({id:'mq'+i,text,book:byTitle(book)});
+    });
+    S.quotesV = 1; ch = true;
   }
   if (!S.smallV) { // небольшие текущие цели
     const china = 'sg-china', gym = 'sg-gym', food = 'sg-food';
@@ -803,6 +834,7 @@ function scoreColor(n){
 // старые записи «Отлично / Нормально / Плохо» показываем как оценку
 function dayScore(l){ if(!l) return 0; if(l.score) return l.score; return {'Отлично':9,'Нормально':6,'Плохо':3}[l.mood]||0; }
 
+let qShift = 0;
 function vToday(){
   const now=new Date(), d=today(), l=dayLog(d);
   const h=now.getHours();
@@ -812,7 +844,7 @@ function vToday(){
   const wd=(now.getDay()+6)%7+1;
   const mp=(now.getDate())/new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const g=goodHabits(), b=badHabits(), p=dayPct(d), doneN=g.filter(x=>l.h[x.id]).length;
-  const q = S.quotes.length ? S.quotes[(doy + (S._qShift||0)) % S.quotes.length] : null;
+  const q = S.quotes.length ? S.quotes[(((doy + qShift) % S.quotes.length) + S.quotes.length) % S.quotes.length] : null;
   const qb = q && S.books.find(x=>x.id===q.book);
   const focus = S.tasks.filter(t=>(t.when==='today'||t.when==='week') && (!t.done || t.doneOn===d));
   const reading = S.books.filter(x=>x.status==='reading').sort((a,b)=>(b.read/b.total||0)-(a.read/a.total||0));
@@ -825,7 +857,8 @@ function vToday(){
     <div class="glass hero c8">
       <h1>${greet}, ${esc(S.name)}</h1>
       <div class="date">${DOWF[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}</div>
-      ${q?`<div class="quote">«${esc(q.text)}»<small>${esc(qb?qb.author+', '+qb.title:'')}</small></div>`:''}
+      ${q?`<div class="quote">«${esc(q.text)}»<small>${esc(qb?qb.author+', '+qb.title:'')}</small>
+        ${S.quotes.length>1?`<div class="qnav"><button class="iconbtn" data-act="quote" data-v="-1" aria-label="Предыдущая цитата">‹</button><button class="iconbtn" data-act="quote" data-v="1" aria-label="Следующая цитата">›</button><span>${(((doy+qShift)%S.quotes.length)+S.quotes.length)%S.quotes.length+1} из ${S.quotes.length}</span></div>`:''}</div>`:''}
       <div class="rings">
         <div class="ringbox">${ring(yp,54,6,'violet')}<div><div class="val">${doy} / ${ydays}</div><div class="lbl">дней года</div></div></div>
         <div class="ringbox">${ring(mp,54,6,'peach')}<div><div class="val">${now.getDate()} ${MONTHS[now.getMonth()]}</div><div class="lbl">месяц на ${Math.round(mp*100)}%</div></div></div>
@@ -1205,6 +1238,7 @@ document.addEventListener('click', e=>{
     case 'score': { const l=dayLog(); const n=+a.dataset.v; l.score = dayScore(l)===n ? 0 : n; l.mood=''; break; }
     case 'toggleTask': { const t=T(); t.done=!t.done; t.doneOn=t.done?today():null; if(t.done) toast('Готово, так держать'); break; }
     case 'delTask': S.tasks=S.tasks.filter(x=>x.id!==id); break;
+    case 'quote': qShift += +a.dataset.v; render(); return;
     case 'moveTask': T().when=a.dataset.when; break;
     case 'focusTask': { const t=T(); if(!(t.when==='today'||t.when==='week')) t.when='week'; focusTaskId=id; break; }
     case 'closeFocus': if(a.classList.contains('modal') && e.target.closest('[data-stop]')) return; focusTaskId=null; render(); return;
