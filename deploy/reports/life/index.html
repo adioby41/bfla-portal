@@ -356,6 +356,62 @@ nav.tabs button{white-space:nowrap}
 .qnav .iconbtn{width:30px;height:30px;font-size:18px;line-height:1;font-weight:600;color:var(--ink2)}
 .qnav span{font-size:12px;color:var(--ink3);margin-left:4px;font-style:normal}
 
+/* report */
+.rp-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
+.rp-head h2{margin:0;font-size:26px;letter-spacing:-.02em}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpi{padding:16px 16px 14px;border-radius:22px;position:relative;overflow:hidden}
+.kpi .k-ic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;color:#fff;margin-bottom:10px}
+.kpi .k-ic svg{width:17px;height:17px}
+.kpi b{display:block;font-size:26px;letter-spacing:-.03em;line-height:1.1}
+.kpi .k-l{font-size:12px;color:var(--ink3);margin-top:2px}
+.delta{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;margin-top:8px;padding:2px 8px;border-radius:999px;background:var(--glass2);color:var(--ink2)}
+.delta.up{color:#1f8f7d;background:rgba(63,196,174,.14)} .delta.down{color:#c23a50;background:rgba(229,86,107,.12)}
+:root[data-theme="dark"] .delta.up{color:#8ee6d6}:root[data-theme="dark"] .delta.down{color:#ff9fae}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .delta.up{color:#8ee6d6}:root:not([data-theme="light"]) .delta.down{color:#ff9fae}}
+.sober{padding:22px;border-radius:var(--r);position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(143,233,216,.45),rgba(165,151,255,.35)),var(--glass)}
+.sober .big{font-size:58px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.sober .big small{font-size:18px;font-weight:700;letter-spacing:0;margin-left:6px;color:var(--ink2)}
+.sober .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.sober .strip{display:grid;gap:3px;margin-top:16px}
+.sober .strip i{display:block;aspect-ratio:1;border-radius:4px;background:var(--line2)}
+.sober .strip i.ok{background:var(--g-mint)} .sober .strip i.bad{background:linear-gradient(135deg,#ff9fae,#e5566b)}
+.badrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px}
+.badrow:last-child{border-bottom:0}
+.badrow b{font-size:17px;min-width:34px;text-align:right}
+.rchart{width:100%;height:auto;display:block;overflow:visible}
+.rchart text{font-size:10px;fill:var(--ink3);font-family:inherit}
+.rchart .grid line{stroke:var(--line2);stroke-width:1}
+.rchart [data-tip]{cursor:pointer}
+.rchart rect.hit{fill:transparent}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);font-weight:600;margin-top:10px}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal .dw{font-size:10px;color:var(--ink3);text-align:center;font-weight:700;text-transform:uppercase}
+.cal div.c{aspect-ratio:1;border-radius:9px;background:var(--line2);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--ink3)}
+.cal div.c.fill{color:#fff}
+.cal div.c.today{outline:2px solid var(--violet);outline-offset:1px}
+.hmx{display:grid;gap:3px;font-size:12px}
+.hmx .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;padding-right:8px;align-self:center}
+.hmx i{display:block;height:16px;border-radius:4px;background:var(--line2)}
+.hmx .pc{font-weight:700;color:var(--ink2);text-align:right;align-self:center;padding-left:6px}
+.insight{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line2)}
+.insight:last-child{border-bottom:0}
+.insight .ii{width:34px;height:34px;border-radius:12px;flex:none;display:grid;place-items:center;color:#fff}
+.insight .ii svg{width:17px;height:17px}
+.insight p{margin:0;font-size:14px;font-weight:500}
+.insight small{display:block;color:var(--ink3);font-size:12px;margin-top:2px}
+.gbar{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:10px;align-items:center;padding:7px 0;font-size:13.5px}
+.gbar .bar{height:8px}
+#tip{position:fixed;z-index:80;pointer-events:none;padding:8px 12px;border-radius:12px;font-size:12.5px;font-weight:600;opacity:0;transition:opacity .12s;max-width:240px;background:rgba(255,255,255,.92);color:var(--ink)}
+:root[data-theme="dark"] #tip{background:rgba(30,26,40,.95)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #tip{background:rgba(30,26,40,.95)}}
+#tip.show{opacity:1}
+#tip small{display:block;font-weight:500;color:var(--ink3);margin-top:2px}
+@media (max-width:1240px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:22px}.sober .big{font-size:46px}.gbar{grid-template-columns:minmax(0,1fr) 80px 40px}}
+
 /* modal */
 .modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(40,30,60,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .25s ease}
 .modal .sheet{width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:26px;background:rgba(250,248,253,.86)}
@@ -423,10 +479,12 @@ html,body{max-width:100%;overflow-x:hidden}
     <section class="view" id="v-goals"></section>
     <section class="view" id="v-books"></section>
     <section class="view" id="v-workouts"></section>
+    <section class="view" id="v-report"></section>
   </main>
 </div>
 <div id="modal"></div>
 <div class="toast glass" id="toast"></div>
+<div id="tip" class="glass"></div>
 
 <script>
 /* ================== icons ================== */
@@ -446,6 +504,7 @@ const I = {
   bike:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5L9 9h6l3.5 7.5M9 9l3 7.5M14 5h2"/></svg>',
   walk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M9 21l2-6 3 3v3M10 9l-2 4M10 9h4l2 4M11 15l1-6"/></svg>',
   stretch:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M4 9l8 1 8-1M12 10v5l-4 6M12 15l4 6"/></svg>',
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>',
   trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   shuffle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4M4 20L20 4M20 16v4h-4M15 15l5 5M4 4l5 5"/></svg>',
@@ -731,7 +790,7 @@ document.getElementById('themeBtn').onclick = ()=>{
 };
 
 /* ================== nav ================== */
-const TABS = [['today','Сегодня',I.home],['habits','Привычки',I.grid],['goals','Цели',I.flag],['books','Книги',I.book],['workouts','Спорт',I.run]];
+const TABS = [['today','Сегодня',I.home],['habits','Привычки',I.grid],['goals','Цели',I.flag],['books','Книги',I.book],['workouts','Спорт',I.run],['report','Отчёт',I.chart]];
 let tab = (location.hash||'').slice(1) || 'today';
 if (!TABS.some(t=>t[0]===tab)) tab='today';
 function renderTabs(){
@@ -1166,6 +1225,216 @@ function vWorkouts(){
   </div>`;
 }
 
+/* ================== отчёт ================== */
+let rpDays = 30;
+const RP_PERIODS = [[7,'Неделя'],[30,'Месяц'],[90,'3 месяца']];
+function rpRange(n, back){ const end = addDays(today(), -n*(back||0)); return [...Array(n)].map((_,i)=>addDays(end, i-n+1)); }
+function firstLogDay(){ return Object.keys(S.log).filter(k=>{const l=S.log[k];return l&&(Object.values(l.h||{}).some(Boolean)||dayScore(l)||l.pages)}).sort()[0] || today(); }
+function rpStats(days){
+  const start = firstLogDay();
+  const act = days.filter(d=>d>=start && d<=today());
+  const g = goodHabits();
+  const hab = act.length&&g.length ? act.reduce((a,d)=>a+dayPct(d),0)/act.length : null;
+  const sc = days.map(d=>dayScore(S.log[d])).filter(Boolean);
+  const mood = sc.length ? sc.reduce((a,b)=>a+b,0)/sc.length : null;
+  const wk = S.workouts.filter(w=>w.date>=days[0]&&w.date<=days[days.length-1]);
+  const pages = days.reduce((a,d)=>a+((S.log[d]||{}).pages||0),0);
+  const tasks = S.tasks.filter(t=>t.done&&t.doneOn&&t.doneOn>=days[0]&&t.doneOn<=days[days.length-1]).length;
+  const slips = act.reduce((a,d)=>a+badHabits().filter(h=>(S.log[d]||{h:{}}).h[h.id]).length,0);
+  return {act, hab, mood, wkN:wk.length, wkMin:wk.reduce((a,w)=>a+(+w.min||0),0), wkKm:wk.reduce((a,w)=>a+(+w.km||0),0), pages, tasks, slips, wk};
+}
+function fmt1(x){ return (Math.round(x*10)/10).toString().replace('.',','); }
+function delta(cur, prev, unit, lowerIsBetter){
+  if (cur==null || prev==null) return '';
+  const d = cur - prev; if (Math.abs(d) < 1e-9) return `<span class="delta">= как прошлый период</span>`;
+  const good = lowerIsBetter ? d<0 : d>0;
+  return `<span class="delta ${good?'up':'down'}">${d>0?'▲':'▼'} ${d>0?'+':'−'}${unit==='%'?Math.round(Math.abs(d)*100)+'%':fmt1(Math.abs(d))} <span style="font-weight:500;opacity:.8">к прошлому</span></span>`;
+}
+function sober(hid){
+  const start = firstLogDay(), d0 = today();
+  let cur = 0, d = d0; while (d >= start) { if ((S.log[d]||{h:{}}).h[hid]) break; cur++; d = addDays(d,-1); }
+  let best = 0, run = 0; for (let x = start; x <= d0; x = addDays(x,1)) { if ((S.log[x]||{h:{}}).h[hid]) { run = 0; } else { run++; best = Math.max(best, run); } }
+  return {cur, best};
+}
+function tipAttr(t, sub){ return `data-tip="${esc(t)}"${sub?` data-tip2="${esc(sub)}"`:''}`; }
+function barsSVG(days, vals, opt){
+  const W=640, H=opt.h||170, top=14, bot=22, left=26, n=days.length, gap=n>40?1:n>14?3:6;
+  const bw=(W-left-n*gap)/n, max=opt.max||Math.max(1,...vals);
+  const y=v=>top+(H-top-bot)*(1-v/max);
+  const ticks=opt.ticks||[0,max/2,max];
+  let s=`<svg class="rchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label)}"><g class="grid">${ticks.map(t=>`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text x="${left-6}" y="${y(t)+3}" text-anchor="end">${opt.fmtTick?opt.fmtTick(t):Math.round(t)}</text>`).join('')}</g>`;
+  days.forEach((d,i)=>{ const v=vals[i]||0, x=left+i*(bw+gap)+gap/2, h=Math.max(v?3:0,(H-top-bot)*v/max), r=Math.min(4,bw/2);
+    if (v) s+=`<path d="M${x},${top+(H-top-bot)} v${-(h-r)} q0,${-r} ${r},${-r} h${bw-2*r} q${r},0 ${r},${r} v${h-r} z" fill="${opt.color(v,d)}"/>`;
+    s+=`<rect class="hit" x="${x-gap/2}" y="${top}" width="${bw+gap}" height="${H-top-bot}" ${tipAttr(fmtDate(d)+(d===today()?' · сегодня':''), opt.tip(v,d))}/>`;
+    const every = n<=7?1:n<=31?Math.ceil(n/8):Math.ceil(n/9);
+    if ((n-1-i)%every===0) s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${n<=7?DOW[new Date(d+'T12:00:00').getDay()]:new Date(d+'T12:00:00').getDate()}</text>`;
+  });
+  return s+'</svg>';
+}
+function moodSVG(days){
+  const W=640,H=170,top=14,bot=22,left=26,n=days.length;
+  const x=i=>left+(W-left-8)*(n===1?0.5:i/(n-1)), y=v=>top+(H-top-bot)*(1-(v-1)/9);
+  let s=`<svg class="rchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Настроение по дням"><defs><linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b7bff" stop-opacity=".28"/><stop offset="1" stop-color="#8b7bff" stop-opacity="0"/></linearGradient></defs><g class="grid">${[1,5,10].map(t=>`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text x="${left-6}" y="${y(t)+3}" text-anchor="end">${t}</text>`).join('')}</g>`;
+  const pts=days.map((d,i)=>[i,dayScore(S.log[d])]).filter(p=>p[1]);
+  if (pts.length>1){ const line=pts.map((p,j)=>`${j?'L':'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+    s+=`<path d="${line} L${x(pts[pts.length-1][0])},${y(1)} L${x(pts[0][0])},${y(1)} Z" fill="url(#mg)"/><path d="${line}" fill="none" stroke="#7b6cf6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; }
+  pts.forEach(([i,v])=>{ s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${n>40?3:4.5}" fill="${v<=3?'#e5566b':v<=5?'#f5a35a':v<=7?'#7b6cf6':'#36bba4'}" stroke="var(--bg)" stroke-width="2"/>`; });
+  days.forEach((d,i)=>{ const v=dayScore(S.log[d]); const w=(W-left)/n; s+=`<rect class="hit" x="${x(i)-w/2}" y="${top}" width="${w}" height="${H-top-bot}" ${tipAttr(fmtDate(d), v?`${v} из 10 · ${SCORE_WORDS[v]}`:'без оценки')}/>`;
+    const every=n<=7?1:n<=31?Math.ceil(n/8):Math.ceil(n/9); if((n-1-i)%every===0) s+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${n<=7?DOW[new Date(d+'T12:00:00').getDay()]:new Date(d+'T12:00:00').getDate()}</text>`; });
+  return s+'</svg>';
+}
+function vReport(){
+  const days = rpRange(rpDays), prevDays = rpRange(rpDays, 1);
+  const A = rpStats(days), P = rpStats(prevDays);
+  const g = goodHabits(), bads = badHabits(), d0 = today();
+  const kpi = (ic,bg,val,label,dl)=>`<div class="glass kpi"><div class="k-ic" style="background:${bg}">${ic}</div><b>${val}</b><div class="k-l">${label}</div>${dl}</div>`;
+  const VIOL='linear-gradient(135deg,#a597ff,#7563f2)', MINT='linear-gradient(135deg,#8fe9d8,#36bba4)', PEACH='linear-gradient(135deg,#ffc6b4,#f0788f)', SUN='linear-gradient(135deg,#ffd89a,#f39a4f)', SKY='linear-gradient(135deg,#9ccbff,#4a76ee)', ROSE='linear-gradient(135deg,#f6b9e0,#b86ad6)';
+
+  // алкоголь
+  const alc = S.habits.find(h=>h.id==='alcohol') || S.habits.find(h=>/алкогол/i.test(h.name));
+  let soberBlock = '';
+  if (alc) {
+    const sb = sober(alc.id), start = firstLogDay();
+    const inP = days.filter(d=>d>=start&&d<=d0), clean = inP.filter(d=>!(S.log[d]||{h:{}}).h[alc.id]).length;
+    const stripDays = rpRange(Math.min(rpDays, 90)); const cols = stripDays.length<=7?7:stripDays.length<=30?15:30;
+    soberBlock = `<div class="sober glass c5">
+      <div class="row"><h2 style="margin:0">Без алкоголя</h2><span class="spacer"></span><span class="chip m">лучшая серия ${sb.best} ${plural(sb.best,'день','дня','дней')}</span></div>
+      <div style="margin-top:14px" class="big">${sb.cur}<small>${plural(sb.cur,'день','дня','дней')} подряд</small></div>
+      <div class="row3">
+        <div class="stat"><b>${clean}</b><span>из ${inP.length} ${plural(inP.length,'дня','дней','дней')} за период</span></div>
+        <div class="stat"><b>${inP.length?Math.round(clean/inP.length*100):0}%</b><span>чистых дней</span></div>
+        <div class="stat"><b>${inP.length-clean}</b><span>${plural(inP.length-clean,'срыв','срыва','срывов')}</span></div>
+      </div>
+      <div class="strip" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${stripDays.map(d=>{const before=d<start||d>d0;const bad=(S.log[d]||{h:{}}).h[alc.id];return `<i class="${before?'':bad?'bad':'ok'}" ${tipAttr(fmtDate(d), before?'нет данных':bad?'был алкоголь':'без алкоголя')}></i>`}).join('')}</div>
+      <div class="lg"><span><i style="background:var(--g-mint)"></i>без алкоголя</span><span><i style="background:#e5566b"></i>был алкоголь</span><span><i style="background:var(--line2)"></i>нет данных</span></div>
+    </div>`;
+  } else {
+    soberBlock = `<div class="sober glass c5"><h2 style="margin:0">Без алкоголя</h2><p class="sub" style="margin-top:8px">Добавь вредную привычку «Алкоголь», и здесь появится счётчик дней без него.</p><button class="btn sm" data-act="openPicker">${I.plus}Выбрать привычки</button></div>`;
+  }
+  const otherBad = bads.filter(h=>!alc||h.id!==alc.id).map(h=>({h,...sober(h.id)})).sort((a,b)=>b.cur-a.cur);
+
+  // привычки по дням + матрица
+  const habVals = days.map(d=>d<firstLogDay()||d>d0?0:Math.round(dayPct(d)*100));
+  const hRows = g.map(h=>{const act=A.act; const n=act.filter(d=>(S.log[d]||{h:{}}).h[h.id]).length; return {h,n,p:act.length?n/act.length:0};}).sort((a,b)=>b.p-a.p);
+  const mxDays = rpRange(Math.min(rpDays,30));
+
+  // спорт по неделям
+  const weeks = []; for (let w=weekStart(days[0]); w<=d0; w=addDays(w,7)) weeks.push(w);
+  const types = Object.keys(WT);
+  const byType = {}; A.wk.forEach(w=>{byType[w.type]=(byType[w.type]||0)+(+w.min||0)});
+  const tot = Object.values(byType).reduce((a,b)=>a+b,0);
+  const typeColor = t => ({'Бег':'#f2715a','Силовая':'#6553ea','ОФП':'#f39a4f','Плавание':'#4a76ee','Велосипед':'#2ea791','Растяжка':'#c264c9','Ходьба':'#8b84a3'})[t]||'#8b84a3';
+  const W=640,H=170,top=14,bot=22,left=26; const wmax=Math.max(60,...weeks.map(w=>S.workouts.filter(x=>x.date>=w&&x.date<addDays(w,7)).reduce((a,x)=>a+(+x.min||0),0)));
+  const bw=Math.min(54,(W-left)/weeks.length-8);
+  let sport=`<svg class="rchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Минуты тренировок по неделям"><g class="grid">${[0,wmax/2,wmax].map(t=>`<line x1="${left}" x2="${W}" y1="${top+(H-top-bot)*(1-t/wmax)}" y2="${top+(H-top-bot)*(1-t/wmax)}"/><text x="${left-6}" y="${top+(H-top-bot)*(1-t/wmax)+3}" text-anchor="end">${Math.round(t)}</text>`).join('')}</g>`;
+  weeks.forEach((w,i)=>{ const cx=left+(W-left)*(i+.5)/weeks.length; let yb=H-bot; const list=S.workouts.filter(x=>x.date>=w&&x.date<addDays(w,7));
+    types.forEach(t=>{ const m=list.filter(x=>x.type===t).reduce((a,x)=>a+(+x.min||0),0); if(!m) return; const h=(H-top-bot)*m/wmax; sport+=`<rect x="${cx-bw/2}" y="${yb-h+1}" width="${bw}" height="${Math.max(h-2,2)}" rx="4" fill="${typeColor(t)}"/>`; yb-=h; });
+    const sum=list.reduce((a,x)=>a+(+x.min||0),0);
+    sport+=`<rect class="hit" x="${cx-(W-left)/weeks.length/2}" y="${top}" width="${(W-left)/weeks.length}" height="${H-top-bot}" ${tipAttr('Неделя с '+fmtDate(w), sum?`${sum} мин · ${list.length} ${plural(list.length,'тренировка','тренировки','тренировок')}`:'без тренировок')}/>`;
+    if (weeks.length<=13 || i%2===0) sport+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${new Date(w+'T12:00:00').getDate()}.${pad(new Date(w+'T12:00:00').getMonth()+1)}</text>`; });
+  sport+='</svg>';
+
+  // календарь: индекс дня = привычки и настроение
+  const calStart = weekStart(days[0]); const cal=[]; for(let x=calStart; x<=addDays(weekStart(d0),6); x=addDays(x,1)) cal.push(x);
+  const dayIndex = d => { const l=S.log[d]; if(!l||d<firstLogDay()) return null; const parts=[]; if(g.length) parts.push(dayPct(d)); const sc=dayScore(l); if(sc) parts.push(sc/10); if(!parts.length) return null; let v=parts.reduce((a,b)=>a+b,0)/parts.length; const sl=bads.filter(h=>l.h[h.id]).length; return Math.max(0,v-sl*0.1); };
+
+  // выводы
+  const ins=[]; const scDays=A.act.filter(d=>dayScore(S.log[d]));
+  const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+  const trainDays=new Set(A.wk.map(w=>w.date)); scDays.forEach(d=>{ if((S.log[d]||{h:{}}).h.train) trainDays.add(d); });
+  const mT=avg(scDays.filter(d=>trainDays.has(d)).map(d=>dayScore(S.log[d]))), mN=avg(scDays.filter(d=>!trainDays.has(d)).map(d=>dayScore(S.log[d])));
+  if (mT!=null&&mN!=null) ins.push([I.run,MINT,`В дни с тренировкой настроение ${fmt1(mT)}, без неё ${fmt1(mN)}`, mT>mN?'Спорт заметно поднимает день':'Пока связь со спортом слабая']);
+  const slipD=scDays.filter(d=>bads.some(h=>S.log[d].h[h.id])), cleanD=scDays.filter(d=>!bads.some(h=>S.log[d].h[h.id]));
+  const mS=avg(slipD.map(d=>dayScore(S.log[d]))), mC=avg(cleanD.map(d=>dayScore(S.log[d])));
+  if (mS!=null&&mC!=null) ins.push([I.x,PEACH,`Дни со срывами: настроение ${fmt1(mS)}, чистые дни: ${fmt1(mC)}`, mC>mS?'Срывы тянут день вниз':'Срывы на настроение почти не влияют']);
+  if (hRows.length) { const best=hRows[0], worst=hRows[hRows.length-1]; ins.push([I.check,VIOL,`Лучше всего держится «${best.h.name}»: ${Math.round(best.p*100)}% дней`, worst!==best?`Слабее всего «${worst.h.name}»: ${Math.round(worst.p*100)}%. Начни с неё`:'']); }
+  const wd=[0,1,2,3,4,5,6].map(i=>{const ds=A.act.filter(d=>new Date(d+'T12:00:00').getDay()===i);return [i,avg(ds.map(dayPct))];}).filter(x=>x[1]!=null&&A.act.length>=7);
+  if (wd.length>=5) { wd.sort((a,b)=>b[1]-a[1]); ins.push([I.grid,SKY,`Самый сильный день недели: ${DOWF[wd[0][0]]} (${Math.round(wd[0][1]*100)}%)`,`Самый слабый: ${DOWF[wd[wd.length-1][0]]} (${Math.round(wd[wd.length-1][1]*100)}%)`]); }
+  if (A.pages) ins.push([I.book,SUN,`Прочитано ${A.pages} ${plural(A.pages,'страница','страницы','страниц')}, в среднем ${fmt1(A.pages/Math.max(1,A.act.length))} в день`,'']);
+  const bads2 = A.act.map(d=>(S.log[d]||{}).bad).filter(x=>x&&x.trim()); if (bads2.length) ins.push([I.flag,ROSE,`Плохих моментов записано: ${bads2.length}`,'Перечитай их во вкладке «Привычки», там видно, что повторяется']);
+
+  // цели
+  const goalRows = S.goals.filter(x=>!x.done).map(x=>{const ts=S.tasks.filter(t=>t.goal===x.id);return {x,p:ts.length?ts.filter(t=>t.done).length/ts.length:0,n:ts.length};}).sort((a,b)=>b.p-a.p);
+  const goalsDone = S.goals.filter(x=>x.done).length;
+
+  return `<div class="rp-head"><div><div class="section-label" style="margin:0 0 4px">Вся аналитика в одном месте</div><h2>Отчёт</h2></div><span class="spacer"></span>
+      <div class="seg">${RP_PERIODS.map(([n,l])=>`<button class="${rpDays===n?'on':''}" data-act="rpDays" data-v="${n}">${l}</button>`).join('')}</div></div>
+    <div class="kpis">
+      ${kpi(I.grid,VIOL, A.hab==null?'—':Math.round(A.hab*100)+'%','привычек в среднем', delta(A.hab,P.hab,'%'))}
+      ${kpi(I.sun,PEACH, A.mood==null?'—':fmt1(A.mood),'настроение из 10', delta(A.mood,P.mood))}
+      ${kpi(I.run,MINT, A.wkN, plural(A.wkN,'тренировка','тренировки','тренировок')+` · ${A.wkMin} мин`, delta(A.wkMin,P.wkMin,'мин'))}
+      ${kpi(I.book,SUN, A.pages,'страниц прочитано', delta(A.pages,P.pages))}
+      ${kpi(I.check,SKY, A.tasks, plural(A.tasks,'задача закрыта','задачи закрыты','задач закрыто'), delta(A.tasks,P.tasks))}
+      ${kpi(I.x,ROSE, A.slips, plural(A.slips,'срыв','срыва','срывов')+' по вредным', delta(A.slips,P.slips,'',true))}
+    </div>
+    <div class="grid" style="margin-top:18px">
+      ${soberBlock}
+      <div class="glass card c7">
+        <h2>Выводы</h2><p class="sub">Связи между привычками, спортом и настроением за период</p>
+        ${ins.length?ins.map(([ic,bg,t,sub])=>`<div class="insight"><div class="ii" style="background:${bg}">${ic}</div><div><p>${esc(t)}</p>${sub?`<small>${esc(sub)}</small>`:''}</div></div>`).join(''):'<div class="empty">Отмечай привычки и оценивай день несколько дней подряд, здесь появятся выводы</div>'}
+      </div>
+
+      <div class="glass card c6">
+        <h2>Привычки по дням</h2><p class="sub">Процент выполненных полезных привычек</p>
+        ${barsSVG(days, habVals, {label:'Привычки по дням', max:100, ticks:[0,50,100], fmtTick:t=>t+'%', color:v=>v>=80?'#36bba4':v>=50?'#7b6cf6':'#b3a8ff', tip:v=>v+'% привычек'})}
+        <div class="lg"><span><i style="background:#36bba4"></i>80% и выше</span><span><i style="background:#7b6cf6"></i>50–79%</span><span><i style="background:#b3a8ff"></i>меньше 50%</span></div>
+      </div>
+      <div class="glass card c6">
+        <h2>Настроение</h2><p class="sub">Оценка дня от 1 до 10</p>
+        ${moodSVG(days)}
+        <div class="lg"><span><i style="background:#36bba4"></i>8–10</span><span><i style="background:#7b6cf6"></i>6–7</span><span><i style="background:#f5a35a"></i>4–5</span><span><i style="background:#e5566b"></i>1–3</span></div>
+      </div>
+
+      <div class="glass card c5">
+        <h2>Календарь дней</h2><p class="sub">Привычки, настроение и срывы в одном цвете</p>
+        <div class="cal">${['пн','вт','ср','чт','пт','сб','вс'].map(x=>`<div class="dw">${x}</div>`).join('')}
+          ${cal.map(x=>{const v=x<=d0?dayIndex(x):null;const inP=x>=days[0];const st=v!=null?`background:rgba(117,99,242,${(.2+v*.8).toFixed(2)})`:'';return `<div class="c ${v!=null?'fill':''} ${x===d0?'today':''}" style="${st};${inP?'':'opacity:.35'}" ${tipAttr(fmtDate(x), v==null?'нет данных':`индекс дня ${Math.round(v*100)}%`)}>${new Date(x+'T12:00:00').getDate()}</div>`}).join('')}
+        </div>
+        <div class="lg"><span><i style="background:rgba(117,99,242,.25)"></i>слабый день</span><span><i style="background:rgba(117,99,242,1)"></i>сильный день</span></div>
+      </div>
+      <div class="glass card c7">
+        <h2>Каждая привычка</h2><p class="sub">Последние ${mxDays.length} ${plural(mxDays.length,'день','дня','дней')}, справа процент за период</p>
+        ${hRows.length||bads.length?`<div class="hmx" style="grid-template-columns:minmax(90px,150px) repeat(${mxDays.length},minmax(0,1fr)) 44px">
+          ${hRows.map(r=>`<div class="nm">${esc(r.h.name)}</div>${mxDays.map(d=>{const on=(S.log[d]||{h:{}}).h[r.h.id];return `<i style="${on?'background:var(--g-violet)':''}" ${tipAttr(r.h.name+' · '+fmtDate(d), on?'выполнено':'нет')}></i>`}).join('')}<div class="pc">${Math.round(r.p*100)}%</div>`).join('')}
+          ${bads.map(h=>{const n=A.act.filter(d=>(S.log[d]||{h:{}}).h[h.id]).length;return `<div class="nm" style="color:var(--ink2)">${esc(h.name)}</div>${mxDays.map(d=>{const on=(S.log[d]||{h:{}}).h[h.id];return `<i style="${on?'background:linear-gradient(135deg,#ff9fae,#e5566b)':''}" ${tipAttr(h.name+' · '+fmtDate(d), on?'срыв':'без срыва')}></i>`}).join('')}<div class="pc">${n}×</div>`}).join('')}
+        </div>
+        <div class="lg"><span><i style="background:#7563f2"></i>выполнено</span><span><i style="background:#e5566b"></i>срыв</span></div>`:'<div class="empty">Привычки не выбраны</div>'}
+      </div>
+
+      <div class="glass card c7">
+        <div class="row" style="flex-wrap:wrap;gap:8px"><h2>Спорт</h2><span class="spacer"></span><span class="chip m">${A.wkN} ${plural(A.wkN,'тренировка','тренировки','тренировок')} · ${fmt1(A.wkKm)} км</span></div>
+        <p class="sub">Минуты по неделям и видам</p>
+        ${sport}
+        <div class="lg">${types.filter(t=>byType[t]).map(t=>`<span><i style="background:${typeColor(t)}"></i>${t} · ${byType[t]} мин (${Math.round(byType[t]/tot*100)}%)</span>`).join('')||'<span class="muted">Записей пока нет, добавь во вкладке «Спорт»</span>'}</div>
+      </div>
+      <div class="glass card c5">
+        <h2>Чтение</h2><p class="sub">Страниц в день</p>
+        ${barsSVG(days, days.map(d=>(S.log[d]||{}).pages||0), {label:'Страницы по дням', h:120, color:()=>'#f39a4f', tip:v=>`${v} ${plural(v,'страница','страницы','страниц')}`})}
+        ${S.books.filter(b=>b.status==='reading').map(b=>{const p=b.total?Math.min(1,b.read/b.total):0;return `<div class="gbar"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.title)}</span><div class="bar"><i style="width:${p*100}%;background:linear-gradient(90deg,#ffd89a,#f39a4f)"></i></div><b style="text-align:right">${Math.round(p*100)}%</b></div>`}).join('')}
+      </div>
+
+      <div class="glass card c7">
+        <div class="row" style="flex-wrap:wrap;gap:8px"><h2>Цели</h2><span class="spacer"></span><span class="chip m">${goalsDone} ${plural(goalsDone,'цель достигнута','цели достигнуты','целей достигнуто')}</span></div>
+        <p class="sub">Прогресс по шагам, от ближних к дальним</p>
+        ${goalRows.map(r=>`<div class="gbar"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.x.title)} <span class="muted" style="font-size:12px">${r.x.scope==='global'?'· глобальная':''}</span></span><div class="bar ${r.p>=1?'mint':''}"><i style="width:${r.p*100}%"></i></div><b style="text-align:right">${r.n?Math.round(r.p*100)+'%':'—'}</b></div>`).join('')}
+      </div>
+      <div class="glass card c5">
+        <h2>Вредные привычки</h2><p class="sub">Дней подряд без срыва и лучшая серия</p>
+        ${otherBad.map(o=>`<div class="badrow"><b>${o.cur}</b><span style="flex:1">${esc(o.h.name)}<br><span class="muted" style="font-size:12px">${plural(o.cur,'день','дня','дней')} подряд без · рекорд ${o.best}</span></span></div>`).join('')||'<div class="empty">Других вредных привычек не выбрано</div>'}
+      </div>
+    </div>`;
+}
+
+/* ================== подсказки при наведении и нажатии ================== */
+(function(){
+  const tip = () => document.getElementById('tip');
+  function show(el, x, y){ const t=tip(); t.innerHTML = esc(el.dataset.tip) + (el.dataset.tip2?`<small>${esc(el.dataset.tip2)}</small>`:''); t.classList.add('show');
+    const r=t.getBoundingClientRect(); let L=x+14, T=y-r.height-12; if(L+r.width>innerWidth-8) L=x-r.width-14; if(T<8) T=y+16; t.style.left=Math.max(8,L)+'px'; t.style.top=T+'px'; }
+  document.addEventListener('mousemove', e=>{ const el=e.target.closest&&e.target.closest('[data-tip]'); if(el) show(el,e.clientX,e.clientY); else tip().classList.remove('show'); });
+  document.addEventListener('touchstart', e=>{ const el=e.target.closest&&e.target.closest('[data-tip]'); if(el){ const p=e.touches[0]; show(el,p.clientX,p.clientY); clearTimeout(tip()._t); tip()._t=setTimeout(()=>tip().classList.remove('show'),2200);} else tip().classList.remove('show'); }, {passive:true});
+  window.addEventListener('scroll', ()=>tip().classList.remove('show'), {passive:true});
+})();
+
 /* ================== render ================== */
 let focusTaskId = null;
 function vFocusModal(){
@@ -1214,7 +1483,7 @@ function vPicker(){
   </div></div>`;
 }
 
-const VIEWS = {today:vToday, habits:vHabits, goals:vGoals, books:vBooks, workouts:vWorkouts};
+const VIEWS = {today:vToday, habits:vHabits, goals:vGoals, books:vBooks, workouts:vWorkouts, report:vReport};
 function render(){
   renderTabs();
   document.getElementById('modal').innerHTML = vPicker() || vFocusModal();
@@ -1239,6 +1508,7 @@ document.addEventListener('click', e=>{
     case 'toggleTask': { const t=T(); t.done=!t.done; t.doneOn=t.done?today():null; if(t.done) toast('Готово, так держать'); break; }
     case 'delTask': S.tasks=S.tasks.filter(x=>x.id!==id); break;
     case 'quote': qShift += +a.dataset.v; render(); return;
+    case 'rpDays': rpDays = +a.dataset.v; render(); return;
     case 'moveTask': T().when=a.dataset.when; break;
     case 'focusTask': { const t=T(); if(!(t.when==='today'||t.when==='week')) t.when='week'; focusTaskId=id; break; }
     case 'closeFocus': if(a.classList.contains('modal') && e.target.closest('[data-stop]')) return; focusTaskId=null; render(); return;
