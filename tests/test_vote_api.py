@@ -1,0 +1,67 @@
+"""Проверки API голосования vote.bfla.eu (deploy/vote-api/server.py): подпись Telegram и один голос в номинации."""
+import hashlib
+import hmac
+import importlib
+import json
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+API_DIR = Path(__file__).resolve().parent.parent / "deploy" / "vote-api"
+
+
+@pytest.fixture
+def vote(tmp_path, monkeypatch):
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "nominations.json").write_text(json.dumps({"nominations": [
+        {"id": "m", "title": "Легкоатлет года", "nominees": [{"id": "a", "name": "А"}, {"id": "b", "name": "Б"}]},
+    ]}), encoding="utf-8")
+    monkeypatch.setenv("VOTE_BOT_TOKEN", "123:TEST")
+    monkeypatch.setenv("VOTE_SITE", str(site))
+    monkeypatch.setenv("VOTE_DB", str(tmp_path / "v.db"))
+    monkeypatch.setenv("VOTE_START", "2000-01-01T00:00:00+00:00")
+    monkeypatch.setenv("VOTE_END", "2100-01-01T00:00:00+00:00")
+    monkeypatch.syspath_prepend(str(API_DIR))
+    sys.modules.pop("server", None)
+    return importlib.import_module("server")
+
+
+def signed(data, token="123:TEST"):
+    check = "\n".join(f"{k}={data[k]}" for k in sorted(data))
+    key = hashlib.sha256(token.encode()).digest()
+    return {**data, "hash": hmac.new(key, check.encode(), hashlib.sha256).hexdigest()}
+
+
+def test_telegram_signature(vote):
+    good = signed({"id": 42, "first_name": "Тест", "auth_date": int(time.time())})
+    assert vote.check_telegram(good) == 42
+    assert vote.check_telegram({**good, "id": 43}) is None
+    assert vote.check_telegram(signed({"id": 42, "auth_date": int(time.time())}, token="999:OTHER")) is None
+    old = signed({"id": 42, "auth_date": int(time.time()) - 2 * 86400})
+    assert vote.check_telegram(old) is None
+
+
+def test_session_cookie(vote):
+    s = vote.make_session(42)
+    assert vote.read_session(s) == 42
+    assert vote.read_session(s[:-1] + ("0" if s[-1] != "0" else "1")) is None
+    assert vote.read_session("42.9999999999.bad") is None
+
+
+def test_one_vote_per_nomination(vote):
+    assert vote.cast_vote(42, "m", "a") == (True, "")
+    ok, msg = vote.cast_vote(42, "m", "b")
+    assert not ok and "уже" in msg
+    assert vote.cast_vote(43, "m", "b") == (True, "")
+    assert vote.cast_vote(44, "m", "zzz")[0] is False
+    r = vote.results()
+    assert r["voters"] == 2 and r["nominations"][0]["total"] == 2
+
+
+def test_voting_window(vote, monkeypatch):
+    monkeypatch.setattr(vote, "START", "2099-01-01T00:00:00+00:00")
+    ok, msg = vote.cast_vote(42, "m", "a")
+    assert not ok and "не началось" in msg
