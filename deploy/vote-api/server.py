@@ -295,7 +295,7 @@ def ballots_html(b):
         ".wrap{overflow-x:auto}table{border-collapse:collapse;min-width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top;white-space:nowrap}"
         "th{position:sticky;top:0;background:#fff}small{color:#777}</style>",
         f"<h1>Кто за кого голосовал</h1><p>Аккаунтов: {len(b['people'])}. "
-        "<a href='/api/admin'>Итоги</a> · <a href='/api/admin?format=voters_csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>"
+        "<a href='/api/admin'>Итоги</a> · <a href='/api/admin/voters?format=voters_csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>"
         "<p><small>Telegram не передаёт сайтам номер телефона. Видны имя, ник и номер аккаунта Telegram.</small></p>",
         "<div class='wrap'><table><tr><th>Первый голос</th><th>Аккаунт Telegram</th><th>ID</th><th>IP</th>",
     ]
@@ -330,7 +330,7 @@ def results_html(r):
         "table{border-collapse:collapse;width:100%;margin:8px 0 28px}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}"
         "td.n{text-align:right;font-variant-numeric:tabular-nums}</style>",
         f"<h1>Итоги зрительского голосования</h1><p>Вошли через Telegram: {r['users']}. Проголосовали: {r['voters']}. "
-        f"<a href='/api/admin?view=voters'>Кто за кого голосовал</a> · <a href='/api/admin?format=csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>",
+        f"<a href='/api/admin/voters'>Кто за кого голосовал</a> · <a href='/api/admin?format=csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>",
     ]
     for n in r["nominations"]:
         parts.append(f"<h2>{e(n['title'])}</h2><p>Голосов: {n['total']}</p><table><tr><th>Номинант</th><th>Голоса</th><th>%</th></tr>")
@@ -447,6 +447,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.tg_callback(parse_qs(url.query))
         if url.path == "/api/state":
             return self.send(200, state(self.session()))
+        if url.path == "/api/admin/voters":
+            q = parse_qs(url.query)
+            q["view"] = ["voters"]
+            return self.admin(q)
         if url.path == "/api/admin":
             return self.admin(parse_qs(url.query))
         if url.path == "/api/admin/logout":
