@@ -167,7 +167,8 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .poster .shard{position:absolute;width:30%;height:22%;left:50%;top:18%;background:#e04a7a;opacity:.35;clip-path:polygon(0 60%,100% 0,60% 100%)}
 .poster .init{position:absolute;inset:auto 0 22% 0;text-align:center;font:700 clamp(46px,6vw,70px)/1 var(--f-display);color:rgba(233,201,139,.16)}
 .poster .vert{position:absolute;left:10px;bottom:12px;writing-mode:vertical-rl;transform:rotate(180deg);font:600 clamp(18px,2.2vw,24px)/1 var(--f-cond);text-transform:uppercase;color:var(--gold);letter-spacing:.02em;max-height:88%}
-.poster .script{position:absolute;left:38px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font:400 18px/1 var(--f-script);color:var(--cream);opacity:.75}
+.poster .script{position:absolute;left:38px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font:400 18px/1 var(--f-script);color:var(--cream);opacity:.75;white-space:nowrap}
+.poster .script.long{font-size:15px}
 .poster .ph{position:absolute;right:10px;top:10px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--cream);opacity:.6}
 .card-body{position:relative;z-index:3;padding:14px 14px 16px;display:flex;flex-direction:column;gap:10px;flex:1;background:rgba(12,23,54,.72);border:1px solid var(--glass-line);border-radius:17px;backdrop-filter:blur(12px);transform:translateZ(1px);transition:border-color .3s}
 .card-body .nm{font:600 15px/1.25 var(--f-body);color:var(--cream)}
@@ -408,7 +409,7 @@ function body(){
   const ph=p[3]||PHOTOS[p[0]];
   return `<article class="card${chosen?" chosen":""}${ph?" has-cut":""}"><span class="shine"></span>
    <div class="pwrap"><div class="poster"><span class="shard"></span><span class="init">${init}</span><span class="ph">фото</span>
-    <span class="script">${n.id==="w"||n.id.startsWith("w")?"Номинантка":"Номинант"}</span><span class="vert">${esc(vert)}</span></div>
+    <span class="script${p[1].length>16?" long":""}">${esc(p[1])}</span><span class="vert">${esc(vert)}</span></div>
     ${ph?`<img class="cut" src="${ph}" alt="${esc(p[0])}" onload="const r=this.naturalWidth/this.naturalHeight;this.classList.add(r>1?'wide':r>.55?'bust':'full')">`:""}</div>
    <div class="card-body"><div class="nm">${esc(p[0])}</div><div class="ds">${esc(p[1])}</div>
     <div class="ach-h">Сезон 2026</div><ul class="ach">${achOf(p,n).map(a=>`<li>${a}</li>`).join("")}</ul>
