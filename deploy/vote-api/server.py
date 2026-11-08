@@ -22,6 +22,7 @@ Python без зависимостей, голоса в SQLite (/data/votes.db, 
 import base64
 import csv
 import hashlib
+import re
 import hmac
 import io
 import json
@@ -99,6 +100,9 @@ def nominations():
 
 
 # --- Telegram и сессии -----------------------------------------------------
+TG_FIELDS = ("id", "first_name", "last_name", "username", "photo_url", "auth_date", "hash")
+
+
 def check_telegram(data, token=None, now=None):
     """Проверка подписи Telegram Login Widget. Возвращает tg_id или None."""
     token = BOT_TOKEN if token is None else token
@@ -315,8 +319,37 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         return not origin or urlparse(origin).netloc == host
 
+    def login_user(self, tg_id, data, ip):
+        with _db_lock:
+            db().execute(
+                "INSERT INTO users(tg_id, username, first_name, last_name, created_at, ip) VALUES(?,?,?,?,?,?) "
+                "ON CONFLICT(tg_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, last_name=excluded.last_name",
+                (tg_id, data.get("username"), data.get("first_name"), data.get("last_name"), time.time(), ip),
+            )
+        return f"{COOKIE}={make_session(tg_id)}; Max-Age={SESSION_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"
+
+    def tg_callback(self, q):
+        """Вход с перенаправлением (data-auth-url): Telegram возвращает браузер сюда с полями в адресе.
+        Нужен для телефонов, где всплывающее окно виджета теряет связь со страницей."""
+        ip = self.client_ip()
+        nom = (q.get("nom") or [""])[0]
+        nid = (q.get("nid") or [""])[0]
+        back = ""
+        if re.fullmatch(r"[a-z0-9-]{1,64}", nom) and re.fullmatch(r"[a-z0-9-]{1,64}", nid):
+            back = f"&nom={nom}&nid={nid}"
+        if limited("login:" + ip, 30, 600):
+            return self.send(302, "", headers={"Location": "/?login=fail#vote"})
+        data = {k: q[k][0] for k in TG_FIELDS if k in q}
+        tg_id = check_telegram(data)
+        if not tg_id:
+            return self.send(302, "", headers={"Location": "/?login=fail#vote"})
+        cookie = self.login_user(tg_id, data, ip)
+        return self.send(302, "", headers={"Location": f"/?login=ok{back}#vote", "Set-Cookie": cookie})
+
     def do_GET(self):
         url = urlparse(self.path)
+        if url.path == "/api/tg-callback":
+            return self.tg_callback(parse_qs(url.query))
         if url.path == "/api/state":
             return self.send(200, state(self.session()))
         if url.path == "/api/admin":
@@ -335,14 +368,7 @@ class Handler(BaseHTTPRequestHandler):
             tg_id = check_telegram(data)
             if not tg_id:
                 return self.send(403, {"error": "Не удалось подтвердить вход через Telegram"})
-            with _db_lock:
-                db().execute(
-                    "INSERT INTO users(tg_id, username, first_name, last_name, created_at, ip) VALUES(?,?,?,?,?,?) "
-                    "ON CONFLICT(tg_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, last_name=excluded.last_name",
-                    (tg_id, data.get("username"), data.get("first_name"), data.get("last_name"), time.time(), ip),
-                )
-            cookie = f"{COOKIE}={make_session(tg_id)}; Max-Age={SESSION_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"
-            return self.send(200, state(tg_id), headers={"Set-Cookie": cookie})
+            return self.send(200, state(tg_id), headers={"Set-Cookie": self.login_user(tg_id, data, ip)})
         if url.path == "/api/logout":
             return self.send(200, state(None), headers={"Set-Cookie": f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"})
         if url.path == "/api/vote":
