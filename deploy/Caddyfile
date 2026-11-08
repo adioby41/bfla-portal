@@ -48,3 +48,11 @@
 	header X-Robots-Tag "noindex, nofollow"
 	reverse_proxy life:8090
 }
+
+# Голосование «Легкоатлет года»: статическая страница из deploy/reports/vote.
+# VOTE_ADDRESS в .env меняет адрес; по умолчанию vote.bfla.eu.
+{$VOTE_ADDRESS:vote.bfla.eu} {
+	encode gzip
+	root * /srv/reports/vote
+	file_server
+}
