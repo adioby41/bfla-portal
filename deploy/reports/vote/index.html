@@ -359,6 +359,7 @@ const ACH={
  "Никита Жигар":["<b>1 место</b> чемпионат Беларуси, 800 м","<b>Личный рекорд</b> 1:46,xx","Финал молодёжного первенства Европы"]
 };
 function achOf(p,n){
+ if(p[4]&&p[4].length)return p[4];
  if(ACH[p[0]])return ACH[p[0]];
  if(n.coach)return["Подготовил номинанта «Легкоатлет года»","<b>Медали</b> воспитанников на ЧРБ","Заслуженный тренер"];
  return["<b>1 место</b> чемпионат Беларуси, "+esc(p[1]),"<b>Рекорд сезона</b> в Беларуси","Участник международных стартов"];
@@ -377,7 +378,7 @@ function body(){
   const vert=n.coach?`${last} ${first}`:`${first} ${last}`;
   const init=(first[0]+(last[0]||"")).toUpperCase();
   const chosen=v===i;
-  const ph=PHOTOS[p[0]];
+  const ph=p[3]||PHOTOS[p[0]];
   return `<article class="card${chosen?" chosen":""}${ph?" has-cut":""}"><span class="shine"></span>
    <div class="pwrap"><div class="poster"><span class="shard"></span><span class="init">${init}</span><span class="ph">фото</span>
     <span class="script">${n.id==="w"||n.id.startsWith("w")?"Номинантка":"Номинант"}</span><span class="vert">${esc(vert)}</span></div>
@@ -423,6 +424,7 @@ $("#nom-body").addEventListener("click",e=>{
  const n=NOMS.find(x=>x.id===cur);pending={n,i:+b.dataset.i};
  const who=n.p[pending.i];
  const pick=`<div class="pick"><span class="mini"></span><div><b>${esc(who[0])}</b><small>${esc(n.t)}</small></div></div>`;
+ if(API.on)return apiVoteFlow(pick);
  if(!authed){
   openM(`<button class="close" aria-label="Закрыть">×</button><h3 id="m-title">Подтвердите голос</h3>
    <p>Войдите через Telegram, чтобы голос засчитался. Это займёт пару секунд и защищает от накрутки.</p>${pick}
@@ -439,23 +441,89 @@ sheet.addEventListener("click",e=>{
  const t=e.target.closest("button");if(!t)return;
  if(t.id==="tg"||t.id==="mail"){authed=true;const n=pending.n,w=n.p[pending.i];
   confirmStep(`<div class="pick"><span class="mini"></span><div><b>${esc(w[0])}</b><small>${esc(n.t)}</small></div></div>`)}
+ if(t.id==="ok-close"){closeM();return}
+ if(t.id==="go"&&API.on){apiCast();return}
  if(t.id==="go"){votes[pending.n.id]=pending.i;render();
   const left=9-Object.keys(votes).length;
   openM(`<button class="close" aria-label="Закрыть">×</button><div class="ok">Спасибо</div>
    <p style="text-align:center;margin-top:12px">Голос за ${esc(pending.n.p[pending.i][0])} принят. Осталось номинаций: ${left}.</p>
    <button class="btn" id="next" style="width:100%">Следующая номинация</button>`)}
- if(t.id==="next"){const nx=NOMS.find(x=>votes[x.id]==null);closeM();if(nx){cur=nx.id;render();sweep()}}
+ if(t.id==="next"){const nx=NOMS.find(x=>x.p.length&&votes[x.id]==null);closeM();if(nx){cur=nx.id;render();sweep()}}
 });
 
+/* live voting through /api when the page runs on vote.bfla.eu; otherwise a demo */
+const API={on:false,user:null,open:false,bot:"",msg:"",configured:false};
+function applyState(st){
+ API.user=st.user;API.open=st.open;API.bot=st.bot;API.msg=st.message||"";API.configured=st.configured;
+ if(st.start)start=Date.parse(st.start);if(st.end)end=Date.parse(st.end);
+ for(const k in votes)delete votes[k];
+ for(const [nom,nid] of Object.entries(st.votes||{})){const n=NOMS.find(x=>x.id===nom);if(n){const i=n.p.findIndex(q=>q[2]===nid);if(i>=0)votes[nom]=i}}
+ authed=!!st.user;
+}
+async function api(path,body){
+ const r=await fetch(path,{method:body?"POST":"GET",credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+ let j={};try{j=await r.json()}catch(e){}
+ if(j.state)applyState(j.state);else if(r.ok&&!j.ok&&j.votes)applyState(j);
+ if(!r.ok)throw new Error(j.error||"Не получилось, попробуйте ещё раз");
+ return j;
+}
+function msgSheet(title,text){openM(`<button class="close" aria-label="Закрыть">×</button><h3 id="m-title">${esc(title)}</h3><p>${esc(text)}</p><button class="btn" id="ok-close" style="width:100%">Понятно</button>`)}
+function apiVoteFlow(pick){
+ if(!API.open){
+  const when=Date.now()<start?"Голосование откроется "+fmtDate(start)+".":"Голосование завершено, спасибо всем, кто голосовал.";
+  return msgSheet(API.msg||"Голосование закрыто",when);
+ }
+ if(!API.user){
+  if(!API.configured)return msgSheet("Вход пока не работает","Подключение Telegram ещё настраивается. Попробуйте позже.");
+  openM(`<button class="close" aria-label="Закрыть">×</button><h3 id="m-title">Подтвердите голос</h3>
+   <p>Войдите через Telegram, чтобы голос засчитался. Один аккаунт может отдать один голос в каждой номинации.</p>${pick}
+   <div id="tg-slot" style="display:flex;justify-content:center;min-height:48px"></div><p class="fine" id="tg-err"></p>
+   <div class="fine">Мы получаем только имя и номер аккаунта Telegram. Телефон не передаётся.</div>`);
+  const sc=document.createElement("script");sc.async=true;sc.src="https://telegram.org/js/telegram-widget.js?22";
+  sc.setAttribute("data-telegram-login",API.bot);sc.setAttribute("data-size","large");sc.setAttribute("data-radius","12");
+  sc.setAttribute("data-userpic","false");sc.setAttribute("data-onauth","onTgAuth(user)");
+  $("#tg-slot").appendChild(sc);
+  window.__pick=pick;return;
+ }
+ confirmStep(pick);
+}
+window.onTgAuth=async function(user){
+ try{await api("/api/login",user);render();confirmStep(window.__pick||"")}
+ catch(e){const el=$("#tg-err");if(el)el.textContent=e.message}
+};
+async function apiCast(){
+ const n=pending.n,w=n.p[pending.i];
+ const go=$("#go");if(go){go.disabled=true;go.textContent="Отправляем…"}
+ try{await api("/api/vote",{nomination:n.id,nominee:w[2]});render();thanks()}
+ catch(e){render();msgSheet("Голос не принят",e.message)}
+}
+function thanks(){
+ const left=NOMS.filter(x=>x.p.length&&votes[x.id]==null).length;
+ openM(`<button class="close" aria-label="Закрыть">×</button><div class="ok">Спасибо</div>
+   <p style="text-align:center;margin-top:12px">Голос за ${esc(pending.n.p[pending.i][0])} принят. ${left?"Осталось номинаций: "+left+".":"Вы проголосовали во всех номинациях."}</p>
+   <button class="btn" id="next" style="width:100%">${left?"Следующая номинация":"Закрыть"}</button>`);
+}
+async function boot(){
+ try{const r=await fetch("nominations.json",{cache:"no-store"});
+  if(r.ok){const j=await r.json();
+   NOMS.splice(0,NOMS.length,...j.nominations.map(n=>({id:n.id,t:n.title,s:n.sub,coach:!!n.coach,p:n.nominees.map(x=>[x.name,x.discipline||"",x.id,x.photo||"",x.achievements||null])})));}}catch(e){}
+ try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store"});
+  if(r.ok&&(r.headers.get("content-type")||"").includes("json")){applyState(await r.json());API.on=true;const nt=$(".note");if(nt)nt.hidden=true}}catch(e){}
+ render();tick();
+}
+boot();
+
 /* countdown to 12 Dec 2026 13:00 Minsk (UTC+3) */
-const start=Date.UTC(2026,11,12,10,0,0),end=Date.UTC(2026,11,21,20,59,59);
+let start=Date.UTC(2026,11,12,10,0,0),end=Date.UTC(2026,11,21,20,59,59);
 function tick(){
  const now=Date.now();let target=start;
- if(now>=start){target=end;$("#timer-cap").textContent="До конца голосования, 21 декабря в 23:59"}
+ if(now>=start){target=end;$("#timer-cap").textContent="До конца голосования, "+fmtDate(end)}
+ else $("#timer-cap").textContent="До старта голосования, "+fmtDate(start);
  let d=Math.max(0,target-now)/1000;
  const p=x=>String(Math.floor(x)).padStart(2,"0");
  $("#td").textContent=p(d/86400);$("#th").textContent=p(d%86400/3600);$("#tm").textContent=p(d%3600/60);$("#ts").textContent=p(d%60);
 }
+function fmtDate(t){try{return new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Minsk"}).format(new Date(t)).replace(",", " в")}catch(e){return ""}}
 tick();setInterval(tick,1000);
 
 /* Lenis smooth scroll */

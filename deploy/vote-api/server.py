@@ -1,0 +1,400 @@
+"""API зрительского голосования «Легкоатлет года» (vote.bfla.eu).
+
+Python без зависимостей, голоса в SQLite (/data/votes.db, том vote_data).
+Страница и список номинантов лежат в deploy/reports/vote (смонтирована в /site):
+сервер читает /site/nominations.json, чтобы проверять, за кого голосуют.
+
+Один человек = один аккаунт Telegram = один голос в каждой номинации.
+Вход через Telegram Login Widget: подпись данных проверяется токеном бота.
+
+Переменные окружения (.env):
+  VOTE_BOT_TOKEN       токен бота @vote_bfla_bot (без него вход выключен)
+  VOTE_BOT_NAME        имя бота без @, по умолчанию vote_bfla_bot
+  VOTE_SECRET          ключ подписи cookie; если пусто, выводится из токена
+  VOTE_ADMIN_PASSWORD  пароль страницы итогов /api/admin (логин admin)
+  VOTE_START, VOTE_END начало и конец приёма голосов, ISO 8601 с поясом
+                       (по умолчанию 2026-12-12T13:00:00+03:00 и 2026-12-21T23:59:59+03:00)
+
+Команды обслуживания (внутри контейнера):
+  python /app/server.py stats   сводка голосов в консоль
+  python /app/server.py reset   удалить все голоса и пользователей (после тестов, перед стартом)
+"""
+import base64
+import csv
+import hashlib
+import hmac
+import io
+import json
+import os
+import sqlite3
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+BOT_TOKEN = os.environ.get("VOTE_BOT_TOKEN", "").strip()
+BOT_NAME = os.environ.get("VOTE_BOT_NAME", "vote_bfla_bot").strip().lstrip("@")
+SECRET = (os.environ.get("VOTE_SECRET", "").strip() or hashlib.sha256(("vote:" + BOT_TOKEN).encode()).hexdigest()).encode()
+ADMIN_PASSWORD = os.environ.get("VOTE_ADMIN_PASSWORD", "")
+START = os.environ.get("VOTE_START", "") or "2026-12-12T13:00:00+03:00"
+END = os.environ.get("VOTE_END", "") or "2026-12-21T23:59:59+03:00"
+SITE = os.environ.get("VOTE_SITE", "/site")
+DB_PATH = os.environ.get("VOTE_DB", "/data/votes.db")
+COOKIE = "bfla_vote"
+SESSION_DAYS = 30
+AUTH_MAX_AGE = 86400  # данные входа Telegram старше суток не принимаем
+
+_db_lock = threading.Lock()
+_conn = None
+
+
+def ts(iso):
+    return datetime.fromisoformat(iso).timestamp()
+
+
+def db():
+    global _conn
+    if _conn is None:
+        d = os.path.dirname(DB_PATH)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        _conn = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)
+        _conn.execute("PRAGMA journal_mode=WAL")
+        _conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users(
+              tg_id INTEGER PRIMARY KEY, username TEXT, first_name TEXT, last_name TEXT,
+              created_at REAL, ip TEXT);
+            CREATE TABLE IF NOT EXISTS votes(
+              tg_id INTEGER NOT NULL, nomination TEXT NOT NULL, nominee TEXT NOT NULL,
+              created_at REAL NOT NULL, ip TEXT, ua TEXT,
+              PRIMARY KEY(tg_id, nomination));
+            """
+        )
+    return _conn
+
+
+# --- номинации -------------------------------------------------------------
+_noms = {"mtime": None, "data": {}}
+
+
+def nominations():
+    """{nomination_id: {"title":..., "nominees": {nominee_id: name}}} из /site/nominations.json."""
+    path = os.path.join(SITE, "nominations.json")
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return {}
+    if _noms["mtime"] != mt:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        _noms["data"] = {
+            n["id"]: {"title": n.get("title", n["id"]), "nominees": {x["id"]: x.get("name", x["id"]) for x in n.get("nominees", [])}}
+            for n in raw.get("nominations", [])
+        }
+        _noms["mtime"] = mt
+    return _noms["data"]
+
+
+# --- Telegram и сессии -----------------------------------------------------
+def check_telegram(data, token=None, now=None):
+    """Проверка подписи Telegram Login Widget. Возвращает tg_id или None."""
+    token = BOT_TOKEN if token is None else token
+    if not token or not isinstance(data, dict):
+        return None
+    got = str(data.get("hash", ""))
+    fields = {k: str(v) for k, v in data.items() if k != "hash" and v is not None}
+    check = "\n".join(f"{k}={fields[k]}" for k in sorted(fields))
+    secret = hashlib.sha256(token.encode()).digest()
+    want = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not got or not hmac.compare_digest(want, got):
+        return None
+    try:
+        auth_date = int(fields.get("auth_date", "0"))
+        tg_id = int(fields["id"])
+    except (KeyError, ValueError):
+        return None
+    if (now or time.time()) - auth_date > AUTH_MAX_AGE:
+        return None
+    return tg_id
+
+
+def make_session(tg_id, now=None):
+    exp = int((now or time.time()) + SESSION_DAYS * 86400)
+    body = f"{tg_id}.{exp}"
+    sig = hmac.new(SECRET, body.encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{body}.{sig}"
+
+
+def read_session(value, now=None):
+    try:
+        tg_id, exp, sig = value.split(".")
+        want = hmac.new(SECRET, f"{tg_id}.{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+        if hmac.compare_digest(want, sig) and int(exp) > (now or time.time()):
+            return int(tg_id)
+    except (ValueError, AttributeError):
+        pass
+    return None
+
+
+# --- ограничение частоты ---------------------------------------------------
+_hits = {}
+_hits_lock = threading.Lock()
+
+
+def limited(key, limit, window):
+    now = time.time()
+    with _hits_lock:
+        q = [t for t in _hits.get(key, []) if now - t < window]
+        if len(q) >= limit:
+            _hits[key] = q
+            return True
+        q.append(now)
+        _hits[key] = q
+        return False
+
+
+# --- логика голосования ----------------------------------------------------
+def window_state(now=None):
+    now = now or time.time()
+    s, e = ts(START), ts(END)
+    if now < s:
+        return False, "Голосование ещё не началось"
+    if now > e:
+        return False, "Голосование завершено"
+    return True, ""
+
+
+def user_votes(tg_id):
+    with _db_lock:
+        rows = db().execute("SELECT nomination, nominee FROM votes WHERE tg_id=?", (tg_id,)).fetchall()
+    return {n: x for n, x in rows}
+
+
+def state(tg_id):
+    is_open, msg = window_state()
+    user = None
+    if tg_id:
+        with _db_lock:
+            row = db().execute("SELECT first_name, last_name, username FROM users WHERE tg_id=?", (tg_id,)).fetchone()
+        if row:
+            user = {"name": " ".join(x for x in row[:2] if x) or (row[2] or "")}
+    return {
+        "configured": bool(BOT_TOKEN),
+        "bot": BOT_NAME,
+        "start": START,
+        "end": END,
+        "open": is_open,
+        "message": msg,
+        "user": user,
+        "votes": user_votes(tg_id) if user else {},
+    }
+
+
+def cast_vote(tg_id, nomination, nominee, ip="", ua="", now=None):
+    """Возвращает (ok, сообщение)."""
+    is_open, msg = window_state(now)
+    if not is_open:
+        return False, msg
+    noms = nominations()
+    if nomination not in noms or nominee not in noms[nomination]["nominees"]:
+        return False, "Такого номинанта нет"
+    with _db_lock:
+        try:
+            db().execute(
+                "INSERT INTO votes(tg_id, nomination, nominee, created_at, ip, ua) VALUES(?,?,?,?,?,?)",
+                (tg_id, nomination, nominee, now or time.time(), ip, ua[:200]),
+            )
+        except sqlite3.IntegrityError:
+            return False, "Вы уже проголосовали в этой номинации"
+    return True, ""
+
+
+def results():
+    noms = nominations()
+    with _db_lock:
+        rows = db().execute("SELECT nomination, nominee, COUNT(*) FROM votes GROUP BY nomination, nominee").fetchall()
+        users = db().execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        voters = db().execute("SELECT COUNT(DISTINCT tg_id) FROM votes").fetchone()[0]
+        busy_ips = db().execute(
+            "SELECT ip, COUNT(DISTINCT tg_id) c FROM votes GROUP BY ip HAVING c >= 5 ORDER BY c DESC LIMIT 20"
+        ).fetchall()
+    counts = {(n, x): c for n, x, c in rows}
+    out = []
+    for nid, n in noms.items():
+        total = sum(c for (nn, _), c in counts.items() if nn == nid)
+        items = sorted(
+            ({"id": xid, "name": name, "votes": counts.get((nid, xid), 0)} for xid, name in n["nominees"].items()),
+            key=lambda r: -r["votes"],
+        )
+        for r in items:
+            r["percent"] = round(100 * r["votes"] / total, 1) if total else 0.0
+        out.append({"id": nid, "title": n["title"], "total": total, "nominees": items})
+    return {"users": users, "voters": voters, "nominations": out, "busy_ips": [{"ip": i, "accounts": c} for i, c in busy_ips]}
+
+
+def results_html(r):
+    def e(s):
+        return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    parts = [
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>",
+        "<title>Итоги голосования</title><style>body{font:15px system-ui;margin:24px;max-width:900px}"
+        "table{border-collapse:collapse;width:100%;margin:8px 0 28px}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}"
+        "td.n{text-align:right;font-variant-numeric:tabular-nums}</style>",
+        f"<h1>Итоги зрительского голосования</h1><p>Вошли через Telegram: {r['users']}. Проголосовали: {r['voters']}. "
+        f"<a href='/api/admin?format=csv'>Скачать CSV</a></p>",
+    ]
+    for n in r["nominations"]:
+        parts.append(f"<h2>{e(n['title'])}</h2><p>Голосов: {n['total']}</p><table><tr><th>Номинант</th><th>Голоса</th><th>%</th></tr>")
+        for x in n["nominees"]:
+            parts.append(f"<tr><td>{e(x['name'])}</td><td class='n'>{x['votes']}</td><td class='n'>{x['percent']}</td></tr>")
+        parts.append("</table>")
+    if r["busy_ips"]:
+        parts.append("<h2>Адреса, с которых голосовало 5 и больше аккаунтов</h2><table><tr><th>IP</th><th>Аккаунтов</th></tr>")
+        for b in r["busy_ips"]:
+            parts.append(f"<tr><td>{e(b['ip'])}</td><td class='n'>{b['accounts']}</td></tr>")
+        parts.append("</table>")
+    return "".join(parts)
+
+
+def results_csv(r):
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["Номинация", "Номинант", "Голоса", "Процент"])
+    for n in r["nominations"]:
+        for x in n["nominees"]:
+            w.writerow([n["title"], x["name"], x["votes"], x["percent"]])
+    return "﻿" + buf.getvalue()
+
+
+# --- HTTP ------------------------------------------------------------------
+class Handler(BaseHTTPRequestHandler):
+    server_version = "bfla-vote"
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("%s %s\n" % (self.client_ip(), fmt % args))
+
+    def client_ip(self):
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+
+    def session(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == COOKIE:
+                return read_session(v)
+        return None
+
+    def send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False)
+        if isinstance(body, str):
+            body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body_json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > 10000:
+            return None
+        try:
+            return json.loads(self.rfile.read(n))
+        except ValueError:
+            return None
+
+    def same_origin(self):
+        origin = self.headers.get("Origin")
+        host = self.headers.get("Host", "")
+        return not origin or urlparse(origin).netloc == host
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/api/state":
+            return self.send(200, state(self.session()))
+        if url.path == "/api/admin":
+            return self.admin(parse_qs(url.query))
+        self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        ip = self.client_ip()
+        if not self.same_origin():
+            return self.send(403, {"error": "Запрос с чужого сайта"})
+        if url.path == "/api/login":
+            if limited("login:" + ip, 30, 600):
+                return self.send(429, {"error": "Слишком много попыток, подождите несколько минут"})
+            data = self.body_json()
+            tg_id = check_telegram(data)
+            if not tg_id:
+                return self.send(403, {"error": "Не удалось подтвердить вход через Telegram"})
+            with _db_lock:
+                db().execute(
+                    "INSERT INTO users(tg_id, username, first_name, last_name, created_at, ip) VALUES(?,?,?,?,?,?) "
+                    "ON CONFLICT(tg_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name, last_name=excluded.last_name",
+                    (tg_id, data.get("username"), data.get("first_name"), data.get("last_name"), time.time(), ip),
+                )
+            cookie = f"{COOKIE}={make_session(tg_id)}; Max-Age={SESSION_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"
+            return self.send(200, state(tg_id), headers={"Set-Cookie": cookie})
+        if url.path == "/api/logout":
+            return self.send(200, state(None), headers={"Set-Cookie": f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"})
+        if url.path == "/api/vote":
+            tg_id = self.session()
+            if not tg_id:
+                return self.send(401, {"error": "Войдите через Telegram"})
+            if limited("vote:" + ip, 120, 600) or limited("voteu:%d" % tg_id, 20, 600):
+                return self.send(429, {"error": "Слишком много запросов, подождите несколько минут"})
+            data = self.body_json() or {}
+            ok, msg = cast_vote(tg_id, str(data.get("nomination", "")), str(data.get("nominee", "")), ip, self.headers.get("User-Agent", ""))
+            st = state(tg_id)
+            if not ok:
+                return self.send(409, {"error": msg, "state": st})
+            return self.send(200, {"ok": True, "state": st})
+        self.send(404, {"error": "not found"})
+
+    def admin(self, q):
+        auth = self.headers.get("Authorization", "")
+        ok = False
+        if ADMIN_PASSWORD and auth.startswith("Basic "):
+            try:
+                user, _, pw = base64.b64decode(auth[6:]).decode().partition(":")
+                ok = user == "admin" and hmac.compare_digest(pw, ADMIN_PASSWORD)
+            except ValueError:
+                ok = False
+        if not ok:
+            return self.send(401, "Нужен пароль", "text/plain; charset=utf-8", {"WWW-Authenticate": 'Basic realm="vote"'})
+        r = results()
+        fmt = (q.get("format") or [""])[0]
+        if fmt == "csv":
+            return self.send(200, results_csv(r), "text/csv; charset=utf-8", {"Content-Disposition": "attachment; filename=vote-results.csv"})
+        if fmt == "json":
+            return self.send(200, r)
+        return self.send(200, results_html(r), "text/html; charset=utf-8")
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "stats":
+        print(json.dumps(results(), ensure_ascii=False, indent=1))
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "reset":
+        with _db_lock:
+            db().executescript("DELETE FROM votes; DELETE FROM users;")
+        print("Голоса и пользователи удалены")
+        return
+    db()
+    port = int(os.environ.get("PORT", "8091"))
+    if not BOT_TOKEN:
+        print("VOTE_BOT_TOKEN не задан: вход через Telegram выключен", file=sys.stderr)
+    print(f"vote api on :{port}", file=sys.stderr)
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

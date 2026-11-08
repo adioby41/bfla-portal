@@ -68,6 +68,24 @@ services:
     volumes:
       - lynx_logs:/app/lynx_logs
 
+  # API голосования «Легкоатлет года» (deploy/vote-api): вход через Telegram, голоса в томе vote_data.
+  # Python без зависимостей. В .env: VOTE_BOT_TOKEN, VOTE_ADMIN_PASSWORD, по желанию VOTE_START/VOTE_END.
+  vote-api:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: python /app/server.py
+    environment:
+      VOTE_BOT_TOKEN: ${VOTE_BOT_TOKEN:-}
+      VOTE_BOT_NAME: ${VOTE_BOT_NAME:-vote_bfla_bot}
+      VOTE_SECRET: ${VOTE_SECRET:-}
+      VOTE_ADMIN_PASSWORD: ${VOTE_ADMIN_PASSWORD:-}
+      VOTE_START: ${VOTE_START:-}
+      VOTE_END: ${VOTE_END:-}
+    volumes:
+      - ./deploy/vote-api:/app:ro
+      - ./deploy/reports/vote:/site:ro
+      - vote_data:/data
+
   # Личное приложение «Жизнь» (life.dziamidzik.online): страница из deploy/reports/life,
   # данные в томе life_data, пароль LIFE_PASSWORD в .env. Python без зависимостей.
   # Необязательно: LIFE_TG_TOKEN (Telegram-бот), LIFE_GEMINI_KEY или LIFE_ANTHROPIC_KEY (ИИ-разбор).
@@ -113,6 +131,7 @@ networks:
 
 volumes:
   life_data:
+  vote_data:
   lynx_logs:
   pgdata:
   media:
