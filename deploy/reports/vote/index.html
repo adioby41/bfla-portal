@@ -132,7 +132,10 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .half span{color:var(--ink);font-size:15px}
 
 /* nominations */
-.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:26px;scrollbar-width:thin}
+.tabs{display:flex;flex-direction:column;gap:10px;margin-bottom:26px}
+.tab-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tab-label{font:600 12px/1 var(--f-cond);letter-spacing:.2em;text-transform:uppercase;color:var(--gold-deep);margin-right:6px}
+@media (max-width:640px){.tab-label{flex-basis:100%;margin:6px 0 2px}.tab{padding:10px 13px;font-size:13px}}
 .tab{flex:0 0 auto;appearance:none;cursor:pointer;border:1px solid var(--glass-line);background:var(--glass);color:var(--ink);font:500 14px/1 var(--f-body);padding:12px 16px;border-radius:999px;display:flex;gap:8px;align-items:center}
 .tab[aria-selected="true"]{background:linear-gradient(180deg,#fbe6b6,var(--gold));color:#2a1a05;border-color:transparent}
 .tab .dot{width:7px;height:7px;border-radius:50%;background:#43d17a}
@@ -384,7 +387,10 @@ function achOf(p,n){
  return["<b>1 место</b> чемпионат Беларуси, "+esc(p[1]),"<b>Рекорд сезона</b> в Беларуси","Участник международных стартов"];
 }
 function tabs(){
- $("#tabs").innerHTML=NOMS.map(n=>`<button class="tab" role="tab" id="tab-${n.id}" aria-selected="${n.id===cur}" data-id="${n.id}"><span class="dot"${votes[n.id]==null?" hidden":""}></span>${esc(n.t.replace("Восходящая звезда. ",""))}</button>`).join("");
+ const btn=n=>`<button class="tab" role="tab" id="tab-${n.id}" aria-selected="${n.id===cur}" data-id="${n.id}"><span class="dot"${votes[n.id]==null?" hidden":""}></span>${esc(n.t.replace("Восходящая звезда. ",""))}</button>`;
+ const main=NOMS.filter(n=>!n.t.startsWith("Восходящая звезда")),stars=NOMS.filter(n=>n.t.startsWith("Восходящая звезда"));
+ $("#tabs").innerHTML=`<div class="tab-row">${main.map(btn).join("")}</div>`+
+  (stars.length?`<div class="tab-row"><span class="tab-label">Восходящая звезда</span>${stars.map(btn).join("")}</div>`:"");
 }
 function body(){
  const n=NOMS.find(x=>x.id===cur);
