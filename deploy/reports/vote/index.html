@@ -694,12 +694,13 @@ shardField($("#sky"),30,["#e9c98b","#b98e48","#1d4fb8","#7a0f2c"],.25,false);
   mv*=.92;
   const fade=1-Math.min(1,Math.max(0,(p-.6)/.3));
   /* BFLA logo inscribed in the centre circle (r 9.15 m), kept facing the viewer while the stadium turns */
-  if(logo.complete&&logo.naturalWidth){
+  /* appears only as the hero text fades out (text is gone at p≈0.38) */
+  if(p>.25&&logo.complete&&logo.naturalWidth){
    const a0=[1,0,cp,sp,S,cx,cyc],o=proj(0,0,...a0),ux=proj(1,0,...a0),uz=proj(0,1,...a0);
    const iw=logo.naturalWidth,ih=logo.naturalHeight,sc=17.4/iw;
    const ax=(ux[0]-o[0])*sc,ay=(ux[1]-o[1])*sc,bx=-(uz[0]-o[0])*sc,by=-(uz[1]-o[1])*sc;
    ctx.setTransform(dpr*ax,dpr*ay,dpr*bx,dpr*by,dpr*(o[0]-iw/2*ax-ih/2*bx),dpr*(o[1]-iw/2*ay-ih/2*by));
-   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.globalAlpha=.9*fade;ctx.drawImage(logo,0,0);
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.globalAlpha=.9*fade*Math.min(1,Math.max(0,(p-.25)/.15));ctx.drawImage(logo,0,0);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;
   }
   for(const q of P){
