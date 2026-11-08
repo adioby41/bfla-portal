@@ -31,7 +31,7 @@ import sqlite3
 import sys
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -77,6 +77,9 @@ def db():
             """
         )
     return _conn
+
+
+MINSK = timezone(timedelta(hours=3))
 
 
 # --- номинации -------------------------------------------------------------
@@ -259,6 +262,64 @@ def results():
     return {"users": users, "voters": voters, "nominations": out, "busy_ips": [{"ip": i, "accounts": c} for i, c in busy_ips]}
 
 
+def ballots():
+    """Кто за кого голосовал: по строке на аккаунт Telegram, по столбцу на номинацию."""
+    noms = nominations()
+    with _db_lock:
+        rows = db().execute(
+            "SELECT v.tg_id, u.first_name, u.last_name, u.username, v.nomination, v.nominee, v.created_at, v.ip "
+            "FROM votes v LEFT JOIN users u ON u.tg_id = v.tg_id ORDER BY v.created_at"
+        ).fetchall()
+    people = {}
+    for tg_id, fn, ln, un, nom, nid, ts, ip in rows:
+        p = people.setdefault(tg_id, {
+            "tg_id": tg_id, "name": " ".join(x for x in (fn, ln) if x), "username": un or "",
+            "first": ts, "ip": ip or "", "votes": {},
+        })
+        p["votes"][nom] = noms.get(nom, {}).get("nominees", {}).get(nid, nid)
+    cols = [{"id": k, "title": v["title"]} for k, v in noms.items()]
+    return {"columns": cols, "people": list(people.values())}
+
+
+def _when(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).astimezone(MINSK).strftime("%d.%m %H:%M")
+
+
+def ballots_html(b):
+    def e(s):
+        return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    parts = [
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>",
+        "<title>Кто за кого голосовал</title><style>body{font:14px system-ui;margin:24px}"
+        ".wrap{overflow-x:auto}table{border-collapse:collapse;min-width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top;white-space:nowrap}"
+        "th{position:sticky;top:0;background:#fff}small{color:#777}</style>",
+        f"<h1>Кто за кого голосовал</h1><p>Аккаунтов: {len(b['people'])}. "
+        "<a href='/api/admin'>Итоги</a> · <a href='/api/admin?format=voters_csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>"
+        "<p><small>Telegram не передаёт сайтам номер телефона. Видны имя, ник и номер аккаунта Telegram.</small></p>",
+        "<div class='wrap'><table><tr><th>Первый голос</th><th>Аккаунт Telegram</th><th>ID</th><th>IP</th>",
+    ]
+    parts += [f"<th>{e(c['title'])}</th>" for c in b["columns"]]
+    parts.append("</tr>")
+    for p in b["people"]:
+        un = f"<br><a href='https://t.me/{e(p['username'])}'>@{e(p['username'])}</a>" if p["username"] else ""
+        parts.append(f"<tr><td>{_when(p['first'])}</td><td>{e(p['name'])}{un}</td><td>{p['tg_id']}</td><td>{e(p['ip'])}</td>")
+        parts += [f"<td>{e(p['votes'].get(c['id'], ''))}</td>" for c in b["columns"]]
+        parts.append("</tr>")
+    parts.append("</table></div>")
+    return "".join(parts)
+
+
+def ballots_csv(b):
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["Первый голос", "Имя", "Ник", "ID Telegram", "IP"] + [c["title"] for c in b["columns"]])
+    for p in b["people"]:
+        w.writerow([_when(p["first"]), p["name"], ("@" + p["username"]) if p["username"] else "", p["tg_id"], p["ip"]]
+                   + [p["votes"].get(c["id"], "") for c in b["columns"]])
+    return "\ufeff" + buf.getvalue()
+
+
 def results_html(r):
     def e(s):
         return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -269,7 +330,7 @@ def results_html(r):
         "table{border-collapse:collapse;width:100%;margin:8px 0 28px}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}"
         "td.n{text-align:right;font-variant-numeric:tabular-nums}</style>",
         f"<h1>Итоги зрительского голосования</h1><p>Вошли через Telegram: {r['users']}. Проголосовали: {r['voters']}. "
-        f"<a href='/api/admin?format=csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>",
+        f"<a href='/api/admin?view=voters'>Кто за кого голосовал</a> · <a href='/api/admin?format=csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>",
     ]
     for n in r["nominations"]:
         parts.append(f"<h2>{e(n['title'])}</h2><p>Голосов: {n['total']}</p><table><tr><th>Номинант</th><th>Голоса</th><th>%</th></tr>")
@@ -447,8 +508,12 @@ class Handler(BaseHTTPRequestHandler):
                     ok = True
         if not ok:
             return self.send(401, admin_login_html(), "text/html; charset=utf-8")
-        r = results()
         fmt = (q.get("format") or [""])[0]
+        if (q.get("view") or [""])[0] == "voters":
+            return self.send(200, ballots_html(ballots()), "text/html; charset=utf-8")
+        if fmt == "voters_csv":
+            return self.send(200, ballots_csv(ballots()), "text/csv; charset=utf-8", {"Content-Disposition": "attachment; filename=vote-voters.csv"})
+        r = results()
         if fmt == "csv":
             return self.send(200, results_csv(r), "text/csv; charset=utf-8", {"Content-Disposition": "attachment; filename=vote-results.csv"})
         if fmt == "json":
