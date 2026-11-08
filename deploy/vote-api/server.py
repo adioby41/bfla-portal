@@ -43,6 +43,8 @@ END = os.environ.get("VOTE_END", "") or "2026-12-21T23:59:59+03:00"
 SITE = os.environ.get("VOTE_SITE", "/site")
 DB_PATH = os.environ.get("VOTE_DB", "/data/votes.db")
 COOKIE = "bfla_vote"
+ADMIN_COOKIE = "bfla_vote_admin"
+ADMIN_DAYS = 7
 SESSION_DAYS = 30
 AUTH_MAX_AGE = 86400  # данные входа Telegram старше суток не принимаем
 
@@ -137,6 +139,24 @@ def read_session(value, now=None):
     except (ValueError, AttributeError):
         pass
     return None
+
+
+def make_admin_session(now=None):
+    exp = int((now or time.time()) + ADMIN_DAYS * 86400)
+    sig = hmac.new(SECRET, f"admin.{exp}.{ADMIN_PASSWORD}".encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{exp}.{sig}"
+
+
+def read_admin_session(value, now=None):
+    """Cookie страницы итогов; после смены пароля старые cookie перестают действовать."""
+    if not ADMIN_PASSWORD:
+        return False
+    try:
+        exp, sig = value.split(".")
+        want = hmac.new(SECRET, f"admin.{exp}.{ADMIN_PASSWORD}".encode(), hashlib.sha256).hexdigest()[:32]
+        return hmac.compare_digest(want, sig) and int(exp) > (now or time.time())
+    except (ValueError, AttributeError):
+        return False
 
 
 # --- ограничение частоты ---------------------------------------------------
@@ -245,7 +265,7 @@ def results_html(r):
         "table{border-collapse:collapse;width:100%;margin:8px 0 28px}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}"
         "td.n{text-align:right;font-variant-numeric:tabular-nums}</style>",
         f"<h1>Итоги зрительского голосования</h1><p>Вошли через Telegram: {r['users']}. Проголосовали: {r['voters']}. "
-        f"<a href='/api/admin?format=csv'>Скачать CSV</a></p>",
+        f"<a href='/api/admin?format=csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>",
     ]
     for n in r["nominations"]:
         parts.append(f"<h2>{e(n['title'])}</h2><p>Голосов: {n['total']}</p><table><tr><th>Номинант</th><th>Голоса</th><th>%</th></tr>")
@@ -258,6 +278,20 @@ def results_html(r):
             parts.append(f"<tr><td>{e(b['ip'])}</td><td class='n'>{b['accounts']}</td></tr>")
         parts.append("</table>")
     return "".join(parts)
+
+
+def admin_login_html(error=""):
+    err = f"<p class='err'>{error}</p>" if error else ""
+    return (
+        "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>Итоги голосования: вход</title><style>body{font:16px system-ui;margin:0;min-height:100vh;display:grid;place-items:center;background:#060b1d;color:#eef}"
+        "form{background:#0f1a3d;padding:28px;border-radius:16px;width:min(340px,90vw);display:grid;gap:12px}"
+        "h1{font-size:20px;margin:0 0 4px}input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #33416e}"
+        "input{background:#060b1d;color:#eef}button{background:#e9c98b;color:#060b1d;border:0;font-weight:600;cursor:pointer}.err{color:#ff8a7a;margin:0}</style>"
+        "<form method='post' action='/api/admin/login'><h1>Итоги голосования</h1>"
+        f"{err}<input type='password' name='password' placeholder='Пароль' autocomplete='current-password' autofocus required>"
+        "<button type='submit'>Войти</button></form>"
+    )
 
 
 def results_csv(r):
@@ -321,6 +355,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, state(self.session()))
         if url.path == "/api/admin":
             return self.admin(parse_qs(url.query))
+        if url.path == "/api/admin/logout":
+            return self.send(303, "", "text/plain; charset=utf-8", {"Location": "/api/admin", "Set-Cookie": f"{ADMIN_COOKIE}=; Max-Age=0; Path=/api/admin; HttpOnly; Secure; SameSite=Strict"})
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -328,6 +364,16 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.client_ip()
         if not self.same_origin():
             return self.send(403, {"error": "Запрос с чужого сайта"})
+        if url.path == "/api/admin/login":
+            if limited("admin:" + ip, 10, 600):
+                return self.send(429, admin_login_html("Слишком много попыток, подождите 10 минут"), "text/html; charset=utf-8")
+            n = int(self.headers.get("Content-Length") or 0)
+            form = parse_qs(self.rfile.read(n).decode("utf-8", "replace")) if 0 < n <= 2000 else {}
+            pw = (form.get("password") or [""])[0]
+            if not ADMIN_PASSWORD or not hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()):
+                return self.send(401, admin_login_html("Неверный пароль"), "text/html; charset=utf-8")
+            cookie = f"{ADMIN_COOKIE}={make_admin_session()}; Max-Age={ADMIN_DAYS * 86400}; Path=/api/admin; HttpOnly; Secure; SameSite=Strict"
+            return self.send(303, "", "text/plain; charset=utf-8", {"Location": "/api/admin", "Set-Cookie": cookie})
         if url.path == "/api/login":
             if limited("login:" + ip, 30, 600):
                 return self.send(429, {"error": "Слишком много попыток, подождите несколько минут"})
@@ -369,7 +415,12 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 ok = False
         if not ok:
-            return self.send(401, "Нужен пароль", "text/plain; charset=utf-8", {"WWW-Authenticate": 'Basic realm="vote"'})
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == ADMIN_COOKIE and read_admin_session(v):
+                    ok = True
+        if not ok:
+            return self.send(401, admin_login_html(), "text/html; charset=utf-8")
         r = results()
         fmt = (q.get("format") or [""])[0]
         if fmt == "csv":

@@ -65,3 +65,13 @@ def test_voting_window(vote, monkeypatch):
     monkeypatch.setattr(vote, "START", "2099-01-01T00:00:00+00:00")
     ok, msg = vote.cast_vote(42, "m", "a")
     assert not ok and "не началось" in msg
+
+
+def test_admin_session_cookie(vote, monkeypatch):
+    monkeypatch.setattr(vote, "ADMIN_PASSWORD", "secret1")
+    c = vote.make_admin_session()
+    assert vote.read_admin_session(c)
+    assert not vote.read_admin_session("1.bad")
+    assert not vote.read_admin_session(vote.make_admin_session(now=time.time() - 8 * 86400))
+    monkeypatch.setattr(vote, "ADMIN_PASSWORD", "changed")
+    assert not vote.read_admin_session(c)
