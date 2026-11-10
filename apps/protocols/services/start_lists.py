@@ -135,6 +135,19 @@ def build_relay_event(event: CompetitionEvent, rows: list[EntryRow], rng: random
     return heats
 
 
+def has_results(event: CompetitionEvent) -> bool:
+    """В виде уже есть результаты или сформирован следующий круг: пересборка старта их сотрёт."""
+    heats = list(event.heats.prefetch_related("entries"))
+    if len({h.round for h in heats}) > 1:
+        return True
+    return any(i.result_value is not None or i.status or i.attempts for h in heats for i in h.entries.all())
+
+
+def protected_events(competition: Competition) -> list[CompetitionEvent]:
+    """Виды, которые «Сформировать старт» не пересобирает: там уже идут результаты."""
+    return [e for e in competition.events.select_related("discipline", "age_group", "competition") if has_results(e)]
+
+
 def blocked_events(competition: Competition) -> list[tuple[CompetitionEvent, list[str]]]:
     """Виды, у которых не настроены правила выхода или подъём высот: старт им не формируется."""
     from .advance import setup_problems
@@ -163,6 +176,7 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
         rows_by_event.setdefault(row.event_id, []).append(row)
     total = 0
     blocked = {e.pk for e, _ in blocked_events(competition)} if enforce else set()
+    blocked |= {e.pk for e in protected_events(competition)}     # результаты и следующие круги не трогаем
     for event in competition.events.select_related("discipline", "competition"):
         if event.pk in blocked:
             continue

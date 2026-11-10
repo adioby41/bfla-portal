@@ -187,8 +187,12 @@ def build(request, competition_id):
     _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
     blocked = start_lists.blocked_events(competition)
+    kept = start_lists.protected_events(competition)
     total = start_lists.build_start(competition, enforce=True)
     messages.success(request, f"Старт сформирован: забегов и потоков {total}. Нагрудные номера выданы.")
+    if kept:
+        names = "; ".join(event_titles(e)[0] for e in kept)
+        messages.warning(request, f"Не пересобраны виды, где уже есть результаты или следующий круг: {names}.")
     if blocked:
         names = "; ".join(f"{event_titles(e)[0]} ({', '.join(p)})" for e, p in blocked)
         messages.error(request, f"Не сформирован старт видов, где не всё настроено: {names}.")
@@ -246,6 +250,10 @@ def redraw_event(request, event_id):
     problems = advance.setup_problems(event)
     if problems:
         messages.error(request, "Старт вида не формируется: " + ", ".join(problems) + ".")
+        return redirect("protocols:event", event_id=event.pk)
+    if start_lists.has_results(event):
+        messages.error(request, "В виде уже есть результаты или следующий круг: жеребьёвка заново их сотрёт. "
+                                "Поправьте забеги и дорожки вручную.")
         return redirect("protocols:event", event_id=event.pk)
     rows = [r for r in start_lists.start_rows(event.competition) if r.event_id == event.id]
     start_lists.build_event(event, rows, random.Random())

@@ -47,8 +47,11 @@ def result_spec(group: str, code: str, distance_m: int | None, unit: str) -> Res
         fastest, slowest = d / Decimal("9.5"), d / Decimal("2.5")
     elif distance_m <= 400:
         fastest, slowest = d / Decimal("10.5"), d / Decimal("2.5")
+    elif distance_m <= 1000:
+        # 500-1000 м: мировые рекорды быстрее 8 м/с (800 м 1:40.91), граница с запасом
+        fastest, slowest = d / Decimal("8.4"), d / Decimal("2.2")
     else:
-        fastest, slowest = d / Decimal("7.2"), d / Decimal("2.2")
+        fastest, slowest = d / Decimal("7.6"), d / Decimal("2.2")
     hours = group == "walk" and distance_m >= 20000
     minutes = not hours and distance_m > 400
     if hours:
