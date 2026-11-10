@@ -50,6 +50,10 @@ def _can_edit(request, entry: Entry) -> bool:
     # И отзывать, и править можно только пока идёт приём заявок
     if entry.status in SENT_STATUSES or entry.status == Entry.Status.REJECTED:
         return False
+    if entry.status == Entry.Status.RETURNED and entry.competition.status() == "closed":
+        # Секретарь вернул заявку на доработку: команда исправляет её и после дедлайна, до старта.
+        # Новые виды после дедлайна проверка всё равно не пропустит, только правка уже заявленных
+        return True
     return entry.competition.entries_open()
 
 
@@ -452,13 +456,24 @@ def organizer_entry(request, pk):
     _organizer_only(request)
     entry = get_object_or_404(Entry, pk=pk)
     status = request.POST.get("status")
+    url = reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}"
+    if status in dict(Entry.Status.choices) and status != entry.status:
+        if entry.status in (Entry.Status.DRAFT, Entry.Status.WITHDRAWN):
+            messages.error(request, f"{entry.organization}: команда ещё не отправила заявку.")
+            return redirect(url)
+        if status == Entry.Status.ACCEPTED:
+            issues = checks.entry_issues(entry)
+            if checks.has_errors({k: [i for i in val if i.code != "deadline"] for k, val in issues.items()}):
+                messages.error(request, f"{entry.organization}: в заявке есть ошибки проверки. "
+                                        "Верните её на доработку или исправьте.")
+                return redirect(url)
     if status in dict(Entry.Status.choices):
         entry.status = status
         entry.comment = request.POST.get("comment", entry.comment)
         entry.save(update_fields=["status", "comment", "updated_at"])
         if status == Entry.Status.ACCEPTED:
             entry.rows.filter(status=EntryRow.Status.PENDING).update(status=EntryRow.Status.ACCEPTED)
-    return redirect(reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}")
+    return redirect(url)
 
 
 @login_required
