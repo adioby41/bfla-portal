@@ -82,7 +82,7 @@
       <tr>
         <td class="mono">{{ item.position }}</td>
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
-        <td>{{ item.display_name }}</td>
+        <td>{{ item.display_name }}<input type="hidden" name="seen-{{ item.pk }}" value="{{ item.seen }}"></td>
         {% if group == "jump_v" %}
           {% for h, cell in item.cells %}<td><input class="field mono" name="h-{{ item.pk }}-{{ h }}" value="{{ cell }}" style="width:56px" aria-label="{{ h }}"></td>{% endfor %}
         {% elif is_field %}

@@ -644,9 +644,14 @@ def event_results(request, event_id):
     if request.method == "POST":
         later = advance.later_rounds(event)
         before = _round_snapshot(event, later)
-        heights = results_apply.read_post(event, request.POST)
+        conflicts: list = []
+        heights = results_apply.read_post(event, request.POST, conflicts)
         results_apply.recompute_event(event)
         messages.success(request, "Результаты сохранены, места посчитаны.")
+        if conflicts:
+            names = ", ".join(i.athlete.full_name for i in conflicts[:8])
+            messages.warning(request, "Не перезаписаны результаты, которые изменились, пока страница была открыта "
+                                      f"(например, приняты из Lynx): {names}. Проверьте их и внесите правку заново.")
         if later and _round_snapshot(event, later) != before:
             messages.warning(request, "Изменились результаты круга, по которому уже сформирован следующий. Состав "
                                       "следующего круга сам не меняется: проверьте его или удалите круг и сформируйте заново.")
@@ -661,6 +666,7 @@ def event_results(request, event_id):
     for heat in block["heats"]:
         for item in heat.entries.all():
             item.false_start = results.is_false_start(item.reaction)
+            item.seen = results_apply.fingerprint(item)
             if group == "jump_v":
                 item.cells = [(h, (item.attempts or {}).get(h, "")) for h in heights]
             elif block["is_field"]:
