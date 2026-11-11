@@ -28,6 +28,16 @@ def default_advance(heat_count: int, lanes: int | None) -> tuple[int, int]:
     return by_place, max(0, target - by_place * heat_count)
 
 
+def take_with_ties(ranked: list[dict], count: int) -> list[dict]:
+    """Первые count по результату; при равенстве на последнем проходном месте проходят все равные (WA TR 21.3).
+    Результат сравнивается с тысячными, как его отдаёт FinishLynx."""
+    chosen = ranked[:count]
+    if chosen:
+        last = chosen[-1]["value"]
+        chosen += [r for r in ranked[count:] if r["value"] == last]
+    return chosen
+
+
 def pick_qualifiers(rows: list[dict], by_place: int, by_time: int, lower_is_better: bool) -> list[dict]:
     """rows: {heat, place, value, status, key}. Проходят первые by_place каждого забега и by_time лучших из остальных.
     Спортсмены со статусом (DNS, DNF, DQ, NM) и без результата не проходят."""
@@ -35,7 +45,7 @@ def pick_qualifiers(rows: list[dict], by_place: int, by_time: int, lower_is_bett
     chosen = [r for r in ok if r["place"] is not None and r["place"] <= by_place]
     rest = [r for r in ok if r not in chosen]
     rest.sort(key=lambda r: r["value"], reverse=not lower_is_better)
-    return chosen + rest[:by_time]
+    return chosen + take_with_ties(rest, by_time)
 
 
 def pick_best(rows: list[dict], count: int, lower_is_better: bool) -> list[dict]:
@@ -197,7 +207,7 @@ def qualify(rows: list[dict], tiers: list[dict], lower_is_better: bool) -> list[
         by_place = [r for r in free if tier["place"] and r["place"] is not None and r["place"] <= tier["place"]]
         rest = [r for r in free if r not in by_place]
         rest.sort(key=lambda r: r["value"], reverse=not lower_is_better)
-        chosen = by_place + rest[: tier["time"]]
+        chosen = by_place + take_with_ties(rest, tier["time"])
         taken |= {id(r) for r in chosen}
         out.append((tier, chosen))
     return out
@@ -247,6 +257,11 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
         by_row = {r["item"].entry_row_id: r["item"] for r in chosen}
         plans = plan_event(starters, lower_is_better=lower, lanes=lanes, per_heat=per_heat, rng=rng)
         if to_round == Heat.Round.FINAL and len(plans) > 1:
+            tie = tier["time"] and len(chosen) > tier["time"] + sum(1 for r in chosen if r["place"] is not None
+                                                                   and tier["place"] and r["place"] <= tier["place"])
+            if tie:
+                raise ValueError(f"в «{DEST[tier['dest']]}» равенство на последнем месте по времени, всем не хватает "
+                                 "дорожек: по правилам нужен жребий, выберите прошедших вручную")
             raise ValueError(f"в «{DEST[tier['dest']]}» больше одного забега: уменьшите число прошедших")
         for plan in plans:
             number = number_in_round.get(to_round, 0) + 1
@@ -289,6 +304,29 @@ def planned_without_rules(event) -> list[str]:
     """Круги, запланированные в программе, для которых не заданы правила выхода: старт этих кругов не формируется."""
     have = {t["dest"] for t in rules(event)}
     return [DEST[p["dest"]] for p in (event.round_plan or []) if p.get("dest") in DEST and p["dest"] not in have]
+
+
+def later_rounds(event) -> list[int]:
+    """Круги после первого, уже сформированные в виде."""
+    rounds = sorted(set(event.heats.values_list("round", flat=True)))
+    return rounds[1:]
+
+
+def drop_last_round(event) -> str | None:
+    """Удаляет последний сформированный круг, если в нём ещё нет результатов: после правки результатов
+    прошлого круга его можно сформировать заново. Утверждение вида снимается. Возвращает ошибку или None."""
+    later = later_rounds(event)
+    if not later:
+        return "Следующий круг ещё не сформирован"
+    last = later[-1]
+    items = HeatEntry.objects.filter(heat__event=event, heat__round=last)
+    if any(i.result_value is not None or i.status or i.attempts for i in items):
+        return "В последнем круге уже есть результаты: удалить его нельзя"
+    event.heats.filter(round=last).delete()
+    event.results_official_at = None
+    event.official_round = None
+    event.save(update_fields=["results_official_at", "official_round"])
+    return None
 
 
 def after_confirm(event) -> str:

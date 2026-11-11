@@ -690,6 +690,8 @@ def event_results(request, event_id):
     group = event.discipline.group
     heights = []
     if request.method == "POST":
+        later = advance.later_rounds(event)
+        before = _round_snapshot(event, later)
         conflicts: list = []
         heights = results_apply.read_post(event, request.POST, conflicts)
         results_apply.recompute_event(event)
@@ -698,6 +700,9 @@ def event_results(request, event_id):
             names = ", ".join(i.athlete.full_name for i in conflicts[:8])
             messages.warning(request, "Не перезаписаны результаты, которые изменились, пока страница была открыта "
                                       f"(например, приняты из Lynx): {names}. Проверьте их и внесите правку заново.")
+        if later and _round_snapshot(event, later) != before:
+            messages.warning(request, "Изменились результаты круга, по которому уже сформирован следующий. Состав "
+                                      "следующего круга сам не меняется: проверьте его или удалите круг и сформируйте заново.")
         url = reverse("protocols:results", args=[event.pk])
         return redirect(f"{url}?heights={'+'.join(heights)}" if heights else url)
     block = _event_block(event)
@@ -738,9 +743,33 @@ def event_results(request, event_id):
         block["advance"] = {"options": options, "by_place": by_place, "by_time": by_time,
                             "count": len(in_last), "field": group in advance.TECH}
     block.setdefault("rules_ready", False)
+    block["later_rounds"] = advance.later_rounds(event)
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)
+
+
+def _round_snapshot(event, later: list[int]) -> list:
+    """Результаты и места кругов до последнего: по ним сформирован следующий круг."""
+    if not later:
+        return []
+    return list(HeatEntry.objects.filter(heat__event=event, heat__round__lt=later[-1]).order_by("pk")
+                .values_list("pk", "result_value", "status", "place"))
+
+
+@login_required
+@require_POST
+def drop_round(request, event_id):
+    """Секретарь удаляет последний сформированный круг без результатов, чтобы сформировать его заново."""
+    _organizer(request)
+    event = get_object_or_404(CompetitionEvent, pk=event_id)
+    error = advance.drop_last_round(event)
+    if error:
+        messages.error(request, error + ".")
+    else:
+        messages.success(request, "Последний круг удалён, утверждение вида снято. Сформируйте круг заново "
+                                  "или утвердите результаты: по правилам выхода он сформируется сам.")
+    return redirect("protocols:results", event_id=event.pk)
 
 
 @login_required

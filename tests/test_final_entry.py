@@ -266,6 +266,8 @@ def test_athlete_of_another_team_is_not_in_final_pool(admin_client, comp):
 
 
 def test_secretary_workflow_statuses_buttons_and_gates(client, admin_client, comp, monkeypatch):
+    # у тестовых спортсменов нет документов и заявочных: заявку с ошибками проверки секретарь принять не может
+    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
     entry = _entry(comp)
     entry.status = Entry.Status.SUBMITTED
     entry.save()
@@ -296,7 +298,6 @@ def test_secretary_workflow_statuses_buttons_and_gates(client, admin_client, com
     assert 'class="badge warn">Идёт окончательное формирование' in card_of(page)
 
     # 4. сформировали: синий статус, у заявки нет кнопок, Excel и протоколы пока ждут остальных
-    monkeypatch.setattr("apps.entries.services.checks.entry_issues", lambda e, now=None: {})
     client.post(reverse("entries:final", args=[entry.pk]), {"action": "finalize"})
     page = client.get(org_url).content.decode()
     card = card_of(page)
