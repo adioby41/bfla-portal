@@ -7,6 +7,7 @@
 
 from dataclasses import dataclass
 from datetime import date, datetime, time
+import zipfile
 from io import BytesIO
 
 from openpyxl import Workbook, load_workbook
@@ -18,6 +19,10 @@ HEADER = ["Спортсмен", "Вид", "Заявочный результат
 SEX_LABELS = {"M": "м", "F": "ж"}
 PARTICIPATION_LABELS = {"k": "к", "l": "л", "vk": "в/к"}
 MAX_ROWS = 500
+# Шаблон заявки весит десятки килобайт: больше 5 МБ это чужой файл или попытка положить сервер
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+# xlsx это zip: распакованный объём тоже ограничен (защита от zip-бомбы)
+MAX_UNPACKED_BYTES = 50 * 1024 * 1024
 
 
 def athlete_label(last_name: str, first_name: str, birth_date: date) -> str:
@@ -122,6 +127,15 @@ def _text(value) -> str:
 
 def read_upload(content: bytes) -> list[UploadRow]:
     """Строки листа «Заявка». Пустые строки пропускаются. Ошибка формата файла поднимается как ValueError."""
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise ValueError("Файл слишком большой для шаблона заявки.")
+    try:
+        with zipfile.ZipFile(BytesIO(content)) as archive:
+            unpacked = sum(info.file_size for info in archive.infolist())
+    except zipfile.BadZipFile as exc:
+        raise ValueError("Не удалось прочитать файл. Нужен .xlsx из шаблона заявки.") from exc
+    if unpacked > MAX_UNPACKED_BYTES:
+        raise ValueError("Файл слишком большой для шаблона заявки.")
     try:
         wb = load_workbook(BytesIO(content), data_only=True)
     except Exception as exc:  # noqa: BLE001 — любой битый файл для пользователя одно и то же
@@ -131,7 +145,7 @@ def read_upload(content: bytes) -> list[UploadRow]:
     if header != HEADER:
         raise ValueError("Колонки не совпадают с шаблоном. Скачайте шаблон заново и заполните его.")
     rows = []
-    for idx, values in enumerate(ws.iter_rows(min_row=2, max_col=len(HEADER), values_only=True), start=2):
+    for idx, values in enumerate(ws.iter_rows(min_row=2, max_row=MAX_ROWS + 1, max_col=len(HEADER), values_only=True), start=2):
         cells = [_text(v) for v in values]
         if not any(cells):
             continue

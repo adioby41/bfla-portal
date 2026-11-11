@@ -181,7 +181,11 @@ def _athletes_context(request, entry: Entry) -> dict:
     q = request.GET.get("q", "").strip()
     sex = request.GET.get("sex", "")
     if q:
-        qs = qs.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q.title()))
+        # «Иванов Иван», «иванов и»: каждое слово ищется в фамилии или имени.
+        # .title() нужен для SQLite: там icontains не сравнивает кириллицу без учёта регистра
+        for word in q.split():
+            qs = qs.filter(Q(last_name__icontains=word) | Q(first_name__icontains=word)
+                           | Q(last_name__icontains=word.title()) | Q(first_name__icontains=word.title()))
     if sex in ("M", "F"):
         qs = qs.filter(sex=sex)
     groups = list(competition.age_groups.all())
@@ -247,6 +251,16 @@ def add_row(request, pk):
         raise PermissionDenied("Заявку сейчас нельзя менять")
     athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
     event = get_object_or_404(CompetitionEvent, pk=request.POST.get("event"), competition=entry.competition)
+    with transaction.atomic():
+        # Двойной клик по чипу: второй запрос ждёт первый и видит уже созданную строку
+        Entry.objects.select_for_update().filter(pk=entry.pk).first()
+        _toggle_row(request, entry, athlete, event)
+    response = _rows_response(request, entry)
+    response["HX-Trigger"] = f"refresh-pick-{athlete.id}"
+    return response
+
+
+def _toggle_row(request, entry: Entry, athlete, event: CompetitionEvent):
     existing = entry.active_rows().filter(athlete=athlete, event=event).first()
     if existing:
         # Повторное нажатие на выбранный чип убирает вид
@@ -268,9 +282,6 @@ def add_row(request, pk):
             status=EntryRow.Status.PENDING if by_organizer else EntryRow.Status.DRAFT,
             added_after_submit=entry.was_submitted and not by_organizer,
         )
-    response = _rows_response(request, entry)
-    response["HX-Trigger"] = f"refresh-pick-{athlete.id}"
-    return response
 
 
 def _organizer_change(request, entry: Entry) -> bool:
@@ -301,8 +312,9 @@ def update_row(request, pk, row_id):
     if "participation" not in request.POST:
         # Результат влияет только на свою строку: отдаём её и счётчики, а не всю таблицу
         context = _rows_context(request, entry)
-        context["r"] = next(r for r in context["rows"] if r.pk == row.pk)
-        return render(request, "entries/_row_update.html", context)
+        context["r"] = next((r for r in context["rows"] if r.pk == row.pk), None)
+        if context["r"] is not None:
+            return render(request, "entries/_row_update.html", context)
     return _rows_response(request, entry)
 
 
@@ -327,11 +339,14 @@ def replace_row(request, pk, row_id):
     entry = _entry_for(request, pk)
     row = get_object_or_404(entry.active_rows(), pk=row_id)
     athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
+    sb = checks.season_best(athlete, row.event)
     with transaction.atomic():
         row.status = EntryRow.Status.REPLACED
         row.save(update_fields=["status"])
         EntryRow.objects.create(entry=entry, athlete=athlete, event=row.event, participation=row.participation,
-                                status=EntryRow.Status.PENDING, replaces=row)
+                                status=EntryRow.Status.PENDING, replaces=row,
+                                seed_result=sb.result if sb else "", seed_value=sb.value if sb else None,
+                                seed_from_sb=bool(sb))
     return _rows_response(request, entry)
 
 
@@ -428,6 +443,7 @@ def organizer(request, competition_id):
     _organizer_only(request, competition)
     entries = list(
         competition.entries.select_related("organization").order_by("organization__name")
+        .annotate(n_draft=Count("rows", filter=Q(rows__status=EntryRow.Status.DRAFT)))
     )
     for entry in entries:
         entry.issues = checks.entry_issues(entry)
@@ -441,7 +457,7 @@ def organizer(request, competition_id):
         for row in entry.row_list:
             row.issue_list = entry.issues.get(row.id, [])
         entry.n_active = len(entry.row_list)
-        entry.n_unsent = entry.rows.filter(status=EntryRow.Status.DRAFT).count()
+        entry.n_unsent = entry.n_draft
         entry.final_blocked = competition.entries_open()  # идёт приём предварительных заявок
         # Стадия заявки для секретаря: решение по предварительной, формирование, готово
         if entry.final_at:
@@ -560,6 +576,9 @@ def entry_upload(request, pk):
     upload = request.FILES.get("file")
     if not upload:
         messages.error(request, "Выберите файл.")
+        return redirect("entries:builder", pk=entry.pk)
+    if upload.size > entry_excel.MAX_UPLOAD_BYTES:
+        messages.error(request, f"Файл больше {entry_excel.MAX_UPLOAD_BYTES // 1024 // 1024} МБ: это не шаблон заявки.")
         return redirect("entries:builder", pk=entry.pk)
     try:
         rows = entry_excel.read_upload(upload.read())

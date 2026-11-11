@@ -190,7 +190,11 @@ def build(request, competition_id):
     _organizer(request, competition)
     blocked = start_lists.blocked_events(competition)
     kept = start_lists.protected_events(competition)
-    total = start_lists.build_start(competition, enforce=True)
+    try:
+        total = start_lists.build_start(competition, enforce=True)
+    except ValueError as error:
+        messages.error(request, f"Старт не сформирован: {error}. Расширьте диапазон номеров в настройках соревнования.")
+        return redirect("protocols:start", competition_id=competition.pk)
     messages.success(request, f"Старт сформирован: забегов и потоков {total}. Нагрудные номера выданы.")
     if kept:
         names = "; ".join(event_titles(e)[0] for e in kept)
