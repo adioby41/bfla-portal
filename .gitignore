@@ -8,3 +8,4 @@ staticfiles/
 .arena/
 db.sqlite3
 lynx_logs/
+VERSION

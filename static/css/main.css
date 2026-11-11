@@ -51,6 +51,7 @@ main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: f
 .site-footer { background: var(--navy); color: #b9bdc4; font-size: 13px; }
 .site-footer .wrap { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .site-footer a { color: #d6d9de; }
+.site-footer .site-version { margin-left: auto; font-size: 12px; opacity: .8; }
 
 @media (max-width: 640px) {
   .wrap { padding: 0 16px; }
