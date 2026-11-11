@@ -11,6 +11,7 @@ urlpatterns = [
     path("results/event/<int:event_id>/confirm/", views.confirm_results, name="confirm"),
     path("competitions/<int:competition_id>/results/lif/", views.upload_lif, name="upload_lif"),
     path("competitions/<int:competition_id>/start/build/", views.build, name="build"),
+    path("competitions/<int:competition_id>/start/publish/", views.publish_start, name="publish_start"),
     path("competitions/<int:competition_id>/start/lynx.evt", views.lynx_evt, name="lynx_evt"),
     path("competitions/<int:competition_id>/start/pdf/", views.competition_pdf, name="competition_pdf"),
     path("competitions/<int:competition_id>/results/pdf/", views.competition_results_pdf, name="competition_results_pdf"),

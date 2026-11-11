@@ -153,7 +153,13 @@ def detail(request, pk):
             rows.sort(key=lambda i: (i.place is None, i.place or 0))
             if rows:
                 results_blocks.append({"event": event, "rows": rows})
+    start_days = {}
+    if tab == "start" and competition.start_published_at:
+        from apps.protocols.views import public_start_days
+
+        start_days = public_start_days(competition)
     context = {
+        "start_days": start_days,
         "team_table": team_table,
         "stats": stats,
         "wa_top": wa_top,
