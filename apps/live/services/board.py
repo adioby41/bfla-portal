@@ -54,9 +54,15 @@ class LiveIndex:
                                    .values_list("event__lynx_number", "event__multi_round", "round")):
             if not multi:
                 single[number] = min(rnd, single.get(number, rnd))
+        groups = dict(competition.events.filter(lynx_number__isnull=False)
+                     .values_list("lynx_number", "discipline__group"))
         for run in LiveRun.objects.filter(competition=competition).order_by("event_no", "round", "heat"):
+            if groups.get(run.event_no) in TECH:
+                continue                     # забег FinishLynx с номером технического вида: не его данные
             index.runs.setdefault((run.event_no, single.get(run.event_no, run.round)), []).append(run)
         for a in LiveAttempt.objects.filter(competition=competition).values("event_no", "round", "updated_at"):
+            if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
+                continue                     # попытки FieldLynx с номером бегового вида: не его данные
             key = (a["event_no"], single.get(a["event_no"], a["round"]))
             if key not in index.attempts or a["updated_at"] > index.attempts[key]:
                 index.attempts[key] = a["updated_at"]

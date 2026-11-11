@@ -137,3 +137,22 @@ def test_summary_across_heats_ranks_by_time():
     rows = board.summary_rows(blocks)
     assert [(r["overall"], r["result"], r["heat_label"]) for r in rows] == [
         (1, "7.05", "Забег 2"), (2, "7.10", "Забег 1"), (2, "7.10", "Забег 2"), (4, "1:02.30", "Забег 2")]
+
+
+def test_field_attempts_with_track_event_number_do_not_mix_into_running_event(db, admin_client, client, comp):
+    """Тестовые попытки FieldLynx пришли с номером вида, который в программе у бега: у бега попыток быть не может."""
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.lynx_number = 7
+    run60.save()
+    LiveAttempt.objects.create(competition=comp, event_no=7, round=1, bib=12, name="Jenny Adams", team="Houston",
+                               attempt=1, kind="X")
+    assert _statuses(comp)[("run-60", 1)] == "start"
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, run60.pk])).content.decode()
+    assert "Jenny Adams" not in page
+    hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Jenny Adams" in hub and "не подошли к программе" in hub     # секретарь видит их отдельно
+    assert "Спринтер" not in hub.split("не подошли к программе")[1]       # без стартового списка бега

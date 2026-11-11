@@ -181,9 +181,9 @@ def _last_round(event) -> int:
 
 def start_order(comp: Competition, event_no: int) -> list[tuple[int, str, str]]:
     """Очерёдность выступления из стартового протокола вида: (нагрудный номер, имя, команда)."""
-    event = comp.events.filter(lynx_number=event_no).first()
+    event = comp.events.filter(lynx_number=event_no, discipline__group__in=("jump_h", "jump_v", "throw")).first()
     if event is None:
-        return []
+        return []                 # у бега очерёдности на секторе нет, даже если номер совпал с попытками FieldLynx
     items = (HeatEntry.objects.filter(heat__event=event, heat__round=_last_round(event), entry_row__bib__isnull=False)
              .select_related("entry_row", "athlete__region").order_by("heat__number", "position"))
     return [(i.entry_row.bib, i.athlete.full_name, i.athlete.region.name) for i in items]
