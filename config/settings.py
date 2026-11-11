@@ -128,6 +128,19 @@ STORAGES = {
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 # Тестовый приёмник Lynx пишет сюда всё, что пришло на порты (apps/lynx/services/capture.py)
+# Почта: без EMAIL_HOST письма только пишутся в журнал контейнера и никуда не уходят.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
+EMAIL_TIMEOUT = 10
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend"
+)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "portal@localhost")
+
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
