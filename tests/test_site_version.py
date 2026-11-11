@@ -21,9 +21,10 @@ def test_read_version_without_file(tmp_path):
     assert read_version(tmp_path)["commit"] == "abc1234"
 
 
-def test_footer_shows_version_in_local_time(client, db, settings):
+def test_footer_shows_version_only_to_admin(client, admin_client, db, settings):
     settings.SITE_VERSION = None
-    assert "site-version" not in client.get(reverse("competitions:home")).content.decode()
+    assert "site-version" not in admin_client.get(reverse("competitions:home")).content.decode()
     settings.SITE_VERSION = parse_version("abc1234|2026-11-11T05:40:12+00:00")
-    page = client.get(reverse("competitions:home")).content.decode()
+    assert "abc1234" not in client.get(reverse("competitions:home")).content.decode()   # гость не видит
+    page = admin_client.get(reverse("competitions:home")).content.decode()
     assert "abc1234" in page and "11.11.2026 08:40" in page          # время Минска
