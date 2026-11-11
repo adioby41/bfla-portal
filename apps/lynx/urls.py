@@ -7,6 +7,7 @@ app_name = "lynx"
 urlpatterns = [
     path("lynx/monitor/", views.monitor, name="monitor"),
     path("competitions/<int:pk>/online/", views.online, name="online"),
+    path("competitions/<int:pk>/online/event/<int:event_id>/", views.online_event, name="online_event"),
     path("competitions/<int:pk>/online/photos/", views.upload_photos, name="upload_photos"),
     path("competitions/<int:pk>/online/fouls/", views.upload_fouls, name="upload_fouls"),
     path("lynx/events/<int:event_id>/approve/", views.approve, name="approve"),

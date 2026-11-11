@@ -1,0 +1,139 @@
+"""Онлайн-результаты: расписание со статусами кругов, страница вида (стартовый список, Lynx, утверждённые
+результаты с Q/q), правило «неутверждённое публике не видно»."""
+
+from datetime import date, timedelta
+from decimal import Decimal as D
+
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.athletes.models import PersonalBest
+from apps.live.services import board
+from apps.lynx.models import LiveAttempt, LiveRun
+from apps.protocols.models import Heat, HeatEntry
+from apps.protocols.services import results_apply
+from tests.test_start_lists import comp  # noqa: F401
+
+
+def _statuses(comp, now=None):
+    days = board.schedule(comp, now=now)
+    return {(i["event"].discipline.code, i["round"]): i["status"] for items in days.values() for i in items}
+
+
+def test_statuses_go_from_soon_to_official(db, admin_client, comp):
+    assert set(_statuses(comp).values()) == {"soon"}                       # старта нет
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    assert set(_statuses(comp).values()) == {"soon"}                       # сформирован, но не опубликован
+    comp.start_published_at = timezone.now()
+    comp.save()
+    assert _statuses(comp)[("run-60", 1)] == "start"
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.lynx_number = 9
+    run60.save()
+    LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=1, finished=False, rows=[])
+    assert _statuses(comp)[("run-60", 1)] == "live"                        # забег бежит
+    LiveRun.objects.filter(heat=1).update(finished=True)
+    assert _statuses(comp)[("run-60", 1)] == "live"                        # второй забег впереди
+    LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=2, finished=True, rows=[])
+    assert _statuses(comp)[("run-60", 1)] == "unofficial"
+    run60.results_official_at = timezone.now()
+    run60.save()
+    assert _statuses(comp)[("run-60", 1)] == "official"
+
+
+def test_field_event_is_live_while_attempts_arrive(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    lj = comp.events.get(discipline__code="long-jump")
+    lj.lynx_number = 15
+    lj.save()
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, round=1, bib=1, attempt=1, mark=D("7.00"))
+    assert _statuses(comp)[("long-jump", 3)] == "live"                     # один круг: круг Lynx не важен
+    later = timezone.now() + timedelta(hours=1)
+    assert _statuses(comp, now=later)[("long-jump", 3)] == "unofficial"
+
+
+def test_event_page_start_list_then_unconfirmed_hidden_then_official(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    first = HeatEntry.objects.filter(heat__event=event, heat__number=1).select_related("athlete").first()
+    PersonalBest.objects.create(athlete=first.athlete, discipline=event.discipline, result="6.91", date=date(2025, 2, 1))
+    url = reverse("lynx:online_event", args=[comp.pk, event.pk])
+    page = client.get(url).content.decode()
+    assert first.athlete.full_name in page and "6.91" in page and "Стартовый список" in page
+    assert "<th>Результат</th>" not in page                               # до результатов колонки нет
+    first.result_value = D("7.05")
+    first.save()
+    results_apply.recompute_event(event)
+    assert "7.05" not in client.get(url).content.decode()                  # секретарь ввёл, но не утвердил
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    page = client.get(url).content.decode()
+    assert "7.05" in page and "Официально" in page
+    hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Последние результаты" in hub and "7.05" in hub and "st official" in hub
+
+
+def test_qualifiers_are_marked_after_rounds(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "final", "final-place": 2, "final-time": 2})
+    for n, item in enumerate(HeatEntry.objects.filter(heat__event=event).order_by("heat__number", "position")):
+        item.result_value = D("7") + D(n) / 10
+        item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    assert event.heats.filter(round=Heat.Round.FINAL).exists()
+    marks = board.qualifiers(event, Heat.Round.HEATS)
+    final_rows = set(HeatEntry.objects.filter(heat__event=event, heat__round=Heat.Round.FINAL)
+                     .values_list("entry_row_id", flat=True))
+    assert set(marks) == final_rows and "Q" in marks.values() and "q" in marks.values()
+    places = {i.entry_row_id: i.place for i in HeatEntry.objects.filter(heat__event=event, heat__round=Heat.Round.HEATS)}
+    assert all((places[row] <= 2) == (mark == "Q") for row, mark in marks.items())
+    view = board.event_view(event)
+    heats_round = next(r for r in view["rounds"] if r["round"] == Heat.Round.HEATS)
+    final_round = next(r for r in view["rounds"] if r["round"] == Heat.Round.FINAL)
+    assert heats_round["status"] == "official" and final_round["status"] != "official"
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, event.pk]) + "?round=1").content.decode()
+    assert 'qual-tag">Q<' in page and 'qual-tag">q<' in page
+    # по умолчанию открыт последний круг с данными, вкладки кругов со статусами
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, event.pk])).content.decode()
+    assert "Предварительные забеги" in page and "Финал" in page
+
+
+def test_hub_rows_carry_filters_and_tab_is_shown_after_start_published(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    detail = reverse("competitions:detail", args=[comp.pk])
+    assert reverse("lynx:online", args=[comp.pk]) not in client.get(detail).content.decode()
+    comp.start_published_at = timezone.now()
+    comp.save()
+    assert reverse("lynx:online", args=[comp.pk]) in client.get(detail).content.decode()
+    hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert 'data-kind="track"' in hub and 'data-kind="field"' in hub and 'data-sex="M"' in hub
+    assert "спринтер00" in hub                                             # поиск по спортсмену
+    assert 'data-filter="mine"' in hub and "online.js" in hub
+    assert client.get(reverse("lynx:online", args=[comp.pk]), HTTP_HX_REQUEST="true").status_code == 200
+
+
+def test_pick_day():
+    days = {date(2027, 2, 20): [], date(2027, 2, 21): []}
+    assert board.pick_day(days, date(2027, 2, 21)) == date(2027, 2, 21)
+    assert board.pick_day(days, date(2027, 1, 1)) == date(2027, 2, 20)
+    assert board.pick_day(days, date(2027, 3, 1)) == date(2027, 2, 21)
+    assert board.pick_day({}, date(2027, 3, 1)) is None
+
+
+def test_summary_across_heats_ranks_by_time():
+    blocks = [{"label": "Забег 1", "rows": [{"result": "7.10", "place": 1}, {"result": "DNF", "place": None}]},
+              {"label": "Забег 2", "rows": [{"result": "7.05", "place": 1}, {"result": "7.10", "place": 2},
+                                            {"result": "1:02.30", "place": 3}]}]
+    rows = board.summary_rows(blocks)
+    assert [(r["overall"], r["result"], r["heat_label"]) for r in rows] == [
+        (1, "7.05", "Забег 2"), (2, "7.10", "Забег 1"), (2, "7.10", "Забег 2"), (4, "1:02.30", "Забег 2")]

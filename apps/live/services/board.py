@@ -1,0 +1,452 @@
+"""Публичные онлайн-результаты: расписание со статусом каждого круга и страница вида со стартовым списком,
+неофициальными данными из Lynx и утверждёнными результатами.
+
+Что видит публика (как на OpenTrack, Roster Athletics, Omega):
+- до старта стартовый список: дорожка или порядок, номер, спортсмен, команда, ЛР и СБ;
+- во время вида данные из FinishLynx и FieldLynx с пометкой «неофициально», кто сейчас на секторе и кто следом;
+- после утверждения секретарём результаты из протокола: места, Q/q, NR/PB/SB, попытки.
+
+Результаты, которые секретарь ввёл вручную, но ещё не утвердил, публике не показываются (как во вкладке «Результаты»)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from django.utils import timezone
+
+from apps.athletes.services import records
+from apps.competitions.services import rounds as round_rows
+from apps.lynx.models import LiveAttempt, LiveRun, LiveState
+from apps.lynx.services import ingest
+from apps.lynx.services import marks as mark_flags
+from apps.protocols.models import Heat, HeatEntry
+from apps.protocols.services import advance
+
+TECH = ("jump_h", "jump_v", "throw")
+TRACK = ("run", "hurdles", "steeple", "walk", "relay")
+LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
+
+STATUS = {
+    "soon": "Скоро",
+    "start": "Стартовый список",
+    "live": "Идёт",
+    "unofficial": "Неофициально",
+    "official": "Официально",
+}
+
+
+@dataclass
+class LiveIndex:
+    """Онлайн-данные соревнования одним проходом: что пришло из Lynx по каждому виду и кругу."""
+
+    runs: dict = field(default_factory=dict)          # (event_no, round) -> [LiveRun]
+    attempts: dict = field(default_factory=dict)      # (event_no, round) -> последнее обновление
+    on_sector: set = field(default_factory=set)       # номера видов Lynx, где спортсмен вызван недавно
+
+    @classmethod
+    def load(cls, competition, now: datetime) -> "LiveIndex":
+        index = cls()
+        # У вида с одним кругом круг из Lynx не важен (как в ingest._live_filter): данные идут в его единственный круг
+        single = {}
+        for number, multi, rnd in (Heat.objects.filter(event__competition=competition, event__lynx_number__isnull=False)
+                                   .values_list("event__lynx_number", "event__multi_round", "round")):
+            if not multi:
+                single[number] = min(rnd, single.get(number, rnd))
+        for run in LiveRun.objects.filter(competition=competition).order_by("event_no", "round", "heat"):
+            index.runs.setdefault((run.event_no, single.get(run.event_no, run.round)), []).append(run)
+        for a in LiveAttempt.objects.filter(competition=competition).values("event_no", "round", "updated_at"):
+            key = (a["event_no"], single.get(a["event_no"], a["round"]))
+            if key not in index.attempts or a["updated_at"] > index.attempts[key]:
+                index.attempts[key] = a["updated_at"]
+        for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
+            if s.called_at and now - s.called_at < LIVE_WINDOW:
+                index.on_sector.add(s.event_no)
+        return index
+
+    def last_update(self, event_no, round_no) -> datetime | None:
+        stamps = [r.updated_at for r in self.runs.get((event_no, round_no), [])]
+        if (event_no, round_no) in self.attempts:
+            stamps.append(self.attempts[(event_no, round_no)])
+        return max(stamps, default=None)
+
+
+def is_round_official(event, round_no: int | None) -> bool:
+    if not event.results_official_at:
+        return False
+    if not event.multi_round or round_no is None:
+        return True
+    return event.official_round is not None and round_no <= event.official_round
+
+
+def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex, start_published: bool,
+                 now: datetime) -> str:
+    """Статус круга: Скоро, Стартовый список, Идёт, Неофициально, Официально."""
+    if has_heats and is_round_official(event, round_no):
+        return "official"
+    number = event.lynx_number
+    stamp = index.last_update(number, round_no) if number is not None and round_no is not None else None
+    if stamp is not None:
+        fresh = now - stamp < LIVE_WINDOW
+        if event.discipline.group in TECH:
+            on_sector = number in index.on_sector and round_no == _current_round(event)
+            return "live" if fresh or on_sector else "unofficial"
+        runs = index.runs.get((number, round_no), [])
+        heats_total = sum(1 for h in event.heats.all() if h.round == round_no)
+        if any(not r.finished for r in runs) or (fresh and len(runs) < heats_total):
+            return "live"                  # забег идёт или впереди ещё забеги этого круга
+        return "unofficial"
+    if has_heats and start_published:
+        return "start"
+    return "soon"
+
+
+def _current_round(event) -> int | None:
+    rounds = [h.round for h in event.heats.all()]
+    return max(rounds) if rounds else None
+
+
+def _search_text(event, names) -> str:
+    return " ".join([event.short_label, event.discipline.name, *names]).lower()
+
+
+def schedule(competition, now: datetime | None = None) -> dict:
+    """Расписание онлайн по дням: строка на каждый круг вида со статусом и ссылкой на страницу вида."""
+    now = now or timezone.now()
+    index = LiveIndex.load(competition, now)
+    published = bool(competition.start_published_at)
+    events = (competition.events.select_related("discipline", "age_group", "competition")
+              .prefetch_related("heats__entries__athlete"))
+    days: dict = {}
+    for event in events:
+        heats = list(event.heats.all())
+        athletes = {i.athlete_id: i.athlete.full_name for h in heats for i in h.entries.all()}
+        items = round_rows.rows(event) or ([{"start": event.start_at, "label": "", "key": "single"}]
+                                           if event.start_at else [])
+        for item in items:
+            if item["key"] == "single":
+                round_no = min((h.round for h in heats), default=None)
+            else:
+                round_no = item["key"][0]
+            in_round = [h for h in heats if h.round == round_no]
+            status = round_status(event, round_no, bool(in_round), index, published, now)
+            count = sum(len(h.entries.all()) for h in in_round) or None
+            day = timezone.localtime(item["start"]).date() if item["start"] else None
+            days.setdefault(day, []).append({
+                "event": event, "round": round_no, "label": item["label"], "start": item["start"],
+                "status": status, "status_label": STATUS[status], "count": count,
+                "kind": "field" if event.discipline.group in TECH else "track", "sex": event.sex,
+                "athletes": ",".join(str(i) for i in athletes),
+                "search": _search_text(event, athletes.values()),
+                "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+            })
+    out = {}
+    for day in sorted(days, key=lambda d: (d is None, d)):
+        out[day] = sorted(days[day], key=lambda i: (i["start"] is None, i["start"], i["event"].pk))
+    return out
+
+
+def pick_day(days, today) -> object:
+    """День, открытый по умолчанию: сегодняшний, если соревнование идёт, иначе первый."""
+    keys = [d for d in days if d is not None]
+    if today in keys:
+        return today
+    future = [d for d in keys if d > today]
+    if keys and not future:
+        return keys[-1]          # соревнование прошло: последний день
+    return keys[0] if keys else None
+
+
+def now_running(days: dict) -> list[dict]:
+    return [i for items in days.values() for i in items if i["status"] == "live"]
+
+
+def latest(days: dict, limit: int = 6) -> list[dict]:
+    """Последние законченные круги: свежие сверху, с победителем."""
+    done = [i for items in days.values() for i in items if i["status"] in ("unofficial", "official")]
+    done.sort(key=lambda i: i["updated"] or i["event"].results_official_at or i["start"] or timezone.now(),
+              reverse=True)
+    out = []
+    for item in done[:limit]:
+        leaders = round_leaders(item["event"], item["round"])
+        out.append({**item, "leaders": leaders})
+    return out
+
+
+# --- страница вида ------------------------------------------------------------------------------------------
+
+def _affiliation(item: HeatEntry, competition) -> str:
+    return item.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+
+
+def qualifiers(event, round_no: int) -> dict[int, str]:
+    """Кто из круга прошёл дальше: entry_row_id -> Q, q, qА, qБ. Прошедшие видны по составу следующего круга."""
+    later = (HeatEntry.objects.filter(heat__event=event, heat__round__gt=round_no)
+             .values_list("entry_row_id", "heat__name"))
+    if not later:
+        return {}
+    dest_of = {}
+    for row_id, name in later:
+        dest_of.setdefault(row_id, name)
+    tiers = [t for t in advance.rules(event) if advance.DEST_ROUND[t["dest"]] > round_no]
+    by_place = max((t["place"] for t in tiers), default=0)
+    field_event = event.discipline.group in TECH
+    standard = next((t.get("standard") for t in tiers if t.get("standard")), "")
+    items = HeatEntry.objects.filter(heat__event=event, heat__round=round_no, entry_row_id__in=dest_of)
+    out = {}
+    for item in items:
+        if field_event:
+            met = False
+            if standard and item.result_value is not None:
+                try:
+                    met = item.result_value >= Decimal(standard.replace(",", "."))
+                except ArithmeticError:
+                    met = False
+            out[item.entry_row_id] = "Q" if met else "q"
+        elif by_place and item.place is not None and item.place <= by_place:
+            out[item.entry_row_id] = "Q"
+        else:
+            name = dest_of[item.entry_row_id] or ""
+            out[item.entry_row_id] = {"Финал А": "qА", "Финал Б": "qБ"}.get(name, "q")
+    return out
+
+
+def _official_flags(bench, item: HeatEntry) -> list[str]:
+    flags = []
+    if item.record:
+        flags.append("NR")
+    if item.result_value is not None and not item.status:
+        more = bench.flags(item.athlete_id, item.result_value, item.wind)
+        flags += [f for f in more if f != "NR"]
+    return flags
+
+
+def _base_row(item: HeatEntry, competition, pbs, sbs) -> dict:
+    return {
+        "position": item.position, "bib": item.entry_row.bib, "name": item.display_name,
+        "athlete_id": item.athlete_id, "team": _affiliation(item, competition),
+        "pb": pbs.get(item.athlete_id, ""), "sb": sbs.get(item.athlete_id, ""),
+        "place": None, "result": "", "reaction": "", "false_start": False, "flags": [], "qual": "",
+        "attempts": [], "cells": {}, "state": "", "rank": "",
+    }
+
+
+def _attempt_cells(item: HeatEntry) -> list[dict]:
+    out = []
+    for a in item.attempts or []:
+        if isinstance(a, dict):
+            out.append({"m": a.get("m") or "", "w": a.get("w") or ""})
+    while out and not out[-1]["m"]:
+        out.pop()
+    return out
+
+
+def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dict]:
+    rows = []
+    vertical = event.discipline.group == "jump_v"
+    for item in heat.entries.all():
+        row = _base_row(item, competition, pbs, sbs)
+        row.update({
+            "place": item.place, "result": item.status or item.result,
+            "reaction": f"{item.reaction:.3f}" if item.reaction is not None else "",
+            "false_start": item.reaction is not None and item.reaction < Decimal("0.100"),
+            "flags": _official_flags(bench, item), "qual": quals.get(item.entry_row_id, ""), "rank": item.rank,
+        })
+        if vertical:
+            row["cells"] = dict(item.attempts or {}) if isinstance(item.attempts, dict) else {}
+        elif event.discipline.group in TECH:
+            row["attempts"] = _attempt_cells(item)
+        rows.append(row)
+    rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"]))
+    return rows
+
+
+def _start_rows(heat, competition, pbs, sbs) -> list[dict]:
+    rows = [_base_row(i, competition, pbs, sbs) for i in heat.entries.all()]
+    rows.sort(key=lambda r: r["position"])
+    return rows
+
+
+def _live_run_rows(run: LiveRun, base: list[dict], bibs: dict) -> list[dict]:
+    """Забег из FinishLynx поверх стартового списка: места, время, реакция; кто не пришёл, остаётся внизу."""
+    shown = ingest.run_display(run, bibs)
+    by_bib = {r["bib"]: r for r in base}
+    rows = []
+    for r in shown["rows"]:
+        row = dict(by_bib.pop(r["bib"], None) or {
+            "position": r.get("lane"), "bib": r["bib"], "name": r["name"], "athlete_id": bibs.get(r["bib"]),
+            "team": r["team"], "pb": "", "sb": "", "qual": "", "attempts": [], "cells": {}, "state": "", "rank": ""})
+        row.update({"place": r["place"], "result": r["status"] or _time_text(r["time"], run.event),
+                    "reaction": r.get("reaction") or "", "false_start": r["false_start"], "flags": r["flags"]})
+        rows.append(row)
+    rows += list(by_bib.values())
+    if run.finished:
+        rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"] or 0))
+    else:
+        rows.sort(key=lambda r: r["position"] or 0)
+    return rows
+
+
+def _time_text(raw: str, event=None) -> str:
+    """Время из FinishLynx с тысячными показываем как в протоколе: вверх до 0,01 (7.231 → 7.24)."""
+    if not raw:
+        return ""
+    from apps.lynx.services.finish_stream import FinishRow
+    from apps.protocols.services.results import format_time, time_step
+
+    seconds = FinishRow(None, "", None, None, "", "", raw, "").seconds
+    if seconds is None:
+        return raw
+    step = time_step(event.discipline.group, event.discipline.distance_m) if event is not None else None
+    return format_time(seconds, step) if step else format_time(seconds)
+
+
+def _live_field_rows(event, base: list[dict], current_bib) -> list[dict]:
+    """Попытки FieldLynx поверх стартового списка: место по лучшей попытке, кто сейчас на секторе и кто следом."""
+    live = ingest.event_live_rows(event.competition, event.lynx_number, current_bib)
+    by_bib = {r["bib"]: r for r in base}
+    rows = []
+    for r in live:
+        row = dict(by_bib.get(r["bib"]) or {
+            "position": None, "bib": r["bib"], "name": r["name"], "athlete_id": None, "team": r["team"],
+            "pb": "", "sb": "", "qual": "", "reaction": "", "false_start": False, "rank": ""})
+        attempts = []
+        for a in r["attempt_list"]:
+            if a is None:
+                attempts.append({"m": "", "w": "", "missing": True})
+            elif a.mark is not None:
+                attempts.append({"m": f"{a.mark:.2f}", "w": "" if a.wind is None else f"{a.wind:+.1f}",
+                                 "photo": a.photo.url if a.photo else ""})
+            else:
+                attempts.append({"m": a.kind, "w": "", "photo": a.photo.url if a.photo else ""})
+        best = r["best_height"] if r["best_height"] is not None else r["best"]
+        row.update({"place": r["place"], "result": f"{best:.2f}" if best is not None else "", "flags": r["flags"],
+                    "attempts": attempts, "cells": {f"{h:.2f}": c for h, c in r["cells"].items()},
+                    "state": r["state"]})
+        rows.append(row)
+    return rows
+
+
+def _heights(rows: list[dict]) -> list[str]:
+    return sorted({h for r in rows for h in r["cells"]}, key=Decimal)
+
+
+def _seconds(text: str) -> Decimal | None:
+    """«8.10», «1:02.33», «1:02:03.4» → секунды; DNS, DQ и пустое → None."""
+    try:
+        total = Decimal(0)
+        for part in text.split(":"):
+            total = total * 60 + Decimal(part)
+        return total
+    except (ArithmeticError, ValueError):
+        return None
+
+
+def summary_rows(blocks: list[dict]) -> list[dict]:
+    """Сводная по всем забегам круга: лучшие по времени, как Summary у OpenTrack и Omega. Места сводной считаются
+    по времени и не заменяют места в протоколе."""
+    rows = []
+    for b in blocks:
+        for r in b["rows"]:
+            value = _seconds(r["result"]) if r["result"] else None
+            if value is not None:
+                rows.append({**r, "heat_label": b["label"], "value": value})
+    rows.sort(key=lambda r: r["value"])
+    last, rank = None, 0
+    for n, r in enumerate(rows, 1):
+        if r["value"] != last:
+            rank, last = n, r["value"]
+        r["overall"] = rank
+    return rows
+
+
+def event_view(event, now: datetime | None = None) -> dict:
+    """Всё для страницы вида: круги, забеги и строки в одном виде для бега и техники."""
+    now = now or timezone.now()
+    competition = event.competition
+    group = event.discipline.group
+    heats = list(event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
+                                              "entries__athlete__school", "entries__entry_row"))
+    ids = {i.athlete_id for h in heats for i in h.entries.all()}
+    pbs, sbs = records.athlete_bests(event, ids)
+    bench = mark_flags.Benchmarks(event, ids)
+    bibs = mark_flags.bib_athletes(competition)
+    index = LiveIndex.load(competition, now)
+    published = bool(competition.start_published_at)
+    current = {s.event_no: s.bib for s in LiveState.objects.filter(competition=competition) if s.bib}
+    is_field = group in TECH
+    rounds = {h.round for h in heats}
+    if event.lynx_number is not None:      # данные Lynx есть, а старт ещё не сформирован: показываем как пришло
+        rounds |= {rd for (no, rd) in list(index.runs) + list(index.attempts) if no == event.lynx_number}
+    rounds = sorted(rounds)
+    live_field_round = ingest.live_round(event) or (rounds[-1] if rounds else None)
+    out_rounds = []
+    for round_no in rounds:
+        in_round = [h for h in heats if h.round == round_no]
+        status = round_status(event, round_no, bool(in_round), index, published, now)
+        official = status == "official"
+        quals = qualifiers(event, round_no) if official else {}
+        blocks = []
+        if is_field:
+            # техника: один список на круг, потоки вместе (места общие по кругу)
+            if official:
+                rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, quals)]
+                rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0))
+            else:
+                rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
+                has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
+                if has_live and round_no == live_field_round:
+                    rows = _live_field_rows(event, rows, current.get(event.lynx_number))
+            blocks.append({"heat": in_round[0] if in_round else None, "label": "", "rows": rows, "live": not official and status != "start",
+                           "run": None, "wind": "", "heights": _heights(rows) if group == "jump_v" else [],
+                           "cols": range(1, max([len(r["attempts"]) for r in rows] + [3]) + 1)})
+        else:
+            runs = {r.heat: r for r in index.runs.get((event.lynx_number, round_no), [])} if event.lynx_number else {}
+            for number in sorted(runs.keys() - {h.number for h in in_round}):   # забег Lynx без забега в старте
+                run = runs[number]
+                blocks.append({"heat": None, "label": f"Забег {number}", "rows": _live_run_rows(run, [], bibs),
+                               "run": run, "wind": run.wind, "live": True, "start": None,
+                               "photo": run.photo.url if run.photo else ""})
+            for heat in in_round:
+                run = runs.get(heat.number)
+                if official:
+                    rows = _official_rows(event, heat, competition, pbs, sbs, bench, quals)
+                    wind = next((i.wind for i in heat.entries.all() if i.wind is not None), None)
+                    wind_text = "" if wind is None else f"Ветер {wind:+.1f}"
+                elif run is not None:
+                    rows = _live_run_rows(run, _start_rows(heat, competition, pbs, sbs), bibs)
+                    wind_text = run.wind
+                else:
+                    rows = _start_rows(heat, competition, pbs, sbs)
+                    wind_text = ""
+                blocks.append({"heat": heat, "label": heat.label, "rows": rows, "run": run, "wind": wind_text,
+                               "live": run is not None and not official, "start": heat.start_at,
+                               "photo": run.photo.url if run is not None and run.photo else ""})
+        for b in blocks:
+            b["has_results"] = any(r["result"] or r["reaction"] for r in b["rows"])
+        summary = summary_rows(blocks) if not is_field and len(blocks) > 1 else []
+        label = advance.round_name(event, round_no) if event.multi_round else ""
+        out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],
+                           "blocks": blocks, "official": official, "summary": summary,
+                           "has_results": any(r["result"] for b in blocks for r in b["rows"])})
+    record = records.record_for_event(event)
+    return {
+        "event": event, "rounds": out_rounds, "is_field": is_field, "vertical": group == "jump_v",
+        "record": records.record_text(record), "season_best": records.season_best_text(event),
+        "show_reaction": bool(group in ("run", "hurdles") and event.discipline.distance_m
+                              and event.discipline.distance_m <= 400),
+        "advance_lines": advance.advance_lines(event),
+    }
+
+
+def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
+    """Тройка лучших круга для ленты «Последние результаты»."""
+    view = event_view(event)
+    block_rows = [r for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"] for r in b["rows"]]
+    ranked = [r for r in block_rows if r["place"] and r["result"] and r["result"] not in ("DNS", "DNF", "DQ", "NM")]
+    if not view["is_field"] and len({id(b) for rd in view["rounds"] if rd["round"] == round_no
+                                     for b in rd["blocks"]}) > 1:
+        ranked = [r for r in ranked if r["place"] == 1]          # несколько забегов: победители забегов
+    ranked.sort(key=lambda r: r["place"])
+    return ranked[:limit]

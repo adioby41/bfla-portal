@@ -1,0 +1,82 @@
+{% include "lynx/_online_now.html" %}
+{% if not chosen %}
+<section class="card">Стартовый список появится, когда секретарь сформирует и опубликует старт.</section>
+{% else %}
+{% if chosen.summary %}
+<details class="card stack ol-summary">
+  <summary><b>Сводная по всем забегам</b> <span class="muted">лучшие по времени, {{ chosen.summary|length }} с результатом</span></summary>
+  <div class="table-scroll"><table class="list ol-table">
+    <tr><th>#</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th><th>Забег</th><th>Результат</th><th></th></tr>
+    {% for r in chosen.summary %}<tr><td class="mono"><b>{{ r.overall }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
+      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td><td class="hide-sm">{{ r.team }}</td>
+      <td class="muted">{{ r.heat_label }}{% if r.place %}, {{ r.place }} м.{% endif %}</td>
+      <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}">{{ f }}</span>{% endfor %}</td>
+      <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td></tr>{% endfor %}
+  </table></div>
+</details>
+{% endif %}
+{% for b in chosen.blocks %}
+<section class="card stack">
+  <div class="row-gap ol-block-head">
+    <h2>{% if b.label %}{{ b.label }}{% elif chosen.label %}{{ chosen.label }}{% else %}{% if is_field %}Результаты{% else %}Забег{% endif %}{% endif %}</h2>
+    {% if b.heat.start_at %}<span class="mono muted">{{ b.heat.start_at|time:"H:i" }}</span>{% endif %}
+    {% if chosen.official %}<span class="st official">Официально</span>{% elif b.live %}<span class="st {% if chosen.status == 'live' %}live{% else %}unofficial{% endif %}">{% if chosen.status == 'live' %}Идёт{% else %}Неофициально{% endif %}</span>{% else %}<span class="st start">Стартовый список</span>{% endif %}
+    {% if b.wind %}<span class="muted mono">{{ b.wind }}</span>{% endif %}
+  </div>
+  {% if b.photo %}
+  <div class="photofinish"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy">
+    {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры">{% endif %}
+  </div>{% endif %}
+  <div class="table-scroll"><table class="list ol-table">
+  {% if is_field %}
+    <tr><th>Место</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
+      {% if vertical %}{% for h in b.heights %}<th class="mono">{{ h }}</th>{% endfor %}{% else %}{% for n in b.cols %}<th>{{ n }}</th>{% endfor %}{% endif %}
+      <th>Результат</th><th class="hide-sm">ЛР</th><th class="hide-sm">СБ</th><th></th></tr>
+    {% for r in b.rows %}
+    <tr class="{% if r.state == 'now' %}live-row-now{% elif r.state == 'next' %}live-row-next{% endif %}">
+      <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
+      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}</td>
+      <td class="hide-sm">{{ r.team }}</td>
+      {% if vertical %}
+        {% for h in b.heights %}<td class="mono">{% for hh, cell in r.cells.items %}{% if hh == h %}{{ cell }}{% endif %}{% endfor %}</td>{% endfor %}
+      {% else %}
+        {% for n in b.cols %}<td class="mono">{% for a in r.attempts %}{% if forloop.counter == n %}{% if a.missing %}<span class="badge warn" title="Попытка не пришла из Lynx">нет</span>{% else %}{{ a.m }}{% if a.w %} <small class="muted">{{ a.w }}</small>{% endif %}{% if a.photo %} <a href="{{ a.photo }}" target="_blank" title="Фото заступа">фото</a>{% endif %}{% endif %}{% endif %}{% endfor %}</td>{% endfor %}
+      {% endif %}
+      <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
+      <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>
+      <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% else %}
+    <tr>{% if b.has_results %}<th>Место</th>{% endif %}<th>Дор.</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
+      {% if b.has_results %}<th>Результат</th>{% if show_reaction %}<th>Реакция</th>{% endif %}{% endif %}<th class="hide-sm">ЛР</th><th class="hide-sm">СБ</th><th></th></tr>
+    {% for r in b.rows %}
+    <tr>
+      {% if b.has_results %}<td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>{% endif %}
+      <td class="mono">{{ r.position|default_if_none:"" }}</td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
+      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
+      <td class="hide-sm">{{ r.team }}</td>
+      {% if b.has_results %}
+      <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
+      {% if show_reaction %}<td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td>{% endif %}
+      {% endif %}
+      <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>
+      <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endif %}
+  </table></div>
+  {% if is_secretary and b.run and b.run.finished and not b.run.approved_at and not chosen.official %}
+  <form method="post" action="{% url 'lynx:approve_run' b.run.pk %}" class="row-gap">{% csrf_token %}
+    <button class="btn primary small">Принять забег в протокол</button>
+    <span class="muted small">«ОФИЦИАЛЬНЫЕ» в Lynx не значит принято: результат становится официальным после вашего решения.</span>
+  </form>{% endif %}
+  {% if is_secretary and is_field and pending and b.live %}
+  <form method="post" action="{% url 'lynx:approve' event.pk %}" class="row-gap">{% csrf_token %}
+    <button class="btn primary small">Принять в протокол вида ({{ pending }})</button>
+    <span class="muted small">Попытки перейдут в протокол, места посчитаются по правилам. Строки «нет» (пропущенные попытки) дозаполните вручную.</span>
+  </form>{% endif %}
+</section>
+{% endfor %}
+<div class="muted small">Q, q: выход в следующий круг. NR: рекорд Беларуси, PB: личный рекорд, SB: лучший результат сезона. ЛР и СБ до соревнования.{% if not chosen.official %} Результаты неофициальные, пока секретарь их не утвердит.{% endif %}</div>
+{% endif %}

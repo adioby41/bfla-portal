@@ -51,12 +51,20 @@ def _now_blocks(competition):
     return blocks
 
 
-def _event_blocks(competition):
+def _lynx_numbers(competition) -> set[int]:
+    return set(competition.events.filter(lynx_number__isnull=False).values_list("lynx_number", flat=True))
+
+
+def _event_blocks(competition, only_unmatched=False):
+    """Попытки FieldLynx по видам. only_unmatched: только номера видов, которых нет в программе (их видно лишь здесь)."""
     out = []
     current = {s.event_no: s.bib for s in LiveState.objects.filter(competition=competition) if s.bib}
     numbers = LiveAttempt.objects.filter(competition=competition).order_by("event_no").values_list(
         "event_no", flat=True).distinct()
+    known = _lynx_numbers(competition) if only_unmatched else set()
     for number in numbers:
+        if number in known:
+            continue
         event = competition.events.filter(lynx_number=number).select_related("discipline", "age_group").first()
         rows = ingest.event_live_rows(competition, number, current.get(number))
         vertical = bool(event and event.discipline.group == "jump_v")
@@ -67,23 +75,60 @@ def _event_blocks(competition):
     return out
 
 
-def _run_blocks(competition):
+def _run_blocks(competition, only_unmatched=False):
     bibs = marks.bib_athletes(competition)
-    return [ingest.run_display(r, bibs) for r in LiveRun.objects.filter(competition=competition).select_related(
-        "competition", "event__discipline", "event__age_group", "event__competition").order_by("event_no", "round", "heat")]
+    runs = LiveRun.objects.filter(competition=competition).select_related(
+        "competition", "event__discipline", "event__age_group", "event__competition").order_by("event_no", "round", "heat")
+    if only_unmatched:
+        runs = runs.exclude(event_no__in=_lynx_numbers(competition))
+    return [ingest.run_display(r, bibs) for r in runs]
 
 
 def online(request, pk):
-    """Публичная страница: результаты техники с сектора, неофициально до утверждения секретарём."""
+    """Публичная страница «Онлайн»: что идёт сейчас, последние результаты и расписание со статусом каждого круга.
+    Подробности вида на отдельной странице. Данные Lynx неофициальные до утверждения секретарём."""
+    from apps.live.services import board
+
     competition = get_object_or_404(Competition, pk=pk, published=True)
-    context = {"competition": competition, "now_blocks": _now_blocks(competition),
-               "events": _event_blocks(competition), "runs": _run_blocks(competition),
+    days = board.schedule(competition)
+    today = timezone.localdate()
+    context = {"competition": competition, "now_blocks": _now_blocks(competition), "days": days,
+               "day": board.pick_day(days, today), "running": board.now_running(days), "latest": board.latest(days),
+               "events": _event_blocks(competition, only_unmatched=True),
+               "runs": _run_blocks(competition, only_unmatched=True),
                "is_secretary": can_manage(request.user, competition)}
     if request.headers.get("HX-Request") and request.GET.get("part") == "now":
         return render(request, "lynx/_online_now.html", context)
+    if request.headers.get("HX-Request") and request.GET.get("part") == "schedule":
+        return render(request, "lynx/_online_schedule.html", context)
     if request.headers.get("HX-Request"):
-        return render(request, "lynx/_online_tables.html", context)
+        return render(request, "lynx/_online_board.html", context)
     return render(request, "lynx/online.html", context)
+
+
+def online_event(request, pk, event_id):
+    """Онлайн одного вида: круги, забеги или потоки; стартовый список, неофициальные данные Lynx, утверждённые результаты."""
+    from apps.live.services import board
+
+    competition = get_object_or_404(Competition, pk=pk, published=True)
+    event = get_object_or_404(competition.events.select_related("discipline", "age_group", "competition"), pk=event_id)
+    view = board.event_view(event)
+    rounds = view["rounds"]
+    asked = request.GET.get("round")
+    chosen = next((r for r in rounds if str(r["round"]) == asked), None)
+    if chosen is None and rounds:          # по умолчанию круг, который идёт, иначе последний с данными, иначе первый
+        chosen = (next((r for r in rounds if r["status"] == "live"), None)
+                  or next((r for r in reversed(rounds) if r["status"] in ("official", "unofficial")), None)
+                  or rounds[0])
+    pending = 0
+    if event.lynx_number is not None and view["is_field"]:
+        pending = ingest._live_filter(competition, event.lynx_number).filter(approved_at__isnull=True).count()
+    context = {**view, "competition": competition, "chosen": chosen, "is_secretary": can_manage(request.user, competition),
+               "pending": pending, "now_blocks": [b for b in _now_blocks(competition)
+                                                   if b["event"] is not None and b["event"].pk == event.pk]}
+    if request.headers.get("HX-Request"):
+        return render(request, "lynx/_online_event_body.html", context)
+    return render(request, "lynx/online_event.html", context)
 
 
 @login_required
@@ -119,6 +164,8 @@ def approve_run(request, run_id):
         if result["unmatched"]:
             text += " Нет в протоколе: № " + ", ".join(str(b) for b in result["unmatched"]) + "."
         (messages.warning if result["unmatched"] else messages.success)(request, text)
+    if run.event_id:
+        return redirect("lynx:online_event", pk=run.competition_id, event_id=run.event_id)
     return redirect("lynx:online", pk=run.competition_id)
 
 

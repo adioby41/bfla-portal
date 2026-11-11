@@ -32,7 +32,7 @@
   <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">Заявленные</a>
   {% if competition.start_published_at %}<a href="?tab=start" class="{% if tab == 'start' %}on{% endif %}">Старт</a>{% endif %}
   {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
-  {% if competition.lynx_live %}<a href="{% url 'lynx:online' competition.pk %}">Онлайн</a>{% endif %}
+  {% if competition.lynx_live or competition.start_published_at %}<a href="{% url 'lynx:online' competition.pk %}">Онлайн</a>{% endif %}
   <a href="?tab=results" class="{% if tab == 'results' %}on{% endif %}">Результаты</a>
 </nav>
 

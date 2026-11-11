@@ -1,75 +1,53 @@
 {% extends "base.html" %}
-{% block title %}Онлайн · {{ competition.name }}<script>
-(function () {
-  var nowUrl = "{% url 'lynx:online' competition.pk %}?part=now", tablesUrl = "{% url 'lynx:online' competition.pk %}";
-  var status = document.getElementById("live-status"), pending = {}, retry = 1000;
-  function refresh(kind) {
-    if (pending[kind]) return;
-    pending[kind] = true;
-    setTimeout(function () {
-      pending[kind] = false;
-      if (kind === "now") htmx.ajax("GET", nowUrl, {target: "#online-now", swap: "innerHTML"});
-      else htmx.ajax("GET", tablesUrl, {target: "#online-tables", swap: "innerHTML"});
-    }, 120);
-  }
-  function showTimer(el, seconds) {
-    el.dataset.seconds = seconds;
-    el.textContent = Math.floor(seconds / 60) + ":" + ("0" + (seconds % 60)).slice(-2);
-  }
-  setInterval(function () {                       // между пакетами таймер идёт сам
-    document.querySelectorAll(".live-timer").forEach(function (el) {
-      var s = parseInt(el.dataset.seconds, 10);
-      if (!isNaN(s) && s > 0) showTimer(el, s - 1);
-    });
-  }, 1000);
-  function connect() {
-    var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/online/{{ competition.pk }}/");
-    ws.onopen = function () { retry = 1000; status.textContent = "● онлайн, без задержки"; status.style.color = "#1E8E4E"; };
-    ws.onmessage = function (e) {
-      var m = JSON.parse(e.data);
-      if (m.t === "timer") {
-        var el = document.querySelector('.live-timer[data-notebook="' + m.n + '"]');
-        if (el && m.s !== null) showTimer(el, m.s);
-      } else if (m.t === "now") { refresh("now"); refresh("tables"); }
-      else if (m.t === "tables") { refresh("tables"); refresh("now"); }
-    };
-    ws.onclose = function () {
-      status.textContent = "○ связь потеряна, обновляю раз в 10 секунд"; status.style.color = "";
-      setTimeout(connect, retry); retry = Math.min(retry * 2, 15000);
-    };
-  }
-  connect();
-})();
-</script>
-{% endblock %}
+{% load static %}
+{% block title %}Онлайн · {{ competition.name }}{% endblock %}
+{% block head %}<script src="{% static 'js/online.js' %}" defer></script>{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
+<div id="online-root" data-ws="/ws/online/{{ competition.pk }}/" data-day="{{ day|date:'Y-m-d' }}"
+     data-targets='{"now": {"url": "{% url 'lynx:online' competition.pk %}?part=now", "target": "#online-now"}, "board": {"url": "{% url 'lynx:online' competition.pk %}", "target": "#online-board"}, "schedule": {"url": "{% url 'lynx:online' competition.pk %}?part=schedule", "target": "#online-schedule"}}'>
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">← {{ competition.name }}</a></div>
     <h1>Онлайн</h1>
-    <div class="comp-meta">Результаты технических видов прямо с сектора. Они неофициальные: секретарь проверяет их, ждёт протесты и утверждает.</div>
+    <div class="comp-meta">Стартовые списки и результаты по ходу соревнования. Данные с финиша и секторов неофициальные, пока секретарь их не утвердит.</div>
   </div>
+  <div class="live-status" id="live-status">подключаюсь…</div>
 </section>
 {% if is_secretary %}
-<section class="card">
+<details class="card">
+  <summary><b>Секретарю: фотофиниш и заступы</b></summary>
+  <div class="stack" style="margin-top:12px">
   <form method="post" action="{% url 'lynx:upload_photos' competition.pk %}" enctype="multipart/form-data" class="row-gap">{% csrf_token %}
     <b>Фотофиниш</b>
     <input type="file" name="photos" accept="image/*" multiple required>
     <button class="btn small primary">Загрузить снимки</button>
     <span class="muted small">Имя файла как у FinishLynx: 001-1-01.jpg (вид, круг, забег). Снимок показывается у забега с тремя первыми и партнёрами.</span>
   </form>
-</section>
-<section class="card">
   <form method="post" action="{% url 'lynx:upload_fouls' competition.pk %}" enctype="multipart/form-data" class="row-gap">{% csrf_token %}
     <b>Заступы</b>
     <input type="file" name="fouls" accept="image/*" multiple required>
     <button class="btn small primary">Загрузить фото заступов</button>
     <span class="muted small">Имя файла: z15-121-2.jpg (вид Lynx, нагрудный номер, номер попытки). Фото появится рядом с попыткой «X».</span>
   </form>
-</section>
+  </div>
+</details>
 {% endif %}
-<div class="muted small" id="live-status" style="text-align:right">подключаюсь…</div>
-<div id="online-now" hx-get="{% url 'lynx:online' competition.pk %}?part=now" hx-trigger="every 10s" hx-swap="innerHTML">{% include "lynx/_online_now.html" %}</div>
-<div id="online-tables" hx-get="{% url 'lynx:online' competition.pk %}" hx-trigger="every 10s" hx-swap="innerHTML">{% include "lynx/_online_tables.html" %}</div>
+<div id="online-now">{% include "lynx/_online_now.html" %}</div>
+<div id="online-board">{% include "lynx/_online_board.html" %}</div>
+<section class="card stack ol-filters">
+  <h2>Расписание</h2>
+  <div class="row-gap ol-days">
+    {% for d in days %}{% if d %}<button type="button" class="chip{% if d == day %} on{% endif %}" data-filter="day" data-value="{{ d|date:'Y-m-d' }}">{{ d|date:"j E, D" }}</button>{% endif %}{% endfor %}
+  </div>
+  <div class="row-gap">
+    <span class="chips"><button type="button" class="chip on" data-filter="sex" data-value="">Все</button><button type="button" class="chip" data-filter="sex" data-value="M">Мужчины</button><button type="button" class="chip" data-filter="sex" data-value="F">Женщины</button></span>
+    <span class="chips"><button type="button" class="chip on" data-filter="kind" data-value="">Все виды</button><button type="button" class="chip" data-filter="kind" data-value="track">Бег</button><button type="button" class="chip" data-filter="kind" data-value="field">Техника</button></span>
+    <button type="button" class="chip" data-filter="mine" title="Спортсмены, отмеченные звёздочкой">★ Мои <span id="fav-count" class="mono"></span></button>
+    <input type="search" id="online-search" class="ol-search" placeholder="Вид, спортсмен" aria-label="Поиск по виду или спортсмену">
+  </div>
+  <div id="online-schedule">{% include "lynx/_online_schedule.html" %}</div>
+  <div id="ol-empty" class="muted" hidden></div>
+</section>
+</div>
 {% endblock %}

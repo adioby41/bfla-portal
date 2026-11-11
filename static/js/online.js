@@ -1,0 +1,147 @@
+// Онлайн-результаты: обновление по WebSocket без задержки (опрос раз в 10 секунд, пока связи нет),
+// таймер попытки, «Мои спортсмены» (звёздочки хранятся в браузере), фильтры расписания.
+(function () {
+  function ready(fn) {
+    if (document.readyState !== "loading") fn();
+    else document.addEventListener("DOMContentLoaded", fn);
+  }
+
+  var FAV_KEY = "bfla-online-fav";
+  function favs() {
+    try { return JSON.parse(localStorage.getItem(FAV_KEY) || "[]").map(String); } catch (e) { return []; }
+  }
+  function saveFavs(list) {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) { /* приватный режим */ }
+  }
+
+  ready(function () {
+    var root = document.getElementById("online-root");
+    if (!root) return;
+    var status = document.getElementById("live-status");
+    var targets = JSON.parse(root.dataset.targets || "{}");
+    var pending = {}, retry = 1000, wsOk = false;
+
+    function refresh(kind) {
+      var t = targets[kind];
+      if (!t || pending[kind] || !window.htmx) return;
+      pending[kind] = true;
+      setTimeout(function () {
+        pending[kind] = false;
+        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML" });
+      }, 150);
+    }
+    function refreshAll() { Object.keys(targets).forEach(refresh); }
+
+    // таймер попытки идёт сам между пакетами табло
+    function showTimer(el, seconds) {
+      el.dataset.seconds = seconds;
+      el.textContent = Math.floor(seconds / 60) + ":" + ("0" + (seconds % 60)).slice(-2);
+    }
+    setInterval(function () {
+      document.querySelectorAll(".live-timer").forEach(function (el) {
+        var s = parseInt(el.dataset.seconds, 10);
+        if (!isNaN(s) && s > 0) showTimer(el, s - 1);
+      });
+    }, 1000);
+
+    function connect() {
+      var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + root.dataset.ws);
+      ws.onopen = function () {
+        wsOk = true; retry = 1000;
+        if (status) { status.textContent = "● онлайн, без задержки"; status.className = "live-status on"; }
+      };
+      ws.onmessage = function (e) {
+        var m = JSON.parse(e.data);
+        if (m.t === "timer") {
+          var el = document.querySelector('.live-timer[data-notebook="' + m.n + '"]');
+          if (el && m.s !== null) showTimer(el, m.s);
+        } else {
+          refreshAll();
+        }
+      };
+      ws.onclose = function () {
+        wsOk = false;
+        if (status) { status.textContent = "○ связь потеряна, обновляю раз в 10 секунд"; status.className = "live-status"; }
+        setTimeout(connect, retry); retry = Math.min(retry * 2, 15000);
+      };
+    }
+    if (root.dataset.ws) connect();
+    setInterval(function () { if (!wsOk) refreshAll(); }, 10000);
+    setInterval(refreshAll, 60000);             // статусы по времени: «Идёт» сменяется на «Неофициально»
+
+    // --- мои спортсмены ---
+    function paintFavs() {
+      var list = favs();
+      document.querySelectorAll("[data-fav]").forEach(function (btn) {
+        var on = list.indexOf(btn.dataset.fav) >= 0;
+        btn.classList.toggle("on", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.textContent = on ? "★" : "☆";
+        var row = btn.closest("tr");
+        if (row) row.classList.toggle("fav-row", on);
+      });
+      var counter = document.getElementById("fav-count");
+      if (counter) counter.textContent = list.length ? String(list.length) : "";
+    }
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-fav]");
+      if (!btn) return;
+      e.preventDefault();
+      var list = favs(), id = btn.dataset.fav, at = list.indexOf(id);
+      if (at >= 0) list.splice(at, 1); else list.push(id);
+      saveFavs(list);
+      paintFavs();
+      applyFilters();
+    });
+
+    // --- фильтры расписания ---
+    var state = { day: root.dataset.day || "", sex: "", kind: "", mine: false, q: "" };
+    function applyFilters() {
+      var rows = document.querySelectorAll(".ol-row");
+      if (!rows.length) return;
+      var list = favs(), q = state.q.trim().toLowerCase(), shown = 0;
+      rows.forEach(function (row) {
+        var ok = q ? row.dataset.search.indexOf(q) >= 0 : (!state.day || row.dataset.day === state.day);
+        if (ok && state.sex) ok = row.dataset.sex === state.sex;
+        if (ok && state.kind) ok = row.dataset.kind === state.kind;
+        if (ok && state.mine) {
+          var ids = (row.dataset.athletes || "").split(",");
+          ok = ids.some(function (id) { return list.indexOf(id) >= 0; });
+        }
+        row.hidden = !ok;
+        if (ok) shown++;
+      });
+      document.querySelectorAll(".ol-day").forEach(function (group) {
+        group.hidden = !group.querySelector(".ol-row:not([hidden])");
+      });
+      var empty = document.getElementById("ol-empty");
+      if (empty) {
+        empty.hidden = shown > 0;
+        empty.textContent = state.mine && !list.length
+          ? "Отметьте спортсменов звёздочкой на странице вида, и здесь останутся только их виды."
+          : "Ничего не нашлось.";
+      }
+    }
+    document.querySelectorAll("[data-filter]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var key = btn.dataset.filter;
+        if (key === "mine") {
+          state.mine = !state.mine;
+          btn.classList.toggle("on", state.mine);
+        } else {
+          state[key] = btn.dataset.value;
+          document.querySelectorAll('[data-filter="' + key + '"]').forEach(function (b) {
+            b.classList.toggle("on", b === btn);
+          });
+        }
+        applyFilters();
+      });
+    });
+    var search = document.getElementById("online-search");
+    if (search) search.addEventListener("input", function () { state.q = search.value; applyFilters(); });
+
+    document.body.addEventListener("htmx:afterSwap", function () { paintFavs(); applyFilters(); });
+    paintFavs();
+    applyFilters();
+  });
+})();
