@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ event.short_label }} · Онлайн · {{ competition.name }}{% endblock %}
+{% block head %}<script src="{% static 'js/online.js' %}" defer></script>{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<div id="online-root" data-ws="/ws/online/{{ competition.pk }}/"
+     data-targets='{"body": {"url": "{% url 'lynx:online_event' competition.pk event.pk %}{% if chosen %}?round={{ chosen.round }}{% endif %}", "target": "#event-body"}}'>
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">← Онлайн · {{ competition.name }}</a></div>
+    <h1>{{ event.short_label }}</h1>
+    <div class="comp-meta stack" style="gap:2px">
+      {% if record %}<div>Рекорд РБ: <span class="mono">{{ record }}</span></div>{% endif %}
+      {% if season_best %}<div>Лучший результат сезона: <span class="mono">{{ season_best }}</span></div>{% endif %}
+      {% for line in advance_lines %}<div class="muted">{{ line }}</div>{% endfor %}
+    </div>
+  </div>
+  <div class="live-status" id="live-status">подключаюсь…</div>
+</section>
+{% if rounds|length > 1 %}
+<nav class="tabs">
+  {% for r in rounds %}<a href="?round={{ r.round }}" class="{% if chosen and r.round == chosen.round %}on{% endif %}">{{ r.label|default:"Круг" }} <span class="st {{ r.status }}">{{ r.status_label }}</span></a>{% endfor %}
+</nav>
+{% endif %}
+<div id="event-body">{% include "lynx/_online_event_body.html" %}</div>
+</div>
+{% endblock %}

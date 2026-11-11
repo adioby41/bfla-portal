@@ -82,8 +82,8 @@ def test_online_page_is_public_and_shows_missing(db, client, comp):
     LiveAttempt.objects.create(competition=comp, event_no=15, bib=7, name="Тестов Тест", attempt=3, mark=D("7.30"))
     comp.published = True
     comp.save()
-    page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "Тестов Тест" in page and "7.30" in page and "нет" in page and "неофициально" in page
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, comp.events.get(lynx_number=15).pk])).content.decode()
+    assert "Тестов Тест" in page and "7.30" in page and "нет" in page and "Идёт" in page
     assert "Принять в протокол" not in page                                      # кнопка только секретарю
 
 
@@ -184,8 +184,10 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
     assert ingest.next_bib([1, 2, 3], 9) is None
     comp.published = True
     comp.save()
-    page = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "прыгает" in page and "следом" in page and "live-row-now" in page and "Следом:" in page
+    hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "/ws/online/" in hub and "<script" not in hub.split("</title>")[0].split("<title>")[1]
+    page = Client().get(reverse("lynx:online_event", args=[comp.pk, lj.pk])).content.decode()
+    assert "в секторе" in page and "следом" in page and "live-row-now" in page and "Следом:" in page
     assert "/ws/online/" in page
 
 

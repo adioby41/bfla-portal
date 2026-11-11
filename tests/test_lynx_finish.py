@@ -73,10 +73,13 @@ def test_online_page_shows_run_as_unofficial_and_secretary_approves(db, admin_cl
              "reaction": "0.091"}]
     run = LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=1, lynx_official=True,
                                  finished=True, rows=rows)
-    page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "неофициально" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page
+    event_url = reverse("lynx:online_event", args=[comp.pk, run60.pk])
+    page = client.get(event_url).content.decode()
+    assert "Идёт" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page   # второй забег ещё впереди
     assert "Принять забег" not in page                                  # публике кнопки нет
-    admin_page = admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert event_url in hub and "st live" in hub                       # в расписании круг идёт
+    admin_page = admin_client.get(event_url).content.decode()
     assert "Принять забег в протокол" in admin_page
     admin_client.post(reverse("lynx:approve_run", args=[run.pk]))
     a.refresh_from_db()
@@ -112,7 +115,7 @@ def test_online_marks_pb_sb_nr(db, admin_client, client, comp):
     LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=1, finished=True, rows=rows)
     bench = marks.Benchmarks(run60, [first.athlete_id, second.athlete_id])
     assert bench.flags(first.athlete_id, D("7.24")) == ["PB"] and bench.flags(second.athlete_id, D("7.41")) == []
-    page = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, run60.pk])).content.decode()
     assert 'mark-tag pb' in page and 'mark-tag sb' not in page          # 7.401 округляется до 7.41: хуже СБ 7.40
 
 
