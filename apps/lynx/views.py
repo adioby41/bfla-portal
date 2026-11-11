@@ -51,21 +51,29 @@ def _now_blocks(competition):
     return blocks
 
 
-def _lynx_numbers(competition) -> set[int]:
-    return set(competition.events.filter(lynx_number__isnull=False).values_list("lynx_number", flat=True))
+FIELD_GROUPS = ("jump_h", "jump_v", "throw")
+
+
+def _lynx_numbers(competition, field: bool) -> set[int]:
+    """Номера Lynx видов программы нужного рода: попытки FieldLynx подходят только технике, забеги FinishLynx только бегу.
+    Попытки с номером беговых видов (тестовые данные FieldLynx, другой файл видов) сюда не попадают."""
+    events = competition.events.filter(lynx_number__isnull=False)
+    events = events.filter(discipline__group__in=FIELD_GROUPS) if field else events.exclude(discipline__group__in=FIELD_GROUPS)
+    return set(events.values_list("lynx_number", flat=True))
 
 
 def _event_blocks(competition, only_unmatched=False):
-    """Попытки FieldLynx по видам. only_unmatched: только номера видов, которых нет в программе (их видно лишь здесь)."""
+    """Попытки FieldLynx по видам. only_unmatched: только те, что не подошли ни к одному техническому виду программы."""
     out = []
     current = {s.event_no: s.bib for s in LiveState.objects.filter(competition=competition) if s.bib}
     numbers = LiveAttempt.objects.filter(competition=competition).order_by("event_no").values_list(
         "event_no", flat=True).distinct()
-    known = _lynx_numbers(competition) if only_unmatched else set()
+    known = _lynx_numbers(competition, field=True) if only_unmatched else set()
     for number in numbers:
         if number in known:
             continue
-        event = competition.events.filter(lynx_number=number).select_related("discipline", "age_group").first()
+        event = competition.events.filter(lynx_number=number, discipline__group__in=FIELD_GROUPS).select_related(
+            "discipline", "age_group").first()
         rows = ingest.event_live_rows(competition, number, current.get(number))
         vertical = bool(event and event.discipline.group == "jump_v")
         heights = sorted({h for r in rows for h in r["cells"]}) if vertical else []
@@ -80,7 +88,7 @@ def _run_blocks(competition, only_unmatched=False):
     runs = LiveRun.objects.filter(competition=competition).select_related(
         "competition", "event__discipline", "event__age_group", "event__competition").order_by("event_no", "round", "heat")
     if only_unmatched:
-        runs = runs.exclude(event_no__in=_lynx_numbers(competition))
+        runs = runs.exclude(event_no__in=_lynx_numbers(competition, field=False))
     return [ingest.run_display(r, bibs) for r in runs]
 
 

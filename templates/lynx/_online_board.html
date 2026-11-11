@@ -22,6 +22,6 @@
 </section>
 {% endif %}
 {% if runs or events %}
-<section class="card"><b>Данные Lynx без вида в программе.</b> <span class="muted">Номер вида в Lynx не совпал ни с одним видом соревнования: проверьте, что старт сформирован и lynx.evt загружен.</span></section>
+<section class="card"><b>Данные Lynx, которые не подошли к программе.</b> <span class="muted">Номер вида из Lynx не совпал ни с одним видом соревнования или пришёл не с того прибора (попытки FieldLynx с номером бегового вида, забег FinishLynx с номером технического). Обычно это тестовые данные или старый файл видов в Lynx: загрузите свежий lynx.evt.</span></section>
 {% include "lynx/_online_tables.html" %}
 {% endif %}
