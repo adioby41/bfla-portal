@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .roles import is_federation_admin, is_organizer, user_organization
 
 
@@ -14,4 +16,4 @@ def roles(request):
     return {"is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,
-            "my_organization": user_organization(request.user)}
+            "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION}

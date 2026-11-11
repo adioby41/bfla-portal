@@ -141,6 +141,11 @@ EMAIL_BACKEND = (
 )
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "portal@localhost")
 
+# Версия в подвале сайта (см. config/version.py)
+from config.version import read_version  # noqa: E402
+
+SITE_VERSION = read_version(BASE_DIR)
+
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
