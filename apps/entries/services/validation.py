@@ -245,6 +245,7 @@ def check_documents(athlete: AthleteInfo, rules: CompetitionRules, row_id: int) 
 
 
 RELAY_SIZE = 4
+SCHEDULE_GAP_MIN = 20  # старты ближе этого друг к другу: предупреждение, спортсмен может не успеть
 
 
 def check_relay_squads(rows: list[RowInfo], athletes: dict[int, AthleteInfo], events: dict[int, EventInfo]) -> list[Issue]:
@@ -376,8 +377,12 @@ def validate_entry(rows: list[RowInfo], athletes: dict[int, AthleteInfo], events
 
         if event.start is not None:
             for earlier in athlete_starts[row.athlete_id]:
-                if earlier.start == event.start:
+                gap = abs((earlier.start - event.start).total_seconds()) / 60
+                if gap == 0:
                     add(WARNING, "schedule", f"{earlier.name} и {event.name} идут одновременно")
+                    break
+                if gap < SCHEDULE_GAP_MIN:
+                    add(WARNING, "schedule", f"{earlier.name} и {event.name} начинаются с разницей {int(gap)} мин")
                     break
             athlete_starts[row.athlete_id].append(event)
     issues += check_relay_squads(rows, athletes, events)

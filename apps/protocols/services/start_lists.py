@@ -208,7 +208,7 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
             a = item.athlete
             if item.is_relay:
                 evt.athletes.append(EvtRelayTeam(bib=item.entry_row.bib, lane=item.position,
-                                                 name=f"{a.region.name} 1", affiliation=a.region.name))
+                                                 name=f"{a.region.name} {item.entry_row.relay_team or 1}", affiliation=a.region.name))
                 continue
             evt.athletes.append(EvtAthlete(bib=item.entry_row.bib, position=item.position, last_name=a.last_name,
                                            first_name=a.first_name,

@@ -9,6 +9,20 @@ from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import advance, results_apply, start_lists
 from tests.test_start_lists import comp  # noqa: F401
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def html_protocols(monkeypatch):
+    """Тесты читают протоколы как HTML: так страница отдаётся без WeasyPrint. С ним приходил бы PDF."""
+    from apps.protocols.services.pdf import PdfUnavailable
+
+    def no_pdf(*args, **kwargs):
+        raise PdfUnavailable("тест")
+
+    monkeypatch.setattr("apps.protocols.views.render_pdf", no_pdf)
+    monkeypatch.setattr("apps.protocols.services.pdf.render_pdf", no_pdf)
+
 
 def test_pick_qualifiers_by_place_then_time():
     rows = [{"heat": h, "place": p, "value": D(v), "status": s, "key": f"{h}{p}"}

@@ -21,6 +21,15 @@
 </section>
 {% endif %}
 
+{% if later_rounds %}
+<section class="card">
+  <form method="post" action="{% url 'protocols:drop_round' event.pk %}" class="row-gap" onsubmit="return confirm('Удалить последний сформированный круг? Его можно будет сформировать заново по исправленным результатам.')">{% csrf_token %}
+    <b>Следующий круг уже сформирован</b>
+    <button class="btn small">Удалить последний круг</button>
+    <span class="muted small">Если поправили результаты прошлого круга, удалите следующий круг (пока в нём нет результатов) и сформируйте его заново.</span>
+  </form>
+</section>
+{% endif %}
 {% if advance and rules_ready %}
 <section class="card">
   <form method="post" action="{% url 'protocols:build_by_rules' event.pk %}" class="row-gap">{% csrf_token %}
@@ -73,7 +82,7 @@
       <tr>
         <td class="mono">{{ item.position }}</td>
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
-        <td>{{ item.display_name }}</td>
+        <td>{{ item.display_name }}<input type="hidden" name="seen-{{ item.pk }}" value="{{ item.seen }}"></td>
         {% if group == "jump_v" %}
           {% for h, cell in item.cells %}<td><input class="field mono" name="h-{{ item.pk }}-{{ h }}" value="{{ cell }}" style="width:56px" aria-label="{{ h }}"></td>{% endfor %}
         {% elif is_field %}

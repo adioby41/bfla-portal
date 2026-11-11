@@ -3,7 +3,7 @@
   <div class="hc">
     <div class="t1">{{ competition.name }}</div>
     <div class="t2">{% if competition.venue %}{{ competition.venue }} · {% endif %}г.{{ competition.city }}</div>
-    <div class="t3">{{ competition.start_date|date:"j" }}{% if competition.end_date != competition.start_date %}-{{ competition.end_date|date:"j" }}{% endif %} {{ competition.end_date|date:"F Y" }}</div>
+    <div class="t3">{% if competition.start_date.month != competition.end_date.month %}{{ competition.start_date|date:"j E" }} - {{ competition.end_date|date:"j E Y" }}{% else %}{{ competition.start_date|date:"j" }}{% if competition.end_date != competition.start_date %}-{{ competition.end_date|date:"j" }}{% endif %} {{ competition.end_date|date:"E Y" }}{% endif %}</div>
   </div>
   <div class="hr">{% if b.logo_uri %}<img class="logo" src="{{ b.logo_uri }}" alt="">{% endif %}</div>
 </div>

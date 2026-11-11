@@ -186,17 +186,49 @@ def recompute_event(event) -> None:
                                      "attempts", "place", "rank", "note", "record", "void_reason", "manual"])
 
 
-def read_post(event, post) -> list[str]:
-    """Записывает введённое в записи вида (без сохранения мест) и возвращает список высот для вертикальных."""
+def fingerprint(item: HeatEntry) -> str:
+    """Отпечаток введённых данных записи: по нему видно, что запись изменилась, пока страница ввода была открыта."""
+    import hashlib
+    import json
+
+    raw = json.dumps([str(item.result_value), item.status, item.attempts, str(item.reaction), item.void_reason],
+                     ensure_ascii=False, sort_keys=True)
+    return hashlib.sha1(raw.encode()).hexdigest()[:12]
+
+
+def _posted_ids(post) -> set[str]:
+    """Записи, поля которых есть в отправленной форме. Остальные записи вида (другой круг, новая строка) не трогаем."""
+    ids = set()
+    for name in post:
+        prefix, _, rest = name.partition("-")
+        if prefix in ("status", "time", "react", "void", "snote", "note", "rec", "m", "w", "h", "seen"):
+            ids.add(rest.split("-")[0])
+    return ids
+
+
+def read_post(event, post, conflicts: list | None = None) -> list[str]:
+    """Записывает введённое в записи вида (без сохранения мест) и возвращает список высот для вертикальных.
+    Пишутся только записи, которые были в форме. Запись, изменённую кем-то после открытия страницы (принята из Lynx,
+    правка во второй вкладке), не перезаписываем: она попадает в conflicts."""
     group = event.discipline.group
     heights = clean_heights(post.get("heights", "")) if group == "jump_v" else []
+    posted = _posted_ids(post)
     for item in HeatEntry.objects.filter(heat__event=event):
         key = str(item.pk)
+        if key not in posted:
+            continue
+        seen = post.get(f"seen-{key}")
+        if seen and seen != fingerprint(item):
+            if conflicts is not None:
+                conflicts.append(item)
+            continue
         item.status = post.get(f"status-{key}", "")
         if item.status not in {c for c, _ in HeatEntry.Status.choices}:
             item.status = ""
-        item.status_note = post.get(f"snote-{key}", "").strip()[:60]
-        item.note = post.get(f"note-{key}", "").strip()[:120]
+        if f"snote-{key}" in post or not item.status:
+            item.status_note = post.get(f"snote-{key}", "").strip()[:60]
+        if f"note-{key}" in post:
+            item.note = post.get(f"note-{key}", "").strip()[:120]
         if group == "jump_v":
             cells = {}
             for h in sorted(set(heights) | set((item.attempts or {}).keys())):
@@ -208,12 +240,16 @@ def read_post(event, post) -> list[str]:
             item.attempts = [{"m": post.get(f"m-{key}-{n}", "").strip(), "w": post.get(f"w-{key}-{n}", "").strip()}
                              for n in range(1, 7)]
         else:
-            seconds = parse_time(post.get(f"time-{key}", ""))
-            item.result_value = seconds
+            text = post.get(f"time-{key}", "")
+            shown = (item.result or "").replace("*", "") if item.result_value is not None else ""
+            if not (shown and text.strip() == shown):
+                # время не трогали: тысячные из Lynx остаются (в поле показано округлённое до сотых)
+                item.result_value = parse_time(text)
             item.reaction = _reaction(post.get(f"react-{key}", ""))
             item.wind = None if event.competition.is_indoor else parse_wind(post.get(f"wind-h{item.heat_id}", ""))
             item.manual = bool(post.get(f"hand-h{item.heat_id}"))
-        item.record = bool(post.get(f"rec-{key}"))
+        if f"rec-{key}" in post:
+            item.record = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
         item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind",
                                  "record", "void_reason", "manual"])

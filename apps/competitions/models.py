@@ -111,6 +111,7 @@ class Competition(models.Model):
         help_text="Выключите для личных соревнований: нет командного зачёта, лимитов на число спортсменов и участия «к»")
     # Диапазон нагрудных номеров: номера выдаются по порядку при формировании окончательных заявок
     callroom_published_at = models.DateTimeField("расписание call room опубликовано", null=True, blank=True)
+    start_published_at = models.DateTimeField("стартовые протоколы опубликованы", null=True, blank=True)
     bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
     bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
     # Командный зачёт по положению (только для командных соревнований)
