@@ -196,6 +196,54 @@ def build(request, competition_id):
 
 
 @login_required
+@require_POST
+def publish_start(request, competition_id):
+    """Секретарь открывает стартовые протоколы всем (вкладка «Старт» на странице соревнования) или снимает их."""
+    _organizer(request)
+    competition = get_object_or_404(Competition, pk=competition_id)
+    if request.POST.get("action") == "hide":
+        competition.start_published_at = None
+        messages.info(request, "Стартовые протоколы сняты с публикации.")
+    elif not Heat.objects.filter(event__competition=competition).exists():
+        messages.error(request, "Сначала сформируйте старт.")
+        return redirect("protocols:start", competition_id=competition.pk)
+    else:
+        competition.start_published_at = timezone.now()
+        messages.success(request, "Стартовые протоколы опубликованы: вкладка «Старт» на странице соревнования. "
+                                  "Следующие круги появляются там сами, когда формируются.")
+    competition.save(update_fields=["start_published_at"])
+    return redirect("protocols:start", competition_id=competition.pk)
+
+
+def public_start_days(competition) -> dict:
+    """Опубликованный старт по дням: вид, забеги, дорожка или порядок, номер, спортсмен, принадлежность."""
+    heats = (Heat.objects.filter(event__competition=competition)
+             .select_related("event__discipline", "event__age_group", "event__competition")
+             .prefetch_related("entries__athlete__region", "entries__athlete__region2", "entries__athlete__school",
+                               "entries__entry_row")
+             .order_by("start_at", "event__lynx_number", "round", "number"))
+    blocks: dict = {}
+    for heat in heats:
+        event = heat.event
+        block = blocks.get((event.pk, heat.round))
+        if block is None:
+            title = event_titles(event)[0]
+            round_name = advance.round_name(event, heat.round) if event.multi_round else ""
+            block = blocks[(event.pk, heat.round)] = {
+                "event": event, "title": title, "round_name": round_name, "start": heat.start_at, "heats": [],
+                "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
+        items = sorted(heat.entries.all(), key=lambda i: i.position)
+        for item in items:
+            item.affiliation = item.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+        block["heats"].append({"heat": heat, "items": items})
+    days: dict = {}
+    for block in sorted(blocks.values(), key=lambda b: (b["start"] is None, b["start"], b["event"].pk)):
+        day = timezone.localtime(block["start"]).date() if block["start"] else None
+        days.setdefault(day, []).append(block)
+    return days
+
+
+@login_required
 def event_start(request, event_id):
     _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
