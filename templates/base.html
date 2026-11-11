@@ -51,7 +51,7 @@
   <footer class="site-footer">
     <div class="wrap">
       <div>© Белорусская федерация лёгкой атлетики</div>
-      {% if site_version %}<div class="site-version" title="Дата последнего обновления портала">Версия <span class="mono">{{ site_version.commit }}</span> · обновлено <span class="mono">{{ site_version.updated_at|date:"d.m.Y H:i" }}</span></div>{% endif %}
+      {% if site_version and is_federation_admin %}<div class="site-version" title="Дата последнего обновления портала">Версия <span class="mono">{{ site_version.commit }}</span> · обновлено <span class="mono">{{ site_version.updated_at|date:"d.m.Y H:i" }}</span></div>{% endif %}
     </div>
   </footer>
 </body>
