@@ -10,8 +10,18 @@ def env_bool(name: str, default: bool = False) -> bool:
     return os.environ.get(name, str(int(default))).strip().lower() in {"1", "true", "yes", "on"}
 
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-key")
 DEBUG = env_bool("DJANGO_DEBUG", False)
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY or SECRET_KEY in ("dev-insecure-key", "change-me"):
+    import sys
+
+    # Боевой сервер без своего ключа не запускается: известным ключом можно подделать сессию.
+    # Для разработки (DEBUG) и тестов подставляется учебный ключ.
+    if not DEBUG and "pytest" not in sys.modules:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured("Задайте DJANGO_SECRET_KEY в .env")
+    SECRET_KEY = "dev-insecure-key"
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 

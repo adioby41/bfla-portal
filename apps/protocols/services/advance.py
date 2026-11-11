@@ -45,7 +45,34 @@ def pick_qualifiers(rows: list[dict], by_place: int, by_time: int, lower_is_bett
     chosen = [r for r in ok if r["place"] is not None and r["place"] <= by_place]
     rest = [r for r in ok if r not in chosen]
     rest.sort(key=lambda r: r["value"], reverse=not lower_is_better)
-    return chosen + take_with_ties(rest, by_time)
+    return _mark(chosen, "Q") + _mark(take_with_ties(rest, by_time), "q")
+
+
+def _mark(rows: list[dict], how: str) -> list[dict]:
+    for r in rows:
+        r["qual"] = how
+    return rows
+
+
+def seeding_order(chosen: list[dict], lower_is_better: bool) -> list[dict]:
+    """Посев прошедших в следующий круг (TR 20.4.3): сначала прошедшие по месту, по занятому месту, при равном
+    месте по результату; затем прошедшие по времени, по результату. Победитель тактического забега получает
+    центральную дорожку раньше быстрого, но четвёртого в своём забеге."""
+    def value(r):
+        return r["value"] if lower_is_better else -r["value"]
+    by_place = sorted((r for r in chosen if r.get("qual") == "Q"), key=lambda r: (r["place"], value(r)))
+    by_time = sorted((r for r in chosen if r.get("qual") != "Q"), key=value)
+    return by_place + by_time
+
+
+def _starters(chosen: list[dict], lower_is_better: bool, track: bool) -> tuple[list[Starter], bool]:
+    """Участники следующего круга и как их сравнивать. В беге посев по месту и времени: в seed идёт номер в посеве."""
+    if not track:
+        return [Starter(key=r["item"].entry_row_id, seed=r["value"], athlete_id=r["item"].athlete_id)
+                for r in chosen], lower_is_better
+    ordered = seeding_order(chosen, lower_is_better)
+    return [Starter(key=r["item"].entry_row_id, seed=Decimal(n), athlete_id=r["item"].athlete_id)
+            for n, r in enumerate(ordered, start=1)], True
 
 
 def pick_best(rows: list[dict], count: int, lower_is_better: bool) -> list[dict]:
@@ -112,9 +139,9 @@ def build_next_round(event: CompetitionEvent, to_round: int, *, by_place: int, b
         return 0
     lanes = event.lanes or default_lanes(event)
     per_heat = event.per_heat or default_per_heat(event)
-    starters = [Starter(key=r["item"].entry_row_id, seed=r["value"], athlete_id=r["item"].athlete_id) for r in chosen]
+    starters, seed_lower = _starters(chosen, lower, discipline.group not in TECH)
     by_row = {r["item"].entry_row_id: r["item"] for r in chosen}
-    plans = plan_event(starters, lower_is_better=lower, lanes=lanes, per_heat=per_heat, rng=rng)
+    plans = plan_event(starters, lower_is_better=seed_lower, lanes=lanes, per_heat=per_heat, rng=rng)
     if to_round == Heat.Round.FINAL and len(plans) > 1:
         raise ValueError("в финале больше одного забега: уменьшите число прошедших")
     event.multi_round = True
@@ -207,7 +234,7 @@ def qualify(rows: list[dict], tiers: list[dict], lower_is_better: bool) -> list[
         by_place = [r for r in free if tier["place"] and r["place"] is not None and r["place"] <= tier["place"]]
         rest = [r for r in free if r not in by_place]
         rest.sort(key=lambda r: r["value"], reverse=not lower_is_better)
-        chosen = by_place + take_with_ties(rest, tier["time"])
+        chosen = _mark(by_place, "Q") + _mark(take_with_ties(rest, tier["time"]), "q")
         taken |= {id(r) for r in chosen}
         out.append((tier, chosen))
     return out
@@ -253,9 +280,9 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
         to_round = DEST_ROUND[tier["dest"]]
         if to_round <= last:
             raise ValueError("этот круг уже сформирован")
-        starters = [Starter(key=r["item"].entry_row_id, seed=r["value"], athlete_id=r["item"].athlete_id) for r in chosen]
+        starters, seed_lower = _starters(chosen, lower, discipline.group not in TECH)
         by_row = {r["item"].entry_row_id: r["item"] for r in chosen}
-        plans = plan_event(starters, lower_is_better=lower, lanes=lanes, per_heat=per_heat, rng=rng)
+        plans = plan_event(starters, lower_is_better=seed_lower, lanes=lanes, per_heat=per_heat, rng=rng)
         if to_round == Heat.Round.FINAL and len(plans) > 1:
             tie = tier["time"] and len(chosen) > tier["time"] + sum(1 for r in chosen if r["place"] is not None
                                                                    and tier["place"] and r["place"] <= tier["place"])

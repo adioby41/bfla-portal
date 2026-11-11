@@ -123,6 +123,8 @@ class CompetitionForm(forms.ModelForm):
             self.add_error("bib_to", "Конец диапазона номеров меньше начала")
         if data.get("start_date") and data.get("end_date") and data["end_date"] < data["start_date"]:
             self.add_error("end_date", "Окончание раньше начала.")
+        if data.get("entries_open_at") and data.get("entries_deadline") and data["entries_deadline"] <= data["entries_open_at"]:
+            self.add_error("entries_deadline", "Приём заявок заканчивается раньше, чем начинается.")
         return data
 
 

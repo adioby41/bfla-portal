@@ -200,6 +200,12 @@ def _age_participations(birth_date: date, group: AgeGroupInfo, competition_year:
     if group.code not in CATEGORIES:
         return set(), f"Год рождения не подходит для группы {group.label}"
     own_idx, group_idx = CATEGORIES.index(own), CATEGORIES.index(group.code)
+    if own_idx == group_idx and (lo is not None or hi is not None):
+        # Организатор сдвинул годы группы: по годам спортсмен вне её, хотя по возрасту WA в ней
+        if hi is not None and year > hi:
+            own_idx = group_idx - 1
+        else:
+            own_idx = group_idx + 1
     if own_idx == group_idx:
         return {K, L, VK}, None
     if own_idx > group_idx:

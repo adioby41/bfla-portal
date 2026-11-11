@@ -114,10 +114,12 @@ class BibPerson:
     first_name: str
 
 
-def assign_bibs(people: list[BibPerson], start: int = 1, taken: dict[int, int] | None = None) -> dict[int, int]:
+def assign_bibs(people: list[BibPerson], start: int = 1, taken: dict[int, int] | None = None,
+                end: int | None = None) -> dict[int, int]:
     """Нагрудные номера по алфавиту внутри области, один номер на всё соревнование.
 
     Уже выданные номера (taken: athlete_id → номер) сохраняются, новые продолжают нумерацию.
+    end: последний номер диапазона соревнования; если номеров не хватает, ValueError.
     """
     taken = dict(taken or {})
     used = set(taken.values())
@@ -128,6 +130,8 @@ def assign_bibs(people: list[BibPerson], start: int = 1, taken: dict[int, int] |
             continue
         while number in used:
             number += 1
+        if end is not None and number > end:
+            raise ValueError(f"не хватает нагрудных номеров: диапазон {start}-{end}, участников {len(unique)}")
         taken[person.athlete_id] = number
         used.add(number)
     return taken

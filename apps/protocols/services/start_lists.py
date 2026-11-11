@@ -71,7 +71,7 @@ def give_bibs(competition: Competition, start: int | None = None):
     taken = {r.athlete_id: r.bib for r in rows if r.bib}
     people = [BibPerson(r.athlete_id, r.athlete.region.sort_order, r.athlete.region.name, r.athlete.last_name,
                         r.athlete.first_name) for r in rows]
-    bibs = assign_bibs(people, start=start, taken=taken)
+    bibs = assign_bibs(people, start=start, taken=taken, end=competition.bib_to)
     for row in rows:
         if row.bib != bibs[row.athlete_id]:
             row.bib = bibs[row.athlete_id]
