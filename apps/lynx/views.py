@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_organizer
+from apps.accounts.roles import can_manage, is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import LiveAttempt, LiveRun, LiveState
@@ -78,7 +78,7 @@ def online(request, pk):
     competition = get_object_or_404(Competition, pk=pk, published=True)
     context = {"competition": competition, "now_blocks": _now_blocks(competition),
                "events": _event_blocks(competition), "runs": _run_blocks(competition),
-               "is_secretary": is_organizer(request.user)}
+               "is_secretary": can_manage(request.user, competition)}
     if request.headers.get("HX-Request") and request.GET.get("part") == "now":
         return render(request, "lynx/_online_now.html", context)
     if request.headers.get("HX-Request"):
@@ -90,9 +90,9 @@ def online(request, pk):
 @require_POST
 def approve(request, event_id):
     """Секретарь принимает онлайн-результаты вида в протокол."""
-    if not is_organizer(request.user):
-        raise PermissionDenied("Принять результаты может секретарь или организатор")
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
+    if not can_manage(request.user, event):
+        raise PermissionDenied("Принять результаты может секретарь или организатор")
     if event.lynx_number is None:
         messages.error(request, "У вида нет номера Lynx: сначала сформируйте старт.")
     else:
@@ -108,9 +108,9 @@ def approve(request, event_id):
 @require_POST
 def approve_run(request, run_id):
     """Секретарь принимает забег FinishLynx в протокол. «ОФИЦИАЛЬНЫЕ» из Lynx этого не заменяют."""
-    if not is_organizer(request.user):
-        raise PermissionDenied("Принять результаты может секретарь или организатор")
     run = get_object_or_404(LiveRun.objects.select_related("competition"), pk=run_id)
+    if not can_manage(request.user, run):
+        raise PermissionDenied("Принять результаты может секретарь или организатор")
     result = ingest.approve_run(run)
     if result["no_heat"]:
         messages.error(request, "В протоколе нет такого забега: сформируйте старт вида.")
@@ -129,9 +129,9 @@ PHOTO_NAME = re.compile(r"^(\d+)-(\d+)-(\d+)\.(jpe?g|png)$", re.IGNORECASE)
 @require_POST
 def upload_photos(request, pk):
     """Секретарь загружает снимки фотофиниша: имя файла как у FinishLynx «001-1-01.jpg» (вид, круг, забег)."""
-    if not is_organizer(request.user):
-        raise PermissionDenied("Загрузить снимки может секретарь или организатор")
     competition = get_object_or_404(Competition, pk=pk)
+    if not can_manage(request.user, competition):
+        raise PermissionDenied("Загрузить снимки может секретарь или организатор")
     done, errors = 0, []
     for f in request.FILES.getlist("photos"):
         m = PHOTO_NAME.match(f.name)
@@ -159,9 +159,9 @@ FOUL_NAME = re.compile(r"^z(\d+)-(\d+)-(\d+)\.(jpe?g|png)$", re.IGNORECASE)
 @require_POST
 def upload_fouls(request, pk):
     """Фото заступов: имя файла «z15-121-2.jpg» (вид Lynx, нагрудный номер, попытка). Снимок виден у попытки."""
-    if not is_organizer(request.user):
-        raise PermissionDenied("Загрузить снимки может секретарь или организатор")
     competition = get_object_or_404(Competition, pk=pk)
+    if not can_manage(request.user, competition):
+        raise PermissionDenied("Загрузить снимки может секретарь или организатор")
     done, errors = 0, []
     for f in request.FILES.getlist("fouls"):
         m = FOUL_NAME.match(f.name)

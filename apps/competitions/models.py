@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -112,6 +113,9 @@ class Competition(models.Model):
     # Диапазон нагрудных номеров: номера выдаются по порядку при формировании окончательных заявок
     callroom_published_at = models.DateTimeField("расписание call room опубликовано", null=True, blank=True)
     start_published_at = models.DateTimeField("стартовые протоколы опубликованы", null=True, blank=True)
+    secretaries = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, verbose_name="секретари", blank=True, related_name="secretary_of",
+        help_text="Кто ведёт заявки, старт и результаты. Пусто: любой организатор.")
     bib_from = models.PositiveIntegerField("нагрудные номера с", default=1)
     bib_to = models.PositiveIntegerField("нагрудные номера по", default=999)
     # Командный зачёт по положению (только для командных соревнований)

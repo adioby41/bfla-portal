@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
 from apps.accounts.pagination import paginate
-from apps.accounts.roles import is_organizer, user_organization
+from apps.accounts.roles import can_manage, is_organizer, user_organization
 from apps.entries.models import Entry, EntryRow
 
 from .models import Competition
@@ -174,7 +174,7 @@ def detail(request, pk):
         "organization": organization,
         "my_entry": my_entry,
         "teams": teams,
-        "is_organizer": is_organizer(request.user),
+        "is_organizer": can_manage(request.user, competition),
     }
     if tab == "results" and request.headers.get("HX-Request"):
         return render(request, "competitions/_results.html", context)
@@ -187,9 +187,9 @@ def timetable(request, pk):
     from apps.competitions.services import timetable as tt
     from apps.protocols.services.pdf import PdfUnavailable, render_pdf
 
-    if not is_organizer(request.user):
-        raise PermissionDenied("Техническое расписание видят организаторы")
     competition = get_object_or_404(Competition, pk=pk)
+    if not can_manage(request.user, competition):
+        raise PermissionDenied("Техническое расписание видят организаторы")
     events = competition.events.select_related("discipline", "age_group").prefetch_related("heats__entries")
     if request.GET.get("pdf"):
         context = {"competition": competition, "table": tt.build(competition, events, fit_width=830)}

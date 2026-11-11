@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Organization
-from apps.accounts.roles import is_federation_admin, is_organizer, user_organization
+from apps.accounts.roles import can_manage, is_federation_admin, is_organizer, user_organization
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
@@ -28,8 +28,12 @@ from .services.export import entry_rows_xlsx
 
 def _entry_for(request, pk) -> Entry:
     entry = get_object_or_404(Entry.objects.select_related("competition", "organization__region"), pk=pk)
-    if not (is_organizer(request.user) or user_organization(request.user) == entry.organization):
+    if user_organization(request.user) == entry.organization:
+        return entry
+    if not is_organizer(request.user):
         raise PermissionDenied("Это заявка другой организации")
+    if not can_manage(request.user, entry):
+        raise PermissionDenied("Это соревнование ведёт другой секретарь")
     return entry
 
 
@@ -93,7 +97,7 @@ def start_entry(request, competition_id):
     """Кнопка «Заявить»: открывает черновик организации или создаёт его."""
     competition = get_object_or_404(Competition, pk=competition_id)
     organization = user_organization(request.user)
-    if is_organizer(request.user) and request.GET.get("org"):
+    if can_manage(request.user, competition) and request.GET.get("org"):
         organization = get_object_or_404(Organization, pk=request.GET["org"])
     if organization is None:
         messages.error(request, "Ваш вход не привязан к организации. Обратитесь к администратору федерации.")
@@ -411,15 +415,17 @@ def export_entry(request, pk):
 # --- организатор ------------------------------------------------------------------------
 
 
-def _organizer_only(request):
+def _organizer_only(request, obj=None):
     if not is_organizer(request.user):
         raise PermissionDenied("Только для организатора")
+    if obj is not None and not can_manage(request.user, obj):
+        raise PermissionDenied("Это соревнование ведёт другой секретарь")
 
 
 @login_required
 def organizer(request, competition_id):
-    _organizer_only(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer_only(request, competition)
     entries = list(
         competition.entries.select_related("organization").order_by("organization__name")
     )
@@ -457,8 +463,8 @@ def organizer(request, competition_id):
 @login_required
 @require_POST
 def organizer_entry(request, pk):
-    _organizer_only(request)
     entry = get_object_or_404(Entry, pk=pk)
+    _organizer_only(request, entry)
     status = request.POST.get("status")
     url = reverse("entries:organizer", args=[entry.competition_id]) + f"#entry-{entry.pk}"
     if status in dict(Entry.Status.choices) and status != entry.status:
@@ -482,8 +488,8 @@ def organizer_entry(request, pk):
 
 @login_required
 def organizer_export(request, competition_id):
-    _organizer_only(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer_only(request, competition)
     if not competition.final_ready():
         messages.error(request, "Окончательную заявку можно скачать, когда сформированы окончательные заявки всех команд.")
         return redirect("entries:organizer", competition_id=competition.pk)
@@ -642,8 +648,8 @@ def _final_context(entry: Entry, sort: str = "event") -> dict:
 
 @login_required
 def final_entry(request, pk):
-    _organizer_only(request)
     entry = get_object_or_404(Entry.objects.select_related("competition", "organization"), pk=pk)
+    _organizer_only(request, entry)
     competition = entry.competition
     if request.method == "POST":
         action = request.POST.get("action")
@@ -719,8 +725,8 @@ def final_entry(request, pk):
 
 @login_required
 def final_export(request, pk):
-    _organizer_only(request)
     entry = get_object_or_404(Entry.objects.select_related("competition", "organization"), pk=pk)
+    _organizer_only(request, entry)
     rows = entry.rows.exclude(status__in=EntryRow.NOT_ENTERED)
     return _xlsx_response(entry_rows_xlsx(rows, entry.competition.affiliation_mode),
                           f"okonchatelnaya_{entry.organization.name}.xlsx")
