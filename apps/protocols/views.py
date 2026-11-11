@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_organizer
+from apps.accounts.roles import can_manage, is_organizer
 from apps.athletes.services import records
 from apps.lynx.services.lif_apply import apply_lif
 from apps.competitions.models import Competition, CompetitionEvent
@@ -27,9 +27,11 @@ from .services import advance
 from .services.pdf import PdfUnavailable, render_pdf
 
 
-def _organizer(request):
+def _organizer(request, obj=None):
     if not is_organizer(request.user):
         raise PermissionDenied("Только для организатора")
+    if obj is not None and not can_manage(request.user, obj):
+        raise PermissionDenied("Это соревнование ведёт другой секретарь")
 
 
 def _event_block(event: CompetitionEvent) -> dict:
@@ -68,8 +70,8 @@ def _event_block(event: CompetitionEvent) -> dict:
 
 @login_required
 def start_overview(request, competition_id):
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     events = (
         competition.events.select_related("discipline", "age_group")
         .prefetch_related("heats__entries")
@@ -105,8 +107,8 @@ def start_overview(request, competition_id):
 @login_required
 def results_overview(request, competition_id):
     """Раздел «Результаты»: по каждому виду состояние, утверждение, правка; командный зачёт; скачивание протоколов."""
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     events = (competition.events.select_related("discipline", "age_group")
               .prefetch_related("heats__entries").order_by("start_at", "lynx_number", "discipline__sort_order"))
     days: dict = {}
@@ -143,8 +145,8 @@ def results_overview(request, competition_id):
 @require_POST
 def confirm_results(request, event_id):
     """Секретарь утверждает результаты круга: после этого они видны публике, а следующий круг формируется по правилам."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("discipline", "competition"), pk=event_id)
+    _organizer(request, event)
     if request.POST.get("action") == "withdraw":
         event.results_official_at = None
         event.official_round = None
@@ -166,8 +168,8 @@ def _confirm_event(request, event) -> None:
 @login_required
 @require_POST
 def confirm_all_results(request, competition_id):
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     count = 0
     for event in competition.events.select_related("discipline", "competition").prefetch_related("heats__entries"):
         last = advance.last_round(event)
@@ -184,8 +186,8 @@ def confirm_all_results(request, competition_id):
 @login_required
 @require_POST
 def build(request, competition_id):
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     blocked = start_lists.blocked_events(competition)
     kept = start_lists.protected_events(competition)
     total = start_lists.build_start(competition, enforce=True)
@@ -203,8 +205,8 @@ def build(request, competition_id):
 @require_POST
 def publish_start(request, competition_id):
     """Секретарь открывает стартовые протоколы всем (вкладка «Старт» на странице соревнования) или снимает их."""
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     if request.POST.get("action") == "hide":
         competition.start_published_at = None
         messages.info(request, "Стартовые протоколы сняты с публикации.")
@@ -249,9 +251,9 @@ def public_start_days(competition) -> dict:
 
 @login_required
 def event_start(request, event_id):
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
+    _organizer(request, event)
     context = _event_block(event)
     context["competition"] = event.competition
     tiers = advance.rules(event)
@@ -293,8 +295,8 @@ def event_start(request, event_id):
 @login_required
 @require_POST
 def redraw_event(request, event_id):
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
+    _organizer(request, event)
     problems = advance.setup_problems(event)
     if problems:
         messages.error(request, "Старт вида не формируется: " + ", ".join(problems) + ".")
@@ -313,8 +315,8 @@ def redraw_event(request, event_id):
 @require_POST
 def move_entries(request, event_id):
     """Ручная правка: забег и дорожка (порядок) для каждого участника."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
+    _organizer(request, event)
     first = min(event.heats.values_list("round", flat=True), default=Heat.Round.FINAL)
     heats = {h.number: h for h in event.heats.filter(round=first)}
     round_ = first
@@ -343,8 +345,8 @@ def move_entries(request, event_id):
 @require_POST
 def toggle_rounds(request, event_id):
     """Вид идёт в несколько кругов (забеги и финал, квалификация и финал) или в один."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
+    _organizer(request, event)
     if event.multi_round and event.heats.exclude(round=min(event.heats.values_list("round", flat=True), default=3)).exists():
         messages.error(request, "Следующий круг уже сформирован: сначала пересоберите старт.")
         return redirect("protocols:event", event_id=event.pk)
@@ -362,8 +364,8 @@ def toggle_rounds(request, event_id):
 @require_POST
 def set_heights(request, event_id):
     """Подъём высот в высоту и с шестом: списком или по шагу «от, до, шаг»; идёт в протоколы и в ввод результатов."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("discipline"), pk=event_id)
+    _organizer(request, event)
     if event.discipline.group != "jump_v":
         raise PermissionDenied("Подъём высот только для высоты и шеста")
     heights = results_apply.clean_heights(request.POST.get("heights", ""))
@@ -399,8 +401,8 @@ def _program_days(competition) -> list:
 @require_POST
 def set_advance(request, event_id):
     """Правила выхода: выбран режим (полуфинал, финал, два финала), для него заполняются «по месту» и «по времени»."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
+    _organizer(request, event)
 
     def number(name):
         value = request.POST.get(name, "").strip()
@@ -435,9 +437,9 @@ def set_advance(request, event_id):
 @require_POST
 def build_by_rules(request, event_id):
     """Секретарь создаёт следующие круги по правилам выхода (полуфинал, финал или финалы А и Б)."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
+    _organizer(request, event)
     try:
         count = advance.build_from_rules(event)
     except ValueError as error:
@@ -454,9 +456,9 @@ def build_by_rules(request, event_id):
 @require_POST
 def next_round(request, event_id):
     """Секретарь создаёт следующий круг из результатов прошлого: полуфинал, финал; в технике финал после квалификации."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
+    _organizer(request, event)
     options = {int(k) for k, _ in advance.next_round_options(event)}
     try:
         to_round = int(request.POST.get("round", ""))
@@ -482,8 +484,8 @@ def next_round(request, event_id):
 
 @login_required
 def lynx_evt(request, competition_id):
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     # Lynx на Windows с английской кодовой страницей читает UTF-8 без метки как однобайтовый текст («Ð¢ÑÐ¾ÐºÐ»Ð¸...»).
     # Проверено на настоящем FinishLynx: файл в UTF-16 (с меткой) читается верно, он и стоит по умолчанию.
     encodings = {"bom": "utf-8-sig", "utf16": "utf-16", "utf8": "utf-8", "cp1251": "cp1251"}
@@ -639,9 +641,9 @@ def _events_for_pdf(competition, day):
 
 
 def _event_pdf(request, event_id, kind):
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
+    _organizer(request, event)
     blocks = _round_blocks(event)
     wanted = request.GET.get("round", "")
     if wanted.isdigit():
@@ -651,8 +653,8 @@ def _event_pdf(request, event_id, kind):
 
 
 def _competition_pdf(request, competition_id, kind):
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     day = request.GET.get("day")
     prefix = FILE_PREFIX[kind]
     return _pdf_response(request, _events_for_pdf(competition, day), competition,
@@ -692,9 +694,9 @@ def competition_tech_pdf(request, competition_id):
 @login_required
 def event_results(request, event_id):
     """Секретарь вводит результаты вида: время и реакция, попытки с ветром или высоты, статусы."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
+    _organizer(request, event)
     group = event.discipline.group
     heights = []
     if request.method == "POST":
@@ -770,8 +772,8 @@ def _round_snapshot(event, later: list[int]) -> list:
 @require_POST
 def drop_round(request, event_id):
     """Секретарь удаляет последний сформированный круг без результатов, чтобы сформировать его заново."""
-    _organizer(request)
     event = get_object_or_404(CompetitionEvent, pk=event_id)
+    _organizer(request, event)
     error = advance.drop_last_round(event)
     if error:
         messages.error(request, error + ".")
@@ -785,8 +787,8 @@ def drop_round(request, event_id):
 @require_POST
 def upload_lif(request, competition_id):
     """Результаты из файлов .lif FinishLynx: несколько файлов за раз."""
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
     files = request.FILES.getlist("files")
     if not files:
         messages.error(request, "Выберите файлы .lif или .rif.")

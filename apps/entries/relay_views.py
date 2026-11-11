@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_federation_admin, is_organizer
+from apps.accounts.roles import can_manage, is_federation_admin, is_organizer
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
@@ -16,8 +16,8 @@ from .services import relays as relay_service
 from .views import _entry_for
 
 
-def _staff(user) -> bool:
-    return is_organizer(user) or is_federation_admin(user)
+def _staff(user, obj=None) -> bool:
+    return is_federation_admin(user) or (is_organizer(user) and (obj is None or can_manage(user, obj)))
 
 
 def _can_compose(entry: Entry) -> bool:
@@ -29,7 +29,7 @@ def _can_compose(entry: Entry) -> bool:
 @login_required
 def relays(request, pk):
     entry = _entry_for(request, pk)
-    staff = _staff(request.user)
+    staff = _staff(request.user, entry)
     now = timezone.now()
     items = []
     for event in relay_service.relay_events(entry.competition):
@@ -54,7 +54,7 @@ def _event_for(entry: Entry, event_id: int) -> CompetitionEvent:
 
 
 def _guard(request, entry: Entry, event: CompetitionEvent) -> None:
-    staff = _staff(request.user)
+    staff = _staff(request.user, entry)
     if not (_can_compose(entry) or staff):
         raise PermissionDenied("Эстафету составляет команда с поданной заявкой")
     if not relay_service.is_open(event, staff):
@@ -120,9 +120,9 @@ def relay_clear(request, pk, event_id):
 @login_required
 def competition_relays(request, competition_id):
     """Организатору: составы эстафет всех команд."""
-    if not _staff(request.user):
-        raise PermissionDenied("Только для организатора")
     competition = get_object_or_404(Competition, pk=competition_id)
+    if not _staff(request.user, competition):
+        raise PermissionDenied("Только для организатора")
     entries = list(competition.entries.exclude(status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN,
                                                            Entry.Status.REJECTED]).select_related("organization")
                    .order_by("organization__name"))

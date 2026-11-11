@@ -4,6 +4,7 @@ from datetime import datetime
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import ProtectedError, RestrictedError
@@ -12,7 +13,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import is_federation_admin, is_organizer
+from apps.accounts.models import Profile
+from apps.accounts.roles import can_manage, is_federation_admin, is_organizer, managed_competitions
 
 from .models import AgeGroup, Competition, CompetitionEvent, Discipline, Venue
 from .services import import_apply, import_excel
@@ -20,9 +22,11 @@ from .services import import_apply, import_excel
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _organizer(request):
+def _organizer(request, obj=None):
     if not is_organizer(request.user):
         raise PermissionDenied("Только для организатора")
+    if obj is not None and not can_manage(request.user, obj):
+        raise PermissionDenied("Это соревнование ведёт другой секретарь")
 
 
 def _federation(request):
@@ -49,13 +53,19 @@ class CompetitionForm(forms.ModelForm):
                      "max_team_relays", "scoring_min_rank", "lynx_group"):
             if name in self.fields:
                 self.fields[name].required = False
+        if "secretaries" in self.fields:
+            field = self.fields["secretaries"]
+            field.widget = forms.CheckboxSelectMultiple()
+            field.queryset = (get_user_model().objects.filter(is_active=True, profile__role=Profile.Role.ORGANIZER)
+                              .order_by("last_name", "first_name", "username"))
+            field.label_from_instance = lambda u: u.get_full_name() or u.username
 
     class Meta:
         model = Competition
         fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
                   "entries_deadline", "published", "entries_public", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
-                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group"]
+                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group", "secretaries"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -152,7 +162,8 @@ class EventForm(forms.Form):
 @login_required
 def manage(request):
     _organizer(request)
-    competitions = Competition.objects.prefetch_related("age_groups").order_by("-start_date")
+    competitions = managed_competitions(
+        request.user, Competition.objects.prefetch_related("age_groups").order_by("-start_date"))
     # Соревнование, которое уже завершилось по датам, уходит во вкладку «Прошедшие»
     today = timezone.localdate()
     past = competitions.filter(end_date__lt=today)
@@ -188,8 +199,8 @@ def competitions_template(request):
 @login_required
 def regulation(request, pk):
     """Настройки соревнования «по положению» для секретаря: командный зачёт, лимиты, нагрудные номера, принадлежность."""
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=pk)
+    _organizer(request, competition)
     form = RegulationForm(request.POST or None, instance=competition)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -401,8 +412,8 @@ def callroom_edit(request, pk):
     """Секретарь: предварительное расписание call room, правка минут у видов, публикация."""
     from .services import callroom
 
-    _organizer(request)
     competition = get_object_or_404(Competition, pk=pk)
+    _organizer(request, competition)
     events = list(competition.events.select_related("discipline", "age_group").prefetch_related("heats"))
     if request.method == "POST":
         for event in events:

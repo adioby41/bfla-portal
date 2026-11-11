@@ -43,6 +43,11 @@
       {% include "competitions/manage/_field.html" with field=form.end_date %}
       {% include "competitions/manage/_field.html" with field=form.entries_open_at %}
       {% include "competitions/manage/_field.html" with field=form.entries_deadline %}
+      <div class="lbl wide">{{ form.secretaries.label|capfirst }}
+        <span class="muted small">Отмеченные ведут заявки, старт и результаты этого соревнования. Если никого не отметить, его ведёт любой организатор.</span>
+        {% for box in form.secretaries %}<label class="row-gap">{{ box.tag }} {{ box.choice_label }}</label>{% empty %}<span class="muted small">Пользователей с ролью «Организатор» пока нет.</span>{% endfor %}
+        {% for e in form.secretaries.errors %}<span class="issue error">{{ e }}</span>{% endfor %}
+      </div>
       {% include "competitions/manage/_field.html" with field=form.published %}
       {% include "competitions/manage/_field.html" with field=form.entries_public %}
     </div>
