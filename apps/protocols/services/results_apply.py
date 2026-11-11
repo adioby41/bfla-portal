@@ -186,6 +186,28 @@ def recompute_event(event) -> None:
                                      "attempts", "place", "rank", "note", "record", "void_reason", "manual"])
 
 
+def top_eight(event, heats) -> dict | None:
+    """Блок «после трёх попыток» для ввода результатов длины, тройного и метаний: кто продолжает и порядок
+    попыток 4-6. Только финал (в квалификации три попытки) и только когда три попытки внесены у всех."""
+    if event.discipline.group not in FIELD_GROUPS:
+        return None
+    final = [h for h in heats if not event.multi_round or h.round == 3]
+    items = [i for h in final for i in sorted(h.entries.all(), key=lambda i: (h.number, i.position)) if not i.status]
+    if not items:
+        return None
+
+    def first_three(item):
+        cells = [(a.get("m") or "").strip() for a in (item.attempts or [])[:3]]
+        return [parse_mark(c) for c in cells if c]              # незаполненная попытка не считается сделанной
+
+    order = rules.final_eight([(i.pk, first_three(i)) for i in items])
+    if order is None:
+        return {"ready": False}
+    by_pk = {i.pk: i for i in items}
+    return {"ready": True, "order": [by_pk[pk] for pk in order],
+            "out": [i for i in items if i.pk not in set(order)], "all": len(order) == len(items)}
+
+
 def fingerprint(item: HeatEntry) -> str:
     """Отпечаток введённых данных записи: по нему видно, что запись изменилась, пока страница ввода была открыта."""
     import hashlib
