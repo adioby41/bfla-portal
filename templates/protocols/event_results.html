@@ -56,6 +56,14 @@
   </form>
 </section>
 {% endif %}
+{% if top8.ready %}
+<section class="card stack">
+  <b>После трёх попыток</b>
+  <div>Попытки 4-6 {% if top8.all %}делают все{% else %}делают {{ top8.order|length }} лучших{% endif %}, порядок обратный местам:
+    {% for i in top8.order %}<span style="white-space:nowrap"><b class="mono">{{ forloop.counter }}.</b> {% if i.entry_row.bib %}<span class="mono">№{{ i.entry_row.bib }}</span> {% endif %}{{ i.athlete.full_name }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>
+  {% if top8.out %}<div class="muted small">Закончили после трёх попыток: {% for i in top8.out %}{{ i.athlete.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+</section>
+{% endif %}
 {% if heats %}
 <form method="post" class="stack">
   {% csrf_token %}

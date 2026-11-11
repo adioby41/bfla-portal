@@ -100,6 +100,26 @@ def rank_horizontal(items: list[tuple[object, list[Decimal]]]) -> list[Ranked]:
     return ranked
 
 
+FINAL_EIGHT = 8
+
+
+def final_eight(items: list[tuple[object, list[Decimal | None]]], size: int = FINAL_EIGHT) -> list | None:
+    """Кто продолжает после трёх попыток в длине, тройном и метаниях, и в каком порядке (WA TR 25.6).
+
+    items: (ключ, первые три попытки по порядку; None это заступ или пропуск) в стартовом порядке.
+    Продолжают 8 лучших по трём попыткам; равные на 8-м месте (с учётом следующих лучших попыток) продолжают все.
+    Спортсмен без зачётной попытки не продолжает. Порядок попыток 4-6 обратный занятым местам: худший первым.
+    None, пока три попытки сделали не все."""
+    if not items or any(len(marks) < 3 for _, marks in items):
+        return None
+    ranked = rank_horizontal([(key, [m for m in marks[:3] if m is not None]) for key, marks in items])
+    placed = [r for r in ranked if r.place is not None]
+    chosen = [r for r in placed if r.place <= size]
+    start = {key: n for n, (key, _) in enumerate(items)}
+    chosen.sort(key=lambda r: (-r.place, start[r.key]))
+    return [r.key for r in chosen]
+
+
 @dataclass
 class HeightRecord:
     """Попытки спортсмена в вертикальных прыжках: по высотам строка из O, X, - (пропуск)."""

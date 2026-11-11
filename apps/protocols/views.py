@@ -744,6 +744,7 @@ def event_results(request, event_id):
                             "count": len(in_last), "field": group in advance.TECH}
     block.setdefault("rules_ready", False)
     block["later_rounds"] = advance.later_rounds(event)
+    block["top8"] = results_apply.top_eight(event, block["heats"])
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)
