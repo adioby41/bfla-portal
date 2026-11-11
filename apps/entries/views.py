@@ -385,6 +385,10 @@ def sent(request, pk):
 @require_POST
 def withdraw(request, pk):
     entry = _entry_for(request, pk)
+    if entry.final_opened_at:
+        # Заявка уже в окончательном формировании: отзыв молча убрал бы команду из старта
+        messages.error(request, "Заявка уже в окончательном формировании: сначала откатите её на шаг назад.")
+        return redirect("entries:builder", pk=entry.pk)
     if entry.competition.entries_open() or is_federation_admin(request.user):
         entry.status = Entry.Status.WITHDRAWN
         entry.save(update_fields=["status", "updated_at"])
