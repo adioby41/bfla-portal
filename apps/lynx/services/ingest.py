@@ -291,8 +291,7 @@ def approve_event(event) -> dict:
         item.save(update_fields=["attempts"])
     results_apply.recompute_event(event)
     now = timezone.now()
-    count = LiveAttempt.objects.filter(competition=comp, event_no=event.lynx_number).exclude(bib__in=unmatched) \
-        .update(approved_at=now)
+    count = _live_filter(comp, event.lynx_number).exclude(bib__in=unmatched).update(approved_at=now)
     return {"athletes": len(by_bib) - len(unmatched), "attempts": count, "unmatched": sorted(unmatched)}
 
 
