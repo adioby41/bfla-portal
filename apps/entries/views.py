@@ -17,7 +17,7 @@ from apps.accounts.roles import can_manage, is_federation_admin, is_organizer, u
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Entry, EntryRow
-from .services import checks, entry_excel
+from .services import checks, entry_excel, notify
 from .services import final as final_entry_service
 from .services import validation as v
 from .services.export import entry_rows_xlsx
@@ -478,11 +478,16 @@ def organizer_entry(request, pk):
                                         "Верните её на доработку или исправьте.")
                 return redirect(url)
     if status in dict(Entry.Status.choices):
+        changed = status != entry.status
         entry.status = status
         entry.comment = request.POST.get("comment", entry.comment)
         entry.save(update_fields=["status", "comment", "updated_at"])
         if status == Entry.Status.ACCEPTED:
             entry.rows.filter(status=EntryRow.Status.PENDING).update(status=EntryRow.Status.ACCEPTED)
+        if changed:
+            link = request.build_absolute_uri(reverse("entries:builder", args=[entry.pk]))
+            if notify.send_status(entry, link):
+                messages.success(request, f"{entry.organization}: представителю отправлено письмо.")
     return redirect(url)
 
 
