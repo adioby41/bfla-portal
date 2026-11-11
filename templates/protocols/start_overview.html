@@ -9,7 +9,7 @@
     <div class="row-gap small"><a href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>{% if is_federation_admin %} · <a href="{% url 'competitions:manage_program' competition.pk %}">Настройки и программа</a>{% endif %}</div>
   </div>
   <div class="comp-side">
-    <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт заново? Ручные правки забегов будут потеряны, нагрудные номера сохранятся.')">
+    <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт заново? Ручные правки забегов будут потеряны, нагрудные номера сохранятся. Виды с результатами не пересобираются.')">
       {% csrf_token %}<button class="btn primary small">Сформировать старт</button>
     </form>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track" title="Беговые виды для FinishLynx. На ноутбуке файл называется lynx.evt">lynx.evt: беговые (FinishLynx)</a>

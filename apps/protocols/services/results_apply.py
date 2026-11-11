@@ -161,7 +161,10 @@ def recompute_event(event) -> None:
     for heat in heats:
         rounds.setdefault(heat.round, []).append(heat)
     for same_round in rounds.values():                       # места считаются отдельно в каждом круге
-        if group in FIELD_GROUPS or group == "jump_v" or len(same_round) == 1:
+        # Один круг из нескольких забегов без следующих кругов (финал по времени): места общие по всем забегам.
+        # В забегах перед полуфиналом или финалом место нужно внутри забега: по нему идёт выход (Q)
+        timed_final = not event.multi_round and not any(h.name for h in same_round)
+        if group in FIELD_GROUPS or group == "jump_v" or len(same_round) == 1 or timed_final:
             _rank_group(group, [i for h in same_round for i in h.entries.all()])
         else:
             for heat in same_round:
