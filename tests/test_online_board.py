@@ -116,6 +116,7 @@ def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, adm
     comp.start_published_at = timezone.now()
     comp.save()
     assert "tab-live" not in client.get(detail).content.decode()         # старт опубликован, но соревнование не сегодня
+    assert "nav-live" not in client.get("/").content.decode()
     comp.start_date = timezone.localdate()
     comp.end_date = timezone.localdate() + timedelta(days=1)
     comp.save()
@@ -125,6 +126,7 @@ def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, adm
     comp.lynx_live = True                                                 # «в эфире» включает онлайн в любой день
     comp.save()
     assert "tab-live" in client.get(detail).content.decode()
+    assert 'class="nav-live"' in client.get("/").content.decode()         # и в шапке сайта
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert 'data-kind="track"' in hub and 'data-kind="jump"' in hub and 'data-value="throw"' in hub and 'data-sex="M"' in hub
     assert "спринтер00" in hub                                             # поиск по спортсмену

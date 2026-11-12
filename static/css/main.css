@@ -468,3 +468,4 @@ table.pub-start th:nth-child(5) { width: 32%; }
   .site-header .brand-logo-wide { height: 32px; }
   .site-header .wrap > .site-nav .who { display: none; }
 }
+.site-nav .nav-live { display: inline-flex; align-items: center; gap: 7px; color: #fff; font-weight: 600; }
