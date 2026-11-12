@@ -10,7 +10,7 @@
       {% for h in t.hours %}<div class="tt-line hour" style="left:{{ h.left }}px"></div>{% endfor %}
       {% if t.show_ticks %}{% for m in t.ticks %}<div class="tt-line{% if m.half %} half{% endif %}" style="left:{{ m.left }}px"></div>{% endfor %}{% endif %}
       {% for b in lane.bars %}
-      <a class="tt-item {{ b.css }} {{ b.state }}" href="#tt-{{ b.event_id }}-{{ b.key|slugify }}" style="left:{{ b.left }}px;top:{{ b.top }}px;width:{{ b.span }}px" title="{{ b.full }} · {{ b.start|time:'H:i' }}-{{ b.end|time:'H:i' }} · {{ b.minutes }} мин{% if b.manual %} (задано вручную){% endif %}{% if b.lead %} · call room за {{ b.lead }} мин{% endif %}">
+      <a class="tt-item {{ b.css }} {{ b.state }}" href="#tt-{{ b.event_id }}-{{ b.key|slugify }}" style="left:{{ b.left }}px;top:{{ b.top }}px;width:{{ b.span }}px" title="{{ b.full }} · {{ b.start|time:'H:i' }}-{{ b.end|time:'H:i' }} · {{ b.minutes }} мин{% if b.manual %} (задано вручную){% endif %}{% if b.lead %} · разминка {{ b.lead }} мин{% endif %}">
         <span class="tt-cap">{{ b.title }}</span>
         <span class="tt-box" style="width:{{ b.width }}px">{% if b.lead_width %}<i class="tt-pre" style="width:{{ b.lead_width }}px;left:-{{ b.lead_width }}px"></i>{% endif %}{% if b.width >= 40 %}<b>{{ b.start|time:"H:i" }}</b>{% endif %}</span>
       </a>

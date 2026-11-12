@@ -1,7 +1,7 @@
 """Техническое расписание: все виды лежат на графике по секторам и дорожке, видно, что идёт сейчас и что дальше.
 
 Строки графика: беговые, высота и шест, длина и тройной, метания. Мужские виды синие, женские красные; серый участок
-перед видом это call room (регистрация до выхода на старт).
+перед видом это разминка: бег 5 минут, длина, тройной и метания 20, высота 30, шест 40.
 
 Длительность вида считается сама: бег: число забегов на интервал между забегами (не меньше 5 минут и не короче самой дистанции);
 техника: по числу участников (3 минуты на спортсмена в длине, тройном и метаниях, 4 в высоте и с шестом), не короче
@@ -33,7 +33,7 @@ class Bar:
     start: datetime
     end: datetime
     sex: str = ""
-    lead: int = 0              # минут call room до старта
+    lead: int = 0              # минут разминки до старта
     left: int = 0              # пиксели от начала шкалы
     width: int = 0
     lead_width: int = 0
@@ -84,6 +84,16 @@ def lane_name(event) -> str:
 def round_key(key) -> str:
     """Ключ круга для сохранённой длительности: «single», «1:», «3:Финал А»."""
     return f"{key[0]}:{key[1]}" if isinstance(key, tuple) else str(key)
+
+
+def warmup_minutes(event) -> int:
+    """Разминка на месте перед видом: бег 5 минут, длина, тройной и метания 20, высота 30, шест 40."""
+    group, code = event.discipline.group, event.discipline.code
+    if group == "jump_v":
+        return 40 if "pole" in code else 30
+    if group in FIELD_GROUPS:
+        return 20
+    return 5
 
 
 def auto_minutes(event, athletes: int, heats: int) -> int:
@@ -151,7 +161,7 @@ def short_title(event, label: str) -> str:
 
 
 def _bars(events) -> list[tuple[str, Bar]]:
-    from . import callroom, rounds
+    from . import rounds
 
     out = []
     for event in events:
@@ -171,7 +181,7 @@ def _bars(events) -> list[tuple[str, Bar]]:
             full = event.short_label + (f" · {item['label']}" if item["label"] else "")
             out.append((lane_name(event), Bar(
                 title=short_title(event, item["label"]), full=full, start=start, end=start + timedelta(minutes=minutes),
-                sex=event.sex, lead=callroom.open_minutes(event), event_id=event.pk, key=rkey, minutes=minutes,
+                sex=event.sex, lead=warmup_minutes(event), event_id=event.pk, key=rkey, minutes=minutes,
                 auto_minutes=auto, manual=manual is not None, athletes=athletes, heats=len(in_round))))
     return out
 
