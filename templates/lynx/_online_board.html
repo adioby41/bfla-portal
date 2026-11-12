@@ -5,7 +5,7 @@
     {% for i in cards %}<a class="ol-card" href="{% url 'lynx:online_event' competition.pk i.event.pk %}{% if i.round %}?round={{ i.round }}{% endif %}">
       <div class="ol-card-head"><b>{{ i.event.short_label }}</b>
         {% if i.on_air.finished %}<span class="st unofficial" data-refresh-in="{{ i.on_air.refresh_in }}">Финиш</span>{% else %}<span class="st live">Идёт</span>{% endif %}</div>
-      {% if i.on_air and i.on_air.total > 1 %}<div class="ol-card-sub">{% if i.label and i.label != "забеги" %}{{ i.label }}, {% endif %}забег {{ i.on_air.heat }} из {{ i.on_air.total }}</div>
+      {% if i.on_air and i.on_air.total > 1 %}<div class="ol-card-sub">{% if i.label and i.label != "забеги" %}{{ i.label }}, {% endif %}{% if i.on_air.next %}следующий {% endif %}забег {{ i.on_air.heat }} из {{ i.on_air.total }}</div>
       {% elif i.label %}<div class="ol-card-sub">{{ i.label }}</div>{% endif %}
       {% if i.sector %}{% with b=i.sector %}
       <div class="ol-card-name"><span class="live-dot"></span><b>{{ b.state.name }}</b> <span class="mono">№ {{ b.state.bib }}</span></div>
@@ -22,7 +22,8 @@
   <div class="ol-latest">
     {% for i in latest %}
     <a class="ol-result" href="{% url 'lynx:online_event' competition.pk i.event.pk %}?round={{ i.round }}">
-      <div class="ol-result-head"><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %} <span class="st {{ i.status }}">{{ i.status_label }}</span></div>
+      <div class="ol-result-head"><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</div>
+      <div><span class="st {{ i.status }}">{{ i.status_label }}</span></div>
       <ol class="ol-podium">{% for r in i.leaders %}<li><span class="mono ol-place">{{ r.place }}</span> <span>{{ r.name }}</span> <span class="mono ol-podium-res">{% for f in r.flags %}<span class="mark-tag {{ f|lower }}">{{ f }}</span> {% endfor %}<b>{{ r.result }}</b></span></li>{% empty %}<li class="muted">Результаты на странице вида</li>{% endfor %}</ol>
     </a>
     {% endfor %}

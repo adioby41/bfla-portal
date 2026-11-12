@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
 STATUSES = {"DNF", "DNS", "DQ", "DSQ", "NH", "NM"}
+RU_STATUSES = {"НС": "DNS", "ВЧ": "DNS", "НФ": "DNF", "ДК": "DQ", "ДСК": "DQ", "ДИСК": "DQ", "СН": "DQ", "ФС": "DQ",
+               "FS": "DQ", "SCR": "DNS"}
 
 
 @dataclass
@@ -84,7 +86,7 @@ def parse_lif(content: str | bytes) -> LifFile | None:
     for rec in records[1:]:
         rec = rec + [""] * (13 - len(rec)) if len(rec) < 13 else rec
         first = rec[0].strip().upper()
-        status = first if first in STATUSES else ""
+        status = first if first in STATUSES else RU_STATUSES.get(first, "")
         place = _int(rec[0])
         bib = _int(rec[1])
         if bib is None and not rec[6].strip():

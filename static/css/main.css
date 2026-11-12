@@ -454,20 +454,20 @@ table.pub-start th:nth-child(5) { width: 32%; }
 .ol-card .live-timer { font-size: 24px; }
 .ol-card .live-timer:empty { display: none; }
 .ol-podium-res { white-space: nowrap; }
-
-/* Шапка на узком экране: логотип и вход в одну строку, меню ниже одной прокручиваемой строкой */
-@media (max-width: 900px) {
-  .site-header .wrap { padding-top: 10px; padding-bottom: 8px; row-gap: 6px; flex-wrap: wrap; }
+/* Шапка на узком экране: логотип и вход в одной строке, разделы ниже одной прокручиваемой строкой */
+@media (max-width: 1100px) {
+  .site-header .wrap { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding-top: 10px; padding-bottom: 6px; }
   .site-header .left { display: contents; }
-  .site-header .brand { order: 1; }
-  .site-header .wrap > .site-nav { order: 2; flex-wrap: nowrap; gap: 12px; min-width: 0; }
-  .site-header .left > .site-nav { order: 3; flex: 1 1 100%; flex-wrap: nowrap; gap: 18px; overflow-x: auto; white-space: nowrap;
-    scrollbar-width: none; padding: 4px 0 6px; -webkit-overflow-scrolling: touch; }
+  .site-header .brand { grid-column: 1; grid-row: 1; }
+  .site-header .wrap > .site-nav { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 12px; }
+  .site-header .wrap > .site-nav .who { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site-header .left > .site-nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 18px; padding-bottom: 6px; scrollbar-width: none; }
   .site-header .left > .site-nav::-webkit-scrollbar { display: none; }
-  .site-header .left > .site-nav a { flex: none; }
-  .brand-logo-wide { height: 34px; }
 }
-@media (max-width: 640px) {
-  .site-header .wrap > .site-nav .who { display: block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .brand-logo-wide { height: 30px; }
+@media (max-width: 520px) {
+  .site-header .brand-logo-wide { height: 32px; }
+  .site-header .wrap > .site-nav .who { display: none; }
 }
+.site-nav .nav-live { display: inline-flex; align-items: center; gap: 7px; color: #fff; font-weight: 600; }
+.photofinish-box summary { cursor: pointer; font-weight: 600; color: #3A3BA8; }
+.photofinish-box img { display: block; max-width: 100%; margin-top: 10px; border-radius: 12px; }

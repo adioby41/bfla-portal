@@ -75,7 +75,7 @@ def test_online_page_shows_run_as_unofficial_and_secretary_approves(db, admin_cl
                                  finished=True, rows=rows)
     event_url = reverse("lynx:online_event", args=[comp.pk, run60.pk])
     page = client.get(event_url).content.decode()
-    assert "Идёт" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page   # второй забег ещё впереди
+    assert "Неофициально" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page   # забег закончен, свой статус у забега
     assert "Принять забег" not in page                                  # публике кнопки нет
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert event_url in hub and "st live" in hub                       # в расписании круг идёт
@@ -152,6 +152,19 @@ def test_foul_photo_is_attached_to_attempt(db, admin_client, client, comp, setti
     attempt = LiveAttempt.objects.get(bib=121)
     assert attempt.photo
     assert "Фото заступа" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+
+
+def test_russian_finishlynx_statuses():
+    from apps.lynx.services import finish_stream as fst
+    from apps.lynx.services import field_stream as fs
+
+    def row(place, lane, bib, time=""):
+        return [place, str(lane), str(bib), "Имя", "Команда", time] + [""] * 9
+
+    header = ["ПРЕДВАРИТЕЛЬНЫЕ", "", "", "5", "1", "2", "5-1-2", "60 м", ""]
+    body = header + row("1", 5, 162, "8.88") + row("НФ", 8, 300) + row("ДК", 7, 135) + row("ФС", 6, 154) + row("НС", 1, 9)
+    run = fst.parse_run("R" + fs.STX + fs.ENQ.join(body) + fs.ETX)
+    assert [(r.bib, r.status) for r in run.rows] == [(162, ""), (300, "DNF"), (135, "DQ"), (154, "DQ"), (9, "DNS")]
 
 
 def test_russian_status_codes_from_lynx():

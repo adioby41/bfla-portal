@@ -35,7 +35,8 @@ def test_statuses_go_from_soon_to_official(db, admin_client, comp):
     LiveRun.objects.filter(heat=1).update(finished=True)
     assert _statuses(comp)[("run-60", 1)] == "live"                        # второй забег впереди
     LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=2, finished=True, rows=[])
-    assert _statuses(comp)[("run-60", 1)] == "unofficial"
+    assert _statuses(comp)[("run-60", 1)] == "live"                        # финиш последнего забега висит 30 секунд
+    assert _statuses(comp, now=timezone.now() + timedelta(seconds=31))[("run-60", 1)] == "unofficial"
     run60.results_official_at = timezone.now()
     run60.save()
     assert _statuses(comp)[("run-60", 1)] == "official"
@@ -115,6 +116,7 @@ def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, adm
     comp.start_published_at = timezone.now()
     comp.save()
     assert "tab-live" not in client.get(detail).content.decode()         # старт опубликован, но соревнование не сегодня
+    assert "nav-live" not in client.get("/").content.decode()
     comp.start_date = timezone.localdate()
     comp.end_date = timezone.localdate() + timedelta(days=1)
     comp.save()
@@ -124,6 +126,7 @@ def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, adm
     comp.lynx_live = True                                                 # «в эфире» включает онлайн в любой день
     comp.save()
     assert "tab-live" in client.get(detail).content.decode()
+    assert 'class="nav-live"' in client.get("/").content.decode()         # и в шапке сайта
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert 'data-kind="track"' in hub and 'data-kind="jump"' in hub and 'data-value="throw"' in hub and 'data-sex="M"' in hub
     assert "спринтер00" in hub                                             # поиск по спортсмену
@@ -209,13 +212,16 @@ def test_now_running_names_the_heat_and_drops_it_30_seconds_after_results(db, ad
     item = running(now + timedelta(seconds=5))[0]
     assert item["on_air"]["finished"] and item["on_air"]["heat"] == 1 and 0 < item["on_air"]["refresh_in"] <= 30
     assert "data-refresh-in" in client.get(hub).content.decode()
-    assert running(now + timedelta(seconds=31)) == []                     # результаты есть: через 30 секунд пропал
-    assert _statuses(comp)[("run-60", 1)] == "live"                       # в расписании круг ещё идёт: впереди забег 2
+    later = running(now + timedelta(seconds=31))[0]["on_air"]              # через 30 секунд: ждём следующий забег
+    assert later["heat"] == 2 and later.get("next") and not later["finished"]
+    assert _statuses(comp)[("run-60", 1)] == "live"                       # сверху и в расписании одно и то же
     # открыли забег 2, потом другой вид: на дорожке только последний открытый
     second = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=2, finished=False, rows=[])
     assert [i["on_air"]["heat"] for i in running(now + timedelta(seconds=40))] == [2]
-    LiveRun.objects.create(competition=comp, event_no=77, round=1, heat=1, finished=False, rows=[])
-    assert running(now + timedelta(seconds=40)) == []
+    second.finished = True
+    second.save()
+    assert running(timezone.now() + timedelta(seconds=31)) == []           # последний забег круга: через 30 секунд ушёл
+    assert _statuses(comp, now=timezone.now() + timedelta(seconds=31))[("run-60", 1)] == "unofficial"
     assert second.pk
 
 
@@ -258,3 +264,52 @@ def test_latest_results_show_three_best_across_heats(db, admin_client, comp):
     leaders = board.round_leaders(event, items[0].heat.round)
     assert [r["place"] for r in leaders] == [1, 2, 3]
     assert [r["result"] for r in leaders] == sorted(r["result"] for r in leaders)
+
+
+def test_opening_another_event_moves_live_to_it(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    men = comp.events.get(discipline__code="run-60")
+    men.lynx_number = 9
+    men.save()
+    LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=1, finished=True, rows=[])
+    assert _statuses(comp)[("run-60", 1)] == "live"                       # впереди забег 2
+    LiveRun.objects.create(competition=comp, event_no=777, round=1, heat=1, finished=False, rows=[])
+    assert _statuses(comp)[("run-60", 1)] == "unofficial"                 # на дорожке уже другой вид
+
+
+def test_schedule_order_live_then_upcoming_then_done_and_live_day_opens():
+    assert board.pick_day({date(2027, 2, 20): [{"status": "start"}], date(2027, 2, 21): [{"status": "live"}]},
+                          date(2026, 11, 12)) == date(2027, 2, 21)
+
+
+def test_schedule_rows_sorted_by_state(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.start_published_at = timezone.now()
+    comp.save()
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.results_official_at = timezone.now()
+    run60.save()
+    items = [i for day in board.schedule(comp).values() for i in day]
+    statuses = [i["status"] for i in items]
+    assert statuses[-1] == "official" and statuses.index("official") > statuses.index("start")
+
+
+def test_each_heat_has_its_own_state_and_wind_only_as_number(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    event.lynx_number = 9
+    event.save()
+    LiveRun.objects.create(competition=comp, event=event, event_no=9, round=1, heat=1, finished=True,
+                           wind="ВЕТЕР НЕ ИЗМЕРЯЛСЯ", rows=[])
+    LiveRun.objects.create(competition=comp, event=event, event_no=9, round=1, heat=2, finished=False, wind="+1.2 м/с",
+                           rows=[])
+    blocks = board.event_view(event)["rounds"][0]["blocks"]
+    assert [(b["state"], b["wind"]) for b in blocks] == [("unofficial", ""), ("live", "+1.2 м/с")]
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, event.pk])).content.decode()
+    assert "НЕ ИЗМЕРЯЛСЯ" not in page and page.count('class="st live"') == 1
