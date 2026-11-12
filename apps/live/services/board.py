@@ -538,9 +538,10 @@ def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
     """Тройка лучших круга для ленты «Последние результаты»."""
     view = event_view(event)
     block_rows = [r for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"] for r in b["rows"]]
+    blocks = [b for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"]]
+    if not view["is_field"] and len(blocks) > 1:
+        # несколько забегов: три лучших времени по всем забегам, место общее
+        return [{**r, "place": r["overall"]} for r in summary_rows(blocks)][:limit]
     ranked = [r for r in block_rows if r["place"] and r["result"] and r["result"] not in ("DNS", "DNF", "DQ", "NM")]
-    if not view["is_field"] and len({id(b) for rd in view["rounds"] if rd["round"] == round_no
-                                     for b in rd["blocks"]}) > 1:
-        ranked = [r for r in ranked if r["place"] == 1]          # несколько забегов: победители забегов
     ranked.sort(key=lambda r: r["place"])
     return ranked[:limit]

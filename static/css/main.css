@@ -453,3 +453,4 @@ table.pub-start th:nth-child(5) { width: 32%; }
 .ol-card-name { font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ol-card .live-timer { font-size: 24px; }
 .ol-card .live-timer:empty { display: none; }
+.ol-podium-res { white-space: nowrap; }

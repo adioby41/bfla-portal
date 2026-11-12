@@ -240,3 +240,21 @@ def test_field_event_leaves_live_a_minute_after_all_attempts_are_made(db, admin_
         LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, round=1, bib=1, attempt=n, mark=D("7.00"))
     assert _statuses(comp)[("long-jump", 3)] == "live"
     assert _statuses(comp, now=timezone.now() + timedelta(seconds=61))[("long-jump", 3)] == "unofficial"
+
+
+def test_latest_results_show_three_best_across_heats(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    items = list(HeatEntry.objects.filter(heat__event=event).order_by("heat__number", "position"))
+    assert len({i.heat_id for i in items}) > 1
+    for n, item in enumerate(items):
+        item.result_value = D("7.50") - D(n) / 100
+        item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    leaders = board.round_leaders(event, items[0].heat.round)
+    assert [r["place"] for r in leaders] == [1, 2, 3]
+    assert [r["result"] for r in leaders] == sorted(r["result"] for r in leaders)
