@@ -43,12 +43,15 @@ def _attempt_text(last, vertical: bool) -> str:
     if vertical:
         return f"{last.height:.2f} {last.cell}" if last.cell else ""
     if last.mark is not None:
-        wind = f" ({last.wind:+.1f})" if last.wind is not None else ""
-        return f"{last.mark:.2f}{wind}"
+        return f"{last.mark:.2f}"
     return last.kind or ""
 
 
-def _sector_result(state, event) -> str:
+def _attempt_wind(last) -> str:
+    return f"{last.wind:+.1f}" if last is not None and last.mark is not None and last.wind is not None else ""
+
+
+def _sector_last(state, event):
     """Результат попытки вызванного спортсмена, если она уже пришла из FieldLynx после вызова: «12.15», «X», «1.85 XO»."""
     query = LiveAttempt.objects.filter(competition_id=state.competition_id, event_no=state.event_no, bib=state.bib)
     if state.called_at:
@@ -56,7 +59,7 @@ def _sector_result(state, event) -> str:
     vertical = event.discipline.group == "jump_v"
     if state.attempt and not vertical:
         query = query.filter(attempt=state.attempt)
-    return _attempt_text(query.order_by("-updated_at").first(), vertical)
+    return query.order_by("-updated_at").first()
 
 
 def _now_blocks(competition):
@@ -95,13 +98,16 @@ def _now_blocks(competition):
             left = RESULT_SHOW - (now - last.updated_at)
             blocks.append({"state": shown, "event": event, "next_bib": nxt, "next_name": names.get(nxt, ""),
                            "seconds": None, "timer": None, "hold_in": max(1, int(left.total_seconds()) + 1),
-                           "result": _attempt_text(last, event.discipline.group == "jump_v") or "—"})
+                           "result": _attempt_text(last, event.discipline.group == "jump_v") or "—",
+                           "result_wind": _attempt_wind(last)})
             continue
         if complete and not (state.timer_at and now - state.timer_at < ingest.TIMER_STALE):
             continue                       # все попытки сделаны: сектор закончил
         fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
         seconds = state.timer_seconds if fresh else None
-        result = _sector_result(state, event)
+        made_last = _sector_last(state, event)
+        result = _attempt_text(made_last, event.discipline.group == "jump_v")
+        result_wind = _attempt_wind(made_last) if result else ""
         if result:
             seconds = None                 # попытка записана: таймер выключаем, показываем результат
         skip = ingest.absent_bibs(order, {m[0] for m in made}, state.bib)
@@ -114,7 +120,7 @@ def _now_blocks(competition):
         nxt = ingest.next_bib(order, state.bib, skip=skip)
         next_name = next((n for b, n, _ in start if b == nxt), "")
         blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
-                       "seconds": seconds, "result": result,
+                       "seconds": seconds, "result": result, "result_wind": result_wind,
                        "timer": None if seconds is None else f"{seconds // 60}:{seconds % 60:02d}"})
     return blocks
 

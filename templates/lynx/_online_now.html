@@ -7,7 +7,7 @@
       <div class="live-event">{% if b.event %}<a href="{% url 'lynx:online_event' competition.pk b.event.pk %}">{{ b.event.short_label }}</a>{% else %}Вид {{ b.state.event_no }}{% endif %}{% if b.state.attempt %} · попытка {{ b.state.attempt }}{% endif %}</div>
       <div class="live-now-name"><span class="live-dot"></span><b>{{ b.state.name }}</b> <span class="mono">№ {{ b.state.bib }}</span></div>
       {% if b.next_name %}<div class="live-next-name">Следом: {{ b.next_name }} <span class="mono">№ {{ b.next_bib }}</span></div>{% endif %}
-      {% if b.result %}<div class="live-result mono"{% if b.hold_in %} data-refresh-in="{{ b.hold_in }}"{% endif %}>{{ b.result }}</div>{% else %}<div class="live-timer mono" data-notebook="{{ b.state.notebook }}" data-seconds="{{ b.seconds|default_if_none:'' }}">{{ b.timer|default:"" }}</div>{% endif %}
+      {% if b.result %}<div class="live-result mono"{% if b.hold_in %} data-refresh-in="{{ b.hold_in }}"{% endif %}>{{ b.result }}{% if b.result_wind %} <span class="wind {% if b.result_wind|first == '-' %}neg{% else %}pos{% endif %}">{{ b.result_wind }}</span>{% endif %}</div>{% else %}<div class="live-timer mono" data-notebook="{{ b.state.notebook }}" data-seconds="{{ b.seconds|default_if_none:'' }}">{{ b.timer|default:"" }}</div>{% endif %}
     </div>
     {% endfor %}
   </div>

@@ -351,7 +351,7 @@ def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, c
                              called_at=timezone.now())
     url = reverse("lynx:online_event", args=[comp.pk, lj.pk])
     page = client.get(url).content.decode()
-    assert page.count('<th class="att-col">') == 6 and 'att-wind">+1.2' in page and "live-row-now" in page
+    assert page.count('<th class="att-col">') == 6 and 'att-wind wind pos">+1.2' in page and "live-row-now" in page
     for bib in bibs:
         for n in range(1, 7):
             LiveAttempt.objects.update_or_create(competition=comp, event=lj, event_no=15, bib=bib, attempt=n,

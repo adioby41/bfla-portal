@@ -200,12 +200,12 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
     LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bibs[1], name="Второй", attempt=1,
                                mark=D("6.42"), wind=D("1.1"))
     hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "6.42 (+1.1)" in hub and 'data-notebook="1"' not in hub         # пришёл результат: таймер выключен
+    assert "6.42 <span class=\"wind pos\">+1.1</span>" in hub and 'data-notebook="1"' not in hub         # пришёл результат: таймер выключен
     state_row.bib, state_row.name, state_row.called_at = bibs[2], "Третий", timezone.now()
     state_row.timer_seconds, state_row.timer_at = 60, timezone.now()
     state_row.save()                                                      # вызвали следующего сразу после попытки
     hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "6.42 (+1.1)" in hub and "data-refresh-in" in hub and 'data-notebook="1"' not in hub
+    assert "6.42 <span class=\"wind pos\">+1.1</span>" in hub and "data-refresh-in" in hub and 'data-notebook="1"' not in hub
     LiveAttempt.objects.filter(event_no=15).update(updated_at=timezone.now() - timedelta(seconds=6))
     hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert "6.42" not in hub and 'data-notebook="1"' in hub              # через 5 секунд уже следующий с таймером
