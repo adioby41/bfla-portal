@@ -206,6 +206,20 @@ def absent_bibs(order: list[int], have: set[int], current: int | None) -> set[in
     return absent
 
 
+def vertical_skip(cells: dict[int, dict]) -> set[int]:
+    """Высота и шест: кого на текущей высоте не вызовут. Текущая планка это самая высокая, где уже были X или O.
+    Пропускают, кто на ней взял высоту, заявил пропуск (прочерк) или уже пропускает выше, и кто выбыл (XXX)."""
+    bar = max((h for c in cells.values() for h, cell in c.items() if any(ch in cell for ch in "XOО0")), default=None)
+    skip = set()
+    for bib, c in cells.items():
+        cur = c.get(bar, "") if bar is not None else ""
+        norm = results_apply.normalize_cell(cur)
+        last = results_apply.normalize_cell(c[max(c)]) if c else ""
+        if "-" in norm or norm.endswith("O") or last.endswith("XXX") or (bar is not None and any(h > bar for h in c)):
+            skip.add(bib)
+    return skip
+
+
 def next_bib(order: list[int], current: int | None, skip: set[int] = frozenset()) -> int | None:
     """Кто следом за current по очерёдности (по кругу), не считая выбывших."""
     if current not in order:
@@ -275,7 +289,7 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
             row["flags"] = []
     # кто сейчас и кто следом
     order = [bib for bib, _, _ in start] or [r["bib"] for r in sorted(rows.values(), key=lambda r: r["bib"])]
-    out = {bib for bib, r in rows.items() if r["cells"] and list(r["cells"].values())[-1].endswith("XXX")}
+    out = vertical_skip({bib: r["cells"] for bib, r in rows.items() if r["cells"]})
     out |= {bib for bib, r in rows.items() if any(a.kind == "DNS" for a in r["attempts"].values())}
     out |= absent_bibs(order, {bib for bib, r in rows.items() if r["cells"] or r["attempts"]}, current_bib)
     nxt = next_bib(order, current_bib, skip=out)

@@ -359,3 +359,22 @@ def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, c
     LiveAttempt.objects.update(updated_at=timezone.now() - timedelta(seconds=10))
     page = client.get(url).content.decode()
     assert "live-row-now" not in page and "live-row-next" not in page and "Сейчас на секторе" not in page
+
+
+def test_field_rows_without_attempts_are_grey_and_no_pb_columns(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    lj = comp.events.get(discipline__code="long-jump")
+    lj.lynx_number = 15
+    lj.save()
+    items = list(HeatEntry.objects.filter(heat__event=lj).select_related("entry_row").order_by("position"))
+    for n, item in enumerate(items, start=701):
+        item.entry_row.bib = n
+        item.entry_row.save()
+    url = reverse("lynx:online_event", args=[comp.pk, lj.pk])
+    assert "live-row-idle" not in client.get(url).content.decode()            # до старта обычный список
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=701, attempt=1, mark=D("6.10"))
+    page = client.get(url).content.decode()
+    assert page.count("live-row-idle") == len(items) - 1 and "<th class=\"hide-sm\">ЛР</th>" not in page

@@ -297,3 +297,16 @@ def test_resent_cells_do_not_touch_time(db, comp):
     assert timezone.now() - LiveAttempt.objects.get(event_no=58).updated_at > timedelta(seconds=20)
     ingest.apply_row(comp, 1, row("1.50 XO"))
     assert timezone.now() - LiveAttempt.objects.get(event_no=58).updated_at < timedelta(seconds=5)
+
+
+def test_vertical_next_skips_passed_and_cleared():
+    D2 = D
+    cells = {
+        319: {D2("1.40"): "XO", D2("1.45"): "XXO", D2("1.50"): "X"},
+        57: {D2("1.40"): "---", D2("1.45"): "---", D2("1.50"): "---", D2("1.55"): "---"},
+        132: {D2("1.50"): "O"},
+        110: {D2("1.45"): "O", D2("1.50"): "XXX"},
+        245: {D2("1.45"): "O", D2("1.50"): "XX"},
+    }
+    assert ingest.vertical_skip(cells) == {57, 132, 110}
+    assert ingest.next_bib([319, 57, 132, 110, 245], 319, skip=ingest.vertical_skip(cells)) == 245

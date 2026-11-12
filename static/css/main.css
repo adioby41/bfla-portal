@@ -484,3 +484,5 @@ table.pub-start th:nth-child(5) { width: 32%; }
 .ol-card .live-result { font-size: 24px; }
 table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-space: nowrap; }
 .att-wind { display: block; font-size: 11px; line-height: 13px; color: #8A8A9A; }
+table.ol-table tr.live-row-idle td, table.ol-table tr.live-row-idle td a { color: #A6A6B4; }
+.fav.fav-inline { padding: 0 2px; font-size: 16px; vertical-align: baseline; }

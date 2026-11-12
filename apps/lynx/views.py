@@ -105,6 +105,12 @@ def _now_blocks(competition):
         if result:
             seconds = None                 # попытка записана: таймер выключаем, показываем результат
         skip = ingest.absent_bibs(order, {m[0] for m in made}, state.bib)
+        if event.discipline.group == "jump_v":
+            cells = {}
+            for bib, _, _, cell, height in made:
+                if height and cell:
+                    cells.setdefault(bib, {})[height] = cell
+            skip |= ingest.vertical_skip(cells)
         nxt = ingest.next_bib(order, state.bib, skip=skip)
         next_name = next((n for b, n, _ in start if b == nxt), "")
         blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
