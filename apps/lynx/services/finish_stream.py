@@ -15,7 +15,11 @@ from .lif import parse_time
 
 HEADER = 9
 WIDTH = 15
-STATUS_WORDS = {"НС": "DNS", "DNS": "DNS", "НФ": "DNF", "DNF": "DNF", "СН": "DQ", "ДСК": "DQ", "DQ": "DQ", "DSQ": "DQ"}
+# Коды мест в русской локализации Lynx: НС не стартовал, НФ не финишировал, ДК дисквалифицирован, ФС фальстарт
+STATUS_WORDS = {"НС": "DNS", "DNS": "DNS", "НФ": "DNF", "DNF": "DNF", "СН": "DQ", "ДСК": "DQ", "ДК": "DQ", "DQ": "DQ",
+                "DSQ": "DQ", "ФС": "DQ", "FS": "DQ"}
+# Фальстарт в протоколе это DQ с пунктом правил
+STATUS_NOTES = {"ФС": "TR 16.8", "FS": "TR 16.8"}
 WIND = re.compile(r"([+-]?\d+[.,]\d)")
 
 
@@ -29,6 +33,7 @@ class FinishRow:
     team: str
     time: str
     reaction: str
+    note: str = ""
 
     @property
     def seconds(self) -> Decimal | None:
@@ -69,7 +74,9 @@ def parse_run(frame: str) -> FinishRun | None:
     for i in range(0, len(body) - WIDTH + 1, WIDTH):
         c = body[i:i + WIDTH]
         place = int(c[0]) if c[0].isdigit() else None
-        status = STATUS_WORDS.get(c[0].upper(), "") or STATUS_WORDS.get(c[5].upper(), "")
+        code = c[0].upper() if c[0].upper() in STATUS_WORDS else c[5].upper()
+        status = STATUS_WORDS.get(code, "")
         run.rows.append(FinishRow(place=place, status=status, lane=fs._int(c[1]), bib=fs._int(c[2]), name=c[3],
-                                  team=c[4], time="" if status else c[5], reaction=c[11]))
+                                  team=c[4], time="" if status else c[5], reaction=c[11],
+                                  note=STATUS_NOTES.get(code, "") if status else ""))
     return run

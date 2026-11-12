@@ -152,3 +152,17 @@ def test_foul_photo_is_attached_to_attempt(db, admin_client, client, comp, setti
     attempt = LiveAttempt.objects.get(bib=121)
     assert attempt.photo
     assert "Фото заступа" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+
+
+def test_russian_status_codes_from_lynx():
+    """Кадр 12.11: НФ, ДК и ФС в колонке места (ДК и ФС раньше не распознавались и пропадали из онлайна)."""
+    E = ""
+    head = ["ПРЕДВАРИТЕЛЬНЫЕ", "Бег 60 Мужчины", "ВЕТЕР НЕ ИЗМЕРЯЛСЯ", "2", "1", "2", "2-1-2", "14:25", "3"]
+
+    def row(place, lane, bib, name):
+        return [place, str(lane), str(bib), name, "г.Минск"] + [""] * 10
+
+    body = head + row("НФ", 8, 300, "Андрей Шамборский") + row("ДК", 7, 135, "Даниил Якимов") + row("ФС", 6, 154, "Кирилл Кулеш")
+    run = finish.parse_run("R" + E.join(body) + "")
+    assert [(r.bib, r.status, r.note) for r in run.rows] == [(300, "DNF", ""), (135, "DQ", ""), (154, "DQ", "TR 16.8")]
+    assert run.finished
