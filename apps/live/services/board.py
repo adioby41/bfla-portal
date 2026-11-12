@@ -27,6 +27,7 @@ from apps.protocols.services import advance
 TECH = ("jump_h", "jump_v", "throw")
 TRACK = ("run", "hurdles", "steeple", "walk", "relay")
 LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
+RESULT_HOLD = timedelta(seconds=30)       # забег с результатами ещё столько висит в «Сейчас идёт»
 
 STATUS = {
     "soon": "Скоро",
@@ -44,6 +45,7 @@ class LiveIndex:
     runs: dict = field(default_factory=dict)          # (event_no, round) -> [LiveRun]
     attempts: dict = field(default_factory=dict)      # (event_no, round) -> последнее обновление
     on_sector: set = field(default_factory=set)       # номера видов Lynx, где спортсмен вызван недавно
+    active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
@@ -60,6 +62,9 @@ class LiveIndex:
             if groups.get(run.event_no) in TECH:
                 continue                     # забег FinishLynx с номером технического вида: не его данные
             index.runs.setdefault((run.event_no, single.get(run.event_no, run.round)), []).append(run)
+        waiting = [r for rs in index.runs.values() for r in rs if not r.finished]
+        if waiting:
+            index.active_run_id = max(waiting, key=lambda r: r.updated_at).pk
         for a in LiveAttempt.objects.filter(competition=competition).values("event_no", "round", "updated_at"):
             if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
                 continue                     # попытки FieldLynx с номером бегового вида: не его данные
@@ -158,6 +163,8 @@ def schedule(competition, now: datetime | None = None) -> dict:
                 "athletes": ",".join(str(i) for i in athletes),
                 "search": _search_text(event, athletes.values()),
                 "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+                "on_air": (track_on_air(event, round_no, index, now)
+                           if event.discipline.group in TRACK and status != "official" else None),
             })
     out = {}
     for day in sorted(days, key=lambda d: (d is None, d)):
@@ -176,8 +183,37 @@ def pick_day(days, today) -> object:
     return keys[0] if keys else None
 
 
+def track_on_air(event, round_no, index: LiveIndex, now: datetime) -> dict | None:
+    """Какой забег круга сейчас на дорожке, для плашки «Сейчас идёт».
+
+    На дорожке один забег: последний открытый в FinishLynx без результатов. Забег с результатами висит ещё
+    30 секунд и пропадает. Открыли другой забег или другой вид: прежний пропадает сразу, как истекут его 30 секунд."""
+    runs = index.runs.get((event.lynx_number, round_no), []) if event.lynx_number is not None else []
+    if not runs:
+        return None
+    total = max(sum(1 for h in event.heats.all() if h.round == round_no), len(runs))
+    opened = [r for r in runs if not r.finished and index.active_run_id == r.pk]
+    if opened:
+        return {"heat": opened[0].heat, "total": total, "finished": False, "refresh_in": None}
+    done = [r for r in runs if r.finished and now - r.updated_at < RESULT_HOLD]
+    if done:
+        run = max(done, key=lambda r: r.updated_at)
+        left = RESULT_HOLD - (now - run.updated_at)
+        return {"heat": run.heat, "total": total, "finished": True, "refresh_in": int(left.total_seconds()) + 1}
+    return None
+
+
 def now_running(days: dict) -> list[dict]:
-    return [i for items in days.values() for i in items if i["status"] == "live"]
+    """Плашка «Сейчас идёт»: у бега конкретный забег на дорожке, у техники вид, где идут попытки."""
+    out = []
+    for items in days.values():
+        for i in items:
+            if i["kind"] == "track" or i["event"].discipline.group in TRACK:
+                if i.get("on_air"):
+                    out.append(i)
+            elif i["status"] == "live":
+                out.append(i)
+    return out
 
 
 def latest(days: dict, limit: int = 6) -> list[dict]:

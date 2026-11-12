@@ -3,8 +3,8 @@
   <h2>Сейчас идёт</h2>
   <div class="ol-list">
     {% for i in running %}<a class="ol-now" href="{% url 'lynx:online_event' competition.pk i.event.pk %}?round={{ i.round }}">
-      <span class="mono">{{ i.start|time:"H:i" }}</span><span><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</span>
-      <span class="st live">{{ i.status_label }}</span></a>{% endfor %}
+      <span class="mono">{{ i.start|time:"H:i" }}</span><span><b>{{ i.event.short_label }}</b>{% if i.on_air and i.on_air.total > 1 %} <span class="muted">{% if i.label and i.label != "забеги" %}{{ i.label }}, {% endif %}забег {{ i.on_air.heat }} из {{ i.on_air.total }}</span>{% elif i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</span>
+      {% if i.on_air.finished %}<span class="st unofficial" data-refresh-in="{{ i.on_air.refresh_in }}">Финиш</span>{% else %}<span class="st live">Идёт</span>{% endif %}</a>{% endfor %}
   </div>
 </section>
 {% endif %}

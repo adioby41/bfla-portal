@@ -180,3 +180,32 @@ def test_yandex_metrika_only_when_counter_is_set(db, client, settings):
     assert "tag.js?id=12345678" in page and "ym(12345678" in page
     settings.YANDEX_METRIKA_ID = "12345678<script>"
     assert "mc.yandex.ru" not in client.get("/").content.decode()       # только цифры
+
+
+def test_now_running_names_the_heat_and_drops_it_30_seconds_after_results(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    men = comp.events.get(discipline__code="run-60")
+    men.lynx_number = 9
+    men.save()
+    first = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=1, finished=False, rows=[])
+    hub = reverse("lynx:online", args=[comp.pk])
+    page = client.get(hub).content.decode()
+    assert "Сейчас идёт" in page and "забег 1 из 2" in page
+    first.finished = True
+    first.save()
+    now = timezone.now()
+    running = lambda at: board.now_running(board.schedule(comp, now=at))  # noqa: E731
+    item = running(now + timedelta(seconds=5))[0]
+    assert item["on_air"]["finished"] and item["on_air"]["heat"] == 1 and 0 < item["on_air"]["refresh_in"] <= 30
+    assert "data-refresh-in" in client.get(hub).content.decode()
+    assert running(now + timedelta(seconds=31)) == []                     # результаты есть: через 30 секунд пропал
+    assert _statuses(comp)[("run-60", 1)] == "live"                       # в расписании круг ещё идёт: впереди забег 2
+    # открыли забег 2, потом другой вид: на дорожке только последний открытый
+    second = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=2, finished=False, rows=[])
+    assert [i["on_air"]["heat"] for i in running(now + timedelta(seconds=40))] == [2]
+    LiveRun.objects.create(competition=comp, event_no=77, round=1, heat=1, finished=False, rows=[])
+    assert running(now + timedelta(seconds=40)) == []
+    assert second.pk

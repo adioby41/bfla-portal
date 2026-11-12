@@ -67,6 +67,17 @@
     }
     if (root.dataset.ws) connect();
     setInterval(function () { if (!wsOk) refreshAll(); }, 10000);
+    // забег с результатами висит в «Сейчас идёт» 30 секунд: когда срок выйдет, блок обновится сам
+    var holdTimer = null;
+    function watchHold() {
+      var el = document.querySelector("[data-refresh-in]");
+      clearTimeout(holdTimer);
+      if (!el) return;
+      var s = parseInt(el.dataset.refreshIn, 10);
+      holdTimer = setTimeout(function () { refresh("board"); }, (isNaN(s) ? 30 : s) * 1000 + 300);
+    }
+    document.body.addEventListener("htmx:afterSwap", watchHold);
+    watchHold();
     setInterval(refreshAll, 60000);             // статусы по времени: «Идёт» сменяется на «Неофициально»
 
     // --- мои спортсмены ---
