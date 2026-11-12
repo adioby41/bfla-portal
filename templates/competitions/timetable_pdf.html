@@ -41,9 +41,9 @@
 <div class="day">
   <h2>{{ day|date:"j E, l" }}</h2>
   {% include "competitions/_timetable_chart.html" %}
-  <div class="legend">Синий: мужчины, красный: женщины, серый участок перед видом: call room.</div>
+  <div class="legend">Синий: мужчины, красный: женщины, серый участок перед видом: разминка.</div>
   <table class="rows">
-    <tr><th>Начало</th><th>Конец</th><th>Вид</th><th>Сектор</th><th>Участников</th><th>Call room</th><th>Мин</th></tr>
+    <tr><th>Начало</th><th>Конец</th><th>Вид</th><th>Сектор</th><th>Участников</th><th>Разминка</th><th>Мин</th></tr>
     {% for r in t.rows %}<tr><td>{{ r.bar.start|time:"H:i" }}</td><td>{{ r.bar.end|time:"H:i" }}</td><td><b>{{ r.bar.full }}</b></td><td>{{ r.lane }}</td><td>{{ r.bar.athletes|default:"" }}</td><td>{% if r.bar.lead %}за {{ r.bar.lead }} мин{% endif %}</td><td>{{ r.bar.minutes }}</td></tr>{% endfor %}
   </table>
 </div>

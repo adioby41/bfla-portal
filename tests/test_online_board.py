@@ -313,3 +313,18 @@ def test_each_heat_has_its_own_state_and_wind_only_as_number(db, admin_client, c
     assert [(b["state"], b["wind"]) for b in blocks] == [("unofficial", ""), ("live", "+1.2 м/с")]
     page = client.get(reverse("lynx:online_event", args=[comp.pk, event.pk])).content.decode()
     assert "НЕ ИЗМЕРЯЛСЯ" not in page and page.count('class="st live"') == 1
+
+
+def test_header_online_menu_lists_every_live_competition(db, client, comp):
+    from apps.competitions.models import Competition
+
+    comp.published, comp.lynx_live = True, True
+    comp.save()
+    page = client.get("/").content.decode()
+    assert reverse("lynx:online", args=[comp.pk]) in page and "nav-live-menu" not in page   # один: сразу ссылка
+    other = Competition.objects.get(pk=comp.pk)
+    other.pk = None
+    other.name = "Второй старт"
+    other.save()
+    page = client.get("/").content.decode()
+    assert "nav-live-menu" in page and "Второй старт" in page and reverse("lynx:online", args=[other.pk]) in page

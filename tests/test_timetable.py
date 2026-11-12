@@ -50,3 +50,14 @@ def test_secretary_can_fix_event_duration(db, admin_client, comp):
     admin_client.post(url, {field: ""})                                   # пустое поле возвращает расчёт
     bar = timetable.build(comp, events())[start.date()]["rows"][0]["bar"]
     assert not bar.manual and bar.minutes == bar.auto_minutes
+
+
+def test_warmup_before_event(db, comp):
+    from types import SimpleNamespace as N
+
+    def ev(group, code):
+        return N(discipline=N(group=group, code=code))
+
+    assert [timetable.warmup_minutes(ev(g, c)) for g, c in (
+        ("run", "run-60"), ("jump_h", "long-jump"), ("throw", "shot-put"), ("jump_v", "high-jump"),
+        ("jump_v", "pole-vault"))] == [5, 20, 20, 30, 40]

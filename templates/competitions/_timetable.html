@@ -7,7 +7,7 @@
     <form method="post" action="{% url 'competitions:timetable' competition.pk %}">{% csrf_token %}
       <input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
       <div class="table-scroll"><table class="list tt-table">
-        <tr><th>Начало</th><th>Конец</th><th>Вид</th><th>Сектор</th><th>Участников</th><th>Call room</th><th>Длительность, мин</th></tr>
+        <tr><th>Начало</th><th>Конец</th><th>Вид</th><th>Сектор</th><th>Участников</th><th>Разминка</th><th>Длительность, мин</th></tr>
         {% for r in t.rows %}
         <tr id="tt-{{ r.bar.event_id }}-{{ r.bar.key|slugify }}" class="{{ r.bar.state }}">
           <td class="mono">{{ r.bar.start|time:"H:i" }}</td><td class="mono">{{ r.bar.end|time:"H:i" }}</td>
