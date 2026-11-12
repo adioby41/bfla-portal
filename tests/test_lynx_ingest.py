@@ -193,7 +193,14 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
     assert "в секторе" in page and "следом" in page and "live-row-now" in page and "Следом:" in page
     assert "/ws/online/" in page
     assert "Второй" in hub and "ol-card" in hub                            # вызванный спортсмен на плашке вида
-    state_row.called_at = timezone.now() - timedelta(minutes=6)           # 5 минут тишины: с сектора убираем
+    state_row.timer_seconds, state_row.timer_at = 45, timezone.now()
+    state_row.save()
+    assert "live-timer" in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bibs[1], name="Второй", attempt=1,
+                               mark=D("6.42"), wind=D("1.1"))
+    hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "6.42 (+1.1)" in hub and 'data-notebook="1"' not in hub         # пришёл результат: таймер выключен
+    state_row.called_at = state_row.timer_at = timezone.now() - timedelta(minutes=6)   # 5 минут тишины: убираем
     state_row.save()
     assert "Второй" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
     state_row.called_at, state_row.bib, state_row.name = timezone.now(), 99999, "Clare Look-Jaeger"

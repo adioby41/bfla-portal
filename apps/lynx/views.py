@@ -35,6 +35,25 @@ def monitor(request):
 SECTOR_FRESH = timedelta(minutes=5)       # 5 минут без вызова и таймера: с сектора убираем
 
 
+def _sector_result(state, event) -> str:
+    """Результат попытки вызванного спортсмена, если она уже пришла из FieldLynx после вызова: «12.15», «X», «1.85 XO»."""
+    query = LiveAttempt.objects.filter(competition_id=state.competition_id, event_no=state.event_no, bib=state.bib)
+    if state.called_at:
+        query = query.filter(updated_at__gte=state.called_at)
+    if event.discipline.group == "jump_v":
+        last = query.order_by("-updated_at").first()
+        return f"{last.height:.2f} {last.cell}" if last and last.cell else ""
+    if state.attempt:
+        query = query.filter(attempt=state.attempt)
+    last = query.order_by("-updated_at").first()
+    if last is None:
+        return ""
+    if last.mark is not None:
+        wind = f" ({last.wind:+.1f})" if last.wind is not None else ""
+        return f"{last.mark:.2f}{wind}"
+    return last.kind or ""
+
+
 def _now_blocks(competition):
     """Что на каждом секторе сейчас: спортсмен и таймер. Таймер старше 5 секунд не показываем.
 
@@ -58,10 +77,13 @@ def _now_blocks(competition):
             continue
         fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
         seconds = state.timer_seconds if fresh else None
+        result = _sector_result(state, event)
+        if result:
+            seconds = None                 # попытка записана: таймер выключаем, показываем результат
         nxt = ingest.next_bib(order, state.bib)
         next_name = next((n for b, n, _ in start if b == nxt), "")
         blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
-                       "seconds": seconds,
+                       "seconds": seconds, "result": result,
                        "timer": None if seconds is None else f"{seconds // 60}:{seconds % 60:02d}"})
     return blocks
 
