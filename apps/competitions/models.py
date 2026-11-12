@@ -196,6 +196,12 @@ class Competition(models.Model):
         entries = self.entries.exclude(status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
         return entries.exists() and not entries.filter(final_at__isnull=True).exists()
 
+    @property
+    def online_active(self) -> bool:
+        """Онлайн идёт: секретарь включил «в эфире» или соревнование сегодня и старт опубликован.
+        Тогда вкладка «Онлайн» стоит первой и мигает; в остальное время её нет."""
+        return bool(self.lynx_live or (self.start_published_at and self.status() == "running"))
+
     def status_label(self) -> str:
         return self.STATUS_LABELS[self.status()]
 
@@ -308,6 +314,9 @@ class CompetitionEvent(models.Model):
     advance_time = models.PositiveSmallIntegerField("выходят по времени", null=True, blank=True)
     advance_rules = models.JSONField("правила выхода в следующий круг", default=list, blank=True)
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)
+    schedule_durations = models.JSONField(
+        "длительность в техническом расписании, минут", default=dict, blank=True,
+        help_text="Правка секретаря по кругам вида; пусто: длительность считается сама")
 
     class Meta:
         ordering = ["competition", "start_at", "discipline__sort_order"]

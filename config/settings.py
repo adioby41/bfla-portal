@@ -156,6 +156,9 @@ from config.version import read_version  # noqa: E402
 
 SITE_VERSION = read_version(BASE_DIR)
 
+# Яндекс Метрика портала (счётчик portal.bfla.eu). В DEBUG (локально) не подключается, если не задан явно в .env.
+YANDEX_METRIKA_ID = os.environ.get("YANDEX_METRIKA_ID", "" if DEBUG else "114215885").strip()
+
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

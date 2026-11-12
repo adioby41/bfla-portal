@@ -106,7 +106,7 @@ def test_qualifiers_are_marked_after_rounds(db, admin_client, client, comp):
     assert "Предварительные забеги" in page and "Финал" in page
 
 
-def test_hub_rows_carry_filters_and_tab_is_shown_after_start_published(db, admin_client, client, comp):
+def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, admin_client, client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     comp.published = True
     comp.save()
@@ -114,7 +114,16 @@ def test_hub_rows_carry_filters_and_tab_is_shown_after_start_published(db, admin
     assert reverse("lynx:online", args=[comp.pk]) not in client.get(detail).content.decode()
     comp.start_published_at = timezone.now()
     comp.save()
-    assert reverse("lynx:online", args=[comp.pk]) in client.get(detail).content.decode()
+    assert "tab-live" not in client.get(detail).content.decode()         # старт опубликован, но соревнование не сегодня
+    comp.start_date = timezone.localdate()
+    comp.end_date = timezone.localdate() + timedelta(days=1)
+    comp.save()
+    page = client.get(detail).content.decode()
+    assert "tab-live" in page and page.index("tab-live") < page.index("?tab=info")   # первой вкладкой
+    comp.start_date, comp.end_date = date(2027, 1, 14), date(2027, 1, 16)
+    comp.lynx_live = True                                                 # «в эфире» включает онлайн в любой день
+    comp.save()
+    assert "tab-live" in client.get(detail).content.decode()
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert 'data-kind="track"' in hub and 'data-kind="jump"' in hub and 'data-value="throw"' in hub and 'data-sex="M"' in hub
     assert "спринтер00" in hub                                             # поиск по спортсмену
@@ -161,3 +170,13 @@ def test_field_attempts_with_track_event_number_do_not_mix_into_running_event(db
 def test_filter_kind():
     assert [board.filter_kind(g) for g in ("run", "hurdles", "relay", "jump_h", "jump_v", "throw", "combined")] == [
         "track", "track", "track", "jump", "jump", "throw", "combined"]
+
+
+def test_yandex_metrika_only_when_counter_is_set(db, client, settings):
+    settings.YANDEX_METRIKA_ID = ""
+    assert "mc.yandex.ru" not in client.get("/").content.decode()
+    settings.YANDEX_METRIKA_ID = "12345678"
+    page = client.get("/").content.decode()
+    assert "tag.js?id=12345678" in page and "ym(12345678" in page
+    settings.YANDEX_METRIKA_ID = "12345678<script>"
+    assert "mc.yandex.ru" not in client.get("/").content.decode()       # только цифры

@@ -1,9 +1,11 @@
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.pagination import paginate
@@ -190,6 +192,11 @@ def timetable(request, pk):
     competition = get_object_or_404(Competition, pk=pk)
     if not can_manage(request.user, competition):
         raise PermissionDenied("Техническое расписание видят организаторы")
+    if request.method == "POST":
+        changed = tt.save_durations(competition, request.POST)
+        messages.success(request, f"Длительность сохранена, видов изменено: {changed}." if changed
+                         else "Длительность не менялась.")
+        return redirect(reverse("competitions:timetable", args=[competition.pk]) + f"?day={request.POST.get('day', '')}")
     events = competition.events.select_related("discipline", "age_group").prefetch_related("heats__entries")
     if request.GET.get("pdf"):
         context = {"competition": competition, "table": tt.build(competition, events, fit_width=830)}
@@ -202,7 +209,8 @@ def timetable(request, pk):
         return response
     table = tt.build(competition, events)
     template = "competitions/_timetable.html" if request.headers.get("HX-Request") else "competitions/timetable.html"
-    return render(request, template, {"competition": competition, "table": table})
+    return render(request, template, {"competition": competition, "table": table,
+                                      "open_day": request.GET.get("day", "")})
 
 
 

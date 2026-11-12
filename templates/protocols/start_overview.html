@@ -8,19 +8,30 @@
     <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}</div>
     <div class="row-gap small"><a href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>{% if is_federation_admin %} · <a href="{% url 'competitions:manage_program' competition.pk %}">Настройки и программа</a>{% endif %}</div>
   </div>
-  <div class="comp-side">
-    <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт заново? Ручные правки забегов будут потеряны, нагрудные номера сохранятся. Виды с результатами не пересобираются.')">
+  <div class="comp-side sec-actions">
+    {% if not start_formed %}
+    <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт? Забеги, дорожки и нагрудные номера будут назначены. Секретарь делает это один раз.')">
       {% csrf_token %}<button class="btn primary small">Сформировать старт</button>
     </form>
+    {% elif can_rebuild %}
+    <form method="post" action="{% url 'protocols:build' competition.pk %}" onsubmit="return confirm('Сформировать старт заново? Ручные правки забегов будут потеряны, нагрудные номера сохранятся. Виды с результатами не пересобираются.')">
+      {% csrf_token %}<button class="btn small" title="Доступно только администратору федерации">Сформировать старт заново</button>
+    </form>
+    {% elif unformed %}
+    <form method="post" action="{% url 'protocols:build' competition.pk %}">
+      {% csrf_token %}<button class="btn primary small" title="Готовые забеги не меняются, создаются только виды без забегов">Сформировать недостающие виды ({{ unformed }})</button>
+    </form>
+    {% else %}
+    <span class="btn small disabled" title="Старт формируется один раз. Заново его формирует администратор федерации; отдельный вид можно пережеребить на его странице">Старт сформирован</span>
+    {% endif %}
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track" title="Беговые виды для FinishLynx. На ноутбуке файл называется lynx.evt">lynx.evt: беговые (FinishLynx)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field" title="Технические виды для FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: технические (FieldLynx)</a>
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые протоколы</a>
     <a class="btn small" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические для судей</a>
     <form method="post" action="{% url 'protocols:publish_start' competition.pk %}">{% csrf_token %}
-      {% if competition.start_published_at %}<button class="btn small" name="action" value="hide" title="Опубликованы {{ competition.start_published_at|date:'d.m H:i' }}. Сейчас их видят все на вкладке «Старт»">Снять стартовые с публикации</button>
-      {% else %}<button class="btn small" name="action" value="publish" title="Стартовые протоколы увидят все на странице соревнования, вкладка «Старт»">Опубликовать стартовые</button>{% endif %}
+      {% if competition.start_published_at %}<button class="btn small" name="action" value="hide" title="Опубликованы {{ competition.start_published_at|date:'d.m H:i' }}. Сейчас их видят все на вкладке «Стартовые»">Снять стартовые с публикации</button>
+      {% else %}<button class="btn small" name="action" value="publish" title="Стартовые протоколы увидят все на странице соревнования, вкладка «Стартовые»">Опубликовать стартовые</button>{% endif %}
     </form>
-    <a class="btn primary small" href="{% url 'protocols:results_overview' competition.pk %}">Результаты</a>
     <a class="btn small" href="{% url 'competitions:regulation' competition.pk %}">Настройки по положению</a>
     <a class="btn small" href="{% url 'competitions:callroom_edit' competition.pk %}">Call room</a>
     <a class="btn small" href="{% url 'competitions:timetable' competition.pk %}">Тех. расписание</a>

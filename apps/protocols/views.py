@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.roles import can_manage, is_organizer
+from apps.accounts.roles import can_manage, is_federation_admin, is_organizer
 from apps.athletes.services import records
 from apps.lynx.services.lif_apply import apply_lif
 from apps.competitions.models import Competition, CompetitionEvent
@@ -101,7 +101,11 @@ def start_overview(request, competition_id):
             days.setdefault(day, []).append(row)
     days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
             sorted(days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
-    return render(request, "protocols/start_overview.html", {"competition": competition, "days": days})
+    formed = start_lists.start_formed(competition)
+    return render(request, "protocols/start_overview.html", {
+        "competition": competition, "days": days, "start_formed": formed,
+        "can_rebuild": is_federation_admin(request.user),
+        "unformed": len(start_lists.unformed_events(competition)) if formed else 0})
 
 
 @login_required
@@ -189,13 +193,23 @@ def build(request, competition_id):
     competition = get_object_or_404(Competition, pk=competition_id)
     _organizer(request, competition)
     blocked = start_lists.blocked_events(competition)
-    kept = start_lists.protected_events(competition)
+    # Секретарь формирует старт один раз: повторное нажатие не перемешивает готовые забеги, а только досоздаёт
+    # виды, которых не было. Пересобрать всё заново может администратор федерации.
+    only_new = start_lists.start_formed(competition) and not is_federation_admin(request.user)
+    if only_new and not start_lists.unformed_events(competition):
+        messages.info(request, "Старт уже сформирован. Заново его формирует только администратор федерации; "
+                               "отдельный вид можно пережеребить на его странице.")
+        return redirect("protocols:start", competition_id=competition.pk)
+    kept = [] if only_new else start_lists.protected_events(competition)
     try:
-        total = start_lists.build_start(competition, enforce=True)
+        total = start_lists.build_start(competition, enforce=True, only_new=only_new)
     except ValueError as error:
         messages.error(request, f"Старт не сформирован: {error}. Расширьте диапазон номеров в настройках соревнования.")
         return redirect("protocols:start", competition_id=competition.pk)
-    messages.success(request, f"Старт сформирован: забегов и потоков {total}. Нагрудные номера выданы.")
+    if only_new:
+        messages.success(request, f"Досформированы недостающие виды: забегов и потоков {total}. Готовые забеги не менялись.")
+    else:
+        messages.success(request, f"Старт сформирован: забегов и потоков {total}. Нагрудные номера выданы.")
     if kept:
         names = "; ".join(event_titles(e)[0] for e in kept)
         messages.warning(request, f"Не пересобраны виды, где уже есть результаты или следующий круг: {names}.")

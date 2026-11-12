@@ -1,19 +1,27 @@
 {% for day, t in table.items %}
 <section class="card stack">
   <h2>{{ day|date:"j E, l" }}</h2>
-  <div class="tt-wrap"><div style="min-width:{{ t.width|add:170 }}px">
-    <div class="tt-row tt-head"><div class="tt-name">Сектор</div><div class="tt-grid" style="width:{{ t.width }}px">{% for h in t.hours %}<div class="tt-tick" style="left:{{ h.left }}px">{{ h.label }}</div>{% endfor %}</div></div>
-    {% for lane in t.lanes %}
-    <div class="tt-row" style="height:{{ lane.height }}px">
-      <div class="tt-name">{{ lane.name }}</div>
-      <div class="tt-grid" style="width:{{ t.width }}px">
-        {% for h in t.hours %}<div class="tt-line" style="left:{{ h.left }}px"></div>{% endfor %}
-        {% for b in lane.bars %}<div class="tt-bar {{ b.state }}" style="left:{{ b.left }}px;width:{{ b.width }}px;top:{{ b.top }}px" title="{{ b.title }} · {{ b.start|time:'H:i' }}-{{ b.end|time:'H:i' }}"><b>{{ b.start|time:"H:i" }}</b><span>{{ b.title }}</span></div>{% endfor %}
-        {% if t.marker is not None %}<div class="tt-now" style="left:{{ t.marker }}px"></div>{% endif %}
-      </div>
-    </div>
-    {% endfor %}
-  </div></div>
+  {% include "competitions/_timetable_chart.html" %}
+  <details class="tt-edit"{% if open_day == day|date:"Y-m-d" %} open{% endif %}>
+    <summary><b>Виды и длительность</b> <span class="muted">видов: {{ t.rows|length }}. Здесь можно поправить, сколько минут идёт вид</span></summary>
+    <form method="post" action="{% url 'competitions:timetable' competition.pk %}">{% csrf_token %}
+      <input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+      <div class="table-scroll"><table class="list tt-table">
+        <tr><th>Начало</th><th>Конец</th><th>Вид</th><th>Сектор</th><th>Участников</th><th>Call room</th><th>Длительность, мин</th></tr>
+        {% for r in t.rows %}
+        <tr id="tt-{{ r.bar.event_id }}-{{ r.bar.key|slugify }}" class="{{ r.bar.state }}">
+          <td class="mono">{{ r.bar.start|time:"H:i" }}</td><td class="mono">{{ r.bar.end|time:"H:i" }}</td>
+          <td><span class="tt-dot {{ r.bar.css }}"></span><b>{{ r.bar.full }}</b></td><td class="muted">{{ r.lane }}</td>
+          <td class="mono">{% if r.bar.athletes %}{{ r.bar.athletes }}{% if r.bar.heats > 1 %} <span class="muted">· {{ r.bar.heats }} заб.</span>{% endif %}{% endif %}</td>
+          <td class="mono muted">{% if r.bar.lead %}за {{ r.bar.lead }} мин{% endif %}</td>
+          <td><input class="field tt-dur{% if r.bar.manual %} manual{% endif %}" type="number" min="1" max="600" inputmode="numeric" name="dur-{{ r.bar.event_id }}-{{ r.bar.key }}" value="{% if r.bar.manual %}{{ r.bar.minutes }}{% endif %}" placeholder="{{ r.bar.auto_minutes }}" aria-label="Длительность, минут: {{ r.bar.full }}"></td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      <div class="row-gap" style="margin-top:10px"><button class="btn primary small">Сохранить длительность</button>
+        <span class="muted small">Серым в поле стоит расчёт системы. Впишите своё число, чтобы поправить. Очистите поле, чтобы вернуть расчёт.</span></div>
+    </form>
+  </details>
 </section>
 {% empty %}
 <section class="card">В программе нет видов с временем начала.</section>
