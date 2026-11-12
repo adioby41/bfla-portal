@@ -276,3 +276,20 @@ def test_opening_another_event_moves_live_to_it(db, admin_client, comp):
     assert _statuses(comp)[("run-60", 1)] == "live"                       # впереди забег 2
     LiveRun.objects.create(competition=comp, event_no=777, round=1, heat=1, finished=False, rows=[])
     assert _statuses(comp)[("run-60", 1)] == "unofficial"                 # на дорожке уже другой вид
+
+
+def test_schedule_order_live_then_upcoming_then_done_and_live_day_opens():
+    assert board.pick_day({date(2027, 2, 20): [{"status": "start"}], date(2027, 2, 21): [{"status": "live"}]},
+                          date(2026, 11, 12)) == date(2027, 2, 21)
+
+
+def test_schedule_rows_sorted_by_state(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.start_published_at = timezone.now()
+    comp.save()
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.results_official_at = timezone.now()
+    run60.save()
+    items = [i for day in board.schedule(comp).values() for i in day]
+    statuses = [i["status"] for i in items]
+    assert statuses[-1] == "official" and statuses.index("official") > statuses.index("start")

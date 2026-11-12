@@ -215,13 +215,18 @@ def schedule(competition, now: datetime | None = None) -> dict:
             })
     out = {}
     for day in sorted(days, key=lambda d: (d is None, d)):
-        out[day] = sorted(days[day], key=lambda i: (i["start"] is None, i["start"], i["event"].pk))
+        # сверху то, что идёт, дальше предстоящее по времени, прошедшее (результаты есть) в самом низу
+        order = {"live": 0, "start": 1, "soon": 1, "unofficial": 2, "official": 2}
+        out[day] = sorted(days[day], key=lambda i: (order[i["status"]], i["start"] is None, i["start"], i["event"].pk))
     return out
 
 
 def pick_day(days, today) -> object:
     """День, открытый по умолчанию: сегодняшний, если соревнование идёт, иначе первый."""
     keys = [d for d in days if d is not None]
+    live = [d for d in keys if any(i["status"] == "live" for i in days[d])]
+    if live:
+        return live[-1]          # открываем день, где сейчас что-то идёт
     if today in keys:
         return today
     future = [d for d in keys if d > today]
