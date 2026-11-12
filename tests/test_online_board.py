@@ -295,3 +295,21 @@ def test_schedule_rows_sorted_by_state(db, admin_client, comp):
     items = [i for day in board.schedule(comp).values() for i in day]
     statuses = [i["status"] for i in items]
     assert statuses[-1] == "official" and statuses.index("official") > statuses.index("start")
+
+
+def test_each_heat_has_its_own_state_and_wind_only_as_number(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    event.lynx_number = 9
+    event.save()
+    LiveRun.objects.create(competition=comp, event=event, event_no=9, round=1, heat=1, finished=True,
+                           wind="ВЕТЕР НЕ ИЗМЕРЯЛСЯ", rows=[])
+    LiveRun.objects.create(competition=comp, event=event, event_no=9, round=1, heat=2, finished=False, wind="+1.2 м/с",
+                           rows=[])
+    blocks = board.event_view(event)["rounds"][0]["blocks"]
+    assert [(b["state"], b["wind"]) for b in blocks] == [("unofficial", ""), ("live", "+1.2 м/с")]
+    page = client.get(reverse("lynx:online_event", args=[comp.pk, event.pk])).content.decode()
+    assert "НЕ ИЗМЕРЯЛСЯ" not in page and page.count('class="st live"') == 1

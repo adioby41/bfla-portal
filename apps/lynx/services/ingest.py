@@ -85,7 +85,7 @@ def apply_run(comp: Competition, run: finish.FinishRun) -> None:
         return
     event = comp.events.filter(lynx_number=run.event_no).select_related("discipline").first()
     rows = [{"place": r.place, "status": r.status, "lane": r.lane, "bib": r.bib, "name": r.name, "team": r.team,
-             "time": r.time, "reaction": r.reaction} for r in run.rows]
+             "time": r.time, "reaction": r.reaction, "note": r.note} for r in run.rows]
     LiveRun.objects.update_or_create(
         competition=comp, event_no=run.event_no, round=run.round or 1, heat=run.heat or 1,
         defaults={"event": event, "event_name": run.event_name, "wind": run.wind_text, "lynx_official": run.lynx_official,
@@ -339,6 +339,8 @@ def approve_run(run: LiveRun) -> dict:
         seconds = finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds
         if r["status"]:
             entry.status, entry.result_value = r["status"], None
+            if r.get("note") and not entry.status_note:
+                entry.status_note = r["note"]
         elif seconds is not None:
             entry.status, entry.result_value = "", round_time_up(seconds)
         else:
@@ -347,7 +349,7 @@ def approve_run(run: LiveRun) -> dict:
         if reaction is not None:
             entry.reaction = reaction
         entry.wind = wind
-        entry.save(update_fields=["status", "result_value", "reaction", "wind"])
+        entry.save(update_fields=["status", "status_note", "result_value", "reaction", "wind"])
         applied += 1
     if applied:
         results_apply.recompute_event(heat.event)

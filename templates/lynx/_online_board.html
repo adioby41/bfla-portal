@@ -22,7 +22,8 @@
   <div class="ol-latest">
     {% for i in latest %}
     <a class="ol-result" href="{% url 'lynx:online_event' competition.pk i.event.pk %}?round={{ i.round }}">
-      <div class="ol-result-head"><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %} <span class="st {{ i.status }}">{{ i.status_label }}</span></div>
+      <div class="ol-result-head"><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</div>
+      <div><span class="st {{ i.status }}">{{ i.status_label }}</span></div>
       <ol class="ol-podium">{% for r in i.leaders %}<li><span class="mono ol-place">{{ r.place }}</span> <span>{{ r.name }}</span> <span class="mono ol-podium-res">{% for f in r.flags %}<span class="mark-tag {{ f|lower }}">{{ f }}</span> {% endfor %}<b>{{ r.result }}</b></span></li>{% empty %}<li class="muted">Результаты на странице вида</li>{% endfor %}</ol>
     </a>
     {% endfor %}

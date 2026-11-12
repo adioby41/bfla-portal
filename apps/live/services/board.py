@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -524,6 +525,18 @@ def event_view(event, now: datetime | None = None) -> dict:
                                "photo": run.photo.url if run is not None and run.photo else ""})
         for b in blocks:
             b["has_results"] = any(r["result"] or r["reaction"] for r in b["rows"])
+            # ветер только числом: «ВЕТЕР НЕ ИЗМЕРЯЛСЯ» и пустое не показываем
+            b["wind"] = b["wind"] if re.search(r"\d", b["wind"] or "") else ""
+            # у забега свой статус: «Идёт» только у открытого без результатов, остальные с результатами неофициальные
+            run = b["run"]
+            if official:
+                b["state"] = "official"
+            elif run is not None and not run.finished:
+                b["state"] = "live"
+            elif run is not None or (is_field and b["live"]):
+                b["state"] = "live" if is_field and status == "live" else "unofficial"
+            else:
+                b["state"] = "start"
         summary = summary_rows(blocks) if not is_field and len(blocks) > 1 else []
         label = advance.round_name(event, round_no) if event.multi_round else ""
         out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],

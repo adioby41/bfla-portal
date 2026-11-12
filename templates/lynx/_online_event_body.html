@@ -20,13 +20,9 @@
   <div class="row-gap ol-block-head">
     <h2>{% if b.label %}{{ b.label }}{% elif chosen.label %}{{ chosen.label }}{% else %}{% if is_field %}Результаты{% else %}Забег{% endif %}{% endif %}</h2>
     {% if b.heat.start_at %}<span class="mono muted">{{ b.heat.start_at|time:"H:i" }}</span>{% endif %}
-    {% if chosen.official %}<span class="st official">Официально</span>{% elif b.live %}<span class="st {% if chosen.status == 'live' %}live{% else %}unofficial{% endif %}">{% if chosen.status == 'live' %}Идёт{% else %}Неофициально{% endif %}</span>{% else %}<span class="st start">Стартовый список</span>{% endif %}
+    {% if b.state == "official" %}<span class="st official">Официально</span>{% elif b.state == "live" %}<span class="st live">Идёт</span>{% elif b.state == "unofficial" %}<span class="st unofficial">Неофициально</span>{% else %}<span class="st start">Стартовый список</span>{% endif %}
     {% if b.wind %}<span class="muted mono">{{ b.wind }}</span>{% endif %}
   </div>
-  {% if b.photo %}
-  <div class="photofinish"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy">
-    {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры">{% endif %}
-  </div>{% endif %}
   <div class="table-scroll"><table class="list ol-table">
   {% if is_field %}
     <tr><th>Место</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
@@ -66,6 +62,7 @@
     {% endfor %}
   {% endif %}
   </table></div>
+  {% if b.photo %}<details class="photofinish-box"><summary>Фотофиниш</summary><a href="{{ b.photo }}" target="_blank"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy"></a></details>{% endif %}
   {% if is_secretary and b.run and b.run.finished and not b.run.approved_at and not chosen.official %}
   <form method="post" action="{% url 'lynx:approve_run' b.run.pk %}" class="row-gap">{% csrf_token %}
     <button class="btn primary small">Принять забег в протокол</button>

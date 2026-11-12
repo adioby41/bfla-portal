@@ -75,7 +75,7 @@ def test_online_page_shows_run_as_unofficial_and_secretary_approves(db, admin_cl
                                  finished=True, rows=rows)
     event_url = reverse("lynx:online_event", args=[comp.pk, run60.pk])
     page = client.get(event_url).content.decode()
-    assert "Идёт" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page   # второй забег ещё впереди
+    assert "Неофициально" in page and "фальстарт" in page and "ОФИЦИАЛЬНЫЕ" not in page   # забег закончен, свой статус у забега
     assert "Принять забег" not in page                                  # публике кнопки нет
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert event_url in hub and "st live" in hub                       # в расписании круг идёт
@@ -165,3 +165,17 @@ def test_russian_finishlynx_statuses():
     body = header + row("1", 5, 162, "8.88") + row("НФ", 8, 300) + row("ДК", 7, 135) + row("ФС", 6, 154) + row("НС", 1, 9)
     run = fst.parse_run("R" + fs.STX + fs.ENQ.join(body) + fs.ETX)
     assert [(r.bib, r.status) for r in run.rows] == [(162, ""), (300, "DNF"), (135, "DQ"), (154, "DQ"), (9, "DNS")]
+
+
+def test_russian_status_codes_from_lynx():
+    """Кадр 12.11: НФ, ДК и ФС в колонке места (ДК и ФС раньше не распознавались и пропадали из онлайна)."""
+    E = ""
+    head = ["ПРЕДВАРИТЕЛЬНЫЕ", "Бег 60 Мужчины", "ВЕТЕР НЕ ИЗМЕРЯЛСЯ", "2", "1", "2", "2-1-2", "14:25", "3"]
+
+    def row(place, lane, bib, name):
+        return [place, str(lane), str(bib), name, "г.Минск"] + [""] * 10
+
+    body = head + row("НФ", 8, 300, "Андрей Шамборский") + row("ДК", 7, 135, "Даниил Якимов") + row("ФС", 6, 154, "Кирилл Кулеш")
+    run = finish.parse_run("R" + E.join(body) + "")
+    assert [(r.bib, r.status, r.note) for r in run.rows] == [(300, "DNF", ""), (135, "DQ", ""), (154, "DQ", "TR 16.8")]
+    assert run.finished
