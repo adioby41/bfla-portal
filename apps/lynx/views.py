@@ -75,6 +75,12 @@ def _now_blocks(competition):
         order = [b for b, _, _ in start]
         if state.bib not in order:
             continue
+        from apps.live.services.board import field_complete
+
+        made = ingest._live_filter(competition, state.event_no).values_list("bib", "attempt", "mark", "cell", "height")
+        if field_complete(event.discipline.group, list(made)) and not (
+                state.timer_at and now - state.timer_at < ingest.TIMER_STALE):
+            continue                       # все попытки сделаны: сектор закончил
         fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
         seconds = state.timer_seconds if fresh else None
         result = _sector_result(state, event)
