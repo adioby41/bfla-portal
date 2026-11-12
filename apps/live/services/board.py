@@ -113,6 +113,18 @@ def _current_round(event) -> int | None:
     return max(rounds) if rounds else None
 
 
+def filter_kind(group: str) -> str:
+    """Фильтр расписания: бег (с барьерами, стипль-чезом, ходьбой и эстафетами), прыжки, метания; многоборье
+    отдельно, его видно в «Все виды»."""
+    if group in ("jump_h", "jump_v"):
+        return "jump"
+    if group == "throw":
+        return "throw"
+    if group == "combined":
+        return "combined"
+    return "track"
+
+
 def _search_text(event, names) -> str:
     return " ".join([event.short_label, event.discipline.name, *names]).lower()
 
@@ -142,7 +154,7 @@ def schedule(competition, now: datetime | None = None) -> dict:
             days.setdefault(day, []).append({
                 "event": event, "round": round_no, "label": item["label"], "start": item["start"],
                 "status": status, "status_label": STATUS[status], "count": count,
-                "kind": "field" if event.discipline.group in TECH else "track", "sex": event.sex,
+                "kind": filter_kind(event.discipline.group), "sex": event.sex,
                 "athletes": ",".join(str(i) for i in athletes),
                 "search": _search_text(event, athletes.values()),
                 "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,

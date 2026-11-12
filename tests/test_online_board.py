@@ -116,7 +116,7 @@ def test_hub_rows_carry_filters_and_tab_is_shown_after_start_published(db, admin
     comp.save()
     assert reverse("lynx:online", args=[comp.pk]) in client.get(detail).content.decode()
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert 'data-kind="track"' in hub and 'data-kind="field"' in hub and 'data-sex="M"' in hub
+    assert 'data-kind="track"' in hub and 'data-kind="jump"' in hub and 'data-value="throw"' in hub and 'data-sex="M"' in hub
     assert "спринтер00" in hub                                             # поиск по спортсмену
     assert 'data-filter="mine"' in hub and "online.js" in hub
     assert client.get(reverse("lynx:online", args=[comp.pk]), HTTP_HX_REQUEST="true").status_code == 200
@@ -156,3 +156,8 @@ def test_field_attempts_with_track_event_number_do_not_mix_into_running_event(db
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert "Jenny Adams" in hub and "не подошли к программе" in hub     # секретарь видит их отдельно
     assert "Спринтер" not in hub.split("не подошли к программе")[1]       # без стартового списка бега
+
+
+def test_filter_kind():
+    assert [board.filter_kind(g) for g in ("run", "hurdles", "relay", "jump_h", "jump_v", "throw", "combined")] == [
+        "track", "track", "track", "jump", "jump", "throw", "combined"]

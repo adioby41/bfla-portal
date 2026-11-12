@@ -40,9 +40,9 @@
   <div class="row-gap ol-days">
     {% for d in days %}{% if d %}<button type="button" class="chip{% if d == day %} on{% endif %}" data-filter="day" data-value="{{ d|date:'Y-m-d' }}">{{ d|date:"j E, D" }}</button>{% endif %}{% endfor %}
   </div>
+  <div class="chips"><button type="button" class="chip on" data-filter="sex" data-value="">Все</button><button type="button" class="chip" data-filter="sex" data-value="M">Мужчины</button><button type="button" class="chip" data-filter="sex" data-value="F">Женщины</button></div>
+  <div class="chips"><button type="button" class="chip on" data-filter="kind" data-value="">Все виды</button><button type="button" class="chip" data-filter="kind" data-value="track">Бег</button><button type="button" class="chip" data-filter="kind" data-value="jump">Прыжки</button><button type="button" class="chip" data-filter="kind" data-value="throw">Метания</button></div>
   <div class="row-gap">
-    <span class="chips"><button type="button" class="chip on" data-filter="sex" data-value="">Все</button><button type="button" class="chip" data-filter="sex" data-value="M">Мужчины</button><button type="button" class="chip" data-filter="sex" data-value="F">Женщины</button></span>
-    <span class="chips"><button type="button" class="chip on" data-filter="kind" data-value="">Все виды</button><button type="button" class="chip" data-filter="kind" data-value="track">Бег</button><button type="button" class="chip" data-filter="kind" data-value="field">Техника</button></span>
     <button type="button" class="chip" data-filter="mine" title="Спортсмены, отмеченные звёздочкой">★ Мои <span id="fav-count" class="mono"></span></button>
     <input type="search" id="online-search" class="ol-search" placeholder="Вид, спортсмен" aria-label="Поиск по виду или спортсмену">
   </div>
