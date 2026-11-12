@@ -406,8 +406,12 @@ def _live_field_rows(event, base: list[dict], current_bib) -> list[dict]:
     """Попытки FieldLynx поверх стартового списка: место по лучшей попытке, кто сейчас на секторе и кто следом."""
     live = ingest.event_live_rows(event.competition, event.lynx_number, current_bib)
     by_bib = {r["bib"]: r for r in base}
+    heights = {h for r in live for h in r["cells"]}
     rows = []
     for r in live:
+        if r["cells"]:      # FieldLynx не шлёт пропуск высот до первой: дорисовываем прочерк
+            first = min(r["cells"])
+            r = {**r, "cells": {**{h: "-" for h in heights if h < first}, **r["cells"]}}
         row = dict(by_bib.get(r["bib"]) or {
             "position": None, "bib": r["bib"], "name": r["name"], "athlete_id": None, "team": r["team"],
             "pb": "", "sb": "", "qual": "", "reaction": "", "false_start": False, "rank": ""})

@@ -261,3 +261,23 @@ def test_live_long_jump_tie_by_next_best(db, comp):
             LiveAttempt.objects.create(competition=comp, event_no=56, bib=bib, name=str(bib), attempt=n, mark=D(m))
     rows = ingest.event_live_rows(comp, 56)
     assert [(r["bib"], r["place"]) for r in rows] == [(3, 1), (2, 2), (1, 3)]
+
+
+def test_absent_athletes_are_skipped_for_next():
+    order = [57, 270, 72, 110, 245, 182, 13, 122]
+    have = {57, 270, 72, 110, 245, 182}
+    assert ingest.absent_bibs(order, have, 182) == set()                       # первый круг: 13 ещё может выйти
+    assert ingest.absent_bibs(order, have - {270}, 182) == {270}                # 270 пропустили: неявка
+    assert ingest.absent_bibs(order, have, 57) == {13, 122}                     # пошёл новый круг: пустые не выйдут
+    assert ingest.next_bib(order, 182, skip=ingest.absent_bibs(order, have, 57)) == 57
+
+
+def test_passed_heights_before_first_are_dashes(db, comp):
+    from apps.live.services.board import _live_field_rows
+
+    event = comp.events.first()
+    event.lynx_number = 57
+    for bib, h, c in ((1, "1.40", "O"), (1, "1.70", "XO"), (2, "1.70", "O")):
+        LiveAttempt.objects.create(competition=comp, event_no=57, bib=bib, name=str(bib), height=D(h), cell=c)
+    rows = {r["bib"]: r for r in _live_field_rows(event, [], None)}
+    assert rows[2]["cells"]["1.40"] == "-" and rows[1]["cells"]["1.40"] == "O"

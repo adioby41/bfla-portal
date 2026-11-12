@@ -189,6 +189,18 @@ def start_order(comp: Competition, event_no: int) -> list[tuple[int, str, str]]:
     return [(i.entry_row.bib, i.athlete.full_name, i.athlete.region.name) for i in items]
 
 
+def absent_bibs(order: list[int], have: set[int], current: int | None) -> set[int]:
+    """Кого судья не вызывает: неявка (в FieldLynx снят), ждёт высоту. FieldLynx про неявку ничего не шлёт, поэтому
+    смотрим на очерёдность: у спортсмена нет ни одной попытки, а вызывали уже того, кто идёт после него. Когда пошёл
+    новый круг попыток (вызван кто-то раньше уже прыгавших), пустые пропускаются все."""
+    have = set(have) | ({current} if current in order else set())
+    pos = {b: i for i, b in enumerate(order)}
+    absent = {b for b in order if b not in have and any(pos[o] > pos[b] for o in have if o in pos)}
+    if current in pos and any(pos[o] > pos[current] for o in have if o in pos and o != current):
+        absent |= {b for b in order if b not in have}
+    return absent
+
+
 def next_bib(order: list[int], current: int | None, skip: set[int] = frozenset()) -> int | None:
     """Кто следом за current по очерёдности (по кругу), не считая выбывших."""
     if current not in order:
@@ -259,6 +271,8 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
     # кто сейчас и кто следом
     order = [bib for bib, _, _ in start] or [r["bib"] for r in sorted(rows.values(), key=lambda r: r["bib"])]
     out = {bib for bib, r in rows.items() if r["cells"] and list(r["cells"].values())[-1].endswith("XXX")}
+    out |= {bib for bib, r in rows.items() if any(a.kind == "DNS" for a in r["attempts"].values())}
+    out |= absent_bibs(order, {bib for bib, r in rows.items() if r["cells"] or r["attempts"]}, current_bib)
     nxt = next_bib(order, current_bib, skip=out)
     for row in ordered:
         row["state"] = "now" if row["bib"] == current_bib else "next" if row["bib"] == nxt else ""

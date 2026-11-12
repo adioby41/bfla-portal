@@ -103,7 +103,8 @@ def _now_blocks(competition):
         result = _sector_result(state, event)
         if result:
             seconds = None                 # попытка записана: таймер выключаем, показываем результат
-        nxt = ingest.next_bib(order, state.bib)
+        skip = ingest.absent_bibs(order, {m[0] for m in made}, state.bib)
+        nxt = ingest.next_bib(order, state.bib, skip=skip)
         next_name = next((n for b, n, _ in start if b == nxt), "")
         blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
                        "seconds": seconds, "result": result,
