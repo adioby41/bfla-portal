@@ -471,3 +471,12 @@ table.pub-start th:nth-child(5) { width: 32%; }
 .site-nav .nav-live { display: inline-flex; align-items: center; gap: 7px; color: #fff; font-weight: 600; }
 .photofinish-box summary { cursor: pointer; font-weight: 600; color: #3A3BA8; }
 .photofinish-box img { display: block; max-width: 100%; margin-top: 10px; border-radius: 12px; }
+.nav-live-menu { position: relative; }
+.nav-live-menu summary { list-style: none; cursor: pointer; }
+.nav-live-menu summary::-webkit-details-marker { display: none; }
+.nav-live-count { font-size: 12px; background: #D92D20; color: #fff; border-radius: 10px; padding: 0 7px; line-height: 18px; }
+.nav-live-list { position: absolute; top: calc(100% + 10px); left: 0; z-index: 50; background: #fff; border-radius: 14px; box-shadow: 0 8px 28px rgba(35,35,87,.25); padding: 6px; min-width: 280px; max-width: 90vw; display: flex; flex-direction: column; }
+.nav-live-list a { color: #232357; padding: 10px 12px; border-radius: 10px; white-space: normal; font-weight: 500; }
+.nav-live-list a:hover { background: #F3F3F8; }
+@media (max-width: 1100px) { .site-header .left > .site-nav:has(.nav-live-menu[open]) { overflow: visible; } }
+@media (max-width: 700px) { .nav-live-list { position: fixed; left: 16px; right: 16px; top: 96px; min-width: 0; } }
