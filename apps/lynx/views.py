@@ -32,19 +32,34 @@ def monitor(request):
     return render(request, template, {"rows": rows, "day": day})
 
 
+SECTOR_FRESH = timedelta(minutes=5)       # 5 минут без вызова и таймера: с сектора убираем
+
+
 def _now_blocks(competition):
-    """Что на каждом секторе сейчас: спортсмен и таймер. Таймер старше 5 секунд не показываем."""
+    """Что на каждом секторе сейчас: спортсмен и таймер. Таймер старше 5 секунд не показываем.
+
+    Показываем только настоящее: технический вид из программы, спортсмен из его стартового списка, вызов свежий
+    (не старше 5 минут), результаты вида ещё не утверждены. Тестовые данные FieldLynx и вчерашний вызов не висят."""
     now = timezone.now()
     blocks = []
     for state in LiveState.objects.filter(competition=competition).order_by("notebook"):
         if not state.bib or not state.called_at and not state.name:
             continue
-        event = competition.events.filter(lynx_number=state.event_no).select_related("discipline", "age_group").first()
+        stamp = max((t for t in (state.called_at, state.timer_at) if t), default=None)
+        if stamp is None or now - stamp > SECTOR_FRESH:
+            continue
+        event = (competition.events.filter(lynx_number=state.event_no, discipline__group__in=FIELD_GROUPS)
+                 .select_related("discipline", "age_group").first())
+        if event is None or event.results_official_at:
+            continue
+        start = ingest.start_order(competition, state.event_no)
+        order = [b for b, _, _ in start]
+        if state.bib not in order:
+            continue
         fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
         seconds = state.timer_seconds if fresh else None
-        order = [b for b, _, _ in ingest.start_order(competition, state.event_no)]
         nxt = ingest.next_bib(order, state.bib)
-        next_name = next((n for b, n, _ in ingest.start_order(competition, state.event_no) if b == nxt), "")
+        next_name = next((n for b, n, _ in start if b == nxt), "")
         blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
                        "seconds": seconds,
                        "timer": None if seconds is None else f"{seconds // 60}:{seconds % 60:02d}"})
@@ -100,11 +115,14 @@ def online(request, pk):
     competition = get_object_or_404(Competition, pk=pk, published=True)
     days = board.schedule(competition)
     today = timezone.localdate()
+    is_secretary = can_manage(request.user, competition)
+    # Публика видит только виды из программы. Данные Lynx с чужим номером вида (тестовый или не тот забег,
+    # открытый в FinishLynx) показываются одному секретарю, чтобы он заметил ошибку.
     context = {"competition": competition, "now_blocks": _now_blocks(competition), "days": days,
                "day": board.pick_day(days, today), "running": board.now_running(days), "latest": board.latest(days),
-               "events": _event_blocks(competition, only_unmatched=True),
-               "runs": _run_blocks(competition, only_unmatched=True),
-               "is_secretary": can_manage(request.user, competition)}
+               "events": _event_blocks(competition, only_unmatched=True) if is_secretary else [],
+               "runs": _run_blocks(competition, only_unmatched=True) if is_secretary else [],
+               "is_secretary": is_secretary}
     if request.headers.get("HX-Request") and request.GET.get("part") == "now":
         return render(request, "lynx/_online_now.html", context)
     if request.headers.get("HX-Request") and request.GET.get("part") == "schedule":

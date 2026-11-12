@@ -27,6 +27,7 @@ from apps.protocols.services import advance
 TECH = ("jump_h", "jump_v", "throw")
 TRACK = ("run", "hurdles", "steeple", "walk", "relay")
 LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
+FIELD_WINDOW = timedelta(minutes=5)       # техника: 5 минут без попыток и вызовов, и вид уходит из «Идёт»
 RESULT_HOLD = timedelta(seconds=30)       # забег с результатами ещё столько висит в «Сейчас идёт»
 
 STATUS = {
@@ -72,7 +73,7 @@ class LiveIndex:
             if key not in index.attempts or a["updated_at"] > index.attempts[key]:
                 index.attempts[key] = a["updated_at"]
         for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
-            if s.called_at and now - s.called_at < LIVE_WINDOW:
+            if s.called_at and now - s.called_at < FIELD_WINDOW:
                 index.on_sector.add(s.event_no)
         return index
 
@@ -102,7 +103,7 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         fresh = now - stamp < LIVE_WINDOW
         if event.discipline.group in TECH:
             on_sector = number in index.on_sector and round_no == _current_round(event)
-            return "live" if fresh or on_sector else "unofficial"
+            return "live" if now - stamp < FIELD_WINDOW or on_sector else "unofficial"
         runs = index.runs.get((number, round_no), [])
         heats_total = sum(1 for h in event.heats.all() if h.round == round_no)
         if any(not r.finished for r in runs) or (fresh and len(runs) < heats_total):

@@ -1,9 +1,11 @@
 """Приём потока FieldLynx в базу: попытки, текущий спортсмен, таймер, пропуски, перенос секретарём в протокол."""
 
+from datetime import timedelta
 from decimal import Decimal as D
 from pathlib import Path
 
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.competitions.models import CompetitionEvent, Discipline
 from apps.lynx.models import LiveAttempt, LiveState
@@ -174,7 +176,8 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
         item.entry_row.save()
     bibs = [i.entry_row.bib for i in items]
     assert len(bibs) >= 3
-    LiveState.objects.create(competition=comp, notebook=1, event_no=15, bib=bibs[1], name="Второй", attempt=1)
+    state_row = LiveState.objects.create(competition=comp, notebook=1, event_no=15, bib=bibs[1], name="Второй",
+                                         attempt=1, called_at=timezone.now())
     LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bibs[0], name="Первый", attempt=1, mark=D("5.00"))
     rows = ingest.event_live_rows(comp, 15, bibs[1])
     state = {r["bib"]: r["state"] for r in rows}
@@ -189,6 +192,13 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
     page = Client().get(reverse("lynx:online_event", args=[comp.pk, lj.pk])).content.decode()
     assert "в секторе" in page and "следом" in page and "live-row-now" in page and "Следом:" in page
     assert "/ws/online/" in page
+    assert "Сейчас на секторе" in hub
+    state_row.called_at = timezone.now() - timedelta(minutes=6)           # 5 минут тишины: с сектора убираем
+    state_row.save()
+    assert "Сейчас на секторе" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    state_row.called_at, state_row.bib, state_row.name = timezone.now(), 99999, "Clare Look-Jaeger"
+    state_row.save()                                                      # тестовый спортсмен не из стартового списка
+    assert "Clare" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
 
 
 def test_websocket_pushes_updates_to_online_page(db):

@@ -48,7 +48,7 @@ def test_field_event_is_live_while_attempts_arrive(db, admin_client, comp):
     lj.save()
     LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, round=1, bib=1, attempt=1, mark=D("7.00"))
     assert _statuses(comp)[("long-jump", 3)] == "live"                     # один круг: круг Lynx не важен
-    later = timezone.now() + timedelta(hours=1)
+    later = timezone.now() + timedelta(minutes=6)                          # 5 минут без попыток
     assert _statuses(comp, now=later)[("long-jump", 3)] == "unofficial"
 
 
@@ -162,9 +162,16 @@ def test_field_attempts_with_track_event_number_do_not_mix_into_running_event(db
     assert _statuses(comp)[("run-60", 1)] == "start"
     page = client.get(reverse("lynx:online_event", args=[comp.pk, run60.pk])).content.decode()
     assert "Jenny Adams" not in page
-    hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "Jenny Adams" in hub and "не подошли к программе" in hub     # секретарь видит их отдельно
-    assert "Спринтер" not in hub.split("не подошли к программе")[1]       # без стартового списка бега
+    assert "Jenny Adams" not in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()   # зрителям нет
+    hub = admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Jenny Adams" in hub and "не из программы" in hub             # секретарь видит их отдельно
+    assert "Спринтер" not in hub.split("не из программы")[1]              # без стартового списка бега
+    LiveRun.objects.create(competition=comp, event_no=555, round=1, heat=1, finished=True, event_name="Boys 3000 Meter",
+                           rows=[{"place": 1, "lane": 1, "bib": 1507, "name": "Enrique Torres", "status": "",
+                                  "team": "Silver Crk", "time": "8:47.57"}])
+    public = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Torres" not in public and "Boys 3000" not in public           # левый забег FinishLynx зрителям не виден
+    assert "Torres" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
 
 
 def test_filter_kind():

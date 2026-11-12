@@ -21,7 +21,10 @@
   </div>
 </section>
 {% endif %}
-{% if runs or events %}
-<section class="card"><b>Данные Lynx, которые не подошли к программе.</b> <span class="muted">Номер вида из Lynx не совпал ни с одним видом соревнования или пришёл не с того прибора (попытки FieldLynx с номером бегового вида, забег FinishLynx с номером технического). Обычно это тестовые данные или старый файл видов в Lynx: загрузите свежий lynx.evt.</span></section>
-{% include "lynx/_online_tables.html" %}
+{% if is_secretary and runs or is_secretary and events %}
+<details class="card stack">
+  <summary><b>Секретарю: данные Lynx не из программы</b> <span class="muted">зрители их не видят</span></summary>
+  <div class="muted" style="margin:8px 0">Номер вида из Lynx не совпал ни с одним видом соревнования или пришёл не с того прибора (попытки FieldLynx с номером бегового вида, забег FinishLynx с номером технического). Обычно это тестовые данные или старый файл видов в Lynx: загрузите свежий lynx.evt.</div>
+  {% include "lynx/_online_tables.html" %}
+</details>
 {% endif %}
