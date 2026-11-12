@@ -356,5 +356,6 @@ def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, c
         for n in range(1, 7):
             LiveAttempt.objects.update_or_create(competition=comp, event=lj, event_no=15, bib=bib, attempt=n,
                                                  defaults={"mark": D("6.00")})
+    LiveAttempt.objects.update(updated_at=timezone.now() - timedelta(seconds=10))
     page = client.get(url).content.decode()
     assert "live-row-now" not in page and "live-row-next" not in page and "Сейчас на секторе" not in page

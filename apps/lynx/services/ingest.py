@@ -224,24 +224,27 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
     for row in rows.values():
         marks = [a.mark for a in row["attempts"].values() if a.mark is not None]
         row["best"] = max(marks) if marks else None
-        cleared = [h for h, cell in row["cells"].items() if cell.endswith("O")]
+        cleared = [h for h, cell in row["cells"].items() if results_apply.normalize_cell(cell).endswith("O")]
         row["best_height"] = max(cleared) if cleared else None
         row["missing"] = missing_attempts(list(row["attempts"]))
         row["attempt_list"] = [row["attempts"].get(n) for n in range(1, max(row["attempts"], default=0) + 1)]
     position = {bib: i for i, (bib, _, _) in enumerate(start)}
+    # места как в протоколе: высота/шест по неудачам (TR 26.8), длина/метания по следующей лучшей попытке
+    if any(row["cells"] for row in rows.values()):
+        from apps.protocols.services.results import HeightRecord, rank_vertical
+        ranked = rank_vertical([(bib, HeightRecord({h: results_apply.normalize_cell(c)
+                                                    for h, c in row["cells"].items()})) for bib, row in rows.items()])
+    else:
+        from apps.protocols.services.results import rank_horizontal
+        ranked = rank_horizontal([(bib, [a.mark for a in row["attempts"].values() if a.mark is not None])
+                                  for bib, row in rows.items()])
+    places = {r.key: r.place for r in ranked}
+    rank_no = {r.key: n for n, r in enumerate(ranked)}
+    for bib, row in rows.items():
+        row["place"] = places.get(bib)
     ordered = sorted(rows.values(), key=lambda r: (
-        r["best_height"] is None and r["best"] is None,
-        -(r["best_height"] or r["best"] or Decimal(0)), position.get(r["bib"], 10**6), r["bib"]))
-    place, last = 0, None
-    for i, row in enumerate(ordered, 1):
-        value = row["best_height"] or row["best"]
-        if value is not None:
-            if value != last:
-                place = i
-            last = value
-            row["place"] = place
-        else:
-            row["place"] = None
+        r["place"] is None, rank_no[r["bib"]] if r["place"] is not None else 0,
+        position.get(r["bib"], 10**6), r["bib"]))
     event = comp.events.filter(lynx_number=event_no).select_related("discipline", "competition", "age_group").first()
     if event is not None:
         bibs = mark_flags.bib_athletes(comp)

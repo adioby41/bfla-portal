@@ -70,11 +70,15 @@
     // забег с результатами висит в «Сейчас идёт» 30 секунд: когда срок выйдет, блок обновится сам
     var holdTimer = null;
     function watchHold() {
-      var el = document.querySelector("[data-refresh-in]");
       clearTimeout(holdTimer);
-      if (!el) return;
-      var s = parseInt(el.dataset.refreshIn, 10);
-      holdTimer = setTimeout(function () { refresh("board"); }, (isNaN(s) ? 30 : s) * 1000 + 300);
+      var s = null;
+      document.querySelectorAll("[data-refresh-in]").forEach(function (el) {
+        var v = parseInt(el.dataset.refreshIn, 10);
+        if (isNaN(v)) v = 30;
+        if (s === null || v < s) s = v;
+      });
+      if (s === null) return;
+      holdTimer = setTimeout(refreshAll, s * 1000 + 300);
     }
     document.body.addEventListener("htmx:afterSwap", watchHold);
     watchHold();

@@ -2,6 +2,7 @@
 
 import re
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.contrib import messages
@@ -33,6 +34,18 @@ def monitor(request):
 
 
 SECTOR_FRESH = timedelta(minutes=5)       # 5 минут без вызова и таймера: с сектора убираем
+RESULT_SHOW = timedelta(seconds=5)        # результат попытки висит 5 секунд, потом уже следующий спортсмен
+
+
+def _attempt_text(last, vertical: bool) -> str:
+    if last is None:
+        return ""
+    if vertical:
+        return f"{last.height:.2f} {last.cell}" if last.cell else ""
+    if last.mark is not None:
+        wind = f" ({last.wind:+.1f})" if last.wind is not None else ""
+        return f"{last.mark:.2f}{wind}"
+    return last.kind or ""
 
 
 def _sector_result(state, event) -> str:
@@ -40,18 +53,10 @@ def _sector_result(state, event) -> str:
     query = LiveAttempt.objects.filter(competition_id=state.competition_id, event_no=state.event_no, bib=state.bib)
     if state.called_at:
         query = query.filter(updated_at__gte=state.called_at)
-    if event.discipline.group == "jump_v":
-        last = query.order_by("-updated_at").first()
-        return f"{last.height:.2f} {last.cell}" if last and last.cell else ""
-    if state.attempt:
+    vertical = event.discipline.group == "jump_v"
+    if state.attempt and not vertical:
         query = query.filter(attempt=state.attempt)
-    last = query.order_by("-updated_at").first()
-    if last is None:
-        return ""
-    if last.mark is not None:
-        wind = f" ({last.wind:+.1f})" if last.wind is not None else ""
-        return f"{last.mark:.2f}{wind}"
-    return last.kind or ""
+    return _attempt_text(query.order_by("-updated_at").first(), vertical)
 
 
 def _now_blocks(competition):
@@ -78,8 +83,20 @@ def _now_blocks(competition):
         from apps.live.services.board import field_complete
 
         made = ingest._live_filter(competition, state.event_no).values_list("bib", "attempt", "mark", "cell", "height")
-        if field_complete(event.discipline.group, list(made)) and not (
-                state.timer_at and now - state.timer_at < ingest.TIMER_STALE):
+        complete = field_complete(event.discipline.group, list(made))
+        last = ingest._live_filter(competition, state.event_no).order_by("-updated_at").first()
+        if last and now - last.updated_at < RESULT_SHOW and (last.bib != state.bib or complete):
+            # попытка только что записана: 5 секунд показываем её результат, следующего вызванного потом
+            names = {b: n for b, n, _ in start}
+            shown = SimpleNamespace(name=names.get(last.bib) or last.name, bib=last.bib, notebook=state.notebook,
+                                    attempt=None if last.height else last.attempt, event_no=state.event_no)
+            nxt = None if complete else state.bib
+            left = RESULT_SHOW - (now - last.updated_at)
+            blocks.append({"state": shown, "event": event, "next_bib": nxt, "next_name": names.get(nxt, ""),
+                           "seconds": None, "timer": None, "hold_in": max(1, int(left.total_seconds()) + 1),
+                           "result": _attempt_text(last, event.discipline.group == "jump_v") or "—"})
+            continue
+        if complete and not (state.timer_at and now - state.timer_at < ingest.TIMER_STALE):
             continue                       # все попытки сделаны: сектор закончил
         fresh = state.timer_at and now - state.timer_at < ingest.TIMER_STALE
         seconds = state.timer_seconds if fresh else None

@@ -179,6 +179,7 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
     state_row = LiveState.objects.create(competition=comp, notebook=1, event_no=15, bib=bibs[1], name="Второй",
                                          attempt=1, called_at=timezone.now())
     LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bibs[0], name="Первый", attempt=1, mark=D("5.00"))
+    LiveAttempt.objects.update(updated_at=timezone.now() - timedelta(seconds=10))   # 5 секунд показа прошли
     rows = ingest.event_live_rows(comp, 15, bibs[1])
     state = {r["bib"]: r["state"] for r in rows}
     assert state[bibs[1]] == "now" and state[bibs[2]] == "next" and state[bibs[0]] == ""
@@ -200,6 +201,15 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
                                mark=D("6.42"), wind=D("1.1"))
     hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert "6.42 (+1.1)" in hub and 'data-notebook="1"' not in hub         # пришёл результат: таймер выключен
+    state_row.bib, state_row.name, state_row.called_at = bibs[2], "Третий", timezone.now()
+    state_row.timer_seconds, state_row.timer_at = 60, timezone.now()
+    state_row.save()                                                      # вызвали следующего сразу после попытки
+    hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "6.42 (+1.1)" in hub and "data-refresh-in" in hub and 'data-notebook="1"' not in hub
+    LiveAttempt.objects.filter(event_no=15).update(updated_at=timezone.now() - timedelta(seconds=6))
+    hub = Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "6.42" not in hub and 'data-notebook="1"' in hub              # через 5 секунд уже следующий с таймером
+    state_row.bib, state_row.name = bibs[1], "Второй"
     state_row.called_at = state_row.timer_at = timezone.now() - timedelta(minutes=6)   # 5 минут тишины: убираем
     state_row.save()
     assert "Второй" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
@@ -229,3 +239,25 @@ def test_websocket_pushes_updates_to_online_page(db):
         await comm.disconnect()
 
     asyncio.run(scenario())
+
+
+def test_live_high_jump_places_by_failures(db, comp):
+    def cell(bib, text):
+        LiveAttempt.objects.create(competition=comp, event_no=55, bib=bib, name=str(bib), height=D("1.40"), cell=text)
+
+    cell(72, "X0")
+    cell(110, "0")
+    cell(245, "O")
+    cell(182, "XXO")
+    cell(132, "X")
+    places = {r["bib"]: r["place"] for r in ingest.event_live_rows(comp, 55)}
+    assert places == {110: 1, 245: 1, 72: 3, 182: 4, 132: None}
+    assert [r["bib"] for r in ingest.event_live_rows(comp, 55)][:4] in ([110, 245, 72, 182], [245, 110, 72, 182])
+
+
+def test_live_long_jump_tie_by_next_best(db, comp):
+    for bib, marks in ((1, ["6.10", "5.90"]), (2, ["6.10", "6.00"]), (3, ["6.20"])):
+        for n, m in enumerate(marks, 1):
+            LiveAttempt.objects.create(competition=comp, event_no=56, bib=bib, name=str(bib), attempt=n, mark=D(m))
+    rows = ingest.event_live_rows(comp, 56)
+    assert [(r["bib"], r["place"]) for r in rows] == [(3, 1), (2, 2), (1, 3)]
