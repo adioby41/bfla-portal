@@ -15,7 +15,11 @@ from .lif import parse_time
 
 HEADER = 9
 WIDTH = 15
-STATUS_WORDS = {"НС": "DNS", "DNS": "DNS", "НФ": "DNF", "DNF": "DNF", "СН": "DQ", "ДСК": "DQ", "DQ": "DQ", "DSQ": "DQ"}
+# Статусы FinishLynx в русской и английской версии: Не стартовал НС, Фальстарт ФС, Не финишировал НФ,
+# Дисквалифицирован ДК, Вычеркнут ВЧ. Фальстарт по правилам WA это дисквалификация (TR 16.8)
+STATUS_WORDS = {"НС": "DNS", "DNS": "DNS", "ВЧ": "DNS", "SCR": "DNS",
+                "НФ": "DNF", "DNF": "DNF",
+                "СН": "DQ", "ДСК": "DQ", "ДК": "DQ", "ДИСК": "DQ", "DQ": "DQ", "DSQ": "DQ", "ФС": "DQ", "FS": "DQ"}
 WIND = re.compile(r"([+-]?\d+[.,]\d)")
 
 

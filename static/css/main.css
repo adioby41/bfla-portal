@@ -454,3 +454,17 @@ table.pub-start th:nth-child(5) { width: 32%; }
 .ol-card .live-timer { font-size: 24px; }
 .ol-card .live-timer:empty { display: none; }
 .ol-podium-res { white-space: nowrap; }
+/* Шапка на узком экране: логотип и вход в одной строке, разделы ниже одной прокручиваемой строкой */
+@media (max-width: 1100px) {
+  .site-header .wrap { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding-top: 10px; padding-bottom: 6px; }
+  .site-header .left { display: contents; }
+  .site-header .brand { grid-column: 1; grid-row: 1; }
+  .site-header .wrap > .site-nav { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 12px; }
+  .site-header .wrap > .site-nav .who { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site-header .left > .site-nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 18px; padding-bottom: 6px; scrollbar-width: none; }
+  .site-header .left > .site-nav::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 520px) {
+  .site-header .brand-logo-wide { height: 32px; }
+  .site-header .wrap > .site-nav .who { display: none; }
+}
