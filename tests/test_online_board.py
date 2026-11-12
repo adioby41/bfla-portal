@@ -328,3 +328,34 @@ def test_header_online_menu_lists_every_live_competition(db, client, comp):
     other.save()
     page = client.get("/").content.decode()
     assert "nav-live-menu" in page and "Второй старт" in page and reverse("lynx:online", args=[other.pk]) in page
+
+
+def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, client, comp):
+    from apps.lynx.models import LiveState
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    lj = comp.events.get(discipline__code="long-jump")
+    lj.lynx_number = 15
+    lj.save()
+    items = list(HeatEntry.objects.filter(heat__event=lj).select_related("entry_row").order_by("position"))
+    for n, item in enumerate(items, start=701):
+        item.entry_row.bib = n
+        item.entry_row.save()
+    bibs = [i.entry_row.bib for i in items]
+    LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, bib=bibs[0], attempt=1, mark=D("6.10"),
+                               wind=D("1.2"))
+    LiveState.objects.create(competition=comp, notebook=1, event_no=15, bib=bibs[1], name="Второй", attempt=1,
+                             called_at=timezone.now())
+    url = reverse("lynx:online_event", args=[comp.pk, lj.pk])
+    page = client.get(url).content.decode()
+    assert page.count('<th class="att-col">') == 6 and 'att-wind">+1.2' in page and "live-row-now" in page
+    for bib in bibs:
+        for n in range(1, 7):
+            LiveAttempt.objects.update_or_create(competition=comp, event=lj, event_no=15, bib=bib, attempt=n,
+                                                 defaults={"mark": D("6.00")})
+    LiveAttempt.objects.update(updated_at=timezone.now() - timedelta(seconds=10))
+    page = client.get(url).content.decode()
+    assert "live-row-now" not in page and "live-row-next" not in page and "Сейчас на секторе" not in page

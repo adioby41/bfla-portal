@@ -406,8 +406,12 @@ def _live_field_rows(event, base: list[dict], current_bib) -> list[dict]:
     """Попытки FieldLynx поверх стартового списка: место по лучшей попытке, кто сейчас на секторе и кто следом."""
     live = ingest.event_live_rows(event.competition, event.lynx_number, current_bib)
     by_bib = {r["bib"]: r for r in base}
+    heights = {h for r in live for h in r["cells"]}
     rows = []
     for r in live:
+        if r["cells"]:      # FieldLynx не шлёт пропуск высот до первой: дорисовываем прочерк
+            first = min(r["cells"])
+            r = {**r, "cells": {**{h: "-" for h in heights if h < first}, **r["cells"]}}
         row = dict(by_bib.get(r["bib"]) or {
             "position": None, "bib": r["bib"], "name": r["name"], "athlete_id": None, "team": r["team"],
             "pb": "", "sb": "", "qual": "", "reaction": "", "false_start": False, "rank": ""})
@@ -497,10 +501,12 @@ def event_view(event, now: datetime | None = None) -> dict:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
                 if has_live and round_no == live_field_round:
-                    rows = _live_field_rows(event, rows, current.get(event.lynx_number))
+                    done = field_complete(group, index.field_rows.get((event.lynx_number, round_no), []))
+                    # все попытки сделаны: никого «в секторе» и «следом» уже нет
+                    rows = _live_field_rows(event, rows, None if done else current.get(event.lynx_number))
             blocks.append({"heat": in_round[0] if in_round else None, "label": "", "rows": rows, "live": not official and status != "start",
                            "run": None, "wind": "", "heights": _heights(rows) if group == "jump_v" else [],
-                           "cols": range(1, max([len(r["attempts"]) for r in rows] + [3]) + 1)})
+                           "cols": range(1, 7)})       # в технике всегда 6 попыток
         else:
             runs = {r.heat: r for r in index.runs.get((event.lynx_number, round_no), [])} if event.lynx_number else {}
             for number in sorted(runs.keys() - {h.number for h in in_round}):   # забег Lynx без забега в старте

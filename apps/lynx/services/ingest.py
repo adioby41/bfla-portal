@@ -189,6 +189,18 @@ def start_order(comp: Competition, event_no: int) -> list[tuple[int, str, str]]:
     return [(i.entry_row.bib, i.athlete.full_name, i.athlete.region.name) for i in items]
 
 
+def absent_bibs(order: list[int], have: set[int], current: int | None) -> set[int]:
+    """Кого судья не вызывает: неявка (в FieldLynx снят), ждёт высоту. FieldLynx про неявку ничего не шлёт, поэтому
+    смотрим на очерёдность: у спортсмена нет ни одной попытки, а вызывали уже того, кто идёт после него. Когда пошёл
+    новый круг попыток (вызван кто-то раньше уже прыгавших), пустые пропускаются все."""
+    have = set(have) | ({current} if current in order else set())
+    pos = {b: i for i, b in enumerate(order)}
+    absent = {b for b in order if b not in have and any(pos[o] > pos[b] for o in have if o in pos)}
+    if current in pos and any(pos[o] > pos[current] for o in have if o in pos and o != current):
+        absent |= {b for b in order if b not in have}
+    return absent
+
+
 def next_bib(order: list[int], current: int | None, skip: set[int] = frozenset()) -> int | None:
     """Кто следом за current по очерёдности (по кругу), не считая выбывших."""
     if current not in order:
@@ -224,24 +236,27 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
     for row in rows.values():
         marks = [a.mark for a in row["attempts"].values() if a.mark is not None]
         row["best"] = max(marks) if marks else None
-        cleared = [h for h, cell in row["cells"].items() if cell.endswith("O")]
+        cleared = [h for h, cell in row["cells"].items() if results_apply.normalize_cell(cell).endswith("O")]
         row["best_height"] = max(cleared) if cleared else None
         row["missing"] = missing_attempts(list(row["attempts"]))
         row["attempt_list"] = [row["attempts"].get(n) for n in range(1, max(row["attempts"], default=0) + 1)]
     position = {bib: i for i, (bib, _, _) in enumerate(start)}
+    # места как в протоколе: высота/шест по неудачам (TR 26.8), длина/метания по следующей лучшей попытке
+    if any(row["cells"] for row in rows.values()):
+        from apps.protocols.services.results import HeightRecord, rank_vertical
+        ranked = rank_vertical([(bib, HeightRecord({h: results_apply.normalize_cell(c)
+                                                    for h, c in row["cells"].items()})) for bib, row in rows.items()])
+    else:
+        from apps.protocols.services.results import rank_horizontal
+        ranked = rank_horizontal([(bib, [a.mark for a in row["attempts"].values() if a.mark is not None])
+                                  for bib, row in rows.items()])
+    places = {r.key: r.place for r in ranked}
+    rank_no = {r.key: n for n, r in enumerate(ranked)}
+    for bib, row in rows.items():
+        row["place"] = places.get(bib)
     ordered = sorted(rows.values(), key=lambda r: (
-        r["best_height"] is None and r["best"] is None,
-        -(r["best_height"] or r["best"] or Decimal(0)), position.get(r["bib"], 10**6), r["bib"]))
-    place, last = 0, None
-    for i, row in enumerate(ordered, 1):
-        value = row["best_height"] or row["best"]
-        if value is not None:
-            if value != last:
-                place = i
-            last = value
-            row["place"] = place
-        else:
-            row["place"] = None
+        r["place"] is None, rank_no[r["bib"]] if r["place"] is not None else 0,
+        position.get(r["bib"], 10**6), r["bib"]))
     event = comp.events.filter(lynx_number=event_no).select_related("discipline", "competition", "age_group").first()
     if event is not None:
         bibs = mark_flags.bib_athletes(comp)
@@ -256,6 +271,8 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
     # кто сейчас и кто следом
     order = [bib for bib, _, _ in start] or [r["bib"] for r in sorted(rows.values(), key=lambda r: r["bib"])]
     out = {bib for bib, r in rows.items() if r["cells"] and list(r["cells"].values())[-1].endswith("XXX")}
+    out |= {bib for bib, r in rows.items() if any(a.kind == "DNS" for a in r["attempts"].values())}
+    out |= absent_bibs(order, {bib for bib, r in rows.items() if r["cells"] or r["attempts"]}, current_bib)
     nxt = next_bib(order, current_bib, skip=out)
     for row in ordered:
         row["state"] = "now" if row["bib"] == current_bib else "next" if row["bib"] == nxt else ""
