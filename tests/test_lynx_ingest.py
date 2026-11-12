@@ -281,3 +281,19 @@ def test_passed_heights_before_first_are_dashes(db, comp):
         LiveAttempt.objects.create(competition=comp, event_no=57, bib=bib, name=str(bib), height=D(h), cell=c)
     rows = {r["bib"]: r for r in _live_field_rows(event, [], None)}
     assert rows[2]["cells"]["1.40"] == "-" and rows[1]["cells"]["1.40"] == "O"
+
+
+def test_resent_cells_do_not_touch_time(db, comp):
+    """FieldLynx при вызове шлёт клетки спортсменки заново: время записи не меняется, таймер не перебивается."""
+    from apps.lynx.services import field_stream as fs
+
+    def row(mark, bib=132):
+        return fs.FieldRow(official=False, event_name="", event_no=58, round=1, flight=1, place=1, attempt=1, bib=bib,
+                           name="Ш", team="", mark=mark, wind="")
+
+    ingest.apply_row(comp, 1, row("1.50 O"))
+    LiveAttempt.objects.update(updated_at=timezone.now() - timedelta(seconds=30))
+    ingest.apply_row(comp, 1, row("1.50 O"))
+    assert timezone.now() - LiveAttempt.objects.get(event_no=58).updated_at > timedelta(seconds=20)
+    ingest.apply_row(comp, 1, row("1.50 XO"))
+    assert timezone.now() - LiveAttempt.objects.get(event_no=58).updated_at < timedelta(seconds=5)

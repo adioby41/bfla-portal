@@ -85,7 +85,8 @@ def _now_blocks(competition):
         made = ingest._live_filter(competition, state.event_no).values_list("bib", "attempt", "mark", "cell", "height")
         complete = field_complete(event.discipline.group, list(made))
         last = ingest._live_filter(competition, state.event_no).order_by("-updated_at").first()
-        if last and now - last.updated_at < RESULT_SHOW and (last.bib != state.bib or complete):
+        called_after = bool(state.called_at and last and last.updated_at <= state.called_at)
+        if last and now - last.updated_at < RESULT_SHOW and (last.bib != state.bib and called_after or complete):
             # попытка только что записана: 5 секунд показываем её результат, следующего вызванного потом
             names = {b: n for b, n, _ in start}
             shown = SimpleNamespace(name=names.get(last.bib) or last.name, bib=last.bib, notebook=state.notebook,

@@ -55,15 +55,20 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         height, cell = fs.split_height(row.mark)
         if height is None or not cell:
             return  # вызван на высоту, попыток ещё нет
-        LiveAttempt.objects.update_or_create(**key, attempt=0, height=height,
-                                             defaults={**common, "cell": cell, "approved_at": None})
+        same = LiveAttempt.objects.filter(**key, attempt=0, height=height, cell=cell).exists()
+        if not same:     # FieldLynx при вызове шлёт клетки заново: без изменений время записи не трогаем
+            LiveAttempt.objects.update_or_create(**key, attempt=0, height=height,
+                                                 defaults={**common, "cell": cell, "approved_at": None})
     else:
         value, kind = fs.horizontal_mark(row.mark)
         if row.attempt is None or (value is None and not kind):
             return
         wind = fs.parse_wind(row.wind)
-        LiveAttempt.objects.update_or_create(**key, attempt=row.attempt, height=0, defaults={
-            **common, "mark": value, "kind": kind, "wind": wind, "approved_at": None})
+        same = LiveAttempt.objects.filter(**key, attempt=row.attempt, height=0, mark=value, kind=kind,
+                                          wind=wind).exists()
+        if not same:
+            LiveAttempt.objects.update_or_create(**key, attempt=row.attempt, height=0, defaults={
+                **common, "mark": value, "kind": kind, "wind": wind, "approved_at": None})
     state = _state(comp, notebook)
     if state.bib != row.bib or state.event_no != row.event_no:
         state.event_no, state.bib, state.name, state.attempt = row.event_no, row.bib, row.name, row.attempt
