@@ -132,8 +132,8 @@ def test_secretary_uploads_photofinish_by_file_name(db, admin_client, client, co
     admin_client.post(url, {"photos": [SimpleUploadedFile("009-1-01.png", png), SimpleUploadedFile("bad.png", png),
                                       SimpleUploadedFile("099-1-01.png", png)]})
     run.refresh_from_db()
-    assert run.photo and "Фотофиниш" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "Первый" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert run.photo and "Фотофиниш" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Первый" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert client.post(url, {}).status_code in (302, 403)
 
 
@@ -151,4 +151,4 @@ def test_foul_photo_is_attached_to_attempt(db, admin_client, client, comp, setti
     admin_client.post(url, {"fouls": [SimpleUploadedFile("z15-121-2.png", png), SimpleUploadedFile("z15-121-5.png", png)]})
     attempt = LiveAttempt.objects.get(bib=121)
     assert attempt.photo
-    assert "Фото заступа" in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Фото заступа" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()

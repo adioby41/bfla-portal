@@ -4,6 +4,7 @@
 ветер больше +2,0 — результат не идёт в рекорды и ЛР; в горизонтальных прыжках и метаниях равенство
 по следующей лучшей попытке, в вертикальных по попыткам."""
 
+import re
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal
 
@@ -140,16 +141,50 @@ class HeightRecord:
         return sum(a.count("X") for h, a in self.attempts.items() if h <= best)
 
 
-def rank_vertical(items: list[tuple[object, HeightRecord]]) -> list[Ranked]:
-    """Высота, затем меньше попыток на ней, затем меньше неудач за соревнование. Остальное равенство."""
+def parse_jump_off(text: str) -> list[tuple[Decimal, bool]]:
+    """Перепрыжка за первое место: «2,10 X 2.08О» → [(2.10, False), (2.08, True)]. По одной попытке на высоте,
+    в том порядке, как прыгали. Буквы O и X можно русские."""
+    table = {"X": False, "Х": False, "O": True, "О": True}
+    out = []
+    for height, mark in re.findall(r"(\d+[.,]\d+)\s*([XxХхOoОо])", text or ""):
+        out.append((Decimal(height.replace(",", ".")).quantize(Decimal("0.01")), table[mark.upper()]))
+    return out
+
+
+def format_jump_off(attempts: list[tuple[Decimal, bool]]) -> str:
+    return " ".join(f"{h:.2f}{'O' if ok else 'X'}" for h, ok in attempts)
+
+
+def rank_vertical(items: list[tuple[object, HeightRecord]], jump_offs: dict | None = None) -> list[Ranked]:
+    """Высота, затем меньше попыток на ней, затем меньше неудач за соревнование. Остальное равенство.
+
+    Равенство за первое место решает перепрыжка (TR 26.9), если она проводилась: jump_offs это попытки перепрыжки
+    по ключу спортсмена. Попытки сравниваются по порядку: выше тот, кто взял высоту там, где соперник не взял.
+    Без перепрыжки первое место остаётся разделённым. Остальные равные места перепрыжкой не решаются."""
 
     def sort_key(record: HeightRecord):
         return (-record.best(), record.failures_at_best(), record.failures_total())
 
+    jump_offs = jump_offs or {}
     cleared = sorted((i for i in items if i[1].best() is not None), key=lambda i: sort_key(i[1]))
+    top = [i for i in cleared if sort_key(i[1]) == sort_key(cleared[0][1])] if cleared else []
+    length = max((len(jump_offs.get(key) or []) for key, _ in top), default=0)
+
+    def off_key(item):
+        tries = [ok for _, ok in jump_offs.get(item[0]) or []]
+        return tuple(0 if n < len(tries) and tries[n] else 1 for n in range(length))
+
+    if len(top) > 1 and length:
+        cleared = sorted(top, key=off_key) + cleared[len(top):]       # сортировка устойчивая
+
+    def full_key(item):
+        return (sort_key(item[1]), off_key(item) if item in top else ())
+
     ranked: list[Ranked] = []
-    for n, (key, record) in enumerate(cleared, 1):
-        same = ranked and sort_key(ranked[-1].value) == sort_key(record)
-        ranked.append(Ranked(key, ranked[-1].place if same else n, record))
+    previous = None
+    for n, item in enumerate(cleared, 1):
+        same = previous is not None and full_key(previous) == full_key(item)
+        ranked.append(Ranked(item[0], ranked[-1].place if same else n, item[1]))
+        previous = item
     ranked += [Ranked(key, None, record) for key, record in items if record.best() is None]
     return ranked

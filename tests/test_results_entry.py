@@ -92,6 +92,39 @@ def test_high_jump_entry(admin_client, comp):
     assert (a.result, a.place, b.result, b.place) == ("1.91", 1, "1.86", 2)
     page = admin_client.get(response.url).content.decode()
     assert "1.91" in page and 'name="h-' in page
+    assert 'name="jo-' not in page                                        # первое место не делят: колонки нет
+    # оба взяли 1.91 одинаково: первое место делят, секретарь вводит перепрыжку
+    data.update({f"h-{b.pk}-1.91": "XO", f"h-{b.pk}-1.86": "O"})
+    admin_client.post(reverse("protocols:results", args=[hj.pk]), data)
+    for i in (a, b):
+        i.refresh_from_db()
+    assert (a.place, b.place) == (1, 1)
+    page = admin_client.get(response.url).content.decode()
+    assert f'name="jo-{a.pk}"' in page and "Перепрыжка" in page
+    data.update({f"jo-{a.pk}": "1,96 х 1.94 х 1.92X", f"jo-{b.pk}": "1.96X 1.94 О"})
+    admin_client.post(reverse("protocols:results", args=[hj.pk]), data)
+    for i in (a, b):
+        i.refresh_from_db()
+    assert (b.place, b.result, b.jump_off) == (1, "1.94", "1.96X 1.94O")  # взятая в перепрыжке высота идёт в результат
+    assert (a.place, a.result, a.jump_off) == (2, "1.91", "1.96X 1.94X 1.92X")
+    assert b.jump_off_text == "1.96 X, 1.94 O"
+
+
+def test_jump_off_ranking():
+    from decimal import Decimal as D
+
+    from apps.protocols.services import results as rules
+
+    rec = lambda cells: rules.HeightRecord({D(h): c for h, c in cells.items()})  # noqa: E731
+    items = [("a", rec({"2.00": "O", "2.05": "XXX"})), ("b", rec({"2.00": "O", "2.05": "XXX"})),
+             ("c", rec({"2.00": "XO"})), ("d", rec({"2.00": "XO"})), ("e", rec({"2.00": "XXX"}))]
+    places = lambda offs=None: {r.key: r.place for r in rules.rank_vertical(items, offs)}  # noqa: E731
+    assert places() == {"a": 1, "b": 1, "c": 3, "d": 3, "e": None}
+    offs = {"a": rules.parse_jump_off("2.05X 2.03X"), "b": rules.parse_jump_off("2.05X 2.03O")}
+    assert places(offs) == {"b": 1, "a": 2, "c": 3, "d": 3, "e": None}     # третье место перепрыжкой не решается
+    same = {"a": rules.parse_jump_off("2.05X"), "b": rules.parse_jump_off("2.05X")}
+    assert places(same)["a"] == places(same)["b"] == 1                     # перепрыжка не закончена
+    assert rules.parse_jump_off("2,10 Х 2.08о мусор") == [(D("2.10"), False), (D("2.08"), True)]
 
 
 def test_results_pdf_shows_places(admin_client, comp):

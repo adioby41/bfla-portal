@@ -6,10 +6,32 @@
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a></div>
     <h1>Техническое расписание</h1>
-    <div class="comp-meta">Все виды по секторам и беговой дорожке, видно что идёт сейчас. Только для организаторов. Страница обновляется сама.</div>
-    <div class="tt-legend"><span><i class="now"></i>идёт сейчас</span><span><i class="next"></i>дальше</span><span><i></i>позже</span><span><i class="done"></i>закончилось</span></div>
+    <div class="comp-meta">Все виды по секторам и беговой дорожке. Только для организаторов. График обновляется сам.</div>
+    <div class="tt-legend"><span><i class="m"></i>мужчины</span><span><i class="f"></i>женщины</span><span><i class="x"></i>смешанные</span><span><i class="pre"></i>call room</span><span><i class="nowline"></i>сейчас</span><span><i class="ring"></i>идёт</span><span><i class="done"></i>закончилось</span></div>
   </div>
   <div class="comp-side"><a class="btn primary small" href="{% url 'competitions:timetable' competition.pk %}?pdf=1" target="_blank">Скачать PDF</a></div>
 </section>
-<div id="timetable" hx-get="{% url 'competitions:timetable' competition.pk %}" hx-trigger="every 30s" hx-swap="innerHTML">{% include "competitions/_timetable.html" %}</div>
+<div id="timetable">{% include "competitions/_timetable.html" %}</div>
+<script>
+// График обновляется раз в 30 секунд, но не пока секретарь правит длительность: иначе введённое пропало бы
+setInterval(function () {
+  var box = document.getElementById("timetable"), active = document.activeElement;
+  if (!window.htmx || (active && box.contains(active) && active.tagName === "INPUT")) return;
+  var open = Array.prototype.map.call(box.querySelectorAll("details.tt-edit"), function (d) { return d.open; });
+  htmx.ajax("GET", "{% url 'competitions:timetable' competition.pk %}", {target: "#timetable", swap: "innerHTML"}).then(function () {
+    box.querySelectorAll("details.tt-edit").forEach(function (d, i) { if (open[i]) d.open = true; });
+  });
+}, 30000);
+document.addEventListener("click", function (e) {
+  var item = e.target.closest(".tt-item");
+  if (!item) return;
+  var row = document.querySelector(item.getAttribute("href"));
+  if (!row) return;
+  e.preventDefault();
+  row.closest("details").open = true;
+  row.scrollIntoView({block: "center", behavior: "smooth"});
+  var input = row.querySelector("input");
+  if (input) input.focus({preventScroll: true});
+});
+</script>
 {% endblock %}

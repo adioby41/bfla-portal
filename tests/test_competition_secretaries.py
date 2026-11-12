@@ -81,3 +81,30 @@ def test_admin_assigns_secretaries_in_settings(admin_client, client, comp, secre
     assert "sec1" in page and "sec2" in page
     client.force_login(secretaries[0])
     assert client.get(reverse("competitions:manage_edit", args=[comp.pk])).status_code == 403
+
+
+def test_secretary_forms_start_only_once(client, admin_client, comp, secretaries):
+    from apps.protocols.models import HeatEntry
+
+    sec1, _ = secretaries
+    comp.secretaries.add(sec1)
+    client.force_login(sec1)
+    build = reverse("protocols:build", args=[comp.pk])
+    overview = reverse("protocols:start", args=[comp.pk])
+    assert "Сформировать старт<" in client.get(overview).content.decode()
+    client.post(build)
+    lanes = lambda: list(HeatEntry.objects.order_by("pk").values_list("pk", "heat_id", "position"))  # noqa: E731
+    before = lanes()
+    assert before
+    page = client.get(overview).content.decode()
+    assert "Старт сформирован" in page and "Сформировать старт<" not in page
+    client.post(build)
+    assert lanes() == before                                             # второе нажатие ничего не трогает
+    event = comp.events.get(discipline__code="long-jump")
+    Heat.objects.filter(event=event).delete()
+    assert "Сформировать недостающие виды (1)" in client.get(overview).content.decode()
+    client.post(build)
+    assert Heat.objects.filter(event=event).exists()
+    kept = set(Heat.objects.exclude(event=event).values_list("pk", flat=True))
+    assert [r for r in lanes() if r[1] in kept] == [r for r in before if r[1] in kept]   # готовые забеги на месте
+    assert "Сформировать старт заново" in admin_client.get(overview).content.decode()

@@ -48,7 +48,7 @@ def test_field_event_is_live_while_attempts_arrive(db, admin_client, comp):
     lj.save()
     LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, round=1, bib=1, attempt=1, mark=D("7.00"))
     assert _statuses(comp)[("long-jump", 3)] == "live"                     # один круг: круг Lynx не важен
-    later = timezone.now() + timedelta(hours=1)
+    later = timezone.now() + timedelta(minutes=6)                          # 5 минут без попыток
     assert _statuses(comp, now=later)[("long-jump", 3)] == "unofficial"
 
 
@@ -106,7 +106,7 @@ def test_qualifiers_are_marked_after_rounds(db, admin_client, client, comp):
     assert "Предварительные забеги" in page and "Финал" in page
 
 
-def test_hub_rows_carry_filters_and_tab_is_shown_after_start_published(db, admin_client, client, comp):
+def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, admin_client, client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     comp.published = True
     comp.save()
@@ -114,10 +114,20 @@ def test_hub_rows_carry_filters_and_tab_is_shown_after_start_published(db, admin
     assert reverse("lynx:online", args=[comp.pk]) not in client.get(detail).content.decode()
     comp.start_published_at = timezone.now()
     comp.save()
-    assert reverse("lynx:online", args=[comp.pk]) in client.get(detail).content.decode()
+    assert "tab-live" not in client.get(detail).content.decode()         # старт опубликован, но соревнование не сегодня
+    comp.start_date = timezone.localdate()
+    comp.end_date = timezone.localdate() + timedelta(days=1)
+    comp.save()
+    page = client.get(detail).content.decode()
+    assert "tab-live" in page and page.index("tab-live") < page.index("?tab=info")   # первой вкладкой
+    comp.start_date, comp.end_date = date(2027, 1, 14), date(2027, 1, 16)
+    comp.lynx_live = True                                                 # «в эфире» включает онлайн в любой день
+    comp.save()
+    assert "tab-live" in client.get(detail).content.decode()
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert 'data-kind="track"' in hub and 'data-kind="field"' in hub and 'data-sex="M"' in hub
+    assert 'data-kind="track"' in hub and 'data-kind="jump"' in hub and 'data-value="throw"' in hub and 'data-sex="M"' in hub
     assert "спринтер00" in hub                                             # поиск по спортсмену
+    assert 'data-people="' in hub and "Спринтер00" in hub and 'class="ol-found" hidden' in hub   # раскрытие по фамилии
     assert 'data-filter="mine"' in hub and "online.js" in hub
     assert client.get(reverse("lynx:online", args=[comp.pk]), HTTP_HX_REQUEST="true").status_code == 200
 
@@ -153,6 +163,98 @@ def test_field_attempts_with_track_event_number_do_not_mix_into_running_event(db
     assert _statuses(comp)[("run-60", 1)] == "start"
     page = client.get(reverse("lynx:online_event", args=[comp.pk, run60.pk])).content.decode()
     assert "Jenny Adams" not in page
-    hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "Jenny Adams" in hub and "не подошли к программе" in hub     # секретарь видит их отдельно
-    assert "Спринтер" not in hub.split("не подошли к программе")[1]       # без стартового списка бега
+    assert "Jenny Adams" not in client.get(reverse("lynx:online", args=[comp.pk])).content.decode()   # зрителям нет
+    hub = admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Jenny Adams" in hub and "не из программы" in hub             # секретарь видит их отдельно
+    assert "Спринтер" not in hub.split("не из программы")[1].split("ol-filters")[0]              # без стартового списка бега
+    LiveRun.objects.create(competition=comp, event_no=555, round=1, heat=1, finished=True, event_name="Boys 3000 Meter",
+                           rows=[{"place": 1, "lane": 1, "bib": 1507, "name": "Enrique Torres", "status": "",
+                                  "team": "Silver Crk", "time": "8:47.57"}])
+    public = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Torres" not in public and "Boys 3000" not in public           # левый забег FinishLynx зрителям не виден
+    assert "Torres" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+
+
+def test_filter_kind():
+    assert [board.filter_kind(g) for g in ("run", "hurdles", "relay", "jump_h", "jump_v", "throw", "combined")] == [
+        "track", "track", "track", "jump", "jump", "throw", "combined"]
+
+
+def test_yandex_metrika_only_when_counter_is_set(db, client, settings):
+    settings.YANDEX_METRIKA_ID = ""
+    assert "mc.yandex.ru" not in client.get("/").content.decode()
+    settings.YANDEX_METRIKA_ID = "12345678"
+    page = client.get("/").content.decode()
+    assert "tag.js?id=12345678" in page and "ym(12345678" in page
+    settings.YANDEX_METRIKA_ID = "12345678<script>"
+    assert "mc.yandex.ru" not in client.get("/").content.decode()       # только цифры
+
+
+def test_now_running_names_the_heat_and_drops_it_30_seconds_after_results(db, admin_client, client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    men = comp.events.get(discipline__code="run-60")
+    men.lynx_number = 9
+    men.save()
+    first = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=1, finished=False, rows=[])
+    hub = reverse("lynx:online", args=[comp.pk])
+    page = client.get(hub).content.decode()
+    assert "Сейчас идёт" in page and "забег 1 из 2" in page
+    first.finished = True
+    first.save()
+    now = timezone.now()
+    running = lambda at: board.now_running(board.schedule(comp, now=at))  # noqa: E731
+    item = running(now + timedelta(seconds=5))[0]
+    assert item["on_air"]["finished"] and item["on_air"]["heat"] == 1 and 0 < item["on_air"]["refresh_in"] <= 30
+    assert "data-refresh-in" in client.get(hub).content.decode()
+    assert running(now + timedelta(seconds=31)) == []                     # результаты есть: через 30 секунд пропал
+    assert _statuses(comp)[("run-60", 1)] == "live"                       # в расписании круг ещё идёт: впереди забег 2
+    # открыли забег 2, потом другой вид: на дорожке только последний открытый
+    second = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=2, finished=False, rows=[])
+    assert [i["on_air"]["heat"] for i in running(now + timedelta(seconds=40))] == [2]
+    LiveRun.objects.create(competition=comp, event_no=77, round=1, heat=1, finished=False, rows=[])
+    assert running(now + timedelta(seconds=40)) == []
+    assert second.pk
+
+
+def test_field_event_leaves_live_a_minute_after_all_attempts_are_made(db, admin_client, comp):
+    rows = [(bib, n, D("6.50") if n != 2 else None, "", D(0)) for bib in (1, 2, 3) for n in range(1, 7)]
+    assert board.field_complete("jump_h", rows)
+    assert not board.field_complete("jump_h", rows[:-1])                  # у финалиста нет шестой попытки
+    assert not board.field_complete("throw", [(1, 1, D("15"), "", D(0))])
+    nine = [(bib, n, D("6.50"), "", D(0)) for bib in range(1, 10) for n in range(1, 4)]
+    assert not board.field_complete("jump_h", nine)                       # впереди попытки 4-6 у восьми лучших
+    final = nine + [(bib, n, None, "", D(0)) for bib in range(1, 9) for n in range(4, 7)]
+    assert board.field_complete("jump_h", final)                          # девятый закончил после трёх
+    high = [(1, 0, None, "O", D("2.00")), (1, 0, None, "XXX", D("2.05")), (2, 0, None, "XO", D("2.00")),
+            (2, 0, None, "X-", D("2.05")), (2, 0, None, "XX", D("2.10"))]
+    assert board.field_complete("jump_v", high)
+    assert not board.field_complete("jump_v", high[:-1] + [(3, 0, None, "O", D("2.00"))])
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    lj = comp.events.get(discipline__code="long-jump")
+    lj.lynx_number = 15
+    lj.save()
+    for n in range(1, 7):
+        LiveAttempt.objects.create(competition=comp, event=lj, event_no=15, round=1, bib=1, attempt=n, mark=D("7.00"))
+    assert _statuses(comp)[("long-jump", 3)] == "live"
+    assert _statuses(comp, now=timezone.now() + timedelta(seconds=61))[("long-jump", 3)] == "unofficial"
+
+
+def test_latest_results_show_three_best_across_heats(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    event = comp.events.get(discipline__code="run-60")
+    items = list(HeatEntry.objects.filter(heat__event=event).order_by("heat__number", "position"))
+    assert len({i.heat_id for i in items}) > 1
+    for n, item in enumerate(items):
+        item.result_value = D("7.50") - D(n) / 100
+        item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    leaders = board.round_leaders(event, items[0].heat.round)
+    assert [r["place"] for r in leaders] == [1, 2, 3]
+    assert [r["result"] for r in leaders] == sorted(r["result"] for r in leaders)

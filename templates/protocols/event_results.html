@@ -71,6 +71,7 @@
   <section class="card stack">
     <label>Высоты через пробел (новые добавятся колонками)
       <input class="field mono" name="heights" value="{{ heights|join:' ' }}" placeholder="1.86 1.91 1.95"></label>
+    {% if jump_off %}<div class="issue-text small"><b>Первое место делят несколько спортсменов.</b> Если была перепрыжка, впишите её в колонку «Перепрыжка» у каждого участника: высота и O (взял) или X (не взял), по одной попытке на высоте, по порядку. Например «2.10X 2.08O». Если перепрыжки не было, оставьте пусто, первое место останется разделённым.</div>{% endif %}
   </section>
   {% endif %}
   {% for heat in heats %}
@@ -80,7 +81,7 @@
       {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}
-      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}{% if jump_off %}<th title="Перепрыжка за первое место: высота и O или X, по одной попытке на высоте">Перепрыжка</th>{% endif %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% elif is_field %}
       <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% else %}
@@ -93,6 +94,7 @@
         <td>{{ item.display_name }}<input type="hidden" name="seen-{{ item.pk }}" value="{{ item.seen }}"></td>
         {% if group == "jump_v" %}
           {% for h, cell in item.cells %}<td><input class="field mono" name="h-{{ item.pk }}-{{ h }}" value="{{ cell }}" style="width:56px" aria-label="{{ h }}"></td>{% endfor %}
+          {% if jump_off %}<td>{% if item.place == 1 or item.jump_off %}<input class="field mono" name="jo-{{ item.pk }}" value="{{ item.jump_off }}" style="width:170px" placeholder="2.10X 2.08O" aria-label="Перепрыжка">{% endif %}</td>{% endif %}
         {% elif is_field %}
           {% for n, a in item.slots %}<td><input class="field mono" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m }}" style="width:62px" aria-label="Попытка {{ n }}">{% if group == "jump_h" and not event.competition.is_indoor %}<input class="field mono" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w }}" style="width:62px" placeholder="ветер" aria-label="Ветер {{ n }}">{% endif %}</td>{% endfor %}
         {% else %}

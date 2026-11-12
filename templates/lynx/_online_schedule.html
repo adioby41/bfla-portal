@@ -3,11 +3,12 @@
     <div class="ol-day-name">{% if d %}{{ d|date:"j E, l" }}{% else %}Без даты{% endif %}</div>
     {% for i in items %}
     <a class="ol-row" href="{% url 'lynx:online_event' competition.pk i.event.pk %}{% if i.round %}?round={{ i.round }}{% endif %}"
-       data-day="{{ d|date:'Y-m-d' }}" data-sex="{{ i.sex }}" data-kind="{{ i.kind }}" data-athletes="{{ i.athletes }}" data-search="{{ i.search }}">
+       data-day="{{ d|date:'Y-m-d' }}" data-sex="{{ i.sex }}" data-kind="{{ i.kind }}" data-athletes="{{ i.athletes }}" data-search="{{ i.search }}" data-title="{{ i.title }}" data-people="{{ i.people }}">
       <span class="mono ol-time">{% if i.start %}{{ i.start|time:"H:i" }}{% endif %}</span>
       <span class="ol-name"><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</span>
       <span class="muted small ol-count">{% if i.count %}{{ i.count }} уч.{% endif %}</span>
       <span class="st {{ i.status }}">{{ i.status_label }}</span>
+      <span class="ol-found" hidden></span>
     </a>
     {% endfor %}
   </div>

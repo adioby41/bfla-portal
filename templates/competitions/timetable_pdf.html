@@ -9,18 +9,29 @@
   h1 { font-size: 14pt; margin: 0 0 1mm; }
   .sub { font-size: 9pt; color: #6b6b7b; margin-bottom: 3mm; }
   h2 { font-size: 11pt; margin: 4mm 0 2mm; }
-  .day { page-break-inside: avoid; margin-bottom: 6mm; }
+  .day { margin-bottom: 6mm; }
+  .day + .day { page-break-before: always; }
   .tt-wrap { border: 0.6pt solid #C9C9D8; }
-  .tt-row { display: flex; border-top: 0.6pt solid #E3E3EA; }
+  .tt-row { display: flex; border-top: 0.6pt solid #D9D9E4; }
   .tt-row:first-child { border-top: 0; }
-  .tt-name { flex: 0 0 170px; padding: 10px 8px; font-weight: bold; font-size: 9pt; background: #F7F7FB; border-right: 0.6pt solid #C9C9D8; box-sizing: border-box; }
+  .tt-name { flex: 0 0 150px; padding: 10px 8px; font-weight: bold; font-size: 9pt; background: #F1F1F6; border-right: 0.6pt solid #C9C9D8; box-sizing: border-box; }
   .tt-grid { position: relative; flex: 0 0 auto; }
-  .tt-head { height: 22px; border-bottom: 0.6pt solid #C9C9D8; }
-  .tt-tick { position: absolute; top: 0; bottom: 0; border-left: 0.6pt solid #E3E3EA; padding: 5px 0 0 3px; font-size: 7pt; color: #6b6b7b; }
-  .tt-line { position: absolute; top: 0; bottom: 0; border-left: 0.6pt solid #F0F0F6; }
-  .tt-bar { position: absolute; height: 40px; box-sizing: border-box; border-radius: 6px; padding: 3px 5px; font-size: 7.5pt; line-height: 1.15; overflow: hidden; background: #EEEEF8; border: 0.6pt solid #B9BAE0; }
-  .tt-bar b { display: block; font-size: 7pt; font-weight: normal; color: #5a5a78; }
-  .tt-bar span { display: block; font-weight: bold; }
+  .tt-head { height: 30px; border-bottom: 0.6pt solid #C9C9D8; background: #F1F1F6; }
+  .tt-tick { position: absolute; top: 0; bottom: 0; border-left: 0.8pt solid #9A9AB0; padding: 3px 0 0 3px; font-size: 8pt; font-weight: bold; }
+  .tt-min { position: absolute; bottom: 2px; font-size: 6pt; color: #6b6b7b; transform: translateX(-50%); }
+  .tt-line { position: absolute; top: 0; bottom: 0; border-left: 0.4pt dotted #C9C9D8; }
+  .tt-line.hour { border-left: 0.8pt solid #9A9AB0; }
+  .tt-item { position: absolute; height: 42px; color: #232357; text-decoration: none; }
+  .tt-cap { display: block; font-size: 7pt; font-weight: bold; white-space: nowrap; line-height: 14px; }
+  .tt-box { display: block; position: relative; height: 24px; box-sizing: border-box; border-radius: 3px; color: #fff; font-size: 7pt; line-height: 24px; padding-left: 3px; overflow: visible; white-space: nowrap; }
+  .tt-box b { font-weight: normal; }
+  .tt-item.m .tt-box { background: #2F6FB7; }
+  .tt-item.f .tt-box { background: #D8433B; }
+  .tt-item.x .tt-box { background: #5B5B8C; }
+  .tt-pre { position: absolute; top: 0; height: 24px; background: #E2E2E8; border: 0.4pt solid #B5B5C4; box-sizing: border-box; }
+  .legend { font-size: 8pt; color: #6b6b7b; margin-top: 2mm; }
+  table.rows { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 3mm; }
+  table.rows th, table.rows td { text-align: left; padding: 1.2mm 2mm; border-bottom: 0.4pt solid #D9D9E4; }
 </style>
 </head>
 <body>
@@ -29,18 +40,12 @@
 {% for day, t in table.items %}
 <div class="day">
   <h2>{{ day|date:"j E, l" }}</h2>
-  <div class="tt-wrap">
-    <div class="tt-row tt-head"><div class="tt-name">Сектор</div><div class="tt-grid" style="width:{{ t.width }}px">{% for h in t.hours %}<div class="tt-tick" style="left:{{ h.left }}px">{{ h.label }}</div>{% endfor %}</div></div>
-    {% for lane in t.lanes %}
-    <div class="tt-row" style="height:{{ lane.height }}px">
-      <div class="tt-name">{{ lane.name }}</div>
-      <div class="tt-grid" style="width:{{ t.width }}px">
-        {% for h in t.hours %}<div class="tt-line" style="left:{{ h.left }}px"></div>{% endfor %}
-        {% for b in lane.bars %}<div class="tt-bar" style="left:{{ b.left }}px;width:{{ b.width }}px;top:{{ b.top }}px"><b>{{ b.start|time:"H:i" }}-{{ b.end|time:"H:i" }}</b><span>{{ b.title }}</span></div>{% endfor %}
-      </div>
-    </div>
-    {% endfor %}
-  </div>
+  {% include "competitions/_timetable_chart.html" %}
+  <div class="legend">Синий: мужчины, красный: женщины, серый участок перед видом: call room.</div>
+  <table class="rows">
+    <tr><th>Начало</th><th>Конец</th><th>Вид</th><th>Сектор</th><th>Участников</th><th>Call room</th><th>Мин</th></tr>
+    {% for r in t.rows %}<tr><td>{{ r.bar.start|time:"H:i" }}</td><td>{{ r.bar.end|time:"H:i" }}</td><td><b>{{ r.bar.full }}</b></td><td>{{ r.lane }}</td><td>{{ r.bar.athletes|default:"" }}</td><td>{% if r.bar.lead %}за {{ r.bar.lead }} мин{% endif %}</td><td>{{ r.bar.minutes }}</td></tr>{% endfor %}
+  </table>
 </div>
 {% empty %}
 <p>В программе нет видов с временем начала.</p>

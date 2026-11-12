@@ -16,4 +16,5 @@ def roles(request):
     return {"is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,
-            "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION}
+            "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION,
+            "metrika_id": settings.YANDEX_METRIKA_ID if settings.YANDEX_METRIKA_ID.isdigit() else ""}

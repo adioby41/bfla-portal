@@ -27,6 +27,9 @@ from apps.protocols.services import advance
 TECH = ("jump_h", "jump_v", "throw")
 TRACK = ("run", "hurdles", "steeple", "walk", "relay")
 LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
+FIELD_WINDOW = timedelta(minutes=5)       # техника: 5 минут без попыток и вызовов, и вид уходит из «Идёт»
+FIELD_DONE_HOLD = timedelta(minutes=1)    # техника: все попытки сделаны, через минуту вид уходит из «Идёт»
+RESULT_HOLD = timedelta(seconds=30)       # забег с результатами ещё столько висит в «Сейчас идёт»
 
 STATUS = {
     "soon": "Скоро",
@@ -44,6 +47,8 @@ class LiveIndex:
     runs: dict = field(default_factory=dict)          # (event_no, round) -> [LiveRun]
     attempts: dict = field(default_factory=dict)      # (event_no, round) -> последнее обновление
     on_sector: set = field(default_factory=set)       # номера видов Lynx, где спортсмен вызван недавно
+    field_rows: dict = field(default_factory=dict)    # (event_no, round) -> [(bib, attempt, mark, cell, height)]
+    active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
@@ -60,14 +65,19 @@ class LiveIndex:
             if groups.get(run.event_no) in TECH:
                 continue                     # забег FinishLynx с номером технического вида: не его данные
             index.runs.setdefault((run.event_no, single.get(run.event_no, run.round)), []).append(run)
-        for a in LiveAttempt.objects.filter(competition=competition).values("event_no", "round", "updated_at"):
+        waiting = [r for rs in index.runs.values() for r in rs if not r.finished]
+        if waiting:
+            index.active_run_id = max(waiting, key=lambda r: r.updated_at).pk
+        for a in LiveAttempt.objects.filter(competition=competition).values(
+                "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height"):
             if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
                 continue                     # попытки FieldLynx с номером бегового вида: не его данные
             key = (a["event_no"], single.get(a["event_no"], a["round"]))
+            index.field_rows.setdefault(key, []).append((a["bib"], a["attempt"], a["mark"], a["cell"], a["height"]))
             if key not in index.attempts or a["updated_at"] > index.attempts[key]:
                 index.attempts[key] = a["updated_at"]
         for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
-            if s.called_at and now - s.called_at < LIVE_WINDOW:
+            if s.called_at and now - s.called_at < FIELD_WINDOW:
                 index.on_sector.add(s.event_no)
         return index
 
@@ -76,6 +86,35 @@ class LiveIndex:
         if (event_no, round_no) in self.attempts:
             stamps.append(self.attempts[(event_no, round_no)])
         return max(stamps, default=None)
+
+
+def field_complete(group: str, rows: list[tuple]) -> bool:
+    """Все попытки технического вида сделаны (по данным FieldLynx).
+
+    Длина, тройной, метания: у каждого, кто выступал, три попытки, у финалистов (8 лучших или все с результатом,
+    если их меньше) шесть. Высота и шест: все выбыли после трёх неудач подряд; один оставшийся это победитель."""
+    if not rows:
+        return False
+    if group == "jump_v":
+        cells: dict = {}
+        for bib, _, _, cell, height in rows:
+            cells.setdefault(bib, []).append((height, cell or ""))
+        still_in = 0
+        for items in cells.values():
+            line = "".join(c for _, c in sorted(items)).upper().replace("-", "")
+            if not line.endswith("XXX"):
+                still_in += 1
+        return still_in == 0 or (still_in == 1 and len(cells) > 1)
+    made: dict = {}
+    scored = set()
+    for bib, attempt, mark, _, _ in rows:
+        made.setdefault(bib, set()).add(attempt)
+        if mark is not None and attempt <= 3:
+            scored.add(bib)
+    if any(len(a) < 3 for a in made.values()):
+        return False
+    finalists = min(8, len(scored))
+    return sum(1 for a in made.values() if len(a) >= 6) >= finalists
 
 
 def is_round_official(event, round_no: int | None) -> bool:
@@ -97,7 +136,10 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         fresh = now - stamp < LIVE_WINDOW
         if event.discipline.group in TECH:
             on_sector = number in index.on_sector and round_no == _current_round(event)
-            return "live" if fresh or on_sector else "unofficial"
+            if not (now - stamp < FIELD_WINDOW or on_sector):
+                return "unofficial"
+            done = field_complete(event.discipline.group, index.field_rows.get((number, round_no), []))
+            return "unofficial" if done and now - stamp >= FIELD_DONE_HOLD else "live"
         runs = index.runs.get((number, round_no), [])
         heats_total = sum(1 for h in event.heats.all() if h.round == round_no)
         if any(not r.finished for r in runs) or (fresh and len(runs) < heats_total):
@@ -111,6 +153,18 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
 def _current_round(event) -> int | None:
     rounds = [h.round for h in event.heats.all()]
     return max(rounds) if rounds else None
+
+
+def filter_kind(group: str) -> str:
+    """Фильтр расписания: бег (с барьерами, стипль-чезом, ходьбой и эстафетами), прыжки, метания; многоборье
+    отдельно, его видно в «Все виды»."""
+    if group in ("jump_h", "jump_v"):
+        return "jump"
+    if group == "throw":
+        return "throw"
+    if group == "combined":
+        return "combined"
+    return "track"
 
 
 def _search_text(event, names) -> str:
@@ -142,10 +196,14 @@ def schedule(competition, now: datetime | None = None) -> dict:
             days.setdefault(day, []).append({
                 "event": event, "round": round_no, "label": item["label"], "start": item["start"],
                 "status": status, "status_label": STATUS[status], "count": count,
-                "kind": "field" if event.discipline.group in TECH else "track", "sex": event.sex,
+                "kind": filter_kind(event.discipline.group), "sex": event.sex,
                 "athletes": ",".join(str(i) for i in athletes),
                 "search": _search_text(event, athletes.values()),
+                "title": f"{event.short_label} {event.discipline.name}".lower(),
+                "people": "|".join(sorted(athletes.values())),
                 "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+                "on_air": (track_on_air(event, round_no, index, now)
+                           if event.discipline.group in TRACK and status != "official" else None),
             })
     out = {}
     for day in sorted(days, key=lambda d: (d is None, d)):
@@ -164,8 +222,37 @@ def pick_day(days, today) -> object:
     return keys[0] if keys else None
 
 
+def track_on_air(event, round_no, index: LiveIndex, now: datetime) -> dict | None:
+    """Какой забег круга сейчас на дорожке, для плашки «Сейчас идёт».
+
+    На дорожке один забег: последний открытый в FinishLynx без результатов. Забег с результатами висит ещё
+    30 секунд и пропадает. Открыли другой забег или другой вид: прежний пропадает сразу, как истекут его 30 секунд."""
+    runs = index.runs.get((event.lynx_number, round_no), []) if event.lynx_number is not None else []
+    if not runs:
+        return None
+    total = max(sum(1 for h in event.heats.all() if h.round == round_no), len(runs))
+    opened = [r for r in runs if not r.finished and index.active_run_id == r.pk]
+    if opened:
+        return {"heat": opened[0].heat, "total": total, "finished": False, "refresh_in": None}
+    done = [r for r in runs if r.finished and now - r.updated_at < RESULT_HOLD]
+    if done:
+        run = max(done, key=lambda r: r.updated_at)
+        left = RESULT_HOLD - (now - run.updated_at)
+        return {"heat": run.heat, "total": total, "finished": True, "refresh_in": int(left.total_seconds()) + 1}
+    return None
+
+
 def now_running(days: dict) -> list[dict]:
-    return [i for items in days.values() for i in items if i["status"] == "live"]
+    """Плашка «Сейчас идёт»: у бега конкретный забег на дорожке, у техники вид, где идут попытки."""
+    out = []
+    for items in days.values():
+        for i in items:
+            if i["kind"] == "track" or i["event"].discipline.group in TRACK:
+                if i.get("on_air"):
+                    out.append(i)
+            elif i["status"] == "live":
+                out.append(i)
+    return out
 
 
 def latest(days: dict, limit: int = 6) -> list[dict]:
@@ -261,6 +348,7 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
         })
         if vertical:
             row["cells"] = dict(item.attempts or {}) if isinstance(item.attempts, dict) else {}
+            row["jump_off"] = item.jump_off_text
         elif event.discipline.group in TECH:
             row["attempts"] = _attempt_cells(item)
         rows.append(row)
@@ -450,9 +538,10 @@ def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
     """Тройка лучших круга для ленты «Последние результаты»."""
     view = event_view(event)
     block_rows = [r for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"] for r in b["rows"]]
+    blocks = [b for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"]]
+    if not view["is_field"] and len(blocks) > 1:
+        # несколько забегов: три лучших времени по всем забегам, место общее
+        return [{**r, "place": r["overall"]} for r in summary_rows(blocks)][:limit]
     ranked = [r for r in block_rows if r["place"] and r["result"] and r["result"] not in ("DNS", "DNF", "DQ", "NM")]
-    if not view["is_field"] and len({id(b) for rd in view["rounds"] if rd["round"] == round_no
-                                     for b in rd["blocks"]}) > 1:
-        ranked = [r for r in ranked if r["place"] == 1]          # несколько забегов: победители забегов
     ranked.sort(key=lambda r: r["place"])
     return ranked[:limit]

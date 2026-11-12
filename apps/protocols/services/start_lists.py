@@ -160,9 +160,23 @@ def blocked_events(competition: Competition) -> list[tuple[CompetitionEvent, lis
     return out
 
 
-def build_start(competition: Competition, seed: int | None = None, enforce: bool = False) -> int:
+def start_formed(competition: Competition) -> bool:
+    """Старт уже формировали: в соревновании есть хотя бы один забег или поток."""
+    return Heat.objects.filter(event__competition=competition).exists()
+
+
+def unformed_events(competition: Competition) -> list[CompetitionEvent]:
+    """Виды с участниками, у которых ещё нет забегов (не были настроены, когда формировали старт)."""
+    with_rows = set(start_rows(competition).values_list("event_id", flat=True))
+    formed = set(Heat.objects.filter(event__competition=competition).values_list("event_id", flat=True))
+    return list(competition.events.filter(pk__in=with_rows - formed).select_related("discipline", "age_group"))
+
+
+def build_start(competition: Competition, seed: int | None = None, enforce: bool = False,
+                only_new: bool = False) -> int:
     """«Сформировать старт»: номера видов, нагрудные номера, забеги по всем видам. Возвращает число забегов.
-    enforce: пропускать виды, у которых не настроены правила выхода или подъём высот."""
+    enforce: пропускать виды, у которых не настроены правила выхода или подъём высот.
+    only_new: не трогать виды, где забеги уже есть (повторное нажатие секретаря досоздаёт только недостающие)."""
     rng = random.Random(seed)
     number_events(competition)
     give_bibs(competition)
@@ -177,6 +191,8 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
     total = 0
     blocked = {e.pk for e, _ in blocked_events(competition)} if enforce else set()
     blocked |= {e.pk for e in protected_events(competition)}     # результаты и следующие круги не трогаем
+    if only_new:
+        blocked |= set(Heat.objects.filter(event__competition=competition).values_list("event_id", flat=True))
     for event in competition.events.select_related("discipline", "competition"):
         if event.pk in blocked:
             continue
