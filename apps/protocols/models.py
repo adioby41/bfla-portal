@@ -77,11 +77,18 @@ class HeatEntry(models.Model):
     manual = models.BooleanField("ручной хронометраж", default=False)
     reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
     attempts = models.JSONField("попытки", default=list, blank=True)
+    # Перепрыжка за первое место в высоте и шесте: «2.10X 2.08O», по одной попытке на высоте
+    jump_off = models.CharField("перепрыжка", max_length=120, blank=True, default="")
     place = models.PositiveSmallIntegerField("место", null=True, blank=True)
     rank = models.CharField("разряд", max_length=5, blank=True)
     note = models.CharField("примечание", max_length=120, blank=True)
     record = models.BooleanField("рекорд РБ (+12 очков)", default=False)
     void_reason = models.CharField("очки сняты, причина", max_length=120, blank=True)
+
+    @property
+    def jump_off_text(self) -> str:
+        """«2.10 X, 2.08 O» для протокола."""
+        return ", ".join(f"{part[:-1]} {part[-1]}" for part in self.jump_off.split())
 
     @property
     def is_relay(self) -> bool:

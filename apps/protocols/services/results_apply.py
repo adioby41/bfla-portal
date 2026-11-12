@@ -94,6 +94,10 @@ def fill_entry(group: str, item: HeatEntry, distance_m: int | None = None, indoo
         item.wind = best[1] if (best and group == "jump_h" and not indoor) else None
     elif group == "jump_v":
         best = _vertical_record(item).best()
+        # высота, взятая в перепрыжке, идёт спортсмену в результат (TR 26.9)
+        taken = [h for h, ok in rules.parse_jump_off(item.jump_off) if ok]
+        if best is not None and taken:
+            best = max(best, *taken)
         item.result_value = best
     item.result = display_result(group, item, distance_m, indoor)
     item.rank = ""
@@ -137,7 +141,8 @@ def _rank_group(group: str, items: list[HeatEntry]) -> None:
     if group in FIELD_GROUPS:
         ranked = rules.rank_horizontal([(i.pk, [m for m, _ in _valid_marks(i)]) for i in active])
     elif group == "jump_v":
-        ranked = rules.rank_vertical([(i.pk, _vertical_record(i)) for i in active])
+        ranked = rules.rank_vertical([(i.pk, _vertical_record(i)) for i in active],
+                                     {i.pk: rules.parse_jump_off(i.jump_off) for i in active if i.jump_off})
     else:
         ranked = rules.rank_track([(i.pk, i.result_value) for i in active])
     places = {r.key: r.place for r in ranked}
@@ -183,7 +188,7 @@ def recompute_event(event) -> None:
         _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():
             item.save(update_fields=["status", "status_note", "result_value", "result", "wind", "reaction",
-                                     "attempts", "place", "rank", "note", "record", "void_reason", "manual"])
+                                     "attempts", "jump_off", "place", "rank", "note", "record", "void_reason", "manual"])
 
 
 def top_eight(event, heats) -> dict | None:
@@ -213,7 +218,8 @@ def fingerprint(item: HeatEntry) -> str:
     import hashlib
     import json
 
-    raw = json.dumps([str(item.result_value), item.status, item.attempts, str(item.reaction), item.void_reason],
+    raw = json.dumps([str(item.result_value), item.status, item.attempts, str(item.reaction), item.void_reason,
+                      item.jump_off],
                      ensure_ascii=False, sort_keys=True)
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
@@ -258,6 +264,8 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
                 if cell:
                     cells[h] = cell
             item.attempts = cells
+            if f"jo-{key}" in post:
+                item.jump_off = rules.format_jump_off(rules.parse_jump_off(post.get(f"jo-{key}", "")))[:120]
         elif group in FIELD_GROUPS:
             item.attempts = [{"m": post.get(f"m-{key}-{n}", "").strip(), "w": post.get(f"w-{key}-{n}", "").strip()}
                              for n in range(1, 7)]
@@ -273,8 +281,8 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
         if f"rec-{key}" in post:
             item.record = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
-        item.save(update_fields=["status", "status_note", "note", "attempts", "result_value", "reaction", "wind",
-                                 "record", "void_reason", "manual"])
+        item.save(update_fields=["status", "status_note", "note", "attempts", "jump_off", "result_value", "reaction",
+                                 "wind", "record", "void_reason", "manual"])
     return heights
 
 

@@ -192,10 +192,10 @@ def test_now_and_next_are_marked_by_start_order(db, client, comp):
     page = Client().get(reverse("lynx:online_event", args=[comp.pk, lj.pk])).content.decode()
     assert "в секторе" in page and "следом" in page and "live-row-now" in page and "Следом:" in page
     assert "/ws/online/" in page
-    assert "Сейчас на секторе" in hub
+    assert "Второй" in hub and "ol-card" in hub                            # вызванный спортсмен на плашке вида
     state_row.called_at = timezone.now() - timedelta(minutes=6)           # 5 минут тишины: с сектора убираем
     state_row.save()
-    assert "Сейчас на секторе" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Второй" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()
     state_row.called_at, state_row.bib, state_row.name = timezone.now(), 99999, "Clare Look-Jaeger"
     state_row.save()                                                      # тестовый спортсмен не из стартового списка
     assert "Clare" not in Client().get(reverse("lynx:online", args=[comp.pk])).content.decode()

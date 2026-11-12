@@ -552,6 +552,8 @@ def _prepare_results(block, points=None):
         for item in items:
             if block["group"] == "jump_v":
                 item.attempts_list = [f"{h} {cell}" for h, cell in sorted((item.attempts or {}).items(), key=lambda x: Decimal(x[0]))]
+                if item.jump_off:
+                    item.attempts_list.append("перепрыжка: " + item.jump_off_text)
             else:
                 item.attempts_list = [(a.get("m") or "-") + (f" ({a['w']})" if a.get("w") else "") for a in (item.attempts or [])]
         for item in items:
@@ -773,6 +775,10 @@ def event_results(request, event_id):
     block.setdefault("rules_ready", False)
     block["later_rounds"] = advance.later_rounds(event)
     block["top8"] = results_apply.top_eight(event, block["heats"])
+    if group == "jump_v":
+        everyone = [i for h in block["heats"] for i in h.entries.all()]
+        # колонка перепрыжки нужна, когда первое место делят или перепрыжка уже введена
+        block["jump_off"] = (sum(1 for i in everyone if i.place == 1) > 1 or any(i.jump_off for i in everyone))
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
                   "statuses": HeatEntry.Status.choices[1:]})
     return render(request, "protocols/event_results.html", block)

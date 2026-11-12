@@ -1,10 +1,18 @@
-{% if running %}
+{% if cards %}
 <section class="card stack">
   <h2>Сейчас идёт</h2>
-  <div class="ol-list">
-    {% for i in running %}<a class="ol-now" href="{% url 'lynx:online_event' competition.pk i.event.pk %}?round={{ i.round }}">
-      <span class="mono">{{ i.start|time:"H:i" }}</span><span><b>{{ i.event.short_label }}</b>{% if i.on_air and i.on_air.total > 1 %} <span class="muted">{% if i.label and i.label != "забеги" %}{{ i.label }}, {% endif %}забег {{ i.on_air.heat }} из {{ i.on_air.total }}</span>{% elif i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</span>
-      {% if i.on_air.finished %}<span class="st unofficial" data-refresh-in="{{ i.on_air.refresh_in }}">Финиш</span>{% else %}<span class="st live">Идёт</span>{% endif %}</a>{% endfor %}
+  <div class="ol-cards">
+    {% for i in cards %}<a class="ol-card" href="{% url 'lynx:online_event' competition.pk i.event.pk %}{% if i.round %}?round={{ i.round }}{% endif %}">
+      <div class="ol-card-head"><b>{{ i.event.short_label }}</b>
+        {% if i.on_air.finished %}<span class="st unofficial" data-refresh-in="{{ i.on_air.refresh_in }}">Финиш</span>{% else %}<span class="st live">Идёт</span>{% endif %}</div>
+      {% if i.on_air and i.on_air.total > 1 %}<div class="ol-card-sub">{% if i.label and i.label != "забеги" %}{{ i.label }}, {% endif %}забег {{ i.on_air.heat }} из {{ i.on_air.total }}</div>
+      {% elif i.label %}<div class="ol-card-sub">{{ i.label }}</div>{% endif %}
+      {% if i.sector %}{% with b=i.sector %}
+      <div class="ol-card-name"><span class="live-dot"></span><b>{{ b.state.name }}</b> <span class="mono">№ {{ b.state.bib }}</span></div>
+      <div class="ol-card-sub">{% if b.state.attempt %}попытка {{ b.state.attempt }}{% endif %}{% if b.next_name %}{% if b.state.attempt %} · {% endif %}следом {{ b.next_name }}{% endif %}</div>
+      <div class="live-timer mono" data-notebook="{{ b.state.notebook }}" data-seconds="{{ b.seconds|default_if_none:'' }}">{{ b.timer|default:"" }}</div>
+      {% endwith %}{% endif %}
+    </a>{% endfor %}
   </div>
 </section>
 {% endif %}
@@ -24,7 +32,6 @@
 {% if is_secretary and runs or is_secretary and events %}
 <details class="card stack">
   <summary><b>Секретарю: данные Lynx не из программы</b> <span class="muted">зрители их не видят</span></summary>
-  <div class="muted" style="margin:8px 0">Номер вида из Lynx не совпал ни с одним видом соревнования или пришёл не с того прибора (попытки FieldLynx с номером бегового вида, забег FinishLynx с номером технического). Обычно это тестовые данные или старый файл видов в Lynx: загрузите свежий lynx.evt.</div>
   {% include "lynx/_online_tables.html" %}
 </details>
 {% endif %}

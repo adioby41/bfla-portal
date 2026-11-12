@@ -123,8 +123,12 @@ def online(request, pk):
                "events": _event_blocks(competition, only_unmatched=True) if is_secretary else [],
                "runs": _run_blocks(competition, only_unmatched=True) if is_secretary else [],
                "is_secretary": is_secretary}
-    if request.headers.get("HX-Request") and request.GET.get("part") == "now":
-        return render(request, "lynx/_online_now.html", context)
+    # «Сейчас идёт» одной лентой плашек: забег на дорожке или вид на секторе с вызванным спортсменом
+    sectors = {b["event"].pk: b for b in context["now_blocks"]}
+    cards = [{**item, "sector": sectors.pop(item["event"].pk, None)} for item in context["running"]]
+    cards += [{"event": b["event"], "round": None, "label": "", "start": None, "on_air": None, "sector": b}
+              for b in sectors.values()]
+    context["cards"] = cards
     if request.headers.get("HX-Request") and request.GET.get("part") == "schedule":
         return render(request, "lynx/_online_schedule.html", context)
     if request.headers.get("HX-Request"):

@@ -35,7 +35,7 @@
     {% for r in b.rows %}
     <tr class="{% if r.state == 'now' %}live-row-now{% elif r.state == 'next' %}live-row-next{% endif %}">
       <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
-      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}</td>
+      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}{% if r.jump_off %}<div class="muted small mono">перепрыжка: {{ r.jump_off }}</div>{% endif %}</td>
       <td class="hide-sm">{{ r.team }}</td>
       {% if vertical %}
         {% for h in b.heights %}<td class="mono">{% for hh, cell in r.cells.items %}{% if hh == h %}{{ cell }}{% endif %}{% endfor %}</td>{% endfor %}

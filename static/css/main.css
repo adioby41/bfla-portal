@@ -443,3 +443,13 @@ table.pub-start th:nth-child(5) { width: 32%; }
 @media (max-width: 520px) {
   .comp-side.sec-actions .btn { flex: 1 1 100%; text-align: center; justify-content: center; box-sizing: border-box; }
 }
+.ol-found { grid-column: 2 / -1; font-size: 13px; color: #3A3BA8; margin-top: -4px; }
+.ol-found[hidden] { display: none; }
+.ol-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ol-card { border: 1px solid #E3E3EA; border-left: 4px solid #EC602F; border-radius: 16px; padding: 12px 14px; color: var(--text); text-decoration: none; display: flex; flex-direction: column; gap: 4px; }
+.ol-card:hover { background: #F7F7FB; color: var(--text); }
+.ol-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 16px; }
+.ol-card-sub { color: #62627A; font-size: 13px; }
+.ol-card-name { font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ol-card .live-timer { font-size: 24px; }
+.ol-card .live-timer:empty { display: none; }

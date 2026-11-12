@@ -28,6 +28,7 @@ TECH = ("jump_h", "jump_v", "throw")
 TRACK = ("run", "hurdles", "steeple", "walk", "relay")
 LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
 FIELD_WINDOW = timedelta(minutes=5)       # техника: 5 минут без попыток и вызовов, и вид уходит из «Идёт»
+FIELD_DONE_HOLD = timedelta(minutes=1)    # техника: все попытки сделаны, через минуту вид уходит из «Идёт»
 RESULT_HOLD = timedelta(seconds=30)       # забег с результатами ещё столько висит в «Сейчас идёт»
 
 STATUS = {
@@ -46,6 +47,7 @@ class LiveIndex:
     runs: dict = field(default_factory=dict)          # (event_no, round) -> [LiveRun]
     attempts: dict = field(default_factory=dict)      # (event_no, round) -> последнее обновление
     on_sector: set = field(default_factory=set)       # номера видов Lynx, где спортсмен вызван недавно
+    field_rows: dict = field(default_factory=dict)    # (event_no, round) -> [(bib, attempt, mark, cell, height)]
     active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
 
     @classmethod
@@ -66,10 +68,12 @@ class LiveIndex:
         waiting = [r for rs in index.runs.values() for r in rs if not r.finished]
         if waiting:
             index.active_run_id = max(waiting, key=lambda r: r.updated_at).pk
-        for a in LiveAttempt.objects.filter(competition=competition).values("event_no", "round", "updated_at"):
+        for a in LiveAttempt.objects.filter(competition=competition).values(
+                "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height"):
             if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
                 continue                     # попытки FieldLynx с номером бегового вида: не его данные
             key = (a["event_no"], single.get(a["event_no"], a["round"]))
+            index.field_rows.setdefault(key, []).append((a["bib"], a["attempt"], a["mark"], a["cell"], a["height"]))
             if key not in index.attempts or a["updated_at"] > index.attempts[key]:
                 index.attempts[key] = a["updated_at"]
         for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
@@ -82,6 +86,35 @@ class LiveIndex:
         if (event_no, round_no) in self.attempts:
             stamps.append(self.attempts[(event_no, round_no)])
         return max(stamps, default=None)
+
+
+def field_complete(group: str, rows: list[tuple]) -> bool:
+    """Все попытки технического вида сделаны (по данным FieldLynx).
+
+    Длина, тройной, метания: у каждого, кто выступал, три попытки, у финалистов (8 лучших или все с результатом,
+    если их меньше) шесть. Высота и шест: все выбыли после трёх неудач подряд; один оставшийся это победитель."""
+    if not rows:
+        return False
+    if group == "jump_v":
+        cells: dict = {}
+        for bib, _, _, cell, height in rows:
+            cells.setdefault(bib, []).append((height, cell or ""))
+        still_in = 0
+        for items in cells.values():
+            line = "".join(c for _, c in sorted(items)).upper().replace("-", "")
+            if not line.endswith("XXX"):
+                still_in += 1
+        return still_in == 0 or (still_in == 1 and len(cells) > 1)
+    made: dict = {}
+    scored = set()
+    for bib, attempt, mark, _, _ in rows:
+        made.setdefault(bib, set()).add(attempt)
+        if mark is not None and attempt <= 3:
+            scored.add(bib)
+    if any(len(a) < 3 for a in made.values()):
+        return False
+    finalists = min(8, len(scored))
+    return sum(1 for a in made.values() if len(a) >= 6) >= finalists
 
 
 def is_round_official(event, round_no: int | None) -> bool:
@@ -103,7 +136,10 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         fresh = now - stamp < LIVE_WINDOW
         if event.discipline.group in TECH:
             on_sector = number in index.on_sector and round_no == _current_round(event)
-            return "live" if now - stamp < FIELD_WINDOW or on_sector else "unofficial"
+            if not (now - stamp < FIELD_WINDOW or on_sector):
+                return "unofficial"
+            done = field_complete(event.discipline.group, index.field_rows.get((number, round_no), []))
+            return "unofficial" if done and now - stamp >= FIELD_DONE_HOLD else "live"
         runs = index.runs.get((number, round_no), [])
         heats_total = sum(1 for h in event.heats.all() if h.round == round_no)
         if any(not r.finished for r in runs) or (fresh and len(runs) < heats_total):
@@ -163,6 +199,8 @@ def schedule(competition, now: datetime | None = None) -> dict:
                 "kind": filter_kind(event.discipline.group), "sex": event.sex,
                 "athletes": ",".join(str(i) for i in athletes),
                 "search": _search_text(event, athletes.values()),
+                "title": f"{event.short_label} {event.discipline.name}".lower(),
+                "people": "|".join(sorted(athletes.values())),
                 "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
                 "on_air": (track_on_air(event, round_no, index, now)
                            if event.discipline.group in TRACK and status != "official" else None),
@@ -310,6 +348,7 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
         })
         if vertical:
             row["cells"] = dict(item.attempts or {}) if isinstance(item.attempts, dict) else {}
+            row["jump_off"] = item.jump_off_text
         elif event.discipline.group in TECH:
             row["attempts"] = _attempt_cells(item)
         rows.append(row)

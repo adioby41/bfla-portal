@@ -121,6 +121,16 @@
         }
         row.hidden = !ok;
         if (ok) shown++;
+        // искали фамилию: под видом показываем, кто из его участников нашёлся; искали сам вид: строку не раскрываем
+        var found = row.querySelector(".ol-found");
+        if (found) {
+          var people = [];
+          if (ok && q.length >= 2 && (row.dataset.title || "").indexOf(q) < 0) {
+            people = (row.dataset.people || "").split("|").filter(function (n) { return n && n.toLowerCase().indexOf(q) >= 0; });
+          }
+          found.hidden = !people.length;
+          found.textContent = people.slice(0, 8).join(", ") + (people.length > 8 ? " и ещё " + (people.length - 8) : "");
+        }
       });
       document.querySelectorAll(".ol-day").forEach(function (group) {
         group.hidden = !group.querySelector(".ol-row:not([hidden])");

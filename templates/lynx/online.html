@@ -5,12 +5,11 @@
 {% block nav_events %}active{% endblock %}
 {% block content %}
 <div id="online-root" data-ws="/ws/online/{{ competition.pk }}/" data-day="{{ day|date:'Y-m-d' }}"
-     data-targets='{"now": {"url": "{% url 'lynx:online' competition.pk %}?part=now", "target": "#online-now"}, "board": {"url": "{% url 'lynx:online' competition.pk %}", "target": "#online-board"}, "schedule": {"url": "{% url 'lynx:online' competition.pk %}?part=schedule", "target": "#online-schedule"}}'>
+     data-targets='{"board": {"url": "{% url 'lynx:online' competition.pk %}", "target": "#online-board"}, "schedule": {"url": "{% url 'lynx:online' competition.pk %}?part=schedule", "target": "#online-schedule"}}'>
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">← {{ competition.name }}</a></div>
     <h1>Онлайн</h1>
-    <div class="comp-meta">Стартовые списки и результаты по ходу соревнования. Данные с финиша и секторов неофициальные, пока секретарь их не утвердит.</div>
   </div>
   <div class="live-status" id="live-status">подключаюсь…</div>
 </section>
@@ -33,7 +32,6 @@
   </div>
 </details>
 {% endif %}
-<div id="online-now">{% include "lynx/_online_now.html" %}</div>
 <div id="online-board">{% include "lynx/_online_board.html" %}</div>
 <section class="card stack ol-filters">
   <h2>Расписание</h2>
