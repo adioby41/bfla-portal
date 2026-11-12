@@ -35,7 +35,8 @@ def test_statuses_go_from_soon_to_official(db, admin_client, comp):
     LiveRun.objects.filter(heat=1).update(finished=True)
     assert _statuses(comp)[("run-60", 1)] == "live"                        # второй забег впереди
     LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=2, finished=True, rows=[])
-    assert _statuses(comp)[("run-60", 1)] == "unofficial"
+    assert _statuses(comp)[("run-60", 1)] == "live"                        # финиш последнего забега висит 30 секунд
+    assert _statuses(comp, now=timezone.now() + timedelta(seconds=31))[("run-60", 1)] == "unofficial"
     run60.results_official_at = timezone.now()
     run60.save()
     assert _statuses(comp)[("run-60", 1)] == "official"
@@ -209,13 +210,16 @@ def test_now_running_names_the_heat_and_drops_it_30_seconds_after_results(db, ad
     item = running(now + timedelta(seconds=5))[0]
     assert item["on_air"]["finished"] and item["on_air"]["heat"] == 1 and 0 < item["on_air"]["refresh_in"] <= 30
     assert "data-refresh-in" in client.get(hub).content.decode()
-    assert running(now + timedelta(seconds=31)) == []                     # результаты есть: через 30 секунд пропал
-    assert _statuses(comp)[("run-60", 1)] == "live"                       # в расписании круг ещё идёт: впереди забег 2
+    later = running(now + timedelta(seconds=31))[0]["on_air"]              # через 30 секунд: ждём следующий забег
+    assert later["heat"] == 2 and later.get("next") and not later["finished"]
+    assert _statuses(comp)[("run-60", 1)] == "live"                       # сверху и в расписании одно и то же
     # открыли забег 2, потом другой вид: на дорожке только последний открытый
     second = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=2, finished=False, rows=[])
     assert [i["on_air"]["heat"] for i in running(now + timedelta(seconds=40))] == [2]
-    LiveRun.objects.create(competition=comp, event_no=77, round=1, heat=1, finished=False, rows=[])
-    assert running(now + timedelta(seconds=40)) == []
+    second.finished = True
+    second.save()
+    assert running(timezone.now() + timedelta(seconds=31)) == []           # последний забег круга: через 30 секунд ушёл
+    assert _statuses(comp, now=timezone.now() + timedelta(seconds=31))[("run-60", 1)] == "unofficial"
     assert second.pk
 
 
@@ -258,3 +262,17 @@ def test_latest_results_show_three_best_across_heats(db, admin_client, comp):
     leaders = board.round_leaders(event, items[0].heat.round)
     assert [r["place"] for r in leaders] == [1, 2, 3]
     assert [r["result"] for r in leaders] == sorted(r["result"] for r in leaders)
+
+
+def test_opening_another_event_moves_live_to_it(db, admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    men = comp.events.get(discipline__code="run-60")
+    men.lynx_number = 9
+    men.save()
+    LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=1, finished=True, rows=[])
+    assert _statuses(comp)[("run-60", 1)] == "live"                       # впереди забег 2
+    LiveRun.objects.create(competition=comp, event_no=777, round=1, heat=1, finished=False, rows=[])
+    assert _statuses(comp)[("run-60", 1)] == "unofficial"                 # на дорожке уже другой вид

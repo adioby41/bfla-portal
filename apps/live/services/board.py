@@ -49,6 +49,7 @@ class LiveIndex:
     on_sector: set = field(default_factory=set)       # номера видов Lynx, где спортсмен вызван недавно
     field_rows: dict = field(default_factory=dict)    # (event_no, round) -> [(bib, attempt, mark, cell, height)]
     active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
+    newest_track: tuple | None = None                  # (вид, круг) последнего забега, открытого в FinishLynx
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
@@ -68,6 +69,9 @@ class LiveIndex:
         waiting = [r for rs in index.runs.values() for r in rs if not r.finished]
         if waiting:
             index.active_run_id = max(waiting, key=lambda r: r.updated_at).pk
+        every = [(r.updated_at, key) for key, rs in index.runs.items() for r in rs]
+        if every:
+            index.newest_track = max(every, key=lambda x: x[0])[1]
         for a in LiveAttempt.objects.filter(competition=competition).values(
                 "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height"):
             if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
@@ -142,8 +146,12 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
             return "unofficial" if done and now - stamp >= FIELD_DONE_HOLD else "live"
         runs = index.runs.get((number, round_no), [])
         heats_total = sum(1 for h in event.heats.all() if h.round == round_no)
-        if any(not r.finished for r in runs) or (fresh and len(runs) < heats_total):
-            return "live"                  # забег идёт или впереди ещё забеги этого круга
+        if any(not r.finished and r.pk == index.active_run_id for r in runs):
+            return "live"                  # забег на дорожке
+        if index.newest_track == (number, round_no) and fresh:
+            # другой забег после этого круга не открывали: впереди ещё забеги или финиш висит 30 секунд
+            if len({r.heat for r in runs}) < heats_total or now - stamp < RESULT_HOLD:
+                return "live"
         return "unofficial"
     if has_heats and start_published:
         return "start"
@@ -203,7 +211,7 @@ def schedule(competition, now: datetime | None = None) -> dict:
                 "people": "|".join(sorted(athletes.values())),
                 "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
                 "on_air": (track_on_air(event, round_no, index, now)
-                           if event.discipline.group in TRACK and status != "official" else None),
+                           if event.discipline.group in TRACK and status == "live" else None),
             })
     out = {}
     for day in sorted(days, key=lambda d: (d is None, d)):
@@ -223,36 +231,28 @@ def pick_day(days, today) -> object:
 
 
 def track_on_air(event, round_no, index: LiveIndex, now: datetime) -> dict | None:
-    """Какой забег круга сейчас на дорожке, для плашки «Сейчас идёт».
-
-    На дорожке один забег: последний открытый в FinishLynx без результатов. Забег с результатами висит ещё
-    30 секунд и пропадает. Открыли другой забег или другой вид: прежний пропадает сразу, как истекут его 30 секунд."""
+    """Какой забег круга сейчас на дорожке, для плашки «Сейчас идёт»: открытый забег, финиш последнего
+    (30 секунд, потом плашка обновится сама) или следующий забег круга, пока его не открыли."""
     runs = index.runs.get((event.lynx_number, round_no), []) if event.lynx_number is not None else []
     if not runs:
         return None
-    total = max(sum(1 for h in event.heats.all() if h.round == round_no), len(runs))
-    opened = [r for r in runs if not r.finished and index.active_run_id == r.pk]
-    if opened:
-        return {"heat": opened[0].heat, "total": total, "finished": False, "refresh_in": None}
-    done = [r for r in runs if r.finished and now - r.updated_at < RESULT_HOLD]
-    if done:
-        run = max(done, key=lambda r: r.updated_at)
-        left = RESULT_HOLD - (now - run.updated_at)
-        return {"heat": run.heat, "total": total, "finished": True, "refresh_in": int(left.total_seconds()) + 1}
-    return None
+    total = max(sum(1 for h in event.heats.all() if h.round == round_no), len({r.heat for r in runs}))
+    last = max(runs, key=lambda r: r.updated_at)
+    if not last.finished:
+        return {"heat": last.heat, "total": total, "finished": False, "refresh_in": None}
+    left = RESULT_HOLD - (now - last.updated_at)
+    if left.total_seconds() > 0:
+        return {"heat": last.heat, "total": total, "finished": True, "refresh_in": int(left.total_seconds()) + 1}
+    done = {r.heat for r in runs}
+    following = next((n for n in range(1, total + 1) if n not in done), None)
+    if following is None:
+        return None
+    return {"heat": following, "total": total, "finished": False, "refresh_in": None, "next": True}
 
 
 def now_running(days: dict) -> list[dict]:
-    """Плашка «Сейчас идёт»: у бега конкретный забег на дорожке, у техники вид, где идут попытки."""
-    out = []
-    for items in days.values():
-        for i in items:
-            if i["kind"] == "track" or i["event"].discipline.group in TRACK:
-                if i.get("on_air"):
-                    out.append(i)
-            elif i["status"] == "live":
-                out.append(i)
-    return out
+    """Плашки «Сейчас идёт»: те же круги, что со статусом «Идёт» в расписании."""
+    return [i for items in days.values() for i in items if i["status"] == "live"]
 
 
 def latest(days: dict, limit: int = 6) -> list[dict]:
