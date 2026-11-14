@@ -126,7 +126,7 @@ def test_hub_rows_carry_filters_and_live_tab_only_while_online_is_active(db, adm
     comp.lynx_live = True                                                 # «в эфире» включает онлайн в любой день
     comp.save()
     assert "tab-live" in client.get(detail).content.decode()
-    assert 'class="nav-live"' in client.get("/").content.decode()         # и в шапке сайта
+    assert "nav-live" not in client.get("/").content.decode()            # в шапке сайта «Онлайна» больше нет
     hub = client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert 'data-kind="track"' in hub and 'data-kind="jump"' in hub and 'data-value="throw"' in hub and 'data-sex="M"' in hub
     assert "спринтер00" in hub                                             # поиск по спортсмену
@@ -315,19 +315,18 @@ def test_each_heat_has_its_own_state_and_wind_only_as_number(db, admin_client, c
     assert "НЕ ИЗМЕРЯЛСЯ" not in page and page.count('class="st live"') == 1
 
 
-def test_header_online_menu_lists_every_live_competition(db, client, comp):
+def test_header_has_no_online_item_even_with_live_competitions(db, client, comp):
     from apps.competitions.models import Competition
 
     comp.published, comp.lynx_live = True, True
     comp.save()
-    page = client.get("/").content.decode()
-    assert reverse("lynx:online", args=[comp.pk]) in page and "nav-live-menu" not in page   # один: сразу ссылка
     other = Competition.objects.get(pk=comp.pk)
     other.pk = None
     other.name = "Второй старт"
     other.save()
     page = client.get("/").content.decode()
-    assert "nav-live-menu" in page and "Второй старт" in page and reverse("lynx:online", args=[other.pk]) in page
+    # «Онлайн» убран из шапки: ссылки на онлайн-страницу на главной нет, вход — со страницы соревнования
+    assert "nav-live" not in page and reverse("lynx:online", args=[comp.pk]) not in page
 
 
 def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, client, comp):

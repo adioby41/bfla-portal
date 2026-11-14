@@ -33,9 +33,6 @@
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
           <a href="{% url 'athletes:records' %}" class="{% block nav_records %}{% endblock %}">Рекорды</a>
-          {% if live_competitions|length == 1 %}<a class="nav-live" href="{% url 'lynx:online' live_competitions.0.pk %}" title="{{ live_competitions.0.name }}"><span class="tab-live-dot"></span>Онлайн</a>
-          {% elif live_competitions %}<details class="nav-live-menu"><summary class="nav-live"><span class="tab-live-dot"></span>Онлайн <span class="nav-live-count">{{ live_competitions|length }}</span></summary>
-            <div class="nav-live-list">{% for c in live_competitions %}<a href="{% url 'lynx:online' c.pk %}">{{ c.name }}</a>{% endfor %}</div></details>{% endif %}
           {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
           <a href="{% url 'athletes:my' %}" class="{% block nav_my_athletes %}{% endblock %}">Мои спортсмены</a>{% endif %}
           {% if is_federation_admin %}<a href="{% url 'athletes:review' %}" class="{% block nav_review %}{% endblock %}{% if pending_total %} has-pending{% endif %}" title="{% if pending_total %}Ждут вашего решения: правки {{ pending_changes }}, документы {{ pending_docs }}, новые спортсмены {{ pending_new }}{% endif %}">Правки{% if pending_total %} <span class="pending-badge">{{ pending_total }}</span>{% endif %}</a>{% endif %}
