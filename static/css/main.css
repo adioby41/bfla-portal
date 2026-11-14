@@ -391,6 +391,9 @@ tr.sub-row td { background: #FAFAFC; }
 .live-status.on { color: #1E8E4E; }
 .tabs a .st { margin-left: 4px; }
 .ol-search { font: inherit; min-height: 36px; padding: 4px 14px; border: 1px solid #CFCFCF; border-radius: 999px; min-width: 200px; flex: 1 1 200px; max-width: 320px; }
+/* Общий .chip — колонка (для чипов с пояснением .why); в фильтрах онлайн-расписания всё в одну строку,
+   иначе счётчик «★ Мои» переносится на вторую строку */
+.ol-filters .chip { flex-direction: row; align-items: center; gap: 5px; }
 .ol-day + .ol-day { margin-top: 12px; }
 .ol-day-name { font-weight: 600; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
 .ol-row, .ol-now { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 8px; border-top: 1px solid #EFEFF2; color: var(--text); text-decoration: none; }
