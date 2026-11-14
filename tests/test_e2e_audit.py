@@ -31,6 +31,44 @@ def _post_results(admin_client, event, heat, data):
     assert admin_client.post(reverse("protocols:results", args=[event.pk]), data).status_code == 302
 
 
+def test_high_jump_results_pdf_height_grid(admin_client, comp, monkeypatch):
+    """Итоговый протокол высоты/шеста: высоты колонками (как у World Athletics), не одной вертикальной строкой."""
+    from datetime import datetime
+
+    from apps.competitions.models import CompetitionEvent, Discipline
+    from apps.protocols.models import Heat
+    from apps.protocols.services.pdf import PdfUnavailable
+
+    def _no_pdf(*args, **kwargs):
+        raise PdfUnavailable
+
+    monkeypatch.setattr("apps.protocols.views.render_pdf", _no_pdf)  # отдаём печатную страницу, не PDF
+
+    hj = CompetitionEvent.objects.create(
+        competition=comp, discipline=Discipline.objects.get(code="high-jump"), age_group=comp.age_groups.first(),
+        sex="M", start_at=datetime(2027, 1, 14, 12, 0, tzinfo=timezone.get_current_timezone()))
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run_items = HeatEntry.objects.filter(heat__event__discipline__code="run-60")[:3]
+    heat = Heat.objects.create(event=hj, round=Heat.Round.FINAL, number=1)
+    items = [HeatEntry.objects.create(heat=heat, entry_row=i.entry_row, athlete=i.athlete, position=n)
+             for n, i in enumerate(run_items, 1)]
+    a, b, c = items
+    data = {"heights": "1.86 1.91 1.96",
+            f"h-{a.pk}-1.86": "O", f"h-{a.pk}-1.91": "XO", f"h-{a.pk}-1.96": "X",
+            f"h-{b.pk}-1.86": "XO",
+            f"h-{c.pk}-1.86": "XXX"}
+    assert admin_client.post(reverse("protocols:results", args=[hj.pk]), data).status_code == 302
+
+    page = admin_client.get(reverse("protocols:event_results_pdf", args=[hj.pk])).content.decode()
+    for h in ("1.86", "1.91", "1.96"):
+        assert f'<th class="hj-h">{h}</th>' in page      # каждая высота — своя колонка
+    assert "<th>Попытки</th>" not in page                # старой колонки со списком высот нет
+    assert '<td class="hj-c">XO</td>' in page and '<td class="hj-c">O</td>' in page
+    # клетки стоят в колонке своей высоты: у второго спортсмена 1.86 = XO, дальше пусто
+    row_b = page.split(f">{b.athlete.last_name}", 1)[1].split("</tr>")[0]
+    assert '<td class="hj-c">XO</td><td class="hj-c"></td>' in row_b
+
+
 # --- 1. Разряды и ветер --------------------------------------------------------------
 
 

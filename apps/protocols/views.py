@@ -531,6 +531,14 @@ FILE_PREFIX = {ProtocolIssue.Kind.START: "start", ProtocolIssue.Kind.RESULTS: "r
 def _result_widths(block, team: bool) -> list:
     """Ширины столбцов итогового протокола, мм: сумма с внутренними отступами равна ширине страницы."""
     if block["is_field"]:                    # альбомная страница, 277 мм минус поля
+        if block.get("group") == "jump_v":
+            # место, порядок, №, фамилия, принадлежность, дата рожд., высоты…, [перепрыжка], результат, разряд [, участие, очки]
+            n = max(block.get("hj_cols", 0), 1)
+            head, tail, page = [10, 8, 8, None, None, 20], [15, 9] + ([7, 8] if team else []), 255
+            free = page - sum(w for w in head if w) - sum(tail) - 3 * (len(head) + len(tail))
+            hw = max(5, min(9, (free - 45) // n))   # 45 мм минимум на фамилию и принадлежность
+            name = round((free - hw * n) * 0.55)
+            return head[:3] + [name, free - hw * n - name, head[5]] + [hw] * n + tail
         # место, порядок, №, фамилия, принадлежность, дата, попытки, результат, разряд [, участие]
         fixed = [11, 10, 10, None, None, 22, 44, 18, 11] + ([8, 9] if team else [])
         page = 255
@@ -545,17 +553,29 @@ def _result_widths(block, team: bool) -> list:
 
 
 def _prepare_results(block, points=None):
-    """Итоговый протокол: записи по местам, ветер забега, попытки текстом."""
+    """Итоговый протокол: записи по местам, ветер забега, попытки текстом. Высота и шест — сетка высот
+    колонками, как в протоколах World Athletics: каждая высота — своя колонка с клетками O / X / -."""
+    entries_by_heat = {heat.pk: list(heat.entries.all()) for heat in block["heats"]}
+    grids = {}                                   # круг → высоты этого круга
+    if block.get("group") == "jump_v":
+        block["hj_cols"] = 0
+        for heat in block["heats"]:
+            items = entries_by_heat[heat.pk]
+            heights = sorted({Decimal(h) for i in items for h in (i.attempts or {})})
+            grids[heat.pk] = heights
+            heat.hj_heights = [f"{h:.2f}" for h in heights]
+            heat.hj_jump_off = any(i.jump_off for i in items)
+            for item in items:
+                cells = {Decimal(h): c for h, c in (item.attempts or {}).items()}
+                item.hj_cells = [cells.get(h, "") for h in heights]
+            block["hj_cols"] = max(block["hj_cols"], len(heights) + (1 if heat.hj_jump_off else 0))
     block["colw"] = _result_widths(block, block["event"].competition.team_scoring)
     for heat in block["heats"]:
-        items = list(heat.entries.all())
-        for item in items:
-            if block["group"] == "jump_v":
-                item.attempts_list = [f"{h} {cell}" for h, cell in sorted((item.attempts or {}).items(), key=lambda x: Decimal(x[0]))]
-                if item.jump_off:
-                    item.attempts_list.append("перепрыжка: " + item.jump_off_text)
-            else:
-                item.attempts_list = [(a.get("m") or "-") + (f" ({a['w']})" if a.get("w") else "") for a in (item.attempts or [])]
+        items = entries_by_heat[heat.pk]
+        if block.get("group") != "jump_v":
+            for item in items:
+                item.attempts_list = [(a.get("m") or "-") + (f" ({a['w']})" if a.get("w") else "")
+                                      for a in (item.attempts or [])]
         for item in items:
             value = (points or {}).get(item.pk)
             item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""
