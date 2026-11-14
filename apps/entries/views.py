@@ -128,8 +128,20 @@ def _rows_context(request, entry: Entry) -> dict:
         .prefetch_related("athlete__personalbests")
         .order_by("event__discipline__sort_order", "event__age_group__category", "event_id", "id")
     )
+    # Ошибки эстафет команда должна видеть: они блокируют отправку и приём заявки,
+    # хотя сами строки эстафет в конструкторе не показываются
+    relay_rows = list(entry.rows.exclude(status__in=[EntryRow.Status.REPLACED, EntryRow.Status.REMOVED])
+                      .filter(event__discipline__group="relay")
+                      .select_related("athlete", "event__discipline"))
+    relay_issues, seen = [], set()
+    for row in relay_rows:
+        for i in issues.get(row.id, []):
+            if (row.event_id, i.message) in seen:
+                continue
+            seen.add((row.event_id, i.message))
+            relay_issues.append((row, i))
     year = entry.competition.start_date.year
-    errors = 0
+    errors = sum(1 for _, i in relay_issues if i.level == v.ERROR)
     for row in rows:
         row.issues = issues.get(row.id, [])
         row.errors = [i for i in row.issues if i.level == v.ERROR]
@@ -159,6 +171,7 @@ def _rows_context(request, entry: Entry) -> dict:
         "entry": entry,
         "competition": entry.competition,
         "rows": rows,
+        "relay_issues": relay_issues,
         "n_athletes": len({r.athlete_id for r in active}),
         "n_starts": len(active),
         "n_errors": errors,
@@ -337,14 +350,19 @@ def replace_row(request, pk, row_id):
     if not is_federation_admin(request.user):
         raise PermissionDenied("После окончания приёма замены делает администратор федерации")
     entry = _entry_for(request, pk)
+    if entry.final_at:
+        raise PermissionDenied("Окончательная заявка уже сформирована: сначала откатите её на шаг назад")
     row = get_object_or_404(entry.active_rows(), pk=row_id)
     athlete = get_object_or_404(checks.organization_athletes(entry.organization), pk=request.POST.get("athlete"))
+    if row.event.sex != "X" and athlete.sex != row.event.sex:
+        raise PermissionDenied("Пол спортсмена не подходит для этого вида")
     sb = checks.season_best(athlete, row.event)
     with transaction.atomic():
         row.status = EntryRow.Status.REPLACED
         row.save(update_fields=["status"])
+        # added_after_submit включает проверку «после дедлайна только замена в том же виде» (validation.py)
         EntryRow.objects.create(entry=entry, athlete=athlete, event=row.event, participation=row.participation,
-                                status=EntryRow.Status.PENDING, replaces=row,
+                                status=EntryRow.Status.PENDING, replaces=row, added_after_submit=True,
                                 seed_result=sb.result if sb else "", seed_value=sb.value if sb else None,
                                 seed_from_sb=bool(sb))
     return _rows_response(request, entry)
@@ -679,6 +697,8 @@ def final_entry(request, pk):
         action = request.POST.get("action")
         if action == "open" and not entry.was_submitted:
             messages.error(request, "Команда ещё не отправляла предварительную заявку.")
+        elif action == "open" and entry.status in (Entry.Status.WITHDRAWN, Entry.Status.REJECTED):
+            messages.error(request, "Заявка отозвана или отклонена: сначала верните её в работу.")
         elif action == "open" and competition.entries_open():
             messages.error(request, "Окончательную заявку можно формировать после окончания приёма предварительных заявок.")
         elif action == "open":

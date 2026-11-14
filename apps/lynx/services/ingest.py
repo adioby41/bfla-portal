@@ -27,8 +27,12 @@ TIMER_STALE = timedelta(seconds=5)
 
 
 def live_competition(group: int = 0) -> Competition | None:
-    """Соревнование в эфире для группы портов: в каждой группе одно."""
-    return Competition.objects.filter(lynx_live=True, lynx_group=group).order_by("-id").first()
+    """Соревнование в эфире для группы портов: в каждой группе одно. Только в свои даты (±1 день):
+    забытый «эфир» прошлого старта не должен принимать данные следующего соревнования."""
+    today = timezone.localdate()
+    return (Competition.objects.filter(lynx_live=True, lynx_group=group,
+                                       start_date__lte=today + timedelta(days=1), end_date__gte=today - timedelta(days=1))
+            .order_by("-id").first())
 
 
 def _state(comp: Competition, notebook: int) -> LiveState:
@@ -51,19 +55,24 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         return
     key = dict(competition=comp, event_no=row.event_no, round=row.round or 1, bib=row.bib)
     common = dict(event=event, name=row.name, team=row.team, place=row.place)
+    # Дубль того же пакета не трогает попытку: повторные кадры FieldLynx не должны снимать утверждение
     if vertical:
         height, cell = fs.split_height(row.mark)
         if height is None or not cell:
             return  # вызван на высоту, попыток ещё нет
-        LiveAttempt.objects.update_or_create(**key, attempt=0, height=height,
-                                             defaults={**common, "cell": cell, "approved_at": None})
+        fields = {**common, "cell": cell}
+        attempt_no, height_v = 0, height
     else:
         value, kind = fs.horizontal_mark(row.mark)
         if row.attempt is None or (value is None and not kind):
             return
-        wind = fs.parse_wind(row.wind)
-        LiveAttempt.objects.update_or_create(**key, attempt=row.attempt, height=0, defaults={
-            **common, "mark": value, "kind": kind, "wind": wind, "approved_at": None})
+        fields = {**common, "mark": value, "kind": kind, "wind": fs.parse_wind(row.wind)}
+        attempt_no, height_v = row.attempt, 0
+    existing = LiveAttempt.objects.filter(**key, attempt=attempt_no, height=height_v).first()
+    if existing is not None and all(getattr(existing, k) == v for k, v in fields.items()):
+        return
+    LiveAttempt.objects.update_or_create(**key, attempt=attempt_no, height=height_v,
+                                         defaults={**fields, "approved_at": None})
     state = _state(comp, notebook)
     if state.bib != row.bib or state.event_no != row.event_no:
         state.event_no, state.bib, state.name, state.attempt = row.event_no, row.bib, row.name, row.attempt
@@ -80,16 +89,22 @@ def apply_timer(comp: Competition, notebook: int, row: fs.TimerRow) -> None:
 
 def apply_run(comp: Competition, run: finish.FinishRun) -> None:
     """Забег из FinishLynx: хранится целиком и заменяется каждым кадром. Принятый секретарём забег снова
-    становится непринятым, если пришли новые данные."""
+    становится непринятым, только если данные действительно изменились: Lynx повторяет один и тот же кадр
+    по кругу, дубли не должны снимать утверждение."""
     if run.event_no is None:
         return
     event = comp.events.filter(lynx_number=run.event_no).select_related("discipline").first()
     rows = [{"place": r.place, "status": r.status, "lane": r.lane, "bib": r.bib, "name": r.name, "team": r.team,
              "time": r.time, "reaction": r.reaction, "note": r.note} for r in run.rows]
+    fields = {"event": event, "event_name": run.event_name, "wind": run.wind_text, "lynx_official": run.lynx_official,
+              "finished": run.finished, "rows": rows}
+    existing = LiveRun.objects.filter(competition=comp, event_no=run.event_no, round=run.round or 1,
+                                      heat=run.heat or 1).first()
+    if existing is not None and all(getattr(existing, k) == v for k, v in fields.items()):
+        return  # дубль кадра без изменений
     LiveRun.objects.update_or_create(
         competition=comp, event_no=run.event_no, round=run.round or 1, heat=run.heat or 1,
-        defaults={"event": event, "event_name": run.event_name, "wind": run.wind_text, "lynx_official": run.lynx_official,
-                  "finished": run.finished, "rows": rows, "approved_at": None})
+        defaults={**fields, "approved_at": None})
     push.notify(comp.pk, {"t": "tables"})
 
 

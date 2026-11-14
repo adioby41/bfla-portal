@@ -23,8 +23,11 @@ def _feed(router, port, name, chunk=777):
 
 
 def _setup(comp):
-    """Соревнование в эфире: прыжок в длину получает номер Lynx 15, прыжок в высоту 13, как в записи."""
+    """Соревнование в эфире: прыжок в длину получает номер Lynx 15, прыжок в высоту 13, как в записи.
+    Эфир действует только в даты соревнования (±1 день), поэтому даты — сегодня."""
     comp.lynx_live = True
+    comp.start_date = timezone.localdate() - timedelta(days=1)
+    comp.end_date = timezone.localdate() + timedelta(days=1)
     comp.save()
     lj = comp.events.get(discipline__code="long-jump")
     lj.lynx_number = 15
@@ -119,14 +122,13 @@ def test_secretary_approves_event_into_protocol(db, admin_client, comp):
 
 def test_two_competitions_live_at_the_same_time_use_their_own_port_groups(db, comp):
     """Один номер вида 15 у двух соревнований: данные идут по группе портов, не смешиваются."""
-    from datetime import date
-
     from apps.competitions.models import AgeGroup, Competition
     from apps.lynx.services import ports
 
     _setup(comp)                                                                  # группа 0: порты 2001...
-    other = Competition.objects.create(name="Второе", city="Гомель", start_date=date(2027, 1, 14),
-                                       end_date=date(2027, 1, 14), entries_deadline="2027-01-10T00:00:00Z",
+    today = timezone.localdate()
+    other = Competition.objects.create(name="Второе", city="Гомель", start_date=today,
+                                       end_date=today, entries_deadline="2027-01-10T00:00:00Z",
                                        lynx_live=True, lynx_group=1)
     sen = AgeGroup.objects.create(competition=other, category="SEN", birth_year_to=2007)
     CompetitionEvent.objects.create(competition=other, discipline=Discipline.objects.get(code="long-jump"),

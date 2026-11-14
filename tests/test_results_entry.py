@@ -32,7 +32,7 @@ def test_track_entry_places_wind_and_statuses(admin_client, comp):
     for i in items:
         i.refresh_from_db()
     assert (heat1[1].place, heat1[0].place, heat1[2].place) == (1, 2, 3)
-    assert heat1[0].result == "6.92" and heat1[1].result == "6.85"  # округление вверх
+    assert heat1[0].result == "6.92*" and heat1[1].result == "6.85*"  # округление вверх, ветер +2,4 → «*»
     assert heat1[0].wind == D("2.4")
     assert heat1[3].result == "DQ" and heat1[3].place is None and heat1[3].status_note == "TR 16.8"
 

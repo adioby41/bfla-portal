@@ -78,7 +78,8 @@ def display_result(group: str, item: HeatEntry, distance_m: int | None = None, i
             text += "*"  # ручной хронометраж
     else:
         text = f"{item.result_value:.2f}"
-    if group == "jump_h" and not indoor and rules.wind_not_for_records(item.wind):
+    if not indoor and rules.wind_affects(group, distance_m) and rules.wind_not_for_records(item.wind) \
+            and not text.endswith("*"):
         text += "*"
     return text
 
@@ -120,7 +121,9 @@ def _beats_record(event, item, record) -> bool:
     и иностранцы рекорд не ставят."""
     if record is None or record.value is None or item.status or item.result_value is None:
         return False
-    if rules.wind_not_for_records(item.wind) or not is_belarusian(item.athlete):
+    if rules.wind_affects(event.discipline.group, event.discipline.distance_m) and rules.wind_not_for_records(item.wind):
+        return False
+    if not is_belarusian(item.athlete):
         return False
     lower = event.discipline.lower_is_better
     return item.result_value < record.value if lower else item.result_value > record.value
@@ -129,8 +132,10 @@ def _beats_record(event, item, record) -> bool:
 def _assign_ranks(event, items: list[HeatEntry]) -> None:
     d = event.discipline
     key = ranks.event_key(d.code, d.group, d.distance_m, getattr(d, "short_track", False))
+    # Результат с попутным ветром больше +2,0 не идёт в разряды (как и в рекорды)
+    illegal_wind = rules.wind_affects(d.group, d.distance_m) and not event.competition.is_indoor
     for item in items:
-        if item.status or not is_belarusian(item.athlete):
+        if item.status or not is_belarusian(item.athlete) or (illegal_wind and rules.wind_not_for_records(item.wind)):
             item.rank = ""
         else:
             item.rank = ranks.rank_for(key, event.sex, event.age_group.category, item.result_value)

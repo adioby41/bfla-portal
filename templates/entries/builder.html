@@ -34,6 +34,16 @@
   </div>
 </section>
 
+{% if relay_issues %}
+<section class="card">
+  <h2>Эстафеты</h2>
+  <ul class="stack">
+    {% for row, issue in relay_issues %}<li class="issue {{ issue.level }}">{{ row.event.short_label }}: {{ issue.message }}</li>{% endfor %}
+  </ul>
+  <div class="muted">Составы эстафет правятся на <a href="{% url 'entries:relays' entry.pk %}">отдельной странице</a>.</div>
+</section>
+{% endif %}
+
 <div class="builder">
   {% if can_edit %}
   <section class="card pool">

@@ -151,6 +151,8 @@ def give_bibs(entry: Entry) -> str | None:
 def finalize(entry: Entry, user) -> str | None:
     """Окончательная заявка сформирована, спортсменам выданы нагрудные номера.
     Возвращает текст ошибки, если остались ошибки проверки или кончились номера."""
+    if entry.status in (Entry.Status.WITHDRAWN, Entry.Status.REJECTED):
+        return "Заявка отозвана или отклонена командой: сначала верните её в работу"
     issues = checks.entry_issues(entry)
     if checks.has_errors({k: [i for i in val if i.code != "deadline"] for k, val in issues.items()}):
         return "В заявке остались ошибки проверки, исправьте их"

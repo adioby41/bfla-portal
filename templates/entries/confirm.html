@@ -8,6 +8,9 @@
   <div>Спортсменов: <span class="mono">{{ n_athletes }}</span> · видов: <span class="mono">{{ n_starts }}</span></div>
 
   {% if n_errors %}<div class="flash error">В заявке {{ n_errors }} ошибок. Вернитесь к заявке и исправьте их.</div>{% endif %}
+  {% if relay_issues %}
+  <ul class="stack">{% for row, issue in relay_issues %}<li class="issue {{ issue.level }}">Эстафета {{ row.event.short_label }}: {{ issue.message }}</li>{% endfor %}</ul>
+  {% endif %}
 
   <div class="table-scroll"><table class="list">
     <tr><th>Вид</th><th>Спортсмены</th></tr>

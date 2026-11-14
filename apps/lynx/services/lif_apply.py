@@ -20,6 +20,10 @@ class LifReport:
     skipped: bool = False
 
 
+# NH (no height) в FinishLynx — то же, что NM (нет результата), а не дисквалификация
+STATUS_MAP = {"NH": "NM"}
+
+
 def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
     report = LifReport(name)
     lif = parse_lif(content)
@@ -40,7 +44,8 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
             report.errors.append(f"№ {row.bib} {row.last_name}: нет в забеге")
             continue
         if row.status:
-            entry.status = row.status if row.status in {c for c, _ in HeatEntry.Status.choices} else "DQ"
+            known = {c for c, _ in HeatEntry.Status.choices}
+            entry.status = STATUS_MAP.get(row.status, row.status if row.status in known else "DQ")
             entry.result_value = None
         elif row.time is not None:
             entry.status = ""

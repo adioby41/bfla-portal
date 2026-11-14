@@ -72,6 +72,20 @@ def wind_not_for_records(wind: Decimal | None) -> bool:
     return wind is not None and wind > WIND_LIMIT
 
 
+def wind_affects(group: str, distance_m: int | None) -> bool:
+    """Вид, где попутный ветер влияет на рекорды и разряды (World Athletics): спринт до 200 м,
+    барьеры до 110 м, эстафета 4×100 м и горизонтальные прыжки."""
+    if group == "jump_h":
+        return True
+    if group == "run":
+        return distance_m is not None and distance_m <= 200
+    if group == "hurdles":
+        return distance_m is not None and distance_m <= 110
+    if group == "relay":
+        return distance_m == 400
+    return False
+
+
 @dataclass
 class Ranked:
     key: object

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.lynx.services import ingest, rif
 from apps.protocols.models import HeatEntry
@@ -84,6 +85,8 @@ def test_reaction_port_stream_writes_reactions_to_live_competition(db, comp):
     item.refresh_from_db()
     assert item.reaction is None                                 # соревнование не в эфире: ничего не записано
     comp.lynx_live = True
+    comp.start_date = timezone.localdate()
+    comp.end_date = timezone.localdate()
     comp.save()
     router2 = ingest.Router()
     for i in range(0, len(payload), 7):
