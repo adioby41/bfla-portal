@@ -533,7 +533,7 @@ def _hj_grid_widths(n: int) -> list:
     дата рождения, область и узкие колонки высот — как в протоколах ЧРБ."""
     fixed = [9, 8, None, 17, 22]
     free = 190 - sum(w for w in fixed if w) - 3 * (len(fixed) + n)
-    hw = max(4, min(8, (free - 30) // max(n, 1)))    # 30 мм минимум на фамилию
+    hw = max(4, min(9, (free - 30) // max(n, 1)))    # 30 мм минимум на фамилию
     name = free - hw * n
     return [fixed[0], fixed[1], name, fixed[3], fixed[4]] + [hw] * n
 
