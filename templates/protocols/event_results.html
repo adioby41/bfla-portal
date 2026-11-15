@@ -69,10 +69,55 @@
   {% csrf_token %}
   {% if group == "jump_v" %}
   <section class="card stack">
-    <label>Высоты через пробел (новые добавятся колонками)
-      <input class="field mono" name="heights" value="{{ heights|join:' ' }}" placeholder="1.86 1.91 1.95"></label>
+    <b>Высоты сетки</b>
+    <div class="row-gap" style="flex-wrap:wrap">
+      <input class="field mono" name="heights" id="heights-input" value="{{ heights|join:' ' }}" placeholder="1.40 1.45 1.50" style="flex:1 1 240px; max-width:420px" aria-label="Высоты через пробел">
+      <button class="btn" type="button" id="hj-add" title="Дописать следующую высоту в поле">+ <span id="hj-next"></span></button>
+      <select class="field" id="hj-step" style="width:auto" title="Шаг подъёма планки">
+        <option value="5">шаг 5 см</option>
+        <option value="3">шаг 3 см</option>
+        <option value="2">шаг 2 см</option>
+      </select>
+      <button class="btn primary" type="submit">Добавить колонки</button>
+    </div>
+    <div class="muted small">Пишите через пробел или запятую («1.45» и «1,45» — одно и то же), список сортируется сам, дубли убираются. Новые высоты появятся колонками в таблице ниже.
+      Отметки в клетках: <b>O</b> — взял, <b>XO</b> — со второй, <b>XXO</b> — с третьей, <b>–</b> — пропуск высоты, <b>XXX</b> — три неудачи, выбыл.</div>
     {% if jump_off %}<div class="issue-text small"><b>Первое место делят несколько спортсменов.</b> Если была перепрыжка, впишите её в колонку «Перепрыжка» у каждого участника: высота и O (взял) или X (не взял), по одной попытке на высоте, по порядку. Например «2.10X 2.08O». Если перепрыжки не было, оставьте пусто, первое место останется разделённым.</div>{% endif %}
   </section>
+  <script>
+    (function () {
+      var field = document.getElementById('heights-input'), add = document.getElementById('hj-add'),
+          next = document.getElementById('hj-next'), step = document.getElementById('hj-step');
+      if (!field || !add) return;
+      function lastHeight() {
+        var parts = field.value.replace(/,/g, '.').split(/\s+/).filter(Boolean);
+        for (var i = parts.length - 1; i >= 0; i--) {
+          var v = parseFloat(parts[i]);
+          if (!isNaN(v)) return v;
+        }
+        return null;
+      }
+      function upcoming() {
+        var base = lastHeight();
+        return base === null ? null : (base + parseInt(step.value, 10) / 100).toFixed(2);
+      }
+      function refresh() {
+        var h = upcoming();
+        next.textContent = h === null ? 'высоту' : h + ' м';
+      }
+      add.addEventListener('click', function () {
+        var h = upcoming();
+        if (h === null) { field.focus(); return; }
+        var v = field.value.replace(/[\s,]+$/, '');
+        field.value = (v ? v + ' ' : '') + h;
+        refresh();
+        field.focus();
+      });
+      field.addEventListener('input', refresh);
+      step.addEventListener('change', refresh);
+      refresh();
+    })();
+  </script>
   {% endif %}
   {% for heat in heats %}
   <section class="card stack">
