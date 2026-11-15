@@ -73,12 +73,12 @@
     <div class="row-gap" style="flex-wrap:wrap; align-items:center">
       <div id="hj-chips" class="row-gap" style="flex-wrap:wrap"></div>
       <span class="row-gap" style="align-items:center">
-        <input id="hj-new" class="field mono" placeholder="1.95" style="width:90px" inputmode="decimal" title="Новая высота, например 1.95 или 1,95">
+        <input id="hj-new" class="field mono" placeholder="195" style="width:90px" inputmode="decimal" title="Новая высота: 195 → 1.95, можно с точкой 1.95 или 1,95">
         <button class="btn small" type="button" id="hj-add" title="Добавить высоту">+</button>
       </span>
     </div>
     <input type="hidden" name="heights" id="heights-input" value="{{ heights|join:' ' }}">
-    <div class="muted small">Добавьте высоту (шаг любой: 1, 2, 4 см) — Enter или «+». Ошиблись — нажмите × у высоты: её колонка уберётся после сохранения.
+    <div class="muted small">Добавьте высоту — Enter или «+». Можно без точки, быстрее: <b>195 → 1.95</b>, <b>208 → 2.08</b>; шаг любой. Ошиблись — нажмите × у высоты: её колонка уберётся после сохранения.
       Отметки в клетках: <b>O</b> — взял, <b>XO</b> — со второй, <b>XXO</b> — с третьей, <b>–</b> — пропуск высоты, <b>XXX</b> — три неудачи, выбыл.</div>
     {% if jump_off %}<div class="issue-text small"><b>Первое место делят несколько спортсменов.</b> Если была перепрыжка, впишите её в колонку «Перепрыжка» у каждого участника: высота и O (взял) или X (не взял), по одной попытке на высоте, по порядку. Например «2.10X 2.08O». Если перепрыжки не было, оставьте пусто, первое место останется разделённым.</div>{% endif %}
   </section>
@@ -90,8 +90,9 @@
       function heights() { return hidden.value.split(/\s+/).filter(Boolean); }
       function norm(v) {
         v = String(v).replace(',', '.').trim();
-        if (!/^\d{1}(\.\d{1,2})?$/.test(v)) return null;
-        return parseFloat(v).toFixed(2);
+        if (/^\d{1}(\.\d{1,2})?$/.test(v)) return parseFloat(v).toFixed(2);   // 1.95, 1.9
+        if (/^\d{2,3}$/.test(v)) return (parseInt(v, 10) / 100).toFixed(2);   // без точки: 195 → 1.95, 95 → 1.95, 208 → 2.08
+        return null;
       }
       function paint() {
         chips.innerHTML = '';
