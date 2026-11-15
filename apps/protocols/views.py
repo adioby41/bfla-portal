@@ -528,54 +528,59 @@ FILE_PREFIX = {ProtocolIssue.Kind.START: "start", ProtocolIssue.Kind.RESULTS: "r
                ProtocolIssue.Kind.TECH: "tech"}
 
 
+def _hj_grid_widths(n: int) -> list:
+    """Ширины таблицы «По прыжкам» (высота, шест) на портретной странице: порядок, №, фамилия,
+    дата рождения, область и узкие колонки высот — как в протоколах ЧРБ."""
+    fixed = [9, 8, None, 17, 22]
+    free = 190 - sum(w for w in fixed if w) - 3 * (len(fixed) + n)
+    hw = max(4, min(8, (free - 30) // max(n, 1)))    # 30 мм минимум на фамилию
+    name = free - hw * n
+    return [fixed[0], fixed[1], name, fixed[3], fixed[4]] + [hw] * n
+
+
 def _result_widths(block, team: bool) -> list:
-    """Ширины столбцов итогового протокола, мм: сумма с внутренними отступами равна ширине страницы."""
-    if block["is_field"]:                    # альбомная страница, 277 мм минус поля
+    """Ширины столбцов итогового протокола, мм: сумма с внутренними отступами равна ширине страницы.
+    Все протоколы вертикальные (портрет), как в протоколах чемпионата РБ."""
+    if block["is_field"]:
         if block.get("group") == "jump_v":
-            # место, порядок, №, фамилия, принадлежность, дата рожд., высоты…, [перепрыжка], результат, разряд [, участие, очки]
-            n = max(block.get("hj_cols", 0), 1)
-            head, tail, page = [10, 8, 8, None, None, 20], [15, 9] + ([7, 8] if team else []), 255
-            free = page - sum(w for w in head if w) - sum(tail) - 3 * (len(head) + len(tail))
-            hw = max(5, min(9, (free - 45) // n))   # 45 мм минимум на фамилию и принадлежность
-            name = round((free - hw * n) * 0.55)
-            return head[:3] + [name, free - hw * n - name, head[5]] + [hw] * n + tail
-        # место, порядок, №, фамилия, принадлежность, дата, попытки, результат, разряд [, участие]
-        fixed = [11, 10, 10, None, None, 22, 44, 18, 11] + ([8, 9] if team else [])
-        page = 255
+            # место, №, фамилия, дата рожд., область, результат, разряд [, участие, очки]
+            fixed = [10, 9, None, 19, None, 15, 9] + ([7, 8] if team else [])
+        else:
+            # место, №, фамилия, дата рожд., область, результат, ветер лучшей попытки, разряд [, участие, очки]
+            fixed = [10, 9, None, 19, None, 15, 11, 9] + ([7, 8] if team else [])
     else:
         react = block["show_reaction"]
         # место, дорожка, №, фамилия, принадлежность, дата, результат, разряд [, реакция][, участие]
         fixed = [10, 9, 9, None, None, 21, 17, 9] + ([11] if react else []) + ([8, 9] if team else [])
-        page = 190
-    free = page - 3 * len(fixed) - sum(w for w in fixed if w)
+    free = 190 - 3 * len(fixed) - sum(w for w in fixed if w)
     name = round(free * 0.55)
-    return [name if i == 3 else free - name if i == 4 else w for i, w in enumerate(fixed)]
+    out, flex = list(fixed), [i for i, w in enumerate(fixed) if w is None]
+    for n, i in enumerate(flex):   # первый гибкий столбец (фамилия) шире, последний добирает остаток
+        out[i] = name if n == 0 else free - name if n == len(flex) - 1 else (free - name) // 2
+    return out
 
 
 def _prepare_results(block, points=None):
-    """Итоговый протокол: записи по местам, ветер забега, попытки текстом. Высота и шест — сетка высот
-    колонками, как в протоколах World Athletics: каждая высота — своя колонка с клетками O / X / -."""
+    """Итоговый протокол: записи по местам, ветер забега. Высота и шест — как в протоколах ЧРБ:
+    компактная итоговая таблица и отдельная «По прыжкам» с сеткой высот колонками (O / X / -)."""
     entries_by_heat = {heat.pk: list(heat.entries.all()) for heat in block["heats"]}
-    grids = {}                                   # круг → высоты этого круга
     if block.get("group") == "jump_v":
         block["hj_cols"] = 0
         for heat in block["heats"]:
             items = entries_by_heat[heat.pk]
             heights = sorted({Decimal(h) for i in items for h in (i.attempts or {})})
-            grids[heat.pk] = heights
             heat.hj_heights = [f"{h:.2f}" for h in heights]
             heat.hj_jump_off = any(i.jump_off for i in items)
             for item in items:
                 cells = {Decimal(h): c for h, c in (item.attempts or {}).items()}
                 item.hj_cells = [cells.get(h, "") for h in heights]
             block["hj_cols"] = max(block["hj_cols"], len(heights) + (1 if heat.hj_jump_off else 0))
+        block["hj_colw"] = _hj_grid_widths(max(block["hj_cols"], 1))
     block["colw"] = _result_widths(block, block["event"].competition.team_scoring)
     for heat in block["heats"]:
         items = entries_by_heat[heat.pk]
-        if block.get("group") != "jump_v":
-            for item in items:
-                item.attempts_list = [(a.get("m") or "-") + (f" ({a['w']})" if a.get("w") else "")
-                                      for a in (item.attempts or [])]
+        if block.get("group") == "jump_v":
+            heat.hj_rows = sorted(items, key=lambda i: (i.position is None, i.position or 0))  # порядок жеребьёвки
         for item in items:
             value = (points or {}).get(item.pk)
             item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""

@@ -64,9 +64,10 @@ def test_high_jump_results_pdf_height_grid(admin_client, comp, monkeypatch):
         assert f'<th class="hj-h">{h}</th>' in page      # каждая высота — своя колонка
     assert "<th>Попытки</th>" not in page                # старой колонки со списком высот нет
     assert '<td class="hj-c">XO</td>' in page and '<td class="hj-c">O</td>' in page
-    # клетки стоят в колонке своей высоты: у второго спортсмена 1.86 = XO, дальше пусто
-    row_b = page.split(f">{b.athlete.last_name}", 1)[1].split("</tr>")[0]
-    assert '<td class="hj-c">XO</td><td class="hj-c"></td>' in row_b
+    # клетки стоят в колонке своей высоты во второй таблице («По прыжкам»): у второго 1.86 = XO, дальше пусто
+    parts = page.split(f">{b.athlete.last_name}")
+    assert len(parts) >= 3 and '<td class="hj-c">XO</td><td class="hj-c"></td>' in parts[2].split("</tr>")[0]
+    assert "По прыжкам" in page and "Порядок" in page
 
 
 # --- 1. Разряды и ветер --------------------------------------------------------------

@@ -530,7 +530,7 @@ def test_results_protocol_in_start_protocol_style(db, admin_client, comp):
             w = _result_widths({"is_field": False, "show_reaction": react}, team)
             assert sum(w) + 3 * len(w) == 190                            # ровно по ширине страницы
         w = _result_widths({"is_field": True, "show_reaction": False}, team)
-        assert sum(w) + 3 * len(w) == 255
+        assert sum(w) + 3 * len(w) == 190                                # все протоколы вертикальные
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     run = comp.events.get(discipline__code="run-60")
     page = admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
