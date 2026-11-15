@@ -27,6 +27,8 @@
   th.vert span { position: absolute; left: 50%; top: 50%; white-space: nowrap; transform: translate(-50%, -50%) rotate(-90deg); }
   td.grey, th.grey { background: #d9d9d9; }
   .heat { break-inside: avoid; page-break-inside: avoid; }
+  /* Итоговый протокол: длинная таблица переходит на следующий лист, шапка (thead) повторяется */
+  .heat.flow { break-inside: auto; page-break-inside: auto; }
   .heat + .heat { margin-top: 5mm; }
   tr { break-inside: avoid; page-break-inside: avoid; }
   .sign { display: flex; justify-content: space-between; margin-top: 3mm; font-size: 9pt; }
