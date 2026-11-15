@@ -264,7 +264,8 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
             item.note = post.get(f"note-{key}", "").strip()[:120]
         if group == "jump_v":
             cells = {}
-            for h in sorted(set(heights) | set((item.attempts or {}).keys())):
+            # только высоты из поля: ошибочную высоту секретарь стирает — её клетки и колонка убираются
+            for h in heights:
                 cell = normalize_cell(post.get(f"h-{key}-{h}", (item.attempts or {}).get(h, "")))
                 if cell:
                     cells[h] = cell

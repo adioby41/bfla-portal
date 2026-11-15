@@ -90,6 +90,14 @@ def test_high_jump_entry(admin_client, comp):
     for i in (a, b):
         i.refresh_from_db()
     assert (a.result, a.place, b.result, b.place) == ("1.91", 1, "1.86", 2)
+    # ошибочная высота стирается из поля — клетки и колонка убираются
+    admin_client.post(reverse("protocols:results", args=[hj.pk]),
+                      {"heights": "1.91", f"h-{a.pk}-1.91": "XO", f"h-{b.pk}-1.91": "XXX"})
+    a.refresh_from_db()
+    assert "1.86" not in a.attempts and a.attempts["1.91"] == "XO"
+    page = admin_client.get(reverse("protocols:results", args=[hj.pk])).content.decode()
+    assert 'name="h-{a.pk}-1.86"'.format(a=a) not in page and 'name="h-{a.pk}-1.91"'.format(a=a) in page
+    admin_client.post(reverse("protocols:results", args=[hj.pk]), data)  # вернуть обе высоты для остального теста
     page = admin_client.get(response.url).content.decode()
     assert "1.91" in page and 'name="h-' in page
     assert 'name="jo-' not in page                                        # первое место не делят: колонки нет
