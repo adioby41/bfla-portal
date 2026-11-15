@@ -21,6 +21,7 @@
   <table class="recbox">
     {% for r in b.records_box %}<tr><td class="recbox-label">{{ r.label }}</td><td class="recbox-result">{{ r.result }}</td><td>{{ r.holder }}</td><td class="recbox-date">{{ r.date }}</td></tr>{% endfor %}
   </table>
+  {% include "protocols/_legend.html" %}
   {% for heat in b.heats %}
   <div class="heat">
     <div class="sl-heat">
@@ -48,7 +49,6 @@
     </table>
   </div>
   {% endfor %}
-  {% include "protocols/_legend.html" %}
 </section>
 {% empty %}
 <p>Протоколов пока нет. Сформируйте старт.</p>
