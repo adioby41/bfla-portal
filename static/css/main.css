@@ -107,6 +107,11 @@ table.list td { padding: 8px 10px; border-top: 1px solid #EFEFF2; vertical-align
 .chip.off { background: #eeefec; border-style: dashed; color: #525252; cursor: not-allowed; border-radius: 16px; }
 .chip .why { font-size: 11px; color: #525252; }
 .chip.on .why { color: #d6d9de; }
+/* Высоты сетки в вводе результатов: чип с числом и крестиком удаления */
+.hj-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 6px 4px 14px; border-radius: 999px; border: 1px solid #CFCFCF; background: #fff; }
+.hj-chip .mono { font-size: 15px; }
+.hj-x { width: 26px; height: 26px; border-radius: 50%; border: none; background: #F0F0F5; color: #525252; font-size: 16px; line-height: 1; cursor: pointer; }
+.hj-x:hover { background: #b42318; color: #fff; }
 .counters { display: flex; gap: 24px; padding: 16px 20px; border-bottom: 1px solid #EAEAEA; flex-wrap: wrap; }
 .counter .n { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 600; }
 .counter .n.bad { color: #b42318; }
