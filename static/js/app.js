@@ -1,11 +1,20 @@
+// Фоновое обновление (онлайн-табло помечает свои запросы заголовком X-Background) о сбое молчит:
+// зритель ничего не нажимал, страница сама повторит запрос
+function isBackground(e) {
+  var config = e.detail && e.detail.requestConfig;
+  return !!(config && config.headers && config.headers["X-Background"]);
+}
+
 // Сообщение, если запрос HTMX не прошёл: иначе кнопки выглядят «замёрзшими»
 document.addEventListener("htmx:responseError", function (e) {
+  if (isBackground(e)) return;
   var status = e.detail.xhr ? e.detail.xhr.status : "";
   var text = status === 403 ? "Это действие сейчас недоступно." : "Не удалось сохранить (ошибка " + status + ").";
   alert(text + " Страница будет обновлена.");
   location.reload();
 });
-document.addEventListener("htmx:sendError", function () {
+document.addEventListener("htmx:sendError", function (e) {
+  if (isBackground(e)) return;
   alert("Нет связи с сервером. Проверьте интернет и повторите.");
 });
 

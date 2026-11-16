@@ -465,6 +465,11 @@ def summary_rows(blocks: list[dict]) -> list[dict]:
     return rows
 
 
+def named_finals(blocks: list[dict]) -> bool:
+    """Забеги с названием («Финал А», «Финал Б»): места между ними по положению, а не по времени."""
+    return any(getattr(b.get("heat"), "name", "") for b in blocks)
+
+
 def event_view(event, now: datetime | None = None) -> dict:
     """Всё для страницы вида: круги, забеги и строки в одном виде для бега и техники."""
     now = now or timezone.now()
@@ -543,7 +548,8 @@ def event_view(event, now: datetime | None = None) -> dict:
                 b["state"] = "live" if is_field and status == "live" else "unofficial"
             else:
                 b["state"] = "start"
-        summary = summary_rows(blocks) if not is_field and len(blocks) > 1 else []
+        # Финал А и Финал Б по времени не сводятся: Финал Б занимает места после Финала А
+        summary = summary_rows(blocks) if not is_field and len(blocks) > 1 and not named_finals(blocks) else []
         label = advance.round_name(event, round_no) if event.multi_round else ""
         out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],
                            "blocks": blocks, "official": official, "summary": summary,
@@ -563,6 +569,12 @@ def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
     view = event_view(event)
     block_rows = [r for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"] for r in b["rows"]]
     blocks = [b for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"]]
+    if not view["is_field"] and len(blocks) > 1 and named_finals(blocks):
+        # Финал А, затем Финал Б: тройка из Финала А, даже если в Финале Б время лучше
+        ranked = [(n, r) for n, b in enumerate(blocks) for r in b["rows"]
+                  if r["place"] and r["result"] and r["result"] not in ("DNS", "DNF", "DQ", "NM")]
+        ranked.sort(key=lambda item: (item[0], item[1]["place"]))
+        return [r for _, r in ranked][:limit]
     if not view["is_field"] and len(blocks) > 1:
         # несколько забегов: три лучших времени по всем забегам, место общее
         return [{**r, "place": r["overall"]} for r in summary_rows(blocks)][:limit]

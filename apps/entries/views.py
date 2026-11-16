@@ -490,7 +490,7 @@ def organizer(request, competition_id):
     open_entry = request.GET.get("open", "")
     return render(request, "entries/organizer.html", {
         "competition": competition, "entries": entries, "statuses": Entry.Status.choices,
-        "open_entry": int(open_entry) if open_entry.isdigit() else None,
+        "open_entry": int(open_entry) if open_entry.isdecimal() else None,
     })
 
 

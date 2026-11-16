@@ -25,7 +25,8 @@ from .services import submissions
 MAX_FILE_MB = 10
 ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".heic"}
 # Эти папки открыты всем (картинки, положения, фото), остальное только по правам
-PUBLIC_PREFIXES = ("competitions/", "athletes/")
+# Фотофиниш и фото заступов показывает публичная страница «Онлайн»
+PUBLIC_PREFIXES = ("competitions/", "athletes/", "photofinish/", "fouls/")
 
 
 def _check_file(f):

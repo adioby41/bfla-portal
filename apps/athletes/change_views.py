@@ -152,10 +152,10 @@ def review_list(request):
 @require_POST
 def merge_coaches(request):
     _federation(request)
-    ids = [int(x) for x in request.POST.getlist("coach") if x.isdigit()]
+    ids = [int(x) for x in request.POST.getlist("coach") if x.isdecimal()]
     keep_id = request.POST.get("keep", "")
     coaches = {c.pk: c for c in Coach.objects.filter(pk__in=ids)}
-    if not keep_id.isdigit() or int(keep_id) not in coaches or len(coaches) < 2:
+    if not keep_id.isdecimal() or int(keep_id) not in coaches or len(coaches) < 2:
         messages.error(request, "Отметьте минимум двух тренеров и выберите, какого оставить.")
         return redirect(reverse("athletes:review") + "?tab=coaches")
     keep = coaches[int(keep_id)]

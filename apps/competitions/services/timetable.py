@@ -131,7 +131,7 @@ def save_durations(competition, post) -> int:
         if not name.startswith("dur-"):
             continue
         _, event_id, key = name.split("-", 2)
-        if not event_id.isdigit() or int(event_id) not in events:
+        if not event_id.isdecimal() or int(event_id) not in events:
             continue
         updates.setdefault(int(event_id), {})[key] = clean_minutes(value)
     for event_id, values in updates.items():

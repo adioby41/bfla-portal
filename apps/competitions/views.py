@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.pagination import paginate
+from apps.accounts.params import int_param, year_param
 from apps.accounts.roles import can_manage, is_organizer, user_organization
 from apps.entries.models import Entry, EntryRow
 
@@ -28,8 +29,8 @@ def home(request):
         qs = qs.filter(level=level)
     if season:
         qs = qs.filter(season=season)
-    if month.isdigit():
-        qs = qs.filter(start_date__month=int(month))
+    if int_param(month, 1, 12):
+        qs = qs.filter(start_date__month=int_param(month, 1, 12))
     if city:
         qs = qs.filter(city__icontains=city)
 
@@ -40,8 +41,8 @@ def home(request):
     past_qs = qs.filter(end_date__lt=today).order_by("-start_date", "name")
     years = sorted({d.year for d in Competition.objects.filter(published=True, end_date__lt=today)
                     .values_list("start_date", flat=True)}, reverse=True)
-    if year.isdigit():
-        past_qs = past_qs.filter(start_date__year=int(year))
+    if year_param(year):
+        past_qs = past_qs.filter(start_date__year=year_param(year))
     params = request.GET.copy()
     params.pop("page", None)
     page = paginate(request, past_qs, 20) if tab == "past" else None
@@ -102,7 +103,10 @@ def detail(request, pk):
     my_entry = Entry.objects.filter(competition=competition, organization=organization).first() if organization else None
     teams = (
         competition.entries.exclude(status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN])
-        .annotate(n=Count("rows", filter=~Q(rows__status__in=["replaced", "removed", "draft"])))
+        # счёт по людям, как «Всего участников»: спортсмен с тремя видами один, эстафетные строки не считаются
+        .annotate(n=Count("rows__athlete", distinct=True,
+                          filter=~Q(rows__status__in=EntryRow.NOT_ENTERED)
+                          & ~Q(rows__event__discipline__group="relay")))
         .select_related("organization")
     )
     def team_order(entry):

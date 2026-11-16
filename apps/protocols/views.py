@@ -342,14 +342,14 @@ def move_entries(request, event_id):
         for item in HeatEntry.objects.filter(heat__event=event, heat__round=first):
             heat_no = request.POST.get(f"heat-{item.pk}", "")
             pos = request.POST.get(f"pos-{item.pk}", "")
-            if heat_no.isdigit() and int(heat_no) > 0:
+            if heat_no.isdecimal() and int(heat_no) > 0:
                 number = int(heat_no)
                 if number not in heats:
                     start_at = event.start_at + timedelta(minutes=event.heat_interval * (number - 1)) \
                         if event.start_at else None
                     heats[number] = Heat.objects.create(event=event, round=round_, number=number, start_at=start_at)
                 item.heat = heats[number]
-            if pos.isdigit() and int(pos) > 0:
+            if pos.isdecimal() and int(pos) > 0:
                 item.position = int(pos)
             item.save(update_fields=["heat", "position"])
         Heat.objects.filter(event=event, round=first, entries__isnull=True).delete()
@@ -424,7 +424,7 @@ def set_advance(request, event_id):
 
     def number(name):
         value = request.POST.get(name, "").strip()
-        return int(value) if value.isdigit() else 0
+        return int(value) if value.isdecimal() else 0
 
     program_days = {d.isoformat() for d in _program_days(event.competition)}
     mode = request.POST.get("mode", "")
@@ -691,7 +691,7 @@ def _event_pdf(request, event_id, kind):
     _organizer(request, event)
     blocks = _round_blocks(event)
     wanted = request.GET.get("round", "")
-    if wanted.isdigit():
+    if wanted.isdecimal():
         picked = [b for b in blocks if any(h.round == int(wanted) for h in b["heats"])]
         blocks = picked or blocks
     return _pdf_response(request, blocks, event.competition, f"{kind}_{event.lynx_number or event.pk}.pdf", kind)

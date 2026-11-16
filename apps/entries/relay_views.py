@@ -73,7 +73,7 @@ def relay_save(request, pk, event_id):
         raw = request.POST.get(f"leg{n}", "")
         if not raw:
             continue
-        athlete = allowed.get(int(raw)) if raw.isdigit() else None
+        athlete = allowed.get(int(raw)) if raw.isdecimal() else None
         if athlete is None:
             error = "Спортсмен не из заявленных в предварительной заявке или не подходит этой эстафете"
         elif athlete in legs:

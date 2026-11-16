@@ -420,7 +420,7 @@ def callroom_edit(request, pk):
     if request.method == "POST":
         for event in events:
             value = request.POST.get(f"open-{event.pk}", "").strip()
-            minutes = int(value) if value.isdigit() and 0 < int(value) < 240 else None
+            minutes = int(value) if value.isdecimal() and 0 < int(value) < 240 else None
             if value == "" or minutes is not None:
                 event.callroom_open_min = minutes if value != "" else None
                 event.save(update_fields=["callroom_open_min"])

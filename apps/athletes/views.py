@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.models import Region
 from apps.accounts.pagination import paginate
+from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
 
 from .models import Athlete, Coach
@@ -27,12 +28,14 @@ def registry(request):
                            | Q(last_name_lat__icontains=word))
     if sex in ("M", "F"):
         qs = qs.filter(sex=sex)
-    if region.isdigit():
-        qs = qs.filter(Q(region_id=region) | Q(region2_id=region))
-    if year_from.isdigit():
-        qs = qs.filter(birth_date__year__gte=int(year_from))
-    if year_to.isdigit():
-        qs = qs.filter(birth_date__year__lte=int(year_to))
+    region_id = int_param(region)
+    if region_id:
+        qs = qs.filter(Q(region_id=region_id) | Q(region2_id=region_id))
+    # год вне 1–9999 и «²» вместо цифры фильтром не считаем: раньше страница на них падала
+    if year_param(year_from):
+        qs = qs.filter(birth_date__year__gte=year_param(year_from))
+    if year_param(year_to):
+        qs = qs.filter(birth_date__year__lte=year_param(year_to))
     page = paginate(request, qs, 50)
     params = request.GET.copy()
     params.pop("page", None)

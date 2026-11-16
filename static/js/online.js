@@ -19,7 +19,7 @@
     if (!root) return;
     var status = document.getElementById("live-status");
     var targets = JSON.parse(root.dataset.targets || "{}");
-    var pending = {}, retry = 1000, wsOk = false;
+    var pending = {}, retry = 1000, wsOk = false, wasConnected = false;
 
     function refresh(kind) {
       var t = targets[kind];
@@ -27,7 +27,9 @@
       pending[kind] = true;
       setTimeout(function () {
         pending[kind] = false;
-        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML" });
+        // X-Background: при сбое фонового запроса зрителю не показываем окно с ошибкой (см. app.js)
+        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML", headers: { "X-Background": "1" } })
+          .catch(function () { /* нет связи: следующий опрос повторит */ });
       }, 150);
     }
     function refreshAll() { Object.keys(targets).forEach(refresh); }
@@ -48,6 +50,9 @@
       var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + root.dataset.ws);
       ws.onopen = function () {
         wsOk = true; retry = 1000;
+        // связь вернулась после обрыва: сразу подтягиваем то, что пришло, пока её не было
+        if (wasConnected) refreshAll();
+        wasConnected = true;
         if (status) { status.textContent = "● онлайн, без задержки"; status.className = "live-status on"; }
       };
       ws.onmessage = function (e) {
