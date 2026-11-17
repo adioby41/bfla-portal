@@ -81,6 +81,7 @@ def save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
         data["heights"] = " ".join(sorted(heights, key=Decimal))
         for h in heights:
             data[f"h-{key}-{h}"] = posted.get(f"h-{key}-{h}", cells.get(h, ""))
+        data[f"jo-{key}"] = posted.get(f"jo-{key}", item.jump_off)
     else:
         old = item.attempts if isinstance(item.attempts, list) else []
         for n in range(1, 7):
@@ -200,3 +201,59 @@ def current_height(heights: list[str], items) -> str | None:
             if not cell_finished(cells.get(h, "")):
                 return h
     return heights[-1] if heights else None
+
+
+# --- перепрыжка за первое место (TR 26.9) -----------------------------------------------------------------------
+
+def jump_off_step(event) -> Decimal:
+    """Шаг планки в перепрыжке: высота 2 см, шест 5 см."""
+    return Decimal("0.05") if event.discipline.code == "pole-vault" else Decimal("0.02")
+
+
+def jump_off_needed(items, active) -> list:
+    """Кто прыгает перепрыжку: все закончили, на первом месте больше одного (или перепрыжка уже идёт)."""
+    if active:
+        return []
+    started = [i for i in items if i.jump_off]
+    tied = [i for i in items if i.place == 1 and i.result_value is not None]
+    if len(tied) > 1:
+        return tied
+    if started:
+        # уже решилось: показываем участников перепрыжки, чтобы можно было поправить
+        return [i for i in items if i.jump_off or i.place == 1]
+    return []
+
+
+def jump_off_next(event, tied, heights: list[str]) -> str:
+    """Следующая высота перепрыжки: первая — следующая по подъёму выше общего результата; потом все не взяли —
+    планку вниз на шаг, все взяли — вверх на шаг."""
+    step = jump_off_step(event)
+    series = [rules.parse_jump_off(i.jump_off) for i in tied]
+    done = min((len(s) for s in series), default=0)
+    if done == 0:
+        best = max((i.result_value for i in tied), default=None)
+        above = [h for h in heights if best is not None and Decimal(h) > best]
+        value = Decimal(above[0]) if above else (best or Decimal(0)) + step
+    else:
+        last = [s[done - 1] for s in series]
+        height = last[0][0]
+        if all(not ok for _, ok in last):
+            value = height - step
+        elif all(ok for _, ok in last):
+            value = height + step
+        else:
+            return ""                     # кто-то взял, кто-то нет: победитель определён
+    return f"{value:.2f}"
+
+
+def next_jump_off(text: str, height: str, mark: str) -> str:
+    """Кнопка перепрыжки: O или X на высоте добавляет попытку, «back» стирает последнюю."""
+    attempts = rules.parse_jump_off(text)
+    if mark == "back":
+        return rules.format_jump_off(attempts[:-1])
+    value = parse_height(height)
+    if value is None:
+        raise InputError("Высота перепрыжки не понята: введите 1.88 или 188.")
+    if mark not in ("O", "X"):
+        raise InputError("В перепрыжке только O или X.")
+    return rules.format_jump_off(attempts + [(Decimal(value), mark == "O")])

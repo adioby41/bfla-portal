@@ -8,5 +8,5 @@
   <h1>{{ event.short_label }}</h1>
   {% if rounds|length > 1 %}<nav class="chips">{% for r, label in rounds %}<a class="chip{% if r == round_no %} on{% endif %}" href="?round={{ r }}">{{ label }}</a>{% endfor %}</nav>{% endif %}
 </section>
-<div id="op-body">{% include "live/_op_body.html" %}</div>
+<div id="op-body" data-ws="/ws/online/{{ competition.pk }}/" data-refresh="{% url 'live:op_event' competition.pk event.pk %}?round={{ round_no|default_if_none:'' }}{% if final_order %}&final=1{% endif %}">{% include "live/_op_body.html" %}</div>
 {% endblock %}

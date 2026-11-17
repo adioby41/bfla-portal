@@ -150,6 +150,11 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
             item.now_cell = cells.get(now, "") if now else ""
             item.now_finished = operator_input.cell_finished(item.now_cell)
         # выбывшие и со статусом опускаются вниз: оператору остаются те, кто ещё прыгает
+        active = [i for i in items if not (i.out or i.status)]
+        tied = operator_input.jump_off_needed(items, active)
+        for i in tied:
+            i.jo_text = i.jump_off_text
+        context.update(jump_off=tied, jump_off_next=operator_input.jump_off_next(event, tied, heights) if tied else "")
         context.update(heights=heights, now_height=now, cells=operator_input.VERTICAL_CELLS,
                        hj_buttons=operator_input.HJ_BUTTONS,
                        ordered=[i for i in items if not (i.out or i.status)],
@@ -178,6 +183,9 @@ def event_page(request, pk, event_id):
     if who is None:
         return redirect("live:op_login", pk=pk)
     context = _context(competition, who, event, _round(request), final_order=request.GET.get("final") == "1")
+    if request.headers.get("HX-Request"):
+        # обновление по сигналу: другой оператор или Lynx что-то ввёл
+        return render(request, "live/_op_body.html", context)
     return render(request, "live/op_event.html", context)
 
 
@@ -223,7 +231,11 @@ def save_item(request, pk, event_id, item_id):
     message = ""
     try:
         mark, height = request.POST.get("mark"), request.POST.get("height", "")
-        if mark and event.discipline.group == "jump_v":
+        jo_mark = request.POST.get("jo_mark")
+        if jo_mark and event.discipline.group == "jump_v":
+            posted[f"jo-{item.pk}"] = operator_input.next_jump_off(item.jump_off, request.POST.get("jo_height", ""),
+                                                                   jo_mark)
+        elif mark and event.discipline.group == "jump_v":
             # кнопка O, X, -, r или ⌫ у текущей высоты
             cells = item.attempts if isinstance(item.attempts, dict) else {}
             if height not in operator_input.event_heights(event):
@@ -251,6 +263,10 @@ def heights(request, pk, event_id):
             operator_input.add_height(event, request.POST.get("add", ""))
     except operator_input.InputError as exc:
         message = str(exc)
+    else:
+        from apps.lynx.services import push
+
+        push.notify(competition.pk, {"t": "tables"})       # новые высоты сразу у зрителей и у других операторов
     context = _context(competition, who, event, _round(request))
     context.update({"message": message, "ok": not message})
     return render(request, "live/_op_body.html", context)

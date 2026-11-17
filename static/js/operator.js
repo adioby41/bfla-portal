@@ -68,3 +68,39 @@
     typing = null;
   });
 })();
+
+// Ввод с нескольких устройств: другой оператор, секретарь или Lynx что-то сохранил — экран вида обновляется сам.
+// Пока оператор печатает в поле, обновление ждёт, чтобы не сбить ввод.
+(function () {
+  var body = document.getElementById("op-body");
+  if (!body || !window.htmx) return;
+  var url = body.dataset.refresh, pending = false, timer = null, wsOk = false;
+
+  function busy() {
+    var el = document.activeElement;
+    return el && body.contains(el) && (el.tagName === "INPUT" || el.tagName === "SELECT");
+  }
+  function refresh() {
+    timer = null;
+    if (busy()) { pending = true; return; }
+    pending = false;
+    htmx.ajax("GET", url, { target: "#op-body", swap: "innerHTML", headers: { "X-Background": "1" } })
+      .catch(function () { /* нет связи: обновится по следующему сигналу */ });
+  }
+  function later(ms) { if (!timer) timer = setTimeout(refresh, ms); }
+
+  body.addEventListener("focusout", function () { if (pending) later(600); });
+
+  function connect() {
+    if (!body.dataset.ws || !window.WebSocket) return;
+    var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + body.dataset.ws);
+    ws.onopen = function () { wsOk = true; };
+    ws.onmessage = function (e) {
+      try { if (JSON.parse(e.data).t !== "tables") return; } catch (err) { return; }
+      later(700);           // собственное сохранение тоже приходит сигналом: даём ответу лечь первым
+    };
+    ws.onclose = function () { wsOk = false; setTimeout(connect, 3000); };
+  }
+  connect();
+  setInterval(function () { if (!wsOk) later(0); }, 15000);   // без WebSocket — раз в 15 секунд
+})();

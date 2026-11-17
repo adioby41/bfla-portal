@@ -644,3 +644,43 @@ def test_high_jump_out_goes_down(open_comp, client):
         page = client.post(url, {"mark": "X", "height": "1.40"}).content.decode()
     assert "Выбыли (1)" in page
     assert page.index("Прыгунья2") < page.index("Выбыли") < page.index("Прыгунья1")   # выбывшая внизу
+
+
+def test_jump_off_for_first_place(open_comp, client):
+    from apps.protocols.services import results_apply
+
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\t{n}\tАнна" for n in ("Первая", "Вторая", "Третья"))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.70 1.80 1.86 1.90"
+    hj.save()
+    a, b, c = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    a.attempts = {"1.70": "O", "1.80": "O", "1.86": "O", "1.90": "XXX"}
+    b.attempts = {"1.70": "O", "1.80": "-", "1.86": "O", "1.90": "XXX"}
+    c.attempts = {"1.70": "O", "1.80": "XXX"}
+    for i in (a, b, c):
+        i.save()
+    results_apply.recompute_event(hj)
+    _login(client, open_comp, _operator(open_comp))
+    page = client.get(reverse("live:op_event", args=[open_comp.pk, hj.pk])).content.decode()
+    assert "Перепрыжка за 1 место" in page and 'value="1.90"' in page       # первая высота: следующая по подъёму
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, hj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {"jo_mark": "X", "jo_height": "1.90"})
+    page = client.post(url(b), {"jo_mark": "X", "jo_height": "1.90"}).content.decode()
+    assert 'value="1.88"' in page                                            # обе не взяли: ниже на 2 см
+    client.post(url(a), {"jo_mark": "O", "jo_height": "188"})
+    client.post(url(b), {"jo_mark": "X", "jo_height": "1.88"})
+    a.refresh_from_db()
+    b.refresh_from_db()
+    assert (a.place, b.place) == (1, 2) and a.jump_off == "1.90X 1.88O"
+    view = client.get(reverse("lynx:online_event", args=[open_comp.pk, hj.pk])).content.decode()
+    assert "перепрыжка: 1.90 X, 1.88 O" in view
+
+
+def test_operator_screen_refresh_partial(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    _login(client, open_comp, _operator(open_comp))
+    url = reverse("live:op_event", args=[open_comp.pk, ev(open_comp, "run-100").pk])
+    full = client.get(url).content.decode()
+    part = client.get(url, HTTP_HX_REQUEST="true").content.decode()
+    assert 'data-ws="/ws/online/' in full and "<html" not in part and "op-card" in part

@@ -1,0 +1,17 @@
+<section class="card stack op-jump-off">
+  <h2>Перепрыжка за 1 место</h2>
+  <p class="muted small">Равенство за первое место (TR 26.9): у каждого одна попытка на высоте. Все не взяли — планка ниже на {% if event.discipline.code == "pole-vault" %}5{% else %}2{% endif %} см, все взяли — выше. Кто взял, а другой нет, — победитель.</p>
+  {% if not locked %}<label class="lbl">Высота перепрыжки <input class="field mono op-new-height" id="op-jo-height" name="jo_height" value="{{ jump_off_next }}" inputmode="decimal" autocomplete="off" placeholder="1.88"></label>
+  {% if not jump_off_next %}<div class="muted small">Победитель определён. Если ошибка — сотрите последнюю попытку (⌫).</div>{% endif %}{% endif %}
+  {% for item in jump_off %}{% url 'live:op_save_item' competition.pk event.pk item.pk as save_url %}
+  <div class="op-row op-jo-row" hx-target="#op-body" hx-swap="innerHTML" hx-vals='{"round": "{{ round_no }}"}'>
+    <span class="mono op-place">{% if item.place %}{{ item.place }} м.{% endif %}</span>
+    <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small mono">{{ item.jo_text|default:"попыток нет" }}</span></span>
+    {% if not locked %}<span class="row-gap">
+      <button type="button" class="btn op-key primary" hx-post="{{ save_url }}" hx-include="#op-jo-height" hx-vals='{"jo_mark": "O"}'>O</button>
+      <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-include="#op-jo-height" hx-vals='{"jo_mark": "X"}'>X</button>
+      <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-vals='{"jo_mark": "back"}' {% if not item.jump_off %}disabled{% endif %}>⌫</button>
+    </span>{% endif %}
+  </div>
+  {% endfor %}
+</section>
