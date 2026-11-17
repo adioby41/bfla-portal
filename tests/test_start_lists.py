@@ -101,7 +101,7 @@ def test_titles():
     class E:
         discipline, age_group, sex = D, G, "F"
 
-    assert event_titles(E) == ("Бег 10 000 метров. Юниорки", "Бег 10000 Юниорки")
+    assert event_titles(E) == ("Бег 10 000 метров. Юниорки U20", "Бег 10000 Юниорки U20")
 
 
 def test_secretary_pages(admin_client, comp):
