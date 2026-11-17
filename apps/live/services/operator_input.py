@@ -98,7 +98,7 @@ def normalize_mark(text: str) -> str:
 
 def _apply(event, data: dict) -> list[HeatEntry]:
     conflicts: list[HeatEntry] = []
-    results_apply.read_post(event, data, conflicts)
+    results_apply.read_post(event, data, conflicts, keep_thousandths=True)
     results_apply.recompute_event(event)
     push.notify(event.competition_id, {"t": "tables"})
     return conflicts

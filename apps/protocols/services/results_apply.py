@@ -105,6 +105,8 @@ def display_result(group: str, item: HeatEntry, distance_m: int | None = None, i
         return ""
     if group in ("run", "hurdles", "steeple", "walk", "relay"):
         step = rules.time_step(group, distance_m, item.manual)
+        if item.thousandths and step == rules.HUNDREDTH:
+            step = Decimal("0.001")                           # ввели с тысячными: так и показываем
         text = rules.format_time(item.result_value, step)
         if item.manual and group in ("run", "hurdles", "steeple", "relay") and step < rules.SECOND:
             text += "*"  # ручной хронометраж
@@ -304,7 +306,7 @@ def _posted_ids(post) -> set[str]:
     return ids
 
 
-def read_post(event, post, conflicts: list | None = None) -> list[str]:
+def read_post(event, post, conflicts: list | None = None, keep_thousandths: bool = False) -> list[str]:
     """Записывает введённое в записи вида (без сохранения мест) и возвращает список высот для вертикальных.
     Пишутся только записи, которые были в форме. Запись, изменённую кем-то после открытия страницы (принята из Lynx,
     правка во второй вкладке), не перезаписываем: она попадает в conflicts."""
@@ -346,6 +348,10 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
             if not (shown and text.strip() == shown):
                 # время не трогали: тысячные из Lynx остаются (в поле показано округлённое до сотых)
                 item.result_value = parse_time(text)
+                # ввод с телефона (keep_thousandths): набрали три знака после точки (7.231) — так и показываем.
+                # Экран секретаря округляет вверх до сотых по правилам WA
+                decimals = text.strip().rsplit(".", 1)[1] if "." in text else ""
+                item.thousandths = keep_thousandths and item.result_value is not None and len(decimals) >= 3
             item.reaction = _reaction(post.get(f"react-{key}", ""))
             item.wind = None if event.competition.is_indoor else parse_wind(post.get(f"wind-h{item.heat_id}", ""))
             item.manual = bool(post.get(f"hand-h{item.heat_id}"))
@@ -353,7 +359,7 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
             item.record = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
         item.save(update_fields=["status", "status_note", "note", "attempts", "jump_off", "result_value", "reaction",
-                                 "wind", "record", "void_reason", "manual", "updated_at"])
+                                 "wind", "record", "void_reason", "manual", "thousandths", "updated_at"])
     return heights
 
 

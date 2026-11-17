@@ -49,6 +49,8 @@ def format_time(seconds: Decimal, step: Decimal = HUNDREDTH) -> str:
         s = f"{int(secs):02d}" if (hours or minutes) else f"{int(secs)}"
     elif step >= TENTH:
         s = f"{secs:04.1f}" if (hours or minutes) else f"{secs:.1f}"
+    elif step < HUNDREDTH:                                   # тысячные, введённые вручную: 7.231
+        s = f"{secs:06.3f}" if (hours or minutes) else f"{secs:.3f}"
     else:
         s = f"{secs:05.2f}" if (hours or minutes) else f"{secs:.2f}"
     if hours:

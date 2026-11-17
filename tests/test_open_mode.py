@@ -158,10 +158,10 @@ def test_track_heat_entry_is_live_at_once(open_comp, client):
     page = client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data).content.decode()
     assert "сохранено" in page and f'id="op-heat-{heat.pk}"' in page          # в ответе только карточка забега
     ivanov = HeatEntry.objects.get(pk=items["Иванов"].pk)
-    assert ivanov.result == "10.86" and ivanov.wind == D("1.2") and ivanov.place == 2   # вверх до сотых
+    assert ivanov.result == "10.851" and ivanov.wind == D("1.2") and ivanov.place == 2   # тысячные как ввели
     # зрители видят сразу, «Идёт», с местами
     view = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk])).content.decode()
-    assert "10.86" in view and "10.70" in view
+    assert "10.851" in view and "10.70" in view
     statuses = {(i["event"].pk, i["round"]): i["status"] for d in board.schedule(open_comp).values() for i in d}
     assert statuses[(run.pk, Heat.Round.HEATS)] == "live"
     later = timezone.now() + timedelta(minutes=6)
@@ -684,3 +684,19 @@ def test_operator_screen_refresh_partial(open_comp, client):
     full = client.get(url).content.decode()
     part = client.get(url, HTTP_HX_REQUEST="true").content.decode()
     assert 'data-ws="/ws/online/' in full and "<html" not in part and "op-card" in part
+
+
+def test_thousandths_typed_are_kept(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get(number=1)
+    a, b = heat.entries.order_by("position")
+    url = reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk])
+    client.post(url, {f"time-{a.pk}": "10,851", f"time-{b.pk}": "10.85"})
+    a.refresh_from_db()
+    b.refresh_from_db()
+    assert a.result == "10.851" and b.result == "10.85" and (b.place, a.place) == (1, 2)
+    client.post(url, {f"time-{a.pk}": "10.86"})                     # переписали с сотыми: снова сотые
+    a.refresh_from_db()
+    assert a.result == "10.86" and not a.thousandths

@@ -75,6 +75,9 @@ class HeatEntry(models.Model):
     result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
     wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
     manual = models.BooleanField("ручной хронометраж", default=False)
+    # Время введено вручную с тысячными (7.231): так и показываем. Из Lynx тысячные хранятся, но по правилам
+    # в протоколе время округляется вверх до сотых
+    thousandths = models.BooleanField("показывать тысячные", default=False)
     reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
     attempts = models.JSONField("попытки", default=list, blank=True)
     # Перепрыжка за первое место в высоте и шесте: «2.10X 2.08O», по одной попытке на высоте
