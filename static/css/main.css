@@ -549,3 +549,10 @@ table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-
 .mode-tag.online { background: #FDEDE6; color: #B4401C; }
 .ol-bar-now { color: #B4401C; font-weight: 700; }
 .op-out-title { margin: 16px 0 4px; color: #6b7078; font-size: 16px; }
+
+/* Широкая таблица на телефоне: колонка «Спортсмен» закреплена слева, чтобы при прокрутке было видно, чей результат */
+.table-scroll .sticky-col { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .18); min-width: 130px; }
+.table-scroll th.sticky-col { z-index: 2; }
+.live-row-now td.sticky-col { background: #DDF3E5; }
+.live-row-next td.sticky-col { background: #DCEEFB; }
+tr.fav-row td.sticky-col { background: #FFF8E6; }

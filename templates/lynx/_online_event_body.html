@@ -6,9 +6,9 @@
 <details class="card stack ol-summary">
   <summary><b>Сводная по всем забегам</b> <span class="muted">все участники по времени, с результатом {{ chosen.summary_n }} из {{ chosen.summary|length }}</span></summary>
   <div class="table-scroll"><table class="list ol-table">
-    <tr><th>#</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th><th>Забег</th><th>Результат</th><th></th></tr>
+    <tr><th>#</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th><th>Забег</th><th>Результат</th><th></th></tr>
     {% for r in chosen.summary %}<tr><td class="mono"><b>{{ r.overall|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
-      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td><td class="hide-sm">{{ r.team }}</td>
+      <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td><td class="hide-sm">{{ r.team }}</td>
       <td class="muted">{{ r.heat_label }}{% if r.place %}, {{ r.place }} м.{% endif %}</td>
       <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}">{{ f }}</span>{% endfor %}</td>
       <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td></tr>{% endfor %}
@@ -26,13 +26,13 @@
   {% if vertical and b.heights %}<div class="muted small ol-bar">Подъём планки: {% for h in b.heights %}<span class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% if b.bar_now %} — сейчас <b class="mono">{{ b.bar_now }}</b>{% endif %}</div>{% endif %}
   <div class="table-scroll"><table class="list ol-table">
   {% if is_field %}
-    <tr><th>Место</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
+    <tr><th>Место</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th>
       {% if vertical %}{% for h in b.heights %}<th class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</th>{% endfor %}{% else %}{% for n in b.cols %}<th class="att-col">{{ n }}</th>{% endfor %}{% endif %}
       <th>Результат</th><th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
     {% for r in b.rows %}
     <tr class="{% if r.state == 'now' %}live-row-now{% elif r.state == 'next' %}live-row-next{% endif %}">
       <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
-      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}{% if r.jump_off %}<div class="muted small mono">перепрыжка: {{ r.jump_off }}</div>{% endif %}</td>
+      <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}{% if r.jump_off %}<div class="muted small mono">перепрыжка: {{ r.jump_off }}</div>{% endif %}</td>
       <td class="hide-sm">{{ r.team }}</td>
       {% if vertical %}
         {% for h in b.heights %}<td class="mono">{% for hh, cell in r.cells.items %}{% if hh == h %}{{ cell }}{% endif %}{% endfor %}</td>{% endfor %}
@@ -45,13 +45,13 @@
     </tr>
     {% endfor %}
   {% else %}
-    <tr>{% if b.has_results %}<th>Место</th>{% endif %}<th>Дор.</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
+    <tr>{% if b.has_results %}<th>Место</th>{% endif %}<th>Дор.</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th>
       {% if b.has_results %}<th>Результат</th>{% if show_reaction %}<th>Реакция</th>{% endif %}{% endif %}<th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
     {% for r in b.rows %}
     <tr>
       {% if b.has_results %}<td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>{% endif %}
       <td class="mono">{{ r.position|default_if_none:"" }}</td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
-      <td>{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
+      <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
       <td class="hide-sm">{{ r.team }}</td>
       {% if b.has_results %}
       <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>

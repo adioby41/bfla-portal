@@ -3,8 +3,8 @@
   <details class="entered-event" data-key="{{ b.event.pk }}">
     <summary><span>{{ b.event.short_label }}</span><span class="mono">{{ b.rows|length }}</span></summary>
     <div class="table-scroll"><table class="list">
-      <tr><th>Место</th><th>Спортсмен</th><th>Принадлежность</th><th>Результат</th><th>Ветер</th></tr>
-      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td>{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.aff }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.wind|default_if_none:"" }}</td></tr>{% endfor %}
+      <tr><th>Место</th><th class="sticky-col">Спортсмен</th><th>Принадлежность</th><th>Результат</th><th>Ветер</th></tr>
+      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="sticky-col">{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.aff }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.wind|default_if_none:"" }}</td></tr>{% endfor %}
     </table></div>
   </details>
   {% empty %}<div>Результаты появятся во время соревнования.</div>{% endfor %}

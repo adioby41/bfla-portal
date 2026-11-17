@@ -110,10 +110,10 @@
     {% for h in b.heats %}
     {% if h.heat.label %}<div class="start-heat"><b>{{ h.heat.label }}</b>{% if h.heat.start_at %} · <span class="mono">{{ h.heat.start_at|date:"H:i" }}</span>{% endif %}</div>{% endif %}
     <div class="table-scroll"><table class="list pub-start">
-      <tr><th>{% if b.has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th></tr>
+      <tr><th>{% if b.has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th class="sticky-col">Спортсмен</th><th>Г.р.</th><th>Принадлежность</th></tr>
       {% for i in h.items %}
       <tr><td class="mono">{{ i.position }}</td><td class="mono">{{ i.entry_row.bib|default:"" }}</td>
-          <td>{% if i.is_relay %}{{ i.display_name }}{% elif i.athlete.is_guest %}{{ i.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' i.athlete.pk %}">{{ i.athlete.full_name }}</a>{% endif %}</td>
+          <td class="sticky-col">{% if i.is_relay %}{{ i.display_name }}{% elif i.athlete.is_guest %}{{ i.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' i.athlete.pk %}">{{ i.athlete.full_name }}</a>{% endif %}</td>
           <td class="mono">{% if not i.is_relay %}{{ i.athlete.birth_year|default_if_none:"" }}{% endif %}</td><td>{{ i.affiliation }}</td></tr>
       {% endfor %}
     </table></div>
