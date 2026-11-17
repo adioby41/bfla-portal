@@ -131,6 +131,7 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
             item.current_slot = dict(item.slots).get(item.current, {}) if item.current else {}
             item.finalist = finalists is not None and item.pk in finalists
         context.update(final_ready=ready, final_order=final_order and ready)
+        _queue(context, operator_input.sector_queue(event, items, in_round))
         if final_order and ready:
             # попытки 4-6: финалисты в порядке выступления (с 8-го места к 1-му), не вошедшие ниже
             by_pk = {i.pk: i for i in items}
@@ -153,6 +154,7 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
             item.started = any(c.replace("-", "") for c in cells.values())
             item.start_height = next((h for h in heights if cells.get(h, "") != "-"), "")
         # выбывшие и со статусом опускаются вниз: оператору остаются те, кто ещё прыгает
+        _queue(context, operator_input.sector_queue(event, items, in_round, now))
         active = [i for i in items if not (i.out or i.status)]
         tied = operator_input.jump_off_needed(items, active)
         for i in tied:
@@ -163,6 +165,17 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
                        ordered=[i for i in items if not (i.out or i.status)],
                        out=[i for i in items if i.out or i.status])
     return context
+
+
+QUEUE = [("now", "Сейчас"), ("ready", "Готовится"), ("next", "Следом")]
+
+
+def _queue(context, queue) -> None:
+    """Метки на карточках и строка сверху: 1 — выполняет попытку, 2 — готовится, 3 — следом."""
+    context["queue"] = []
+    for n, (item, (code, label)) in enumerate(zip(queue, QUEUE), start=1):
+        item.queue_n, item.queue_code, item.queue_label = n, code, label
+        context["queue"].append(item)
 
 
 def _event_for(request, pk, event_id):
@@ -199,9 +212,9 @@ def _card(request, competition, who, event, round_no, *, heat=None, item=None, m
     if heat is not None:
         context["heat"] = next(h for h in context["heats"] if h.pk == heat.pk)
         return render(request, "live/_op_heat.html", context)
-    if context["is_vertical"]:
-        # высота: обновляем весь вид, чтобы выбывший сразу ушёл вниз, а текущая высота пересчиталась
-        context.update({"message": context.pop("card_message"), "ok": ok and not message})
+    if context["is_vertical"] or context["is_horizontal"]:
+        # техника: обновляем весь вид — очередь «сейчас / готовится / следом», выбывшие вниз, текущая высота
+        context.update({"message": context.pop("card_message"), "ok": ok and not message, "oob": False})
         return render(request, "live/_op_body.html", context)
     context["item"] = next(i for h in context["heats"] for i in h.items if i.pk == item.pk)
     return render(request, "live/_op_field_item.html", context)

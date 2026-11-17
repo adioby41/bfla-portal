@@ -7,11 +7,13 @@
   {% for heat in heats %}{% include "live/_op_heat.html" %}{% endfor %}
 {% elif is_horizontal %}
   <p class="muted small op-hint">Для каждого спортсмена показана попытка, которую он делает сейчас: число (7,45), <b>X</b> заступ, <b>–</b> пропуск. Сохраняется само при переходе к следующему полю. Остальные попытки — в «Все попытки».</p>
+{% if queue %}<div class="card op-queue-bar">{% for item in queue %}<a href="#op-item-{{ item.pk }}" class="op-queue {{ item.queue_code }}">{{ item.queue_label }}: <b>{{ item.athlete.full_name }}</b>{% if item.entry_row.bib %} <span class="mono">№{{ item.entry_row.bib }}</span>{% endif %}</a>{% endfor %}</div>{% endif %}
   <div id="op-final-bar">{% include "live/_op_final_bar.html" %}</div>
   {% for item in ordered %}{% include "live/_op_field_item.html" %}{% endfor %}
   {% if out %}<details class="card op-out"><summary><b>Не вошли в финал ({{ out|length }})</b></summary>{% for item in out %}{% include "live/_op_field_item.html" %}{% endfor %}</details>{% endif %}
 {% elif is_vertical %}
   {% include "live/_op_heights.html" %}
+  {% if queue %}<div class="card op-queue-bar">{% for item in queue %}<a href="#op-item-{{ item.pk }}" class="op-queue {{ item.queue_code }}">{{ item.queue_label }}: <b>{{ item.athlete.full_name }}</b>{% if item.entry_row.bib %} <span class="mono">№{{ item.entry_row.bib }}</span>{% endif %}</a>{% endfor %}</div>{% endif %}
   {% if jump_off %}{% include "live/_op_jump_off.html" %}{% endif %}
   {% for item in ordered %}{% include "live/_op_hj_item.html" %}{% empty %}<section class="card muted">Все закончили выступление.</section>{% endfor %}
   {% if out %}<h2 class="op-out-title">Выбыли ({{ out|length }})</h2>{% for item in out %}{% include "live/_op_hj_item.html" %}{% endfor %}{% endif %}

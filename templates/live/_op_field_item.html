@@ -1,8 +1,8 @@
 {% url 'live:op_save_item' competition.pk event.pk item.pk as save_url %}
-<div class="card stack op-card{% if item.finalist and final_order %} op-finalist{% endif %}" id="op-item-{{ item.pk }}" hx-target="this" hx-swap="outerHTML" hx-vals='{"round": "{{ round_no }}", "final": "{% if final_order %}1{% endif %}"}'>
+<div class="card stack op-card{% if item.queue_code %} q-{{ item.queue_code }}{% endif %}{% if item.finalist and final_order %} op-finalist{% endif %}" id="op-item-{{ item.pk }}" hx-target="#op-body" hx-swap="innerHTML" hx-vals='{"round": "{{ round_no }}", "final": "{% if final_order %}1{% endif %}"}'>
   <div class="row-gap op-card-head">
     <span class="mono op-lane" title="Порядок">{{ item.position }}</span>
-    <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }}{% endif %}{% if item.entry_row.bib and item.team %} · {% endif %}{{ item.team }}</span></span>
+    <span class="op-who">{% if item.queue_n %}<span class="op-queue {{ item.queue_code }}">{{ item.queue_n }} · {{ item.queue_label }}</span>{% endif %}<b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }}{% endif %}{% if item.entry_row.bib and item.team %} · {% endif %}{{ item.team }}</span></span>
     <span class="mono op-best">{% if item.place %}{{ item.place }} м. · {% endif %}<b>{{ item.result }}</b></span>
     {% if saved %}<span class="op-ok">✓</span>{% endif %}
   </div>

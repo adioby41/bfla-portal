@@ -276,3 +276,39 @@ def start_height_cells(event, item, text: str) -> dict:
     for h in [h for h in cells if Decimal(h) >= Decimal(height) and cells[h] == "-"]:
         cells[h] = ""                          # начальную высоту опустили: пропуски выше неё снимаем
     return cells
+
+
+# --- очередь в секторе: кто сейчас, кто готовится, кто следом ---------------------------------------------------
+
+def sector_queue(event, items, heats, now_height: str | None = None) -> list:
+    """Порядок выступления на ближайшие попытки (как подсветка «в секторе» у зрителей).
+
+    Длина, тройной, метания: круг попыток — меньше попыток раньше, при равенстве по потоку и порядку; попытки 4-6
+    только финалисты, в порядке финала (с 8-го места к 1-му). Высота и шест: на текущей высоте меньше попыток на ней
+    раньше, при равенстве по порядку; взявшие, пропустившие и выбывшие не в очереди."""
+    queue = []
+    number = {h.pk: h.number for h in heats}
+    if event.discipline.group == "jump_v":
+        if not now_height:
+            return []
+        for item in items:
+            cells = item.attempts if isinstance(item.attempts, dict) else {}
+            before = {h: c for h, c in cells.items() if Decimal(h) < Decimal(now_height)}
+            cell = cells.get(now_height, "")
+            if item.status or out_of_competition(before) or cell_finished(cell):
+                continue
+            queue.append(((len(cell), number.get(item.heat_id, 0), item.position), item))
+    else:
+        top = results_apply.top_eight(event, heats)
+        final = [i.pk for i in top["order"]] if top and top.get("ready") else None
+        for item in items:
+            if item.status:
+                continue
+            attempts = item.attempts if isinstance(item.attempts, list) else []
+            made = sum(1 for a in attempts if isinstance(a, dict) and (a.get("m") or "").strip())
+            if made < 3:
+                queue.append(((made, number.get(item.heat_id, 0), item.position), item))
+            elif final is not None and item.pk in final and made < 6:
+                queue.append(((made, 0, final.index(item.pk)), item))
+    queue.sort(key=lambda q: q[0])
+    return [item for _, item in queue]

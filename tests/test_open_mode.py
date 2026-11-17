@@ -761,3 +761,18 @@ def test_high_jump_start_height(open_comp, client):
     client.post(reverse("live:op_save_item", args=[open_comp.pk, hj.pk, b.pk]), {"mark": "X", "height": "1.40"})
     states = {r["name"]: r["state"] for r in board.event_view(hj)["rounds"][0]["blocks"][0]["rows"]}
     assert states["Прыгунья2 Анна"] == "now" and states["Прыгунья1 Анна"] == ""
+
+
+def test_operator_sees_sector_queue(open_comp, client):
+    names = "\n".join(f"Прыжок в длину М\tПрыгун{n}\tИван" for n in range(1, 5))
+    open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФамилия\tИмя\n" + names))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    a = HeatEntry.objects.filter(heat__event=lj).order_by("position").first()
+    page = client.get(reverse("live:op_event", args=[open_comp.pk, lj.pk])).content.decode()
+    assert "Сейчас: <b>Прыгун1 Иван</b>" in page and "Готовится: <b>Прыгун2 Иван</b>" in page
+    assert "Следом: <b>Прыгун3 Иван</b>" in page and 'q-now' in page
+    page = client.post(reverse("live:op_save_item", args=[open_comp.pk, lj.pk, a.pk]),
+                       {f"m-{a.pk}-1": "X"}).content.decode()                   # ввели — очередь сдвинулась
+    assert "Сейчас: <b>Прыгун2 Иван</b>" in page and "Следом: <b>Прыгун4 Иван</b>" in page
+    assert page.count('hx-swap-oob') == 0
