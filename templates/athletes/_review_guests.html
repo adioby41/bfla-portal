@@ -30,7 +30,7 @@
       <label class="lbl">Фамилия латиницей <input class="field" name="last_name_lat"></label>
       <label class="lbl">Имя латиницей <input class="field" name="first_name_lat"></label>
       <label class="lbl">Тренеры <input class="field" name="coaches_text" placeholder="Петров П.П."></label>
-      {% if g.candidates %}<label class="check-row wide"><input type="checkbox" name="confirm_different" value="1"> Проверил: это другой человек, не тот, что в списке похожих</label>{% endif %}
+      {% if g.candidates %}<label class="op-check wide"><input type="checkbox" name="confirm_different" value="1"> Проверил: это другой человек, не тот, что в списке похожих</label>{% endif %}
       <div class="wide"><button class="btn primary small">Добавить в базу</button></div>
     </form>
   </details>

@@ -14,7 +14,7 @@
   <form method="post" class="stack">{% csrf_token %}
     <label class="lbl">Кто вводит <input class="field" name="name" required placeholder="Сектор длины / Судья на финише Иванов"></label>
     <div class="muted small">Какие виды ему доступны (ничего не отмечено — все виды):</div>
-    <div class="form-grid cols-3">{% for e in events %}<label class="check-row"><input type="checkbox" name="events" value="{{ e.pk }}"> {{ e.short_label }}</label>{% endfor %}</div>
+    <div class="form-grid cols-3">{% for e in events %}<label class="op-check"><input type="checkbox" name="events" value="{{ e.pk }}"><span>{{ e.short_label }}{% if e.start_at %} <span class="muted small mono">{{ e.start_at|date:"d.m H:i" }}</span>{% endif %}</span></label>{% endfor %}</div>
     <div><button class="btn primary">Создать и получить PIN</button></div>
   </form>
 </section>

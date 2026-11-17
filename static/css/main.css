@@ -567,3 +567,8 @@ tr.fav-row td.sticky-col { background: #FFF8E6; }
 .op-card.q-next { border: 2px dashed #9aa0ab; }
 .op-queue-bar { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 0; z-index: 4; padding: 10px 12px; }
 .op-queue-bar .op-queue { font-weight: 500; }
+
+/* Галочка с подписью: квадратик одного размера, подпись рядом и переносится сама */
+.op-check { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid #E3E3EA; border-radius: 10px; background: #FAFAFC; cursor: pointer; }
+.op-check input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--navy); }
+.op-check:has(input:checked) { border-color: var(--navy); background: #EDEDF7; }
