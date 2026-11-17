@@ -149,8 +149,11 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
             item.out = operator_input.out_of_competition(cells)
             item.now_cell = cells.get(now, "") if now else ""
             item.now_finished = operator_input.cell_finished(item.now_cell)
+        # выбывшие и со статусом опускаются вниз: оператору остаются те, кто ещё прыгает
         context.update(heights=heights, now_height=now, cells=operator_input.VERTICAL_CELLS,
-                       hj_buttons=operator_input.HJ_BUTTONS, ordered=items)
+                       hj_buttons=operator_input.HJ_BUTTONS,
+                       ordered=[i for i in items if not (i.out or i.status)],
+                       out=[i for i in items if i.out or i.status])
     return context
 
 
@@ -185,9 +188,12 @@ def _card(request, competition, who, event, round_no, *, heat=None, item=None, m
     if heat is not None:
         context["heat"] = next(h for h in context["heats"] if h.pk == heat.pk)
         return render(request, "live/_op_heat.html", context)
+    if context["is_vertical"]:
+        # высота: обновляем весь вид, чтобы выбывший сразу ушёл вниз, а текущая высота пересчиталась
+        context.update({"message": context.pop("card_message"), "ok": ok and not message})
+        return render(request, "live/_op_body.html", context)
     context["item"] = next(i for h in context["heats"] for i in h.items if i.pk == item.pk)
-    template = "live/_op_hj_item.html" if context["is_vertical"] else "live/_op_field_item.html"
-    return render(request, template, context)
+    return render(request, "live/_op_field_item.html", context)
 
 
 LOCKED = "Секретарь уже утвердил этот круг: изменить можно только через секретаря."

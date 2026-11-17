@@ -133,7 +133,40 @@ def fill_entry(group: str, item: HeatEntry, distance_m: int | None = None, indoo
             best = max(best, *taken)
         item.result_value = best
     item.result = display_result(group, item, distance_m, indoor)
-    item.rank = ""
+    if not item.status and item.result_value is None and no_mark(group, item):
+        item.result = "NM"          # попытки закончены, ни одной удачной: без результата (статус не ставим —
+    item.rank = ""                  # исправленная попытка сама вернёт результат)
+
+
+def _filled(item: HeatEntry) -> bool:
+    return item.result_value is not None or bool(item.status) or bool(item.attempts)
+
+
+def no_mark(group: str, item: HeatEntry) -> bool:
+    """Без результата (NM): длина, тройной, метания — сделаны три попытки и ни одной удачной;
+    высота и шест — выбыл (три неудачи подряд или отказ r), не взяв ни одной высоты."""
+    if group in FIELD_GROUPS:
+        attempts = item.attempts if isinstance(item.attempts, list) else []
+        made = [a for a in attempts if isinstance(a, dict) and (a.get("m") or "").strip()]
+        return len(made) >= 3 and not _valid_marks(item)
+    if group == "jump_v":
+        cells = item.attempts if isinstance(item.attempts, dict) else {}
+        line = "".join(cells[h] for h in sorted(cells, key=Decimal)).replace("-", "")
+        return bool(cells) and _vertical_record(item).best() is None and ("r" in line or line.endswith("XXX"))
+    return False
+
+
+def mark_absent(event, round_no: int) -> int:
+    """Утверждение круга: у кого нет ни одной отметки (ни времени, ни попытки, ни статуса), тот не стартовал — DNS."""
+    count = 0
+    for item in HeatEntry.objects.filter(heat__event=event, heat__round=round_no):
+        if not _filled(item):
+            item.status = HeatEntry.Status.DNS
+            item.save(update_fields=["status"])
+            count += 1
+    if count:
+        recompute_event(event)
+    return count
 
 
 BELARUS_NAMES = ("беларусь", "белоруссия", "республика беларусь")

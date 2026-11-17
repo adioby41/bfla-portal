@@ -547,3 +547,5 @@ table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-
 .mode-tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mode-tag.full { background: #E7F4EC; color: #1d6b3a; }
 .mode-tag.online { background: #FDEDE6; color: #B4401C; }
+.ol-bar-now { color: #B4401C; font-weight: 700; }
+.op-out-title { margin: 16px 0 4px; color: #6b7078; font-size: 16px; }

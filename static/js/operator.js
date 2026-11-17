@@ -30,18 +30,24 @@
       if (!card.contains(d)) d.open = false;
     });
   });
-  var openCard = null;
+  var openCards = [];
   document.body.addEventListener("htmx:beforeSwap", function (e) {
     var target = e.detail.target;
-    var details = target && target.querySelector && target.querySelector("details.op-all");
-    openCard = details && details.open && target.id ? target.id : null;
+    openCards = [];
+    if (!target || !target.querySelectorAll) return;
+    var cards = target.classList && target.classList.contains("op-card") ? [target] : target.querySelectorAll(".op-card");
+    cards.forEach(function (card) {
+      var d = card.querySelector("details.op-all");
+      if (d && d.open && card.id) openCards.push(card.id);
+    });
   });
   document.body.addEventListener("htmx:afterSwap", function () {
-    if (!openCard) return;
-    var card = document.getElementById(openCard);
-    var details = card && card.querySelector("details.op-all");
-    if (details) details.open = true;
-    openCard = null;
+    openCards.forEach(function (id) {
+      var card = document.getElementById(id);
+      var d = card && card.querySelector("details.op-all");
+      if (d) d.open = true;
+    });
+    openCards = [];
   });
 
   var typing = null;

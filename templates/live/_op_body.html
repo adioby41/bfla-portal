@@ -12,5 +12,6 @@
   {% if out %}<details class="card op-out"><summary><b>Не вошли в финал ({{ out|length }})</b></summary>{% for item in out %}{% include "live/_op_field_item.html" %}{% endfor %}</details>{% endif %}
 {% elif is_vertical %}
   {% include "live/_op_heights.html" %}
-  {% for item in ordered %}{% include "live/_op_hj_item.html" %}{% endfor %}
+  {% for item in ordered %}{% include "live/_op_hj_item.html" %}{% empty %}<section class="card muted">Все закончили выступление.</section>{% endfor %}
+  {% if out %}<h2 class="op-out-title">Выбыли ({{ out|length }})</h2>{% for item in out %}{% include "live/_op_hj_item.html" %}{% endfor %}{% endif %}
 {% endif %}

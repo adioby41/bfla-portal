@@ -161,8 +161,11 @@ def confirm_results(request, event_id):
 
 
 def _confirm_event(request, event) -> None:
+    last = advance.last_round(event)
+    if last is not None:
+        results_apply.mark_absent(event, last)      # без единой отметки: DNS
     event.results_official_at = timezone.now()
-    event.official_round = advance.last_round(event)
+    event.official_round = last
     event.save(update_fields=["results_official_at", "official_round"])
     text = advance.after_confirm(event)
     messages.success(request, "Результаты утверждены и опубликованы." + (f" {text}" if text else ""))

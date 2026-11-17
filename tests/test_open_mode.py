@@ -550,3 +550,97 @@ def test_mark_typed_on_phone(typed, stored):
     from apps.protocols.services.results_apply import format_mark
 
     assert format_mark(typed) == stored
+
+
+def test_nm_and_dns(open_comp, client, admin_client):
+    names = "\n".join(f"Прыжок в длину М\tПрыгун{n}\tИван" for n in range(1, 4))
+    open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФамилия\tИмя\n" + names))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    a, b, c = HeatEntry.objects.filter(heat__event=lj).order_by("position")
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, lj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {f"m-{a.pk}-1": "X", f"m-{a.pk}-2": "-"})
+    a.refresh_from_db()
+    assert a.result == ""                                   # попытки ещё не закончены
+    client.post(url(a), {f"m-{a.pk}-3": "X"})
+    a.refresh_from_db()
+    assert a.result == "NM" and a.status == "" and a.place is None
+    client.post(url(a), {f"m-{a.pk}-3": "6,10"})             # исправили попытку: результат вернулся
+    a.refresh_from_db()
+    assert a.result == "6.10"
+    client.post(url(b), {f"m-{b.pk}-1": "5.00"})
+    admin_client.post(reverse("protocols:confirm", args=[lj.pk]))
+    c.refresh_from_db()
+    assert c.status == "DNS"                                # без единой отметки при утверждении
+
+
+def test_nm_in_high_jump(open_comp):
+    from apps.protocols.services import results_apply
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    item = HeatEntry.objects.get(heat__event=ev(open_comp, "high-jump"))
+    item.attempts = {"1.60": "-", "1.65": "XXX"}
+    item.save()
+    results_apply.recompute_event(item.heat.event)
+    item.refresh_from_db()
+    assert item.result == "NM"
+
+
+def test_summary_lists_everyone_and_marks_qualifiers(open_comp, client):
+    run = ev(open_comp, "run-100")
+    run.multi_round = True
+    run.advance_rules = [{"dest": "final", "place": 1, "time": 2}]
+    run.round_plan = [{"dest": "final", "day": run.start_at.date().isoformat(), "time": "18:00"}]
+    run.save()
+    rows = ["Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя"]
+    for n in range(1, 11):
+        rows.append(f"100 м\tМ\t{1 + n % 2}\t{n}\tБегун{n}\tИван")
+    open_start.import_rows(open_comp, open_start.read_table(text="\n".join(rows)))
+    _login(client, open_comp, _operator(open_comp))
+    times = {1: "11.00", 2: "10.50", 3: "10.90", 4: "10.60", 5: "10.95", 6: "", 7: "10.70", 8: "", 9: "10.80"}
+    for heat in run.heats.all():
+        data = {}
+        for item in heat.entries.select_related("athlete"):
+            n = int(item.athlete.last_name.removeprefix("Бегун"))
+            data[f"time-{item.pk}"] = times.get(n, "")
+            if n == 10:
+                data[f"status-{item.pk}"] = "DNS"
+        client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data)
+    view = board.event_view(run)
+    summary = view["rounds"][0]["summary"]
+    assert len(summary) == 10 and [r["overall"] for r in summary][-3:] == [None, None, None]   # все, без обрезки
+    quals = {r["name"]: r["qual"] for r in summary if r["qual"]}
+    # Q: победители забегов (Бегун2 10.50 в первом, Бегун7 10.70 во втором), q: два лучших из остальных (10.60, 10.80)
+    assert quals == {"Бегун2 Иван": "Q", "Бегун7 Иван": "Q", "Бегун4 Иван": "q", "Бегун9 Иван": "q"}
+
+
+def test_viewers_see_planned_heights(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.60 1.70 1.80 1.86"
+    hj.save()
+    item = HeatEntry.objects.get(heat__event=hj)
+    item.attempts = {"1.60": "XO"}
+    item.save()
+    from apps.protocols.services import results_apply
+
+    results_apply.recompute_event(hj)
+    page = client.get(reverse("lynx:online_event", args=[open_comp.pk, hj.pk])).content.decode()
+    for h in ("1.60", "1.70", "1.80", "1.86"):
+        assert f">{h}</th>" in page or f'ol-bar-now">{h}</th>' in page
+    assert "Подъём планки" in page and "сейчас <b class=\"mono\">1.70</b>" in page
+
+
+def test_high_jump_out_goes_down(open_comp, client):
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 4))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40"
+    hj.save()
+    _login(client, open_comp, _operator(open_comp))
+    first = HeatEntry.objects.filter(heat__event=hj).order_by("position").first()
+    url = reverse("live:op_save_item", args=[open_comp.pk, hj.pk, first.pk])
+    for _ in range(3):
+        page = client.post(url, {"mark": "X", "height": "1.40"}).content.decode()
+    assert "Выбыли (1)" in page
+    assert page.index("Прыгунья2") < page.index("Выбыли") < page.index("Прыгунья1")   # выбывшая внизу

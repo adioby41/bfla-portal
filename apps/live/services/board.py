@@ -327,6 +327,32 @@ def qualifiers(event, round_no: int) -> dict[int, str]:
     return out
 
 
+def projected_qualifiers(event, round_no: int, heats) -> dict[int, str]:
+    """Бег: кто по правилу вида выходит в следующий круг, пока он не сформирован (результаты ещё идут или
+    не утверждены). Q — по месту в забеге, q — по времени (qА, qБ для финалов А и Б). Равенство на границе
+    не разбираем: окончательно решает секретарь, формируя следующий круг."""
+    if event.discipline.group in TECH:
+        return {}
+    tiers = [t for t in advance.rules(event) if advance.DEST_ROUND.get(t["dest"], 0) > round_no]
+    if not tiers:
+        return {}
+    items = [i for h in heats for i in h.entries.all() if i.result_value is not None and not i.status]
+    out: dict[int, str] = {}
+    for tier in tiers:
+        time_label = {"finalA": "qА", "finalB": "qБ"}.get(tier["dest"], "q")
+        if tier["place"]:
+            for heat in heats:
+                ranked = sorted((i for i in heat.entries.all() if i in items and i.entry_row_id not in out
+                                 and i.place is not None), key=lambda i: i.place)
+                for item in ranked[:tier["place"]]:
+                    out[item.entry_row_id] = "Q"
+        if tier["time"]:
+            rest = sorted((i for i in items if i.entry_row_id not in out), key=lambda i: i.result_value)
+            for item in rest[:tier["time"]]:
+                out[item.entry_row_id] = time_label
+    return out
+
+
 def _official_flags(bench, item: HeatEntry) -> list[str]:
     flags = []
     if item.record:
@@ -360,6 +386,7 @@ def _attempt_cells(item: HeatEntry) -> list[dict]:
 
 def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dict]:
     rows = []
+    finished = competition.status() == "finished"
     vertical = event.discipline.group == "jump_v"
     for item in heat.entries.all():
         row = _base_row(item, competition, pbs, sbs)
@@ -369,6 +396,8 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
             "false_start": item.reaction is not None and item.reaction < Decimal("0.100"),
             "flags": _official_flags(bench, item), "qual": quals.get(item.entry_row_id, ""), "rank": item.rank,
         })
+        if not row["result"] and finished:
+            row["result"] = "DNS"        # соревнование закончилось, а отметок нет: не стартовал
         if vertical:
             row["cells"] = dict(item.attempts or {}) if isinstance(item.attempts, dict) else {}
             row["jump_off"] = item.jump_off_text
@@ -453,8 +482,28 @@ def _live_field_rows(event, base: list[dict], current_bib) -> list[dict]:
     return rows
 
 
-def _heights(rows: list[dict]) -> list[str]:
-    return sorted({h for r in rows for h in r["cells"]}, key=Decimal)
+def _heights(rows: list[dict], event=None) -> list[str]:
+    """Высоты для колонок: где уже прыгали и весь подъём планки вида, чтобы зрители видели и следующие высоты."""
+    from apps.protocols.services.results_apply import clean_heights
+
+    planned = set(clean_heights(event.bar_heights)) if event is not None else set()
+    return sorted({h for r in rows for h in r["cells"]} | planned, key=Decimal)
+
+
+def _bar_now(rows: list[dict], heights: list[str]) -> str:
+    """Высота, на которой сейчас прыгают: первая, где у кого-то из оставшихся попытки не закончены."""
+    from apps.live.services.operator_input import cell_finished, out_of_competition
+
+    for h in heights:
+        for r in rows:
+            if r.get("result") in ("DNS", "DQ", "NM"):
+                continue
+            before = {k: v for k, v in r["cells"].items() if Decimal(k) < Decimal(h)}
+            if out_of_competition(before):
+                continue
+            if not cell_finished(r["cells"].get(h, "")):
+                return h
+    return ""
 
 
 def _seconds(text: str) -> Decimal | None:
@@ -469,21 +518,26 @@ def _seconds(text: str) -> Decimal | None:
 
 
 def summary_rows(blocks: list[dict]) -> list[dict]:
-    """Сводная по всем забегам круга: лучшие по времени, как Summary у OpenTrack и Omega. Места сводной считаются
-    по времени и не заменяют места в протоколе."""
-    rows = []
+    """Сводная по всем забегам круга: все участники, сначала с временем (места сводной по времени, как Summary у
+    OpenTrack и Omega, они не заменяют места в протоколе), ниже DNS, DNF, DQ и те, у кого времени ещё нет."""
+    rows, rest = [], []
     for b in blocks:
         for r in b["rows"]:
             value = _seconds(r["result"]) if r["result"] else None
-            if value is not None:
-                rows.append({**r, "heat_label": b["label"], "value": value})
+            (rows if value is not None else rest).append({**r, "heat_label": b["label"], "value": value})
+    if not rows:
+        return []                    # результатов ещё нет: сводная не нужна, есть стартовые списки забегов
     rows.sort(key=lambda r: r["value"])
     last, rank = None, 0
     for n, r in enumerate(rows, 1):
         if r["value"] != last:
             rank, last = n, r["value"]
         r["overall"] = rank
-    return rows
+    order = {"DQ": 0, "DNF": 1, "DNS": 2}
+    rest.sort(key=lambda r: (order.get(r["result"], 3), r.get("name", "")))
+    for r in rest:
+        r["overall"] = None
+    return rows + rest
 
 
 def named_finals(blocks: list[dict]) -> bool:
@@ -518,6 +572,9 @@ def event_view(event, now: datetime | None = None) -> dict:
         status = round_status(event, round_no, bool(in_round), index, published, now)
         official = status == "official"
         quals = qualifiers(event, round_no) if official else {}
+        if not quals and not is_field:
+            # следующий круг ещё не сформирован: кто проходит по правилу вида, видно сразу (q по времени)
+            quals = projected_qualifiers(event, round_no, in_round)
         blocks = []
         if is_field:
             # техника: один список на круг, потоки вместе (места общие по кругу)
@@ -536,8 +593,10 @@ def event_view(event, now: datetime | None = None) -> dict:
                     # все попытки сделаны: никого «в секторе» и «следом» уже нет
                     rows = _live_field_rows(event, rows, None if done else current.get(event.lynx_number))
             blocks.append({"heat": in_round[0] if in_round else None, "label": "", "rows": rows, "live": not official and status != "start",
-                           "run": None, "wind": "", "heights": _heights(rows) if group == "jump_v" else [],
-                           "cols": range(1, 7)})       # в технике всегда 6 попыток
+                           "run": None, "wind": "", "heights": _heights(rows, event) if group == "jump_v" else [],
+                           "cols": range(1, 7)})
+            if group == "jump_v" and not official:
+                blocks[-1]["bar_now"] = _bar_now(rows, blocks[-1]["heights"])       # в технике всегда 6 попыток
         else:
             runs = {r.heat: r for r in index.runs.get((event.lynx_number, round_no), [])} if event.lynx_number else {}
             for number in sorted(runs.keys() - {h.number for h in in_round}):   # забег Lynx без забега в старте
@@ -556,7 +615,7 @@ def event_view(event, now: datetime | None = None) -> dict:
                     wind_text = run.wind
                 elif (event.pk, round_no) in index.manual and _has_input(heat):
                     # без заявок: введённое операторами видно сразу, как неофициальное
-                    rows = _official_rows(event, heat, competition, pbs, sbs, bench, {})
+                    rows = _official_rows(event, heat, competition, pbs, sbs, bench, quals)
                     wind = next((i.wind for i in heat.entries.all() if i.wind is not None), None)
                     wind_text = "" if wind is None else f"Ветер {wind:+.1f}"
                     manual_heats.add(heat.pk)
@@ -588,6 +647,7 @@ def event_view(event, now: datetime | None = None) -> dict:
         label = advance.round_name(event, round_no) if event.multi_round else ""
         out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],
                            "blocks": blocks, "official": official, "summary": summary,
+                           "summary_n": sum(1 for r in summary if r["overall"]),
                            "has_results": any(r["result"] for b in blocks for r in b["rows"])})
     record = records.record_for_event(event)
     return {
@@ -612,7 +672,7 @@ def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
         return [r for _, r in ranked][:limit]
     if not view["is_field"] and len(blocks) > 1:
         # несколько забегов: три лучших времени по всем забегам, место общее
-        return [{**r, "place": r["overall"]} for r in summary_rows(blocks)][:limit]
+        return [{**r, "place": r["overall"]} for r in summary_rows(blocks) if r["overall"]][:limit]
     ranked = [r for r in block_rows if r["place"] and r["result"] and r["result"] not in ("DNS", "DNF", "DQ", "NM")]
     ranked.sort(key=lambda r: r["place"])
     return ranked[:limit]

@@ -149,7 +149,8 @@ def test_summary_across_heats_ranks_by_time():
                                             {"result": "1:02.30", "place": 3}]}]
     rows = board.summary_rows(blocks)
     assert [(r["overall"], r["result"], r["heat_label"]) for r in rows] == [
-        (1, "7.05", "Забег 2"), (2, "7.10", "Забег 1"), (2, "7.10", "Забег 2"), (4, "1:02.30", "Забег 2")]
+        (1, "7.05", "Забег 2"), (2, "7.10", "Забег 1"), (2, "7.10", "Забег 2"), (4, "1:02.30", "Забег 2"),
+        (None, "DNF", "Забег 1")]                  # без времени тоже в сводной, внизу
 
 
 def test_field_attempts_with_track_event_number_do_not_mix_into_running_event(db, admin_client, client, comp):
