@@ -45,6 +45,8 @@ def participants(request, pk):
             _add(request, competition)
         elif action == "lynx":
             _lynx_numbers(request, competition)
+        elif action == "evt":
+            _import_evt(request, competition)
         return redirect(reverse("live:participants", args=[pk]) + (f"#e{request.POST.get('event')}"
                                                                    if request.POST.get("event") else ""))
     events = list(competition.events.select_related("discipline", "age_group")
@@ -83,6 +85,25 @@ def _import(request, competition):
     if report.added:
         messages.success(request, f"Добавлено строк: {report.added}. Из базы федерации: {report.from_db}, "
                                   f"без карточки: {report.guests}.")
+    if report.problems:
+        more = f" И ещё {len(report.problems) - 15}." if len(report.problems) > 15 else ""
+        messages.warning(request, " ".join(report.problems[:15]) + more)
+
+
+def _import_evt(request, competition):
+    upload = request.FILES.get("evt")
+    if upload is None:
+        messages.error(request, "Выберите файл lynx.evt.")
+        return
+    if upload.size > MAX_UPLOAD:
+        messages.error(request, "Файл больше 5 МБ: это не стартовый протокол Lynx.")
+        return
+    report = open_start.import_evt(competition, upload.read())
+    if report.heats:
+        text = f"Из Lynx загружено забегов и потоков: {report.heats}, участников: {report.added}."
+        if report.numbered:
+            text += " Номера Lynx записаны видам: " + "; ".join(report.numbered) + "."
+        messages.success(request, text)
     if report.problems:
         more = f" И ещё {len(report.problems) - 15}." if len(report.problems) > 15 else ""
         messages.warning(request, " ".join(report.problems[:15]) + more)

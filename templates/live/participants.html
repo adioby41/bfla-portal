@@ -29,6 +29,20 @@
 </section>
 
 <section class="card stack">
+  <h2>Стартовые протоколы Lynx</h2>
+  <p class="muted small">Загрузить: файл lynx.evt из FinishLynx / FieldLynx (или eTiming). Забеги, дорожки, номера и участники встанут как в файле; вид находится по номеру Lynx или по названию. Повторная загрузка добавляет и переставляет, но никого не удаляет.<br>Скачать: стартовые протоколы портала для Lynx — в UTF-16, как читает FinishLynx; положите файл на ноутбук как lynx.evt.</p>
+  <form method="post" enctype="multipart/form-data" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="evt">
+    <input type="file" name="evt" accept=".evt,.txt,.csv"><button class="btn primary small">Загрузить lynx.evt</button>
+  </form>
+  <div class="row-gap">
+    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}">Скачать lynx.evt (все виды)</a>
+    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track">Только бег (FinishLynx)</a>
+    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field">Только техника (FieldLynx)</a>
+    <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые протоколы PDF</a>
+  </div>
+</section>
+
+<section class="card stack">
   <h2>Добавить участника</h2>
   <form method="post" class="form-grid cols-3">{% csrf_token %}<input type="hidden" name="action" value="add">
     <label class="lbl">Вид <select class="field" name="event" required>{% for e in events %}<option value="{{ e.pk }}">{{ e.short_label }}</option>{% endfor %}</select></label>

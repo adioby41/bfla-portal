@@ -91,3 +91,89 @@ def render_evt(heats: list[EvtHeat]) -> str:
         lines.append(heat_line(heat))
         lines.extend(athlete_line(a) for a in heat.athletes)
     return "\n".join(lines)
+
+
+# --- разбор: стартовые протоколы из Lynx (lynx.evt) ------------------------------------------------------------
+
+import re  # noqa: E402
+
+ENCODINGS = ("utf-16", "utf-8-sig", "cp1251")
+
+
+@dataclass
+class ParsedHeat:
+    event_number: int
+    round: int
+    heat: int
+    name: str
+    start: datetime | None
+    athletes: list[EvtAthlete] = field(default_factory=list)
+    is_field: bool = False
+
+
+def decode(content: bytes) -> str:
+    """Lynx пишет файл в UTF-16 с меткой, eTiming в UTF-8, старые файлы бывают в cp1251."""
+    if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return content.decode("utf-16")
+    for encoding in ("utf-8-sig", "cp1251"):
+        try:
+            return content.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return content.decode("utf-8", errors="replace")
+
+
+def _parse_dt(text: str) -> datetime | None:
+    for fmt in ("%d.%m.%Y %H.%M", "%d.%m.%Y %H:%M"):
+        try:
+            return datetime.strptime(text.strip(), fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_date(text: str) -> date | None:
+    try:
+        return datetime.strptime(text.strip(), "%d.%m.%Y").date()
+    except ValueError:
+        return None
+
+
+def _int(text: str) -> int | None:
+    text = (text or "").strip()
+    return int(text) if text.isdecimal() else None
+
+
+FIELD_NAME = re.compile(r"^#[LH]\d*\s*")
+
+
+def parse_evt(text: str) -> list[ParsedHeat]:
+    """Строки забегов и спортсменов (формат выше). Эстафеты и строки без номера вида пропускаются."""
+    heats: list[ParsedHeat] = []
+    current: ParsedHeat | None = None
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        cells = [c.strip().strip('"') for c in raw.split(",")]
+        if not any(cells):
+            continue
+        if cells[0]:
+            number = _int(cells[0])
+            if number is None or len(cells) < 4:
+                current = None
+                continue
+            name = cells[3]
+            is_field = name.startswith("#")
+            start = _parse_dt(cells[6] if is_field and len(cells) > 6 else cells[4] if len(cells) > 4 else "")
+            current = ParsedHeat(number, _int(cells[1]) or ROUND_FINAL, _int(cells[2]) or 1,
+                                 FIELD_NAME.sub("", name).strip(), start, is_field=is_field)
+            heats.append(current)
+            continue
+        if current is None or len(cells) < 4:
+            continue
+        last, first = cells[3], cells[4] if len(cells) > 4 else ""
+        if not last:
+            continue
+        birth = _parse_date(cells[12]) if len(cells) > 12 else None
+        current.athletes.append(EvtAthlete(bib=_int(cells[1]), position=_int(cells[2]) or 0, last_name=last,
+                                           first_name=first, affiliation=cells[5] if len(cells) > 5 else "",
+                                           birth_date=birth))
+    return heats

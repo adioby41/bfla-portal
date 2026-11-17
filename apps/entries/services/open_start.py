@@ -460,3 +460,72 @@ def template_xlsx(competition: Competition) -> bytes:
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
+
+
+# --- стартовые протоколы из Lynx (lynx.evt) --------------------------------------------------------------------
+
+@dataclass
+class EvtReport:
+    heats: int = 0
+    added: int = 0
+    numbered: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+
+def import_evt(competition: Competition, content: bytes) -> EvtReport:
+    """Стартовые протоколы из Lynx: забеги и потоки с дорожками (порядком), номерами, ФИО, командой и датой рождения.
+
+    Вид находится по номеру Lynx, иначе по названию (как в lynx.evt портала или в программе); найденному по названию
+    номер Lynx записывается. Круг и номер забега берутся из файла, поэтому результаты из Lynx потом ложатся в эти
+    же забеги. Участники, которых нет в файле, не удаляются: повторная загрузка только добавляет и переставляет."""
+    from apps.lynx.services import evt as evt_format
+    from apps.protocols.services.naming import event_titles
+
+    report = EvtReport()
+    try:
+        heats = evt_format.parse_evt(evt_format.decode(content))
+    except Exception:  # noqa: BLE001 — не текст
+        heats = []
+    if not heats:
+        report.problems.append("В файле не нашлось ни одного забега: нужен lynx.evt (строки «вид,круг,забег,название»).")
+        return report
+    events = list(competition.events.select_related("discipline", "age_group"))
+    by_number = {e.lynx_number: e for e in events if e.lynx_number}
+    by_name = event_lookup(competition)
+    for e in events:
+        by_name.setdefault(_norm(event_titles(e)[1]), []).append(e)
+    for parsed in heats:
+        event = by_number.get(parsed.event_number)
+        if event is None:
+            found = list(dict.fromkeys(by_name.get(_norm(parsed.name), [])))
+            event = found[0] if len(found) == 1 and not found[0].lynx_number else None
+            if event is None:
+                report.problems.append(f"Вид Lynx № {parsed.event_number} «{parsed.name}» не найден в программе: "
+                                       "впишите этот номер нужному виду в «Номерах видов Lynx» и загрузите снова.")
+                continue
+            if parsed.event_number in by_number:
+                report.problems.append(f"Номер Lynx {parsed.event_number} уже у другого вида.")
+                continue
+            event.lynx_number = parsed.event_number
+            event.save(update_fields=["lynx_number"])
+            by_number[parsed.event_number] = event
+            report.numbered.append(f"{event.short_label} → {parsed.event_number}")
+        heat = _heat(event, parsed.round, parsed.heat)
+        if parsed.start and heat.start_at is None:
+            heat.start_at = timezone.make_aware(parsed.start) if timezone.is_naive(parsed.start) else parsed.start
+            heat.save(update_fields=["start_at"])
+        report.heats += 1
+        sex = event.sex if event.sex in ("M", "F") else "M"
+        for a in parsed.athletes:
+            athlete, _ = (athlete_by_bib(competition, a.bib) if a.bib else (None, ""))
+            if athlete is None:
+                athlete, _ = get_athlete(a.last_name, a.first_name, sex,
+                                         a.birth_date.year if a.birth_date else None, a.birth_date)
+            try:
+                add_participant(event, athlete, team=a.affiliation, bib=a.bib, heat=parsed.heat,
+                                lane=a.position or None, round_no=parsed.round)
+            except ParticipantError as exc:
+                report.problems.append(f"{parsed.name}, забег {parsed.heat}: {exc}")
+                continue
+            report.added += 1
+    return report

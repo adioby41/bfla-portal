@@ -377,3 +377,52 @@ def test_header_online_button(open_comp, client):
     open_comp.published = False
     open_comp.save()
     assert "nav-live" not in client.get("/").content.decode()
+
+
+# --- стартовые протоколы Lynx: загрузка и выгрузка ---------------------------------------------------------------
+
+EVT = ("7,1,1,Бег 100 М,04.12.2026 10.00,,,,,1,7-1-1,,,,,,,,\n"
+       ",41,3,Орлов,Павел,Гомель,,,,,,,02.03.2009,,,,,\n"
+       ",42,4,Лебедев,Денис,Брест,,,,,,,,,,,,\n"
+       "7,1,2,Бег 100 М,04.12.2026 10.05,,,,,1,7-1-2,,,,,,,,\n"
+       ",43,2,Котов,Иван,Минск,,,,,,,,,,,,\n"
+       "9,3,1,#L5 Прыжок в длину М,LJ1,1,04.12.2026 11.00,,,,,,\n"
+       ",41,1,Орлов,Павел,Гомель,,,,,,,02.03.2009,,,,,\n"
+       "99,3,1,Метание лопаты,04.12.2026 12.00,,,,,1,99-3-1,,,,,,,,\n")
+
+
+def test_import_lynx_evt(open_comp, admin_client):
+    run = ev(open_comp, "run-100")
+    run.lynx_number = 7
+    run.save()
+    content = EVT.replace("\n", "\r\n").encode("utf-16")                 # как пишет FinishLynx
+    admin_client.post(reverse("live:participants", args=[open_comp.pk]), {"action": "evt", "evt": _file(content)})
+    heats = {(h.round, h.number): h for h in run.heats.all()}
+    assert set(heats) == {(1, 1), (1, 2)}                                  # круг и забег как в Lynx
+    lanes = {i.athlete.last_name: (i.position, i.entry_row.bib) for i in heats[(1, 1)].entries.select_related("athlete", "entry_row")}
+    assert lanes == {"Орлов": (3, 41), "Лебедев": (4, 42)}
+    orlov = Athlete.objects.get(last_name="Орлов")
+    assert orlov.birth_year == 2009 and EntryRow.objects.filter(athlete=orlov).count() == 2   # бег и длина, один №
+    lj = ev(open_comp, "long-jump")
+    lj.refresh_from_db()
+    assert lj.lynx_number == 9                                             # длина найдена по названию, номер записан
+    report = open_start.import_evt(open_comp, EVT.encode("utf-8"))          # повторная загрузка: без дублей
+    assert run.heats.get(number=1).entries.count() == 2
+    assert any("Метание лопаты" in p for p in report.problems)
+
+
+def test_download_lynx_evt_roundtrip(open_comp, admin_client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    response = admin_client.get(reverse("protocols:lynx_evt", args=[open_comp.pk]))
+    text = response.content.decode("utf-16")
+    assert "Иванов,Пётр,СДЮШОР-3" in text and "Козлова,Анна,Минск" in text
+    parsed = __import__("apps.lynx.services.evt", fromlist=["parse_evt"]).parse_evt(text)
+    assert {h.name for h in parsed} and sum(len(h.athletes) for h in parsed) == 5
+    page = admin_client.get(reverse("live:participants", args=[open_comp.pk])).content.decode()
+    assert "Скачать lynx.evt" in page and "Загрузить lynx.evt" in page
+
+
+def _file(content: bytes):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    return SimpleUploadedFile("lynx.evt", content)
