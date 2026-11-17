@@ -13,11 +13,18 @@
     if (el.tagName === "INPUT" && el.closest(".op-card")) { e.preventDefault(); el.blur(); }
   });
 
+  // Выбрали статус (DNS, DNF, DQ, NM) или клетку высоты: снимаем фокус со списка. Иначе после сохранения
+  // карточка приходит заново, htmx возвращает фокус на тот же список, и телефон открывает его ещё раз
+  document.addEventListener("change", function (e) {
+    if (e.target.tagName === "SELECT" && e.target.closest(".op-card")) e.target.blur();
+  });
+
   // Пока сохраняется одно поле, оператор уже печатает в другом той же карточки: карточка придёт с сервера заново,
   // поэтому набранное в активном поле переносим в новую карточку
   var typing = null;
   document.body.addEventListener("htmx:beforeSwap", function () {
     var el = document.activeElement;
+    if (el && (el.tagName === "SELECT" || el.tagName === "BUTTON")) { el.blur(); typing = null; return; }
     typing = (el && el.tagName === "INPUT" && el.id) ? {id: el.id, value: el.value,
       start: el.selectionStart, end: el.selectionEnd} : null;
   });

@@ -526,3 +526,15 @@ def test_program_shows_age_and_2000_short_track(open_comp, client):
     open_comp.save()
     page = client.get(reverse("competitions:detail", args=[open_comp.pk]) + "?tab=program").content.decode()
     assert "2000 м шорт-трек" in page and '<b class="age-tag">U18</b>' in page
+
+
+def test_status_chosen_on_phone_is_saved_and_shown(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get(number=2)
+    item = heat.entries.get()
+    card = client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]),
+                       {f"status-{item.pk}": "DQ"}).content.decode()
+    item.refresh_from_db()
+    assert item.status == "DQ" and '<option value="DQ" selected>' in card
