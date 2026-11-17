@@ -288,7 +288,7 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
             item.record = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
         item.save(update_fields=["status", "status_note", "note", "attempts", "jump_off", "result_value", "reaction",
-                                 "wind", "record", "void_reason", "manual"])
+                                 "wind", "record", "void_reason", "manual", "updated_at"])
     return heights
 
 

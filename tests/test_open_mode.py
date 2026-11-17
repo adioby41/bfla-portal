@@ -1,0 +1,379 @@
+"""Соревнование без заявок: участники из таблицы, вручную и из Lynx; операторы по PIN вводят результаты с телефона;
+ручной ввод сразу в онлайне как неофициальный; участники без карточки не попадают в реестр и карточки."""
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal as D
+
+import pytest
+from django.core.cache import cache
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import Region
+from apps.athletes.models import Athlete
+from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Discipline
+from apps.entries.models import EntryRow
+from apps.entries.services import open_start
+from apps.live.models import Operator
+from apps.live.services import board
+from apps.lynx.services import field_stream as fs
+from apps.lynx.services import finish_stream as finish
+from apps.lynx.services import ingest
+from apps.protocols.models import Heat, HeatEntry
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    cache.clear()
+
+
+@pytest.fixture
+def open_comp(db):
+    tz = timezone.get_current_timezone()
+    today = timezone.localdate()
+    comp = Competition.objects.create(
+        name="Открытые старты", city="Брест", season="outdoor", start_date=today, end_date=today,
+        entries_deadline=timezone.now() - timedelta(days=1), entries_mode="open", team_scoring=False)
+    sen = AgeGroup.objects.create(competition=comp, category="SEN")
+    start = datetime.combine(today, datetime.min.time(), tzinfo=tz).replace(hour=10)
+    for code, sex, hour in (("run-100", "M", 10), ("long-jump", "M", 11), ("high-jump", "F", 12)):
+        CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code=code),
+                                        age_group=sen, sex=sex, start_at=start.replace(hour=hour))
+    return comp
+
+
+def ev(comp, code):
+    return comp.events.get(discipline__code=code)
+
+
+TABLE = """Вид\tПол\tЗабег\tДорожка\t№\tФамилия\tИмя\tГод\tКоманда
+100 м\tМ\t1\t3\t11\tИванов\tПётр\t2005\tСДЮШОР-3
+100 м\tМ\t1\t4\t12\tПетров\tИван\t2006\tБрест
+100 м\tМ\t2\t3\t13\tСидоров\tОлег\t2004\t
+Прыжок в длину М\t\t\t\t11\tИванов\tПётр\t2005\t
+Прыжок в высоту\tЖ\t\t\t21\tКозлова\tАнна\t\tМинск
+Бег 5000 м\tМ\t\t\t\tНиктов\tНикто\t\t
+100 м\tМ\t1\t5\t12\tКузнецов\tИлья\t2003\t"""
+
+
+def test_import_from_pasted_table(open_comp):
+    report = open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    assert report.added == 5
+    assert any("Строка 7" in p and "не найден" in p for p in report.problems)        # нет такого вида
+    assert any("Строка 8" in p and "№ 12 уже у Петров" in p for p in report.problems)  # номер занят
+    run = ev(open_comp, "run-100")
+    heats = list(run.heats.order_by("number"))
+    assert [h.number for h in heats] == [1, 2] and {h.round for h in heats} == {Heat.Round.HEATS}  # два забега
+    first = {i.athlete.last_name: i.position for i in heats[0].entries.select_related("athlete")}
+    assert first == {"Иванов": 3, "Петров": 4}
+    ivanov = Athlete.objects.get(last_name="Иванов")
+    assert ivanov.is_guest and ivanov.birth_year == 2005
+    # Иванов в двух видах: один спортсмен, один номер, команда из таблицы
+    rows = EntryRow.objects.filter(athlete=ivanov)
+    assert rows.count() == 2 and {r.bib for r in rows} == {11} and {r.team for r in rows} == {"СДЮШОР-3"}
+    lj = ev(open_comp, "long-jump")
+    assert lj.heats.get().round == Heat.Round.FINAL                 # техника: один поток, финал
+    kozlova = Athlete.objects.get(last_name="Козлова")
+    assert kozlova.birth_year is None and kozlova.sex == "F"
+    assert open_comp.__class__.objects.get(pk=open_comp.pk).start_published_at is not None
+
+
+def test_import_finds_athlete_from_federation_database(open_comp):
+    brest = Region.objects.get(name="Брестская")
+    known = Athlete.objects.create(last_name="Жигар", first_name="Никита", sex="M", birth_date=date(2003, 5, 1),
+                                   region=brest)
+    report = open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФИО\tГод\n100 м М\tЖИГАР Никита\t2003"))
+    assert report.added == 1 and report.from_db == 1
+    row = EntryRow.objects.get(event=ev(open_comp, "run-100"))
+    assert row.athlete == known and row.affiliation(open_comp) == "Брестская"
+
+
+def test_open_mode_status_and_no_team_entries(open_comp, client):
+    open_comp.start_date = open_comp.end_date = timezone.localdate() + timedelta(days=10)
+    open_comp.entries_deadline = timezone.now() + timedelta(days=5)      # даже с открытым «приёмом»
+    open_comp.save()
+    assert not open_comp.entries_open() and open_comp.status_label() == "Скоро"
+    page = client.get(reverse("competitions:detail", args=[open_comp.pk])).content.decode()
+    assert "Без заявок" in page and "Приём до" not in page
+
+
+def _operator(comp, *events, name="Сектор"):
+    op = Operator.objects.create(competition=comp, name=name, pin=Operator.new_pin(comp))
+    op.events.set(events)
+    return op
+
+
+def test_operator_pin_login_and_limits(open_comp, client):
+    lj = ev(open_comp, "long-jump")
+    op = _operator(open_comp, lj)
+    home = reverse("live:op_home", args=[open_comp.pk])
+    assert client.get(home).status_code == 302                         # без PIN на вход
+    login = reverse("live:op_login", args=[open_comp.pk])
+    assert "Неверный PIN" in client.post(login, {"pin": "000000" if op.pin != "000000" else "111111"}).content.decode()
+    assert client.post(login, {"pin": op.pin}).status_code == 302
+    page = client.get(home).content.decode()
+    assert "Прыжок в длину" in page and "100 м" not in page             # только выданные виды
+    run = ev(open_comp, "run-100")
+    assert client.get(reverse("live:op_event", args=[open_comp.pk, run.pk])).status_code == 404
+    op.pin = Operator.new_pin(open_comp)                                # новый PIN закрывает старые сессии
+    op.save()
+    assert client.get(home).status_code == 302
+
+
+def test_pin_bruteforce_is_stopped(open_comp, client):
+    op = _operator(open_comp)
+    login = reverse("live:op_login", args=[open_comp.pk])
+    wrong = "999999" if op.pin != "999999" else "888888"
+    for _ in range(10):
+        client.post(login, {"pin": wrong})
+    page = client.post(login, {"pin": op.pin}).content.decode()
+    assert "Слишком много неверных PIN" in page
+
+
+def test_operator_pin_expires_after_competition(open_comp):
+    op = _operator(open_comp)
+    assert op.usable()
+    open_comp.start_date = open_comp.end_date = timezone.localdate() - timedelta(days=3)
+    open_comp.save()
+    op.refresh_from_db()
+    assert not op.usable()
+
+
+def _login(client, comp, op):
+    client.post(reverse("live:op_login", args=[comp.pk]), {"pin": op.pin})
+
+
+def test_track_heat_entry_is_live_at_once(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    op = _operator(open_comp, run)
+    _login(client, open_comp, op)
+    heat = run.heats.get(number=1)
+    items = {i.athlete.last_name: i for i in heat.entries.select_related("athlete")}
+    from apps.protocols.services.results_apply import fingerprint
+
+    data = {f"time-{items['Иванов'].pk}": "10,851", f"time-{items['Петров'].pk}": "10.70",
+            f"status-{items['Иванов'].pk}": "", f"status-{items['Петров'].pk}": "",
+            f"seen-{items['Иванов'].pk}": fingerprint(items["Иванов"]), f"wind-h{heat.pk}": "+1.2"}
+    page = client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data).content.decode()
+    assert "Сохранено" in page
+    ivanov = HeatEntry.objects.get(pk=items["Иванов"].pk)
+    assert ivanov.result == "10.86" and ivanov.wind == D("1.2") and ivanov.place == 2   # вверх до сотых
+    # зрители видят сразу, «Идёт», с местами
+    view = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk])).content.decode()
+    assert "10.86" in view and "10.70" in view
+    statuses = {(i["event"].pk, i["round"]): i["status"] for d in board.schedule(open_comp).values() for i in d}
+    assert statuses[(run.pk, Heat.Round.HEATS)] == "live"
+    later = timezone.now() + timedelta(minutes=6)
+    statuses = {(i["event"].pk, i["round"]): i["status"] for d in board.schedule(open_comp, now=later).values() for i in d}
+    assert statuses[(run.pk, Heat.Round.HEATS)] == "unofficial"
+    assert board.round_leaders(run, Heat.Round.HEATS)[0]["name"] == "Петров Иван"
+
+
+def test_conflicting_change_is_not_overwritten(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get(number=2)
+    item = heat.entries.get()
+    url = reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk])
+    client.post(url, {f"time-{item.pk}": "11.00", f"seen-{item.pk}": "старый-отпечаток", f"status-{item.pk}": ""})
+    item.refresh_from_db()
+    assert item.result_value is None                                    # чужая правка: не перезаписали
+
+
+def test_field_attempts_from_phone(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp, lj))
+    item = HeatEntry.objects.get(heat__event=lj)
+    url = reverse("live:op_save_item", args=[open_comp.pk, lj.pk, item.pk])
+    client.post(url, {f"m-{item.pk}-1": "х", f"m-{item.pk}-2": "7,45", f"w-{item.pk}-2": "+0.4",
+                      f"status-{item.pk}": ""})
+    item.refresh_from_db()
+    assert item.attempts[0]["m"] == "X" and item.result == "7.45" and item.place == 1
+    # следующая попытка не стирает прежние
+    client.post(url, {f"m-{item.pk}-3": "7.60", f"status-{item.pk}": ""})
+    item.refresh_from_db()
+    assert [a["m"] for a in item.attempts[:3]] == ["X", "7.45", "7.60"] and item.result == "7.60"
+    page = client.get(reverse("lynx:online_event", args=[open_comp.pk, lj.pk])).content.decode()
+    assert "7.60" in page and "Иванов Пётр" in page
+    assert reverse("athletes:detail", args=[item.athlete_id]) not in page   # без карточки: без ссылки
+
+
+def test_high_jump_new_height(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    hj = ev(open_comp, "high-jump")
+    _login(client, open_comp, _operator(open_comp))
+    item = HeatEntry.objects.get(heat__event=hj)
+    url = reverse("live:op_save_item", args=[open_comp.pk, hj.pk, item.pk])
+    client.post(url, {"heights": "1.60", f"h-{item.pk}-1.60": "XO", f"status-{item.pk}": ""})
+    client.post(url, {"heights": "1.60 1.65", f"h-{item.pk}-1.65": "XXX", f"status-{item.pk}": ""})
+    item.refresh_from_db()
+    assert item.attempts == {"1.60": "XO", "1.65": "XXX"} and item.result == "1.60"
+
+
+def test_confirmed_round_is_locked_for_operators(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    item = HeatEntry.objects.get(heat__event=lj)
+    lj.results_official_at = timezone.now()
+    lj.save()
+    page = client.post(reverse("live:op_save_item", args=[open_comp.pk, lj.pk, item.pk]),
+                       {f"m-{item.pk}-1": "7.00", f"status-{item.pk}": ""}).content.decode()
+    assert "уже утвердил" in page
+    item.refresh_from_db()
+    assert not item.attempts
+
+
+def test_secretary_enters_without_pin(open_comp, admin_client):
+    page = admin_client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
+    assert "доступны все виды" in page and "100 м" in page and "Прыжок в высоту" in page
+
+
+def test_lynx_brings_participants(open_comp, settings):
+    run = ev(open_comp, "run-100")
+    run.lynx_number = 5
+    run.save()
+    lj = ev(open_comp, "long-jump")
+    lj.lynx_number = 6
+    lj.save()
+    rows = [finish.FinishRow(None, "", 2, 31, "Орлов Павел", "Гомель", "", ""),
+            finish.FinishRow(None, "", 3, 32, "ЛЕБЕДЕВ Денис", "", "", "")]
+    ingest.apply_run(open_comp, finish.FinishRun(False, "100 м", "", 5, 1, 1, rows))
+    heat = run.heats.get()
+    assert heat.round == 1 and heat.number == 1
+    got = {i.athlete.last_name: (i.position, i.entry_row.bib) for i in heat.entries.select_related("athlete", "entry_row")}
+    assert got == {"Орлов": (2, 31), "Лебедев": (3, 32)}
+    assert EntryRow.objects.get(bib=31).team == "Гомель"
+    # повторный кадр того же забега никого не дублирует
+    ingest.apply_run(open_comp, finish.FinishRun(False, "100 м", "", 5, 1, 1, rows + [rows[0]]))
+    assert heat.entries.count() == 2
+    # FieldLynx: спортсмен с номером из забега — тот же человек
+    ingest.apply_row(open_comp, 1, fs.FieldRow(False, "Длина", 6, 1, 1, None, 1, 31, "Орлов Павел", "Гомель", "7.10", ""))
+    item = HeatEntry.objects.get(heat__event=lj)
+    assert item.athlete.last_name == "Орлов" and item.heat.round == Heat.Round.FINAL
+
+
+def test_lynx_does_not_add_people_in_entries_mode(open_comp):
+    open_comp.entries_mode = "entries"
+    open_comp.save()
+    run = ev(open_comp, "run-100")
+    run.lynx_number = 5
+    run.save()
+    rows = [finish.FinishRow(None, "", 2, 31, "Орлов Павел", "Гомель", "", "")]
+    ingest.apply_run(open_comp, finish.FinishRun(False, "100 м", "", 5, 1, 1, rows))
+    assert not run.heats.exists()
+
+
+def test_guests_have_no_public_card(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    guest = Athlete.objects.get(last_name="Сидоров")
+    assert client.get(reverse("athletes:detail", args=[guest.pk])).status_code == 404
+    assert "Сидоров" not in client.get(reverse("athletes:registry")).content.decode()
+
+
+def test_secretary_pages(open_comp, admin_client):
+    url = reverse("live:participants", args=[open_comp.pk])
+    run = ev(open_comp, "run-100")
+    admin_client.post(url, {"action": "add", "event": run.pk, "last": "Новиков", "first": "Ян", "year": "2001",
+                            "bib": "77", "heat": "1", "lane": "5"})
+    row = EntryRow.objects.get(athlete__last_name="Новиков")
+    assert row.bib == 77 and HeatEntry.objects.get(entry_row=row).position == 5
+    page = admin_client.get(url).content.decode()
+    assert "Новиков Ян" in page and "без карточки" in page
+    admin_client.post(url, {"action": "lynx", f"lynx-{run.pk}": "12"})
+    run.refresh_from_db()
+    assert run.lynx_number == 12
+    admin_client.post(reverse("live:participants_remove", args=[open_comp.pk, row.pk]))
+    assert not EntryRow.objects.filter(pk=row.pk).exists()
+    assert admin_client.get(reverse("live:participants_template", args=[open_comp.pk])).status_code == 200
+    ops = reverse("live:operators", args=[open_comp.pk])
+    admin_client.post(ops, {"name": "Финиш", "events": [run.pk]})
+    op = Operator.objects.get(name="Финиш")
+    assert len(op.pin) == 6 and list(op.events.all()) == [run]
+    admin_client.post(reverse("live:operator_action", args=[open_comp.pk, op.pk]), {"action": "toggle"})
+    op.refresh_from_db()
+    assert not op.active
+    assert op.pin in admin_client.get(ops).content.decode()
+
+
+def test_operator_pages_render(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    _login(client, open_comp, _operator(open_comp))
+    for code in ("run-100", "long-jump", "high-jump"):
+        page = client.get(reverse("live:op_event", args=[open_comp.pk, ev(open_comp, code).pk]))
+        assert page.status_code == 200 and "Сохранить" in page.content.decode()
+
+
+def test_participant_with_result_cannot_be_removed(open_comp):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    item = HeatEntry.objects.get(heat__event=ev(open_comp, "long-jump"))
+    item.status = "DNS"
+    item.save()
+    with pytest.raises(open_start.ParticipantError):
+        open_start.remove_participant(item.entry_row)
+
+
+# --- участники онлайна в базу федерации, только после проверки -------------------------------------------------
+
+from apps.athletes.services import guests as guest_service  # noqa: E402
+
+
+def _guest(open_comp, last="Сидоров", first="Олег"):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    return Athlete.objects.get(last_name=last, first_name=first)
+
+
+def test_guest_link_to_database_athlete(open_comp, admin_client):
+    guest = _guest(open_comp)
+    brest = Region.objects.get(name="Брестская")
+    real = Athlete.objects.create(last_name="Сидоров", first_name="Олег", sex="M", birth_date=date(2004, 3, 3),
+                                  region=brest)
+    page = admin_client.get(reverse("athletes:review") + "?tab=online").content.decode()
+    assert "Сидоров Олег" in page and "то же ФИО и год рождения" in page
+    admin_client.post(reverse("athletes:guest_decide", args=[guest.pk]), {"action": "link", "athlete": real.pk})
+    assert not Athlete.objects.filter(pk=guest.pk).exists()
+    item = HeatEntry.objects.get(entry_row__athlete=real)
+    assert item.athlete == real
+    assert "Открытые старты" in admin_client.get(reverse("athletes:detail", args=[real.pk])).content.decode()
+
+
+def test_guest_promotion_needs_checks(open_comp):
+    guest = _guest(open_comp)
+    brest = Region.objects.get(name="Брестская")
+    with pytest.raises(guest_service.GuestError, match="полная дата"):
+        guest_service.promote(guest, birth_date=None, region=brest)
+    with pytest.raises(guest_service.GuestError, match="год рождения 2004"):
+        guest_service.promote(guest, birth_date=date(2005, 1, 2), region=brest)
+    with pytest.raises(guest_service.GuestError, match="принадлежность"):
+        guest_service.promote(guest, birth_date=date(2004, 1, 2), region=None)
+    twin = Athlete.objects.create(last_name="Сидоров", first_name="Олег", sex="M", birth_date=date(2004, 1, 2),
+                                  region=brest)
+    with pytest.raises(guest_service.GuestError, match="уже есть"):           # дубль создать нельзя
+        guest_service.promote(guest, birth_date=date(2004, 1, 2), region=brest)
+    twin.birth_date = date(2004, 9, 9)
+    twin.save()
+    with pytest.raises(guest_service.GuestError, match="похожий"):             # похожий: нужна отметка
+        guest_service.promote(guest, birth_date=date(2004, 1, 2), region=brest)
+    athlete = guest_service.promote(guest, birth_date=date(2004, 1, 2), region=brest, confirm_different=True)
+    assert athlete.pk == guest.pk and athlete.status == "active" and athlete.region == brest
+    assert guest not in guest_service.queue()
+
+
+def test_guest_skip_leaves_queue(open_comp, admin_client):
+    guest = _guest(open_comp)
+    admin_client.post(reverse("athletes:guest_decide", args=[guest.pk]), {"action": "skip"})
+    guest.refresh_from_db()
+    assert guest.is_guest and guest not in guest_service.queue()
+
+
+def test_header_online_button(open_comp, client):
+    assert "nav-live" not in client.get("/").content.decode()         # старт не опубликован
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))  # без заявок старт публикуется сам
+    page = client.get("/").content.decode()
+    assert "nav-live" in page and reverse("lynx:online", args=[open_comp.pk]) in page
+    open_comp.published = False
+    open_comp.save()
+    assert "nav-live" not in client.get("/").content.decode()

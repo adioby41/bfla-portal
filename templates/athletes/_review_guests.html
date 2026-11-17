@@ -1,0 +1,43 @@
+{% for g in items %}
+<section class="card stack">
+  <div class="comp">
+    <div class="comp-info">
+      <h2>{{ g.last_name }} {{ g.first_name }}</h2>
+      <div>{{ g.get_sex_display }}{% if g.birth_year %}, {{ g.birth_year }} г.р. (из протокола){% else %}, год рождения не известен{% endif %}{% if g.teams %} · команда: {{ g.teams|join:", " }}{% endif %}</div>
+      <div class="muted small">{% for r in g.start_rows %}{{ r.entry.competition.name }}, {{ r.event.short_label }}{% if not forloop.last %}; {% endif %}{% endfor %}{% if g.n_starts > g.start_rows|length %} и ещё {{ g.n_starts|add:"-6" }}{% endif %}</div>
+    </div>
+  </div>
+  {% if g.candidates %}
+  <div class="stack">
+    <div class="sub">Похожие в базе</div>
+    {% for c in g.candidates %}
+    <form method="post" action="{% url 'athletes:guest_decide' g.pk %}" class="row-gap">{% csrf_token %}
+      <input type="hidden" name="action" value="link"><input type="hidden" name="athlete" value="{{ c.athlete.pk }}">
+      <span><a href="{% url 'athletes:detail' c.athlete.pk %}" target="_blank">{{ c.athlete.full_name }}</a>, {{ c.athlete.birth_date|date:"d.m.Y" }}, {{ c.athlete.affiliation }}</span>
+      <span class="{% if c.strong %}badge ok{% else %}badge warn{% endif %}">{{ c.note }}</span>
+      <button class="btn small{% if c.strong %} primary{% endif %}">Это он</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% else %}<div class="muted">Похожих в базе не найдено.</div>{% endif %}
+  <details>
+    <summary><b>Добавить в базу как нового спортсмена</b></summary>
+    <form method="post" action="{% url 'athletes:guest_decide' g.pk %}" class="form-grid cols-3" style="margin-top:12px">{% csrf_token %}
+      <input type="hidden" name="action" value="promote">
+      <label class="lbl">Дата рождения (полная) <input class="field" type="date" name="birth_date" required></label>
+      <label class="lbl">Принадлежность <select class="field" name="region" required><option value="">—</option>{% for r in regions %}{% if r.name != "Без принадлежности" %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endif %}{% endfor %}</select></label>
+      <label class="lbl">Отчество <input class="field" name="middle_name"></label>
+      <label class="lbl">Фамилия латиницей <input class="field" name="last_name_lat"></label>
+      <label class="lbl">Имя латиницей <input class="field" name="first_name_lat"></label>
+      <label class="lbl">Тренеры <input class="field" name="coaches_text" placeholder="Петров П.П."></label>
+      {% if g.candidates %}<label class="check-row wide"><input type="checkbox" name="confirm_different" value="1"> Проверил: это другой человек, не тот, что в списке похожих</label>{% endif %}
+      <div class="wide"><button class="btn primary small">Добавить в базу</button></div>
+    </form>
+  </details>
+  <form method="post" action="{% url 'athletes:guest_decide' g.pk %}" class="row-gap">{% csrf_token %}
+    <input type="hidden" name="action" value="skip"><button class="btn small">Не переносить</button>
+  </form>
+</section>
+{% empty %}
+<section class="card muted">Проверять некого: все участники онлайна либо из базы, либо уже разобраны.</section>
+{% endfor %}

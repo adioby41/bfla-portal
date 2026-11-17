@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Операторы · {{ competition.name }}{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">{{ competition.name }}</a></div>
+  <h1>Операторы ввода</h1>
+  <p class="muted">Судьи и волонтёры на секторах вводят результаты с телефона или планшета без учётной записи. Дайте оператору ссылку и его PIN. PIN работает только на этом соревновании и перестаёт действовать через сутки после его окончания. Введённое сразу видно в онлайне с пометкой «Неофициально», пока вы не утвердите вид в «Результатах».</p>
+  <div class="row-gap"><span>Ссылка для операторов:</span> <a class="mono" href="{{ login_url }}">{{ login_url }}</a></div>
+</section>
+
+<section class="card stack">
+  <h2>Новый оператор</h2>
+  <form method="post" class="stack">{% csrf_token %}
+    <label class="lbl">Кто вводит <input class="field" name="name" required placeholder="Сектор длины / Судья на финише Иванов"></label>
+    <div class="muted small">Какие виды ему доступны (ничего не отмечено — все виды):</div>
+    <div class="form-grid cols-3">{% for e in events %}<label class="check-row"><input type="checkbox" name="events" value="{{ e.pk }}"> {{ e.short_label }}</label>{% endfor %}</div>
+    <div><button class="btn primary">Создать и получить PIN</button></div>
+  </form>
+</section>
+
+<section class="card stack">
+  <h2>Выданные PIN</h2>
+  {% if operators %}
+  <div class="table-scroll"><table class="list">
+    <tr><th>Кто</th><th>PIN</th><th>Виды</th><th>Последний вход</th><th></th></tr>
+    {% for op in operators %}<tr{% if not op.active %} class="muted"{% endif %}>
+      <td><b>{{ op.name }}</b>{% if not op.active %} · отключён{% endif %}</td>
+      <td class="mono"><b>{{ op.pin }}</b></td>
+      <td class="small">{% for e in op.events.all %}{{ e.short_label }}{% if not forloop.last %}, {% endif %}{% empty %}все виды{% endfor %}</td>
+      <td class="mono small">{{ op.last_seen_at|date:"d.m H:i"|default:"—" }}</td>
+      <td><div class="row-gap">
+        <form method="post" action="{% url 'live:operator_action' competition.pk op.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="toggle"><button class="btn small">{% if op.active %}Отключить{% else %}Включить{% endif %}</button></form>
+        <form method="post" action="{% url 'live:operator_action' competition.pk op.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="new_pin"><button class="btn small">Новый PIN</button></form>
+        <form method="post" action="{% url 'live:operator_action' competition.pk op.pk %}" class="inline" onsubmit="return confirm('Удалить оператора?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn small">Удалить</button></form>
+      </div></td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<div class="muted">Операторов пока нет.</div>{% endif %}
+</section>
+{% endblock %}

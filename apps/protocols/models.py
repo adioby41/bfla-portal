@@ -84,6 +84,8 @@ class HeatEntry(models.Model):
     note = models.CharField("примечание", max_length=120, blank=True)
     record = models.BooleanField("рекорд РБ (+12 очков)", default=False)
     void_reason = models.CharField("очки сняты, причина", max_length=120, blank=True)
+    # Когда запись меняли последний раз: по нему онлайн показывает вид без заявок «Идёт», пока операторы вводят
+    updated_at = models.DateTimeField("изменено", auto_now=True, null=True)
 
     @property
     def jump_off_text(self) -> str:

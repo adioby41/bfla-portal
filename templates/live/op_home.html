@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Ввод результатов · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">{{ competition.name }}</a></div>
+  <h1>Ввод результатов</h1>
+  <div class="row-gap">
+    <span class="muted">{% if who == "secretary" %}Вы секретарь: доступны все виды.{% else %}Оператор: <b>{{ who.name }}</b>{% endif %}</span>
+    {% if who != "secretary" %}<form method="post" action="{% url 'live:op_logout' competition.pk %}" class="inline">{% csrf_token %}<button class="btn small">Выйти</button></form>{% endif %}
+  </div>
+</section>
+<section class="op-list">
+  {% for r in rows %}
+  <a class="card op-event" href="{% url 'live:op_event' competition.pk r.event.pk %}">
+    <span class="mono op-time">{{ r.event.start_at|date:"d.m H:i"|default:"—" }}</span>
+    <span class="op-name"><b>{{ r.event.short_label }}</b><span class="muted small">{{ r.count }} уч.</span></span>
+    <span class="st">{{ r.status }}</span>
+  </a>
+  {% empty %}<div class="card">Видов пока нет: секретарь ещё не выдал их этому PIN.</div>{% endfor %}
+</section>
+{% endblock %}

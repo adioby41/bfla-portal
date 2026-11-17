@@ -125,7 +125,7 @@
         <td class="mono">{{ item.position }}</td>
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
         <td>{{ item.display_name }}</td>
-        <td class="mono">{{ item.athlete.birth_date|date:"d.m.Y" }}</td>
+        <td class="mono">{% if item.athlete.is_guest %}{{ item.athlete.birth_year|default_if_none:"" }}{% else %}{{ item.athlete.birth_date|date:"d.m.Y" }}{% endif %}</td>
         <td>{{ item.affiliation }}</td>
         <td class="mono">{{ item.entry_row.seed_result }}</td>
         <td>{{ item.entry_row.get_participation_display }}</td>

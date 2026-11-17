@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Ввод результатов · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card op-login">
+  <div class="muted">{{ competition.name }}</div>
+  <h1>Ввод результатов</h1>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <label class="lbl">PIN оператора
+      <input class="field op-pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
+    </label>
+    <button class="btn primary">Войти</button>
+    <p class="muted small">PIN выдаёт секретарь соревнования. Он работает только на этих соревнованиях.</p>
+  </form>
+</section>
+{% endblock %}

@@ -27,7 +27,7 @@ def row_values(row, mode: str = "region") -> list:
         athlete.full_name,
         latin,
         athlete.birth_date,
-        athlete.affiliation_for(mode, row.event.competition.start_date),
+        row.affiliation(row.event.competition),
         row.seed_result,
         PARTICIPATION[row.participation],
         athlete.coaches_text or ", ".join(str(c) for c in athlete.coaches.all()),

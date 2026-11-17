@@ -1,0 +1,191 @@
+"""Секретарь соревнования без заявок: участники (Excel, вставка, вручную, номера видов Lynx) и операторы ввода."""
+
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from apps.accounts.roles import can_manage
+from apps.competitions.models import Competition
+from apps.entries.models import EntryRow
+from apps.entries.services import open_start
+from apps.protocols.models import HeatEntry
+
+from .models import Operator
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+MAX_UPLOAD = 5 * 1024 * 1024
+
+
+def _competition(request, pk) -> Competition:
+    competition = get_object_or_404(Competition, pk=pk)
+    if not can_manage(request.user, competition):
+        raise PermissionDenied("Участников и операторов ведёт секретарь соревнования")
+    return competition
+
+
+def _int(value) -> int | None:
+    value = (value or "").strip()
+    return int(value) if value.isdecimal() and len(value) <= 6 else None
+
+
+@login_required
+def participants(request, pk):
+    competition = _competition(request, pk)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "import":
+            _import(request, competition)
+        elif action == "add":
+            _add(request, competition)
+        elif action == "lynx":
+            _lynx_numbers(request, competition)
+        return redirect(reverse("live:participants", args=[pk]) + (f"#e{request.POST.get('event')}"
+                                                                   if request.POST.get("event") else ""))
+    events = list(competition.events.select_related("discipline", "age_group")
+                  .order_by("start_at", "discipline__sort_order", "pk"))
+    rows = (EntryRow.entered(competition).select_related("athlete", "event")
+            .order_by("athlete__last_name", "athlete__first_name"))
+    placed = {}
+    for item in HeatEntry.objects.filter(heat__event__competition=competition).select_related("heat"):
+        placed[item.entry_row_id] = item
+    by_event: dict[int, list] = {}
+    for row in rows:
+        row.heat_entry = placed.get(row.pk)
+        by_event.setdefault(row.event_id, []).append(row)
+    for event in events:
+        event.rows = sorted(by_event.get(event.pk, []), key=lambda r: (
+            r.heat_entry is None, r.heat_entry.heat.round if r.heat_entry else 0,
+            r.heat_entry.heat.number if r.heat_entry else 0, r.heat_entry.position if r.heat_entry else 0))
+        event.unplaced = sum(1 for r in event.rows if r.heat_entry is None)
+    return render(request, "live/participants.html", {
+        "competition": competition, "events": events, "total": len({r.athlete_id for r in rows})})
+
+
+def _import(request, competition):
+    upload = request.FILES.get("file")
+    try:
+        if upload is not None:
+            if upload.size > MAX_UPLOAD:
+                raise open_start.ParticipantError("Файл больше 5 МБ: это не список участников.")
+            table = open_start.read_table(content=upload.read())
+        else:
+            table = open_start.read_table(text=request.POST.get("text", ""))
+    except open_start.ParticipantError as exc:
+        messages.error(request, str(exc))
+        return
+    report = open_start.import_rows(competition, table)
+    if report.added:
+        messages.success(request, f"Добавлено строк: {report.added}. Из базы федерации: {report.from_db}, "
+                                  f"без карточки: {report.guests}.")
+    if report.problems:
+        more = f" И ещё {len(report.problems) - 15}." if len(report.problems) > 15 else ""
+        messages.warning(request, " ".join(report.problems[:15]) + more)
+
+
+def _add(request, competition):
+    event = competition.events.filter(pk=_int(request.POST.get("event"))).select_related("discipline").first()
+    last = request.POST.get("last", "").strip()
+    first = request.POST.get("first", "").strip()
+    if event is None or not last:
+        messages.error(request, "Укажите вид и фамилию.")
+        return
+    year, birth = open_start._year(request.POST.get("year", ""))
+    athlete, from_db = open_start.get_athlete(last, first, event.sex if event.sex in ("M", "F") else "M", year, birth)
+    try:
+        open_start.add_participant(event, athlete, team=request.POST.get("team", ""), bib=_int(request.POST.get("bib")),
+                                   heat=_int(request.POST.get("heat")), lane=_int(request.POST.get("lane")))
+    except open_start.ParticipantError as exc:
+        messages.error(request, str(exc))
+        return
+    open_start.normalize_rounds(event)
+    messages.success(request, f"{athlete.full_name} добавлен в «{event.short_label}»"
+                              + (" (спортсмен из базы федерации)." if from_db else " (участник без карточки)."))
+
+
+def _lynx_numbers(request, competition):
+    changed, errors = 0, []
+    wanted = {}
+    for event in competition.events.all():
+        raw = request.POST.get(f"lynx-{event.pk}")
+        if raw is None:
+            continue
+        wanted[event.pk] = _int(raw)
+    numbers = [n for n in wanted.values() if n]
+    if len(numbers) != len(set(numbers)):
+        messages.error(request, "Номера видов Lynx повторяются: у каждого вида свой номер.")
+        return
+    for event in competition.events.filter(pk__in=wanted):
+        if event.lynx_number != wanted[event.pk]:
+            event.lynx_number = wanted[event.pk]
+            event.save(update_fields=["lynx_number"])
+            changed += 1
+    messages.success(request, f"Номера видов Lynx сохранены, изменено: {changed}.")
+
+
+@login_required
+@require_POST
+def remove_row(request, pk, row_id):
+    competition = _competition(request, pk)
+    row = get_object_or_404(EntryRow.entered(competition).select_related("athlete"), pk=row_id)
+    try:
+        open_start.remove_participant(row)
+    except open_start.ParticipantError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"{row.athlete.full_name} убран из вида.")
+    return redirect(reverse("live:participants", args=[pk]) + f"#e{row.event_id}")
+
+
+@login_required
+def template(request, pk):
+    competition = _competition(request, pk)
+    response = HttpResponse(open_start.template_xlsx(competition), content_type=XLSX)
+    response["Content-Disposition"] = 'attachment; filename="uchastniki_shablon.xlsx"'
+    return response
+
+
+@login_required
+def operators(request, pk):
+    competition = _competition(request, pk)
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()[:100]
+        if not name:
+            messages.error(request, "Укажите, кто будет вводить: например, «Сектор длины».")
+        else:
+            operator = Operator.objects.create(competition=competition, name=name,
+                                               pin=Operator.new_pin(competition))
+            ids = [int(x) for x in request.POST.getlist("events") if x.isdecimal()]
+            operator.events.set(competition.events.filter(pk__in=ids))
+            messages.success(request, f"Оператор «{name}» создан, PIN {operator.pin}.")
+        return redirect("live:operators", pk=pk)
+    return render(request, "live/operators.html", {
+        "competition": competition,
+        "operators": competition.operators.prefetch_related("events__discipline", "events__age_group"),
+        "events": competition.events.select_related("discipline", "age_group").order_by("start_at", "pk"),
+        "login_url": request.build_absolute_uri(reverse("live:op_login", args=[pk]))})
+
+
+@login_required
+@require_POST
+def operator_action(request, pk, op_id):
+    competition = _competition(request, pk)
+    operator = get_object_or_404(Operator, pk=op_id, competition=competition)
+    action = request.POST.get("action")
+    if action == "toggle":
+        operator.active = not operator.active
+        operator.save(update_fields=["active"])
+        messages.success(request, f"«{operator.name}»: PIN {'включён' if operator.active else 'отключён'}.")
+    elif action == "new_pin":
+        operator.pin = Operator.new_pin(competition)
+        operator.save(update_fields=["pin"])
+        messages.success(request, f"«{operator.name}»: новый PIN {operator.pin}. Старый больше не работает.")
+    elif action == "delete":
+        operator.delete()
+        messages.success(request, f"Оператор «{operator.name}» удалён.")
+    return redirect("live:operators", pk=pk)

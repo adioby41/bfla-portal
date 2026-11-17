@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ event.short_label }} · ввод{% endblock %}
+{% block head %}<script src="{% static 'js/operator.js' %}" defer></script>{% endblock %}
+{% block content %}
+<section class="card stack op-head">
+  <div class="muted"><a href="{% url 'live:op_home' competition.pk %}">← Все виды</a> · <a href="{% url 'lynx:online_event' competition.pk event.pk %}" target="_blank">как видят зрители</a></div>
+  <h1>{{ event.short_label }}</h1>
+  {% if rounds|length > 1 %}<nav class="chips">{% for r, label in rounds %}<a class="chip{% if r == round_no %} on{% endif %}" href="?round={{ r }}">{{ label }}</a>{% endfor %}</nav>{% endif %}
+</section>
+<div id="op-body">{% include "live/_op_body.html" %}</div>
+{% endblock %}

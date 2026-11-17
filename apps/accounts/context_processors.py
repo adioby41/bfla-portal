@@ -13,8 +13,21 @@ def roles(request):
         pending = AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count()
         pending_docs = DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count()
         pending_new = NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count()
-    return {"is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
+    return {"online_now": online_now(), "is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,
             "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION,
             "metrika_id": settings.YANDEX_METRIKA_ID if settings.YANDEX_METRIKA_ID.isdigit() else ""}
+
+
+def online_now() -> list:
+    """Соревнования, у которых сейчас идёт онлайн: опубликованы, сегодня в их датах, и секретарь включил
+    приём Lynx или опубликовал старт. По ним в шапке появляется кнопка «Онлайн»."""
+    from django.db.models import Q
+    from django.utils import timezone
+
+    from apps.competitions.models import Competition
+
+    today = timezone.localdate()
+    return list(Competition.objects.filter(published=True, start_date__lte=today, end_date__gte=today)
+                .filter(Q(lynx_live=True) | Q(start_published_at__isnull=False)).order_by("start_date", "pk")[:3])

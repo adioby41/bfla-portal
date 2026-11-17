@@ -80,7 +80,7 @@ def entered_by_event(competition: Competition) -> list[dict]:
             continue
         seen.add((row.athlete_id, row.event_id))
         a, d = row.athlete, row.event.discipline
-        row.aff = a.affiliation_for(competition.affiliation_mode, competition.start_date)
+        row.aff = row.affiliation(competition)
         row.pb = next((p for p in a.personalbests.all() if p.discipline_id == d.id), None)
         row.sb = next((s for s in a.seasonbests.all()
                        if s.discipline_id == d.id and s.season == competition.start_date.year), None)
@@ -156,6 +156,8 @@ def detail(request, pk):
         wa_top = wa_top_service.top10(competition, official_only=True)
         for event in events.filter(results_official_at__isnull=False).order_by("start_at", "pk"):
             rows = [i for i in team_standings._final_items(event) if i.result]
+            for item in rows:
+                item.aff = item.entry_row.affiliation(competition)
             rows.sort(key=lambda i: (i.place is None, i.place or 0))
             if rows:
                 results_blocks.append({"event": event, "rows": rows})

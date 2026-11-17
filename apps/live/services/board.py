@@ -6,7 +6,8 @@
 - во время вида данные из FinishLynx и FieldLynx с пометкой «неофициально», кто сейчас на секторе и кто следом;
 - после утверждения секретарём результаты из протокола: места, Q/q, NR/PB/SB, попытки.
 
-Результаты, которые секретарь ввёл вручную, но ещё не утвердил, публике не показываются (как во вкладке «Результаты»)."""
+В соревновании без заявок ручной ввод (операторы на секторах, секретарь) виден сразу с пометкой «неофициально».
+В остальных результаты, которые секретарь ввёл вручную, но ещё не утвердил, публике не показываются (как во вкладке «Результаты»)."""
 
 from __future__ import annotations
 
@@ -51,6 +52,7 @@ class LiveIndex:
     field_rows: dict = field(default_factory=dict)    # (event_no, round) -> [(bib, attempt, mark, cell, height)]
     active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
     newest_track: tuple | None = None                  # (вид, круг) последнего забега, открытого в FinishLynx
+    manual: dict = field(default_factory=dict)        # без заявок: (id вида, круг) -> последний ручной ввод
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
@@ -84,6 +86,16 @@ class LiveIndex:
         for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
             if s.called_at and now - s.called_at < FIELD_WINDOW:
                 index.on_sector.add(s.event_no)
+        if competition.is_open_mode:
+            for event_id, round_no, stamp, value, status, attempts in HeatEntry.objects.filter(
+                    heat__event__competition=competition).values_list(
+                    "heat__event_id", "heat__round", "updated_at", "result_value", "status", "attempts"):
+                if value is None and not status and not attempts:
+                    continue
+                key = (event_id, round_no)
+                stamp = stamp or now - LIVE_WINDOW
+                if key not in index.manual or stamp > index.manual[key]:
+                    index.manual[key] = stamp
         return index
 
     def last_update(self, event_no, round_no) -> datetime | None:
@@ -154,6 +166,10 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
             if len({r.heat for r in runs}) < heats_total or now - stamp < RESULT_HOLD:
                 return "live"
         return "unofficial"
+    manual = index.manual.get((event.pk, round_no))
+    if manual is not None:
+        # без заявок: операторы вводят результаты, пять минут без ввода — круг закончился
+        return "live" if now - manual < FIELD_WINDOW else "unofficial"
     if has_heats and start_published:
         return "start"
     return "soon"
@@ -276,7 +292,7 @@ def latest(days: dict, limit: int = 6) -> list[dict]:
 # --- страница вида ------------------------------------------------------------------------------------------
 
 def _affiliation(item: HeatEntry, competition) -> str:
-    return item.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+    return item.entry_row.affiliation(competition)
 
 
 def qualifiers(event, round_no: int) -> dict[int, str]:
@@ -324,7 +340,8 @@ def _official_flags(bench, item: HeatEntry) -> list[str]:
 def _base_row(item: HeatEntry, competition, pbs, sbs) -> dict:
     return {
         "position": item.position, "bib": item.entry_row.bib, "name": item.display_name,
-        "athlete_id": item.athlete_id, "team": _affiliation(item, competition),
+        # участник без карточки: без ссылки на карточку и без звёздочки «Мои»
+        "athlete_id": None if item.athlete.is_guest else item.athlete_id, "team": _affiliation(item, competition),
         "pb": pbs.get(item.athlete_id, ""), "sb": sbs.get(item.athlete_id, ""),
         "place": None, "result": "", "reaction": "", "false_start": False, "flags": [], "qual": "",
         "attempts": [], "cells": {}, "state": "", "rank": "",
@@ -360,6 +377,10 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
         rows.append(row)
     rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"]))
     return rows
+
+
+def _has_input(heat) -> bool:
+    return any(i.result_value is not None or i.status or i.attempts for i in heat.entries.all())
 
 
 def _start_rows(heat, competition, pbs, sbs) -> list[dict]:
@@ -491,6 +512,7 @@ def event_view(event, now: datetime | None = None) -> dict:
     rounds = sorted(rounds)
     live_field_round = ingest.live_round(event) or (rounds[-1] if rounds else None)
     out_rounds = []
+    manual_heats: set[int] = set()
     for round_no in rounds:
         in_round = [h for h in heats if h.round == round_no]
         status = round_status(event, round_no, bool(in_round), index, published, now)
@@ -505,7 +527,11 @@ def event_view(event, now: datetime | None = None) -> dict:
             else:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
-                if has_live and round_no == live_field_round:
+                if not has_live and (event.pk, round_no) in index.manual:
+                    # без заявок: ручной ввод виден сразу, места посчитаны, но не утверждены
+                    rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, {})]
+                    rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"] or 0))
+                elif has_live and round_no == live_field_round:
                     done = field_complete(group, index.field_rows.get((event.lynx_number, round_no), []))
                     # все попытки сделаны: никого «в секторе» и «следом» уже нет
                     rows = _live_field_rows(event, rows, None if done else current.get(event.lynx_number))
@@ -528,11 +554,18 @@ def event_view(event, now: datetime | None = None) -> dict:
                 elif run is not None:
                     rows = _live_run_rows(run, _start_rows(heat, competition, pbs, sbs), bibs)
                     wind_text = run.wind
+                elif (event.pk, round_no) in index.manual and _has_input(heat):
+                    # без заявок: введённое операторами видно сразу, как неофициальное
+                    rows = _official_rows(event, heat, competition, pbs, sbs, bench, {})
+                    wind = next((i.wind for i in heat.entries.all() if i.wind is not None), None)
+                    wind_text = "" if wind is None else f"Ветер {wind:+.1f}"
+                    manual_heats.add(heat.pk)
                 else:
                     rows = _start_rows(heat, competition, pbs, sbs)
                     wind_text = ""
                 blocks.append({"heat": heat, "label": heat.label, "rows": rows, "run": run, "wind": wind_text,
-                               "live": run is not None and not official, "start": heat.start_at,
+                               "live": (run is not None or heat.pk in manual_heats) and not official,
+                               "start": heat.start_at,
                                "photo": run.photo.url if run is not None and run.photo else ""})
         for b in blocks:
             b["has_results"] = any(r["result"] or r["reaction"] for r in b["rows"])
@@ -544,6 +577,8 @@ def event_view(event, now: datetime | None = None) -> dict:
                 b["state"] = "official"
             elif run is not None and not run.finished:
                 b["state"] = "live"
+            elif b["heat"] is not None and b["heat"].pk in manual_heats:
+                b["state"] = "live" if status == "live" else "unofficial"
             elif run is not None or (is_field and b["live"]):
                 b["state"] = "live" if is_field and status == "live" else "unofficial"
             else:

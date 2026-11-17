@@ -3,6 +3,7 @@
 from urllib.parse import urlencode
 
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.models import Region
@@ -52,6 +53,8 @@ def detail(request, pk):
             "coaches", "main_disciplines"),
         pk=pk,
     )
+    if athlete.is_guest:
+        raise Http404("Участник соревнования без заявок: карточки нет")
     pbs = athlete.personalbests.select_related("discipline").order_by("discipline__sort_order")
     sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "discipline__sort_order")
     starts = (

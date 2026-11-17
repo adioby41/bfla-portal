@@ -228,8 +228,8 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
                 continue
             evt.athletes.append(EvtAthlete(bib=item.entry_row.bib, position=item.position, last_name=a.last_name,
                                            first_name=a.first_name,
-                                           affiliation=a.affiliation_for(competition.affiliation_mode, competition.start_date),
-                                           birth_date=a.birth_date))
+                                           affiliation=item.entry_row.affiliation(competition),
+                                           birth_date=a.birth_date if a.birth_year else None))
         result.append(evt)
     return result
 

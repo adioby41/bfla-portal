@@ -45,4 +45,5 @@ class Benchmarks:
 
 def bib_athletes(competition) -> dict[int, int]:
     """Нагрудный номер → спортсмен по заявкам соревнования."""
-    return dict(EntryRow.entered(competition).filter(bib__isnull=False).order_by().values_list("bib", "athlete_id"))
+    return dict(EntryRow.entered(competition).filter(bib__isnull=False).exclude(athlete__status="guest").order_by()
+                .values_list("bib", "athlete_id"))

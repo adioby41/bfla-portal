@@ -13,13 +13,16 @@
   <div class="comp-side">
     {% with st=competition.status %}
     <span class="badge {{ st }}{% if st == 'finished' %} done{% endif %}">{{ competition.status_label }}</span>
-    <div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
+    {% if competition.is_open_mode %}<div class="muted small">Без заявок</div>{% else %}<div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
     {% if my_entry %}
       <a class="btn small" href="{% url 'entries:builder' my_entry.pk %}">Моя заявка: {{ my_entry.get_status_display|lower }}</a>
     {% elif st == 'open' and organization %}
       <a class="btn primary small" href="{% url 'entries:start' competition.pk %}">Заявить</a>
     {% endif %}
-    {% if is_organizer %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>
+    {% if is_organizer and competition.is_open_mode %}<a class="btn primary small" href="{% url 'live:participants' competition.pk %}">Участники</a>
+    <a class="btn small" href="{% url 'live:operators' competition.pk %}">Операторы (PIN)</a>
+    <a class="btn small" href="{% url 'live:op_home' competition.pk %}">Ввод результатов</a>{% endif %}
+    {% if is_organizer %}{% if not competition.is_open_mode %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>{% endif %}
     {% if competition.final_ready %}<a class="btn dark small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>{% else %}<span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Стартовые протоколы</span>{% endif %}
     <a class="btn primary small" href="{% url 'protocols:results_overview' competition.pk %}">Результаты</a>
     {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки и программа</a>{% endif %}{% endif %}
@@ -31,7 +34,7 @@
   {% if competition.online_active %}<a href="{% url 'lynx:online' competition.pk %}" class="tab-live"><span class="tab-live-dot"></span>Онлайн</a>{% endif %}
   <a href="?tab=info" class="{% if tab == 'info' %}on{% endif %}">Информация</a>
   <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
-  <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">Заявленные участники</a>
+  <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">{% if competition.is_open_mode %}Участники{% else %}Заявленные участники{% endif %}</a>
   {% if competition.start_published_at %}<a href="?tab=start" class="{% if tab == 'start' %}on{% endif %}">Стартовые</a>{% endif %}
   {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
   <a href="?tab=results" class="{% if tab == 'results' %}on{% endif %}">Результаты</a>
@@ -50,13 +53,13 @@
   {% endif %}
   {% if competition.contacts %}<div class="muted">{{ competition.contacts|linebreaksbr }}</div>{% endif %}
   {% if teams %}
-  <h2>Подали заявки</h2>
+  <h2>{% if competition.is_open_mode %}Участники{% else %}Подали заявки{% endif %}</h2>
   {% if stats.total %}<div class="stat-chips">
     <span class="stat-chip total">Всего участников: <b>{{ stats.total }}</b></span>
     <span class="stat-chip men">Мужчин: <b>{{ stats.men }}</b></span>
     <span class="stat-chip women">Женщин: <b>{{ stats.women }}</b></span>
   </div>{% endif %}
-  <div class="row-gap">{% for t in teams %}<span class="badge">{{ t.organization }} · <span class="mono">{{ t.n }}</span></span>{% endfor %}</div>
+  {% if not competition.is_open_mode %}<div class="row-gap">{% for t in teams %}<span class="badge">{{ t.organization }} · <span class="mono">{{ t.n }}</span></span>{% endfor %}</div>{% endif %}
   {% endif %}
 </section>
 {% elif tab == 'team' %}
@@ -72,7 +75,7 @@
     <summary><span>{{ t.total.rank }}. {{ t.total.team }}</span><span class="mono">{{ t.total.total|floatformat:"-1" }}</span></summary>
     <div class="table-scroll"><table class="list">
       <tr><th>Спортсмен</th><th>Вид</th><th>Место</th><th>Результат</th><th>Разряд</th><th>Очки</th></tr>
-      {% for r in t.rows %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td>{{ r.event.short_label }}</td><td class="mono">{{ r.place|default_if_none:"" }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.rank }}</td><td class="mono"><b>{{ r.points|floatformat:"-1" }}</b>{% if r.record %} (рекорд РБ){% endif %}</td></tr>{% endfor %}
+      {% for r in t.rows %}<tr><td>{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.event.short_label }}</td><td class="mono">{{ r.place|default_if_none:"" }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.rank }}</td><td class="mono"><b>{{ r.points|floatformat:"-1" }}</b>{% if r.record %} (рекорд РБ){% endif %}</td></tr>{% endfor %}
     </table></div>
   </details>
   {% endfor %}
@@ -109,8 +112,8 @@
       <tr><th>{% if b.has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th></tr>
       {% for i in h.items %}
       <tr><td class="mono">{{ i.position }}</td><td class="mono">{{ i.entry_row.bib|default:"" }}</td>
-          <td>{% if i.is_relay %}{{ i.display_name }}{% else %}<a href="{% url 'athletes:detail' i.athlete.pk %}">{{ i.athlete.full_name }}</a>{% endif %}</td>
-          <td class="mono">{% if not i.is_relay %}{{ i.athlete.birth_date.year }}{% endif %}</td><td>{{ i.affiliation }}</td></tr>
+          <td>{% if i.is_relay %}{{ i.display_name }}{% elif i.athlete.is_guest %}{{ i.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' i.athlete.pk %}">{{ i.athlete.full_name }}</a>{% endif %}</td>
+          <td class="mono">{% if not i.is_relay %}{{ i.athlete.birth_year|default_if_none:"" }}{% endif %}</td><td>{{ i.affiliation }}</td></tr>
       {% endfor %}
     </table></div>
     {% endfor %}
@@ -141,7 +144,7 @@
       <div class="table-scroll"><table class="list entered-table">
         <tr><th>Спортсмен</th><th>Г.р.</th><th>Принадлежность</th><th>PB</th><th>SB</th></tr>
         {% for r in g.rows %}
-        <tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.athlete.birth_date.year }}</td><td>{{ r.aff }}</td>
+        <tr><td>{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td class="mono">{{ r.athlete.birth_year|default_if_none:"" }}</td><td>{{ r.aff }}</td>
             <td class="mono">{% if r.pb %}{{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}{% else %}—{% endif %}</td>
             <td class="mono">{% if r.sb %}{{ r.sb.result }}{% else %}—{% endif %}</td></tr>
         {% endfor %}

@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.competitions.models import Competition
+from apps.entries.services import open_start
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results_apply
 
@@ -73,6 +74,10 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         return
     LiveAttempt.objects.update_or_create(**key, attempt=attempt_no, height=height_v,
                                          defaults={**fields, "approved_at": None})
+    if comp.is_open_mode and event is not None:
+        # без заявок: спортсмен, которого прислал FieldLynx, сам встаёт в поток вида
+        _sync_participants(event, open_start.lynx_field_round(event, row.round), 1,
+                           [{"bib": row.bib, "name": row.name, "team": row.team}])
     state = _state(comp, notebook)
     if state.bib != row.bib or state.event_no != row.event_no:
         state.event_no, state.bib, state.name, state.attempt = row.event_no, row.bib, row.name, row.attempt
@@ -105,7 +110,20 @@ def apply_run(comp: Competition, run: finish.FinishRun) -> None:
     LiveRun.objects.update_or_create(
         competition=comp, event_no=run.event_no, round=run.round or 1, heat=run.heat or 1,
         defaults={**fields, "approved_at": None})
+    if comp.is_open_mode and event is not None:
+        # без заявок: состав забега из FinishLynx становится стартовым списком (номер, дорожка, имя, команда)
+        _sync_participants(event, run.round or 1, run.heat or 1, rows)
     push.notify(comp.pk, {"t": "tables"})
+
+
+def _sync_participants(event, round_no: int, heat_no: int, rows: list[dict]) -> None:
+    """Сбой добавления участников не должен останавливать приём результатов Lynx."""
+    import logging
+
+    try:
+        open_start.sync_from_lynx(event, round_no, heat_no, rows)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("Участники из Lynx не добавлены")
 
 
 def handle_frame(port: int, frame: str) -> None:

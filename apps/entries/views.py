@@ -96,6 +96,9 @@ def my_entries(request):
 def start_entry(request, competition_id):
     """Кнопка «Заявить»: открывает черновик организации или создаёт его."""
     competition = get_object_or_404(Competition, pk=competition_id)
+    if competition.is_open_mode:
+        messages.error(request, "Это соревнование без заявок: участников вносит секретарь.")
+        return redirect("competitions:detail", pk=competition.pk)
     organization = user_organization(request.user)
     if can_manage(request.user, competition) and request.GET.get("org"):
         organization = get_object_or_404(Organization, pk=request.GET["org"])

@@ -40,10 +40,9 @@ def _event_block(event: CompetitionEvent) -> dict:
         event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
                                      "entries__athlete__school", "entries__entry_row")
     )
-    mode = event.competition.affiliation_mode
     for heat in heats:
         for item in heat.entries.all():
-            item.affiliation = item.athlete.affiliation_for(mode, event.competition.start_date)
+            item.affiliation = item.entry_row.affiliation(event.competition)
     record = records.record_for_event(event)
     bar_heights = results_apply.clean_heights(event.bar_heights)
     cols = bar_heights + [""] * 5 if bar_heights else [""] * 14        # все высоты по плану и пустые, чтобы вести дальше
@@ -196,6 +195,9 @@ def build(request, competition_id):
     # Секретарь формирует старт один раз: повторное нажатие не перемешивает готовые забеги, а только досоздаёт
     # виды, которых не было. Пересобрать всё заново может администратор федерации.
     only_new = start_lists.start_formed(competition) and not is_federation_admin(request.user)
+    if competition.is_open_mode:
+        # без заявок забеги приходят из списка секретаря или из Lynx: готовые не перемешиваем никогда
+        only_new = True
     if only_new and not start_lists.unformed_events(competition):
         messages.info(request, "Старт уже сформирован. Заново его формирует только администратор федерации; "
                                "отдельный вид можно пережеребить на его странице.")
@@ -258,7 +260,7 @@ def public_start_days(competition) -> dict:
                 "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
         items = sorted(heat.entries.all(), key=lambda i: i.position)
         for item in items:
-            item.affiliation = item.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+            item.affiliation = item.entry_row.affiliation(competition)
         block["heats"].append({"heat": heat, "items": items})
     days: dict = {}
     for block in sorted(blocks.values(), key=lambda b: (b["start"] is None, b["start"], b["event"].pk)):

@@ -83,6 +83,10 @@ class Competition(models.Model):
         ROAD = "road", "Шоссе"
         CROSS = "cross", "Кросс"
 
+    class EntriesMode(models.TextChoices):
+        ENTRIES = "entries", "Через систему заявок"
+        OPEN = "open", "Без заявок: участников вносит секретарь, результаты сразу в онлайне"
+
     STATUS_LABELS = {
         "soon": "Скоро приём",
         "open": "Приём заявок",
@@ -104,6 +108,12 @@ class Competition(models.Model):
     entries_open_at = models.DateTimeField("приём заявок с", null=True, blank=True)
     entries_deadline = models.DateTimeField("приём заявок до")
     published = models.BooleanField("опубликовано", default=True)
+    # Без заявок: участников вносит секретарь (Excel, вручную или из Lynx), результаты вводят операторы по PIN
+    # и они сразу видны в онлайне как неофициальные
+    entries_mode = models.CharField(
+        "как набираются участники", max_length=10, choices=EntriesMode.choices, default=EntriesMode.ENTRIES,
+        help_text="Без заявок: команды не подают заявки, секретарь загружает участников из Excel, добавляет вручную "
+                  "или их приносит Lynx; ручной ввод виден в онлайне сразу как «Неофициально»")
     entries_public = models.BooleanField("список заявленных виден до дедлайна", default=False)
 
     # Командное соревнование: командный зачёт, лимиты спортсменов от команды. Личное: без команд и ограничений
@@ -183,6 +193,8 @@ class Competition(models.Model):
             return "finished"
         if today >= self.start_date:
             return "running"
+        if self.entries_mode == "open":
+            return "closed"                    # без заявок: до старта приёма нет, кнопки «Заявить» тоже
         if self.entries_open_at and now < self.entries_open_at:
             return "soon"
         if now <= self.entries_deadline:
@@ -202,11 +214,19 @@ class Competition(models.Model):
         Тогда вкладка «Онлайн» стоит первой и мигает; в остальное время её нет."""
         return bool(self.lynx_live or (self.start_published_at and self.status() == "running"))
 
+    @property
+    def is_open_mode(self) -> bool:
+        """Соревнование без заявок: только старт, онлайн и протоколы."""
+        return self.entries_mode == self.EntriesMode.OPEN
+
     def status_label(self) -> str:
-        return self.STATUS_LABELS[self.status()]
+        status = self.status()
+        if self.is_open_mode and status in ("soon", "open", "closed"):
+            return "Скоро"                     # приёма заявок нет
+        return self.STATUS_LABELS[status]
 
     def entries_open(self, now: datetime | None = None) -> bool:
-        return self.status(now) == "open"
+        return not self.is_open_mode and self.status(now) == "open"
 
     @property
     def count_fixed_on(self):

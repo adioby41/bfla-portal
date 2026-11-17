@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Участники · {{ competition.name }}{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">{{ competition.name }}</a></div>
+  <h1>Участники</h1>
+  <p class="muted">Соревнование без заявок: участников вносите здесь — из Excel, вставкой из таблицы или по одному. Если старт составлен в Lynx, участники добавятся сами, когда Lynx пришлёт забег или попытку (нужны номера видов Lynx ниже и «в эфире» в настройках). Спортсмен, найденный в базе федерации, получит старт в карточку; остальные идут как участники без карточки.</p>
+  <div class="row-gap">
+    <span class="badge">Участников: <span class="mono">{{ total }}</span></span>
+    <a class="btn small" href="{% url 'live:operators' competition.pk %}">Операторы ввода (PIN)</a>
+    <a class="btn small" href="{% url 'live:op_home' competition.pk %}">Ввод результатов</a>
+    <a class="btn small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>
+    <a class="btn small" href="{% url 'lynx:online' competition.pk %}">Онлайн</a>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Загрузить список</h2>
+  <p class="muted small">Первая строка — заголовки: <b>Вид</b>, <b>Пол</b>, Забег, Дорожка (или порядок), №, <b>Фамилия</b>, Имя, Год, Команда. Обязательны вид и фамилия (или одна колонка «ФИО»). Вид пишется как в программе: «60 м» с колонкой пола или «60 м М». Без номера забега бег остаётся без забегов: их сделает «Сформировать старт» в стартовых протоколах. Технические виды встают одним потоком по порядку строк.</p>
+  <form method="post" enctype="multipart/form-data" class="stack">{% csrf_token %}<input type="hidden" name="action" value="import">
+    <div class="row-gap"><input type="file" name="file" accept=".xlsx"><button class="btn primary small">Загрузить Excel</button>
+      <a class="small" href="{% url 'live:participants_template' competition.pk %}">Шаблон Excel с видами программы</a></div>
+  </form>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="import">
+    <textarea class="field mono" name="text" rows="6" placeholder="Скопируйте строки из Excel или Google Таблиц вместе с заголовками и вставьте сюда"></textarea>
+    <div><button class="btn small">Добавить из вставленного</button></div>
+  </form>
+</section>
+
+<section class="card stack">
+  <h2>Добавить участника</h2>
+  <form method="post" class="form-grid cols-3">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <label class="lbl">Вид <select class="field" name="event" required>{% for e in events %}<option value="{{ e.pk }}">{{ e.short_label }}</option>{% endfor %}</select></label>
+    <label class="lbl">Фамилия <input class="field" name="last" required></label>
+    <label class="lbl">Имя <input class="field" name="first"></label>
+    <label class="lbl">Год рождения <input class="field mono" name="year" inputmode="numeric" placeholder="2007"></label>
+    <label class="lbl">Команда <input class="field" name="team" placeholder="пусто: как в базе"></label>
+    <label class="lbl">Нагрудный № <input class="field mono" name="bib" inputmode="numeric"></label>
+    <label class="lbl">Забег / поток <input class="field mono" name="heat" inputmode="numeric" placeholder="бег: пусто — без забега"></label>
+    <label class="lbl">Дорожка / порядок <input class="field mono" name="lane" inputmode="numeric" placeholder="пусто: следующий"></label>
+    <div class="lbl"><span>&nbsp;</span><button class="btn primary">Добавить</button></div>
+  </form>
+</section>
+
+<section class="card stack">
+  <h2>Номера видов Lynx</h2>
+  <p class="muted small">Номер вида, под которым он идёт в FinishLynx / FieldLynx. Пусто: номера раздаст «Сформировать старт» и они уйдут в Lynx файлом lynx.evt. Если старт составлен в Lynx, впишите его номера.</p>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="lynx">
+    <div class="form-grid cols-3">{% for e in events %}<label class="lbl">{{ e.short_label }} <input class="field mono" name="lynx-{{ e.pk }}" value="{{ e.lynx_number|default_if_none:'' }}" inputmode="numeric"></label>{% endfor %}</div>
+    <div><button class="btn small">Сохранить номера</button></div>
+  </form>
+</section>
+
+{% for e in events %}
+<section class="card stack" id="e{{ e.pk }}">
+  <div class="row-gap"><h2>{{ e.short_label }}</h2><span class="muted">{{ e.rows|length }} уч.{% if e.unplaced %} · без забега: {{ e.unplaced }}{% endif %}</span>
+    <a class="small" href="{% url 'live:op_event' competition.pk e.pk %}">ввод результатов</a></div>
+  {% if e.rows %}
+  <div class="table-scroll"><table class="list">
+    <tr><th>Забег</th><th>Дор.</th><th>№</th><th>Спортсмен</th><th>Год</th><th>Команда</th><th></th><th></th></tr>
+    {% for r in e.rows %}<tr>
+      <td class="mono">{% if r.heat_entry %}{{ r.heat_entry.heat.number }}{% else %}—{% endif %}</td>
+      <td class="mono">{{ r.heat_entry.position|default:"" }}</td>
+      <td class="mono">{{ r.bib|default_if_none:"" }}</td>
+      <td>{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td>
+      <td class="mono">{{ r.athlete.birth_year|default_if_none:"" }}</td>
+      <td>{{ r.team|default:r.athlete.region.name }}</td>
+      <td class="muted small">{% if r.athlete.is_guest %}без карточки{% else %}из базы{% endif %}</td>
+      <td><form method="post" action="{% url 'live:participants_remove' competition.pk r.pk %}" class="inline" onsubmit="return confirm('Убрать {{ r.athlete.full_name|escapejs }} из вида?')">{% csrf_token %}<button class="btn small">Убрать</button></form></td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<div class="muted">Участников пока нет.</div>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

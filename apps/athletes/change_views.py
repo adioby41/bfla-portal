@@ -10,12 +10,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from apps.accounts.models import Region
 from apps.accounts.roles import is_federation_admin, user_organization
 from apps.entries.services.checks import organization_athletes
 
 from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission,
                      NewAthleteRequest)
 from .services import changes as change_service
+from .services import guests as guest_service
 from .services import coach_tools, submissions
 from .services.documents import expires_soon
 
@@ -118,7 +120,7 @@ def review_list(request):
     """Раздел «Правки» для администратора федерации: вкладки «Спортсмены», «Документы», «Тренеры»."""
     _federation(request)
     tab = request.GET.get("tab")
-    tab = tab if tab in ("documents", "coaches", "new") else "athletes"
+    tab = tab if tab in ("documents", "coaches", "new", "online") else "athletes"
     context = {"tab": tab}
     if tab == "athletes":
         status = request.GET.get("status", AthleteChangeRequest.Status.PENDING)
@@ -138,9 +140,17 @@ def review_list(request):
         for item in items:
             item.default_until = item.valid_until or submissions.default_valid_until(item.kind)
         context.update(status=status, statuses=DocumentSubmission.Status.choices, items=items)
+    elif tab == "online":
+        items = list(guest_service.queue()[:100])
+        for guest in items:
+            guest.candidates = guest_service.candidates(guest)
+            guest.teams = guest_service.teams(guest)
+            guest.start_rows = list(guest_service.starts(guest)[:6])
+        context.update(items=items, regions=Region.objects.order_by("sort_order", "name"))
     else:
         context["groups"] = coach_tools.duplicate_groups()
     context["counts"] = {
+        "online": guest_service.queue().count(),
         "athletes": AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count(),
         "documents": DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count(),
         "new": NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count(),
@@ -179,3 +189,38 @@ def review_decide(request, pk):
         change_service.reject(item, request.user, comment)
         messages.success(request, f"Правка для «{item.athlete}» отклонена.")
     return redirect(reverse("athletes:review") + "?tab=athletes")
+
+
+@login_required
+@require_POST
+def guest_decide(request, pk):
+    """«Правки → Из онлайна»: связать участника без карточки со спортсменом базы, добавить в базу или не переносить."""
+    _federation(request)
+    guest = get_object_or_404(Athlete, pk=pk, status=Athlete.Status.GUEST)
+    action = request.POST.get("action", "")
+    name = guest.full_name
+    try:
+        if action == "link":
+            athlete = get_object_or_404(Athlete, pk=request.POST.get("athlete") or 0)
+            moved = guest_service.link(guest, athlete)
+            messages.success(request, f"«{name}» связан с {athlete.full_name} из базы: стартов перенесено {moved}.")
+        elif action == "promote":
+            raw = request.POST.get("birth_date", "")
+            try:
+                birth = date.fromisoformat(raw) if raw else None
+            except ValueError:
+                birth = None
+            region = Region.objects.filter(pk=request.POST.get("region") or 0).first()
+            guest_service.promote(guest, birth_date=birth, region=region,
+                                  middle_name=request.POST.get("middle_name", ""),
+                                  last_name_lat=request.POST.get("last_name_lat", ""),
+                                  first_name_lat=request.POST.get("first_name_lat", ""),
+                                  coaches_text=request.POST.get("coaches_text", ""),
+                                  confirm_different=bool(request.POST.get("confirm_different")))
+            messages.success(request, f"«{name}» добавлен в базу федерации, его старты в карточке.")
+        elif action == "skip":
+            guest_service.skip(guest)
+            messages.success(request, f"«{name}» остаётся без карточки.")
+    except guest_service.GuestError as exc:
+        messages.error(request, f"{name}: {exc}")
+    return redirect(reverse("athletes:review") + "?tab=online")

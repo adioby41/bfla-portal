@@ -95,6 +95,8 @@ class EntryRow(models.Model):
     replaces = models.OneToOneField("self", verbose_name="замена для", on_delete=models.SET_NULL, null=True,
                                     blank=True, related_name="replaced_by")
     bib = models.PositiveIntegerField("нагрудный номер", null=True, blank=True)
+    # Соревнование без заявок: команда, клуб или город как в стартовом списке; пусто — принадлежность спортсмена
+    team = models.CharField("команда (без заявок)", max_length=120, blank=True)
     # Что поменял секретарь в окончательной заявке: «Было: …»
     final_note = models.CharField("правка в окончательной заявке", max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -106,6 +108,14 @@ class EntryRow(models.Model):
 
     def __str__(self):
         return f"{self.athlete} — {self.event}"
+
+    def affiliation(self, competition) -> str:
+        """Графа «Принадлежность»: команда из стартового списка соревнования без заявок, иначе как у спортсмена."""
+        if self.team:
+            return self.team
+        if self.athlete.is_guest:
+            return ""
+        return self.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
 
     # Не идут в заявленные, выгрузку и старт: не отправлены, сняты, заменены, отклонены
     NOT_ENTERED = (Status.DRAFT, Status.REPLACED, Status.REMOVED, Status.REJECTED)

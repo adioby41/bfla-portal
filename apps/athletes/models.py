@@ -80,6 +80,8 @@ class Athlete(models.Model):
         ACTIVE = "active", "Активен"
         DISQUALIFIED = "disqualified", "Дисквалифицирован"
         ARCHIVED = "archived", "Архив"
+        # Участник соревнования без заявок, которого нет в базе федерации: в реестр и карточки не попадает
+        GUEST = "guest", "Участник без карточки"
 
     last_name = models.CharField("фамилия", max_length=100)
     first_name = models.CharField("имя", max_length=100)
@@ -134,6 +136,8 @@ class Athlete(models.Model):
     photo = models.ImageField("фото", upload_to="athletes/", blank=True)
     id_document = models.CharField("паспорт / свидетельство", max_length=50, blank=True)
     status = models.CharField("статус", max_length=15, choices=Status.choices, default=Status.ACTIVE)
+    # Участник без карточки, которого администратор решил не переносить в базу: из очереди «Из онлайна» убирается
+    guest_skipped_at = models.DateTimeField("не переносить в базу", null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -149,7 +153,18 @@ class Athlete(models.Model):
 
     @property
     def full_name(self) -> str:
-        return f"{self.last_name} {self.first_name}"
+        return f"{self.last_name} {self.first_name}".strip()
+
+    @property
+    def is_guest(self) -> bool:
+        return self.status == self.Status.GUEST
+
+    @property
+    def birth_year(self) -> int | None:
+        """Год рождения; у участника без карточки, чей год не известен, пусто (в базе стоит 1900)."""
+        if self.is_guest and self.birth_date.year <= 1900:
+            return None
+        return self.birth_date.year
 
     def second_region_active(self, on: date | None = None) -> bool:
         """Вторая область действует, пока не истёк договор. Потом только первая (очки x1 за неё одну)."""
