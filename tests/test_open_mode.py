@@ -209,9 +209,12 @@ def test_field_attempts_from_phone(open_comp, client):
     item.refresh_from_db()
     assert item.attempts[0]["m"] == "X" and item.result == "7.45" and item.place == 1
     # следующая попытка не стирает прежние
-    client.post(url, {f"m-{item.pk}-3": "7.60", f"status-{item.pk}": ""})
+    client.post(url, {f"m-{item.pk}-3": "7,6", f"status-{item.pk}": ""})
     item.refresh_from_db()
-    assert [a["m"] for a in item.attempts[:3]] == ["X", "7.45", "7.60"] and item.result == "7.60"
+    assert [a["m"] for a in item.attempts[:3]] == ["X", "7.45", "7.60"] and item.result == "7.60"   # «7,6» → 7.60
+    client.post(url, {f"m-{item.pk}-4": "6", f"status-{item.pk}": ""})
+    item.refresh_from_db()
+    assert item.attempts[3]["m"] == "6.00"
     page = client.get(reverse("lynx:online_event", args=[open_comp.pk, lj.pk])).content.decode()
     assert "7.60" in page and "Иванов Пётр" in page
     assert reverse("athletes:detail", args=[item.athlete_id]) not in page   # без карточки: без ссылки
@@ -538,3 +541,12 @@ def test_status_chosen_on_phone_is_saved_and_shown(open_comp, client):
                        {f"status-{item.pk}": "DQ"}).content.decode()
     item.refresh_from_db()
     assert item.status == "DQ" and '<option value="DQ" selected>' in card
+
+
+@pytest.mark.parametrize("typed, stored", [("6", "6.00"), ("7,4", "7.40"), ("658", "6.58"), ("1777", "17.77"),
+                                           ("8753", "87.53"), ("5.5.5", "5.55"), ("5,6,6", "5.66"), ("65", "65.00"),
+                                           ("х", "X"), ("—", "-"), ("", "")])
+def test_mark_typed_on_phone(typed, stored):
+    from apps.protocols.services.results_apply import format_mark
+
+    assert format_mark(typed) == stored

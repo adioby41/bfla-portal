@@ -91,13 +91,8 @@ def save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
 
 
 def normalize_mark(text: str) -> str:
-    """Попытка с телефона: «7,45» → «7.45», «х» (кириллица) → «X», «—» → «-»."""
-    text = (text or "").strip()
-    if text.upper() in ("X", "Х"):
-        return "X"
-    if text in ("-", "–", "—"):
-        return "-"
-    return text.replace(",", ".")
+    """Попытка с телефона: «6» → «6.00», «7,45» → «7.45», «х» (кириллица) → «X», «—» → «-»."""
+    return results_apply.format_mark(text)
 
 
 def _apply(event, data: dict) -> list[HeatEntry]:

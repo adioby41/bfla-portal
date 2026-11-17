@@ -26,6 +26,26 @@ def parse_mark(text: str) -> Decimal | None:
     return value if value > 0 else None
 
 
+def format_mark(text: str) -> str:
+    """Попытка как в протоколе, как бы её ни набрали на телефоне:
+    «6» → 6.00, «7,4» → 7.40; три-четыре цифры без точки это сантиметры: «658» → 6.58, «1777» → 17.77,
+    «8753» → 87.53; лишние точки и запятые: «5.5.5» → 5.55, «5,6,6» → 5.66; «х» → X, «—» → «-».
+    Непонятное оставляем как есть."""
+    text = (text or "").strip().replace(" ", "")
+    if text.upper() in ("X", "Х"):
+        return "X"
+    if text in ("-", "–", "—"):
+        return "-"
+    text = text.replace(",", ".")
+    if text.isdecimal() and len(text) in (3, 4):
+        text = f"{text[:-2]}.{text[-2:]}"
+    parts = text.split(".")
+    if len(parts) > 2:
+        text = parts[0] + "." + "".join(parts[1:])
+    value = parse_mark(text)
+    return f"{value.quantize(Decimal('0.01')):.2f}" if value is not None else text
+
+
 def parse_wind(text: str) -> Decimal | None:
     text = (text or "").strip().replace(",", ".")
     if not text:
@@ -285,7 +305,7 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
             if f"jo-{key}" in post:
                 item.jump_off = rules.format_jump_off(rules.parse_jump_off(post.get(f"jo-{key}", "")))[:120]
         elif group in FIELD_GROUPS:
-            item.attempts = [{"m": post.get(f"m-{key}-{n}", "").strip(), "w": post.get(f"w-{key}-{n}", "").strip()}
+            item.attempts = [{"m": format_mark(post.get(f"m-{key}-{n}", "")), "w": post.get(f"w-{key}-{n}", "").strip()}
                              for n in range(1, 7)]
         else:
             text = normalize_time_text(post.get(f"time-{key}", ""))
