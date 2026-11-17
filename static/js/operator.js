@@ -21,6 +21,29 @@
 
   // Пока сохраняется одно поле, оператор уже печатает в другом той же карточки: карточка придёт с сервера заново,
   // поэтому набранное в активном поле переносим в новую карточку
+  // «Все попытки» / «Все высоты»: раскрытые остаются раскрытыми после сохранения этого спортсмена;
+  // начали вводить другому — у остальных сворачиваем
+  document.body.addEventListener("htmx:beforeRequest", function (e) {
+    var card = e.detail.elt && e.detail.elt.closest && e.detail.elt.closest(".op-card");
+    if (!card) return;
+    document.querySelectorAll(".op-card details.op-all[open]").forEach(function (d) {
+      if (!card.contains(d)) d.open = false;
+    });
+  });
+  var openCard = null;
+  document.body.addEventListener("htmx:beforeSwap", function (e) {
+    var target = e.detail.target;
+    var details = target && target.querySelector && target.querySelector("details.op-all");
+    openCard = details && details.open && target.id ? target.id : null;
+  });
+  document.body.addEventListener("htmx:afterSwap", function () {
+    if (!openCard) return;
+    var card = document.getElementById(openCard);
+    var details = card && card.querySelector("details.op-all");
+    if (details) details.open = true;
+    openCard = null;
+  });
+
   var typing = null;
   document.body.addEventListener("htmx:beforeSwap", function () {
     var el = document.activeElement;
