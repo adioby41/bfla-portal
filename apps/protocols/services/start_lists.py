@@ -234,9 +234,50 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
     return result
 
 
+def planned_heats(competition: Competition, have: set) -> list[EvtHeat]:
+    """Виды и круги программы, для которых старт ещё не сформирован: пустая строка забега (без спортсменов), чтобы
+    в FinishLynx и FieldLynx сразу была вся программа с номерами, кругами и временем. Круги после первого берутся
+    из программы вида (финал, полуфинал, финалы А и Б)."""
+    from datetime import datetime, time
+
+    from .advance import DEST_ROUND
+
+    tz = timezone.get_current_timezone()
+    out = []
+    for event in competition.events.select_related("discipline", "age_group"):
+        _, name = event_titles(event)
+        prefix = FIELD_PREFIX.get(event.discipline.group, "")
+        code = event.discipline.lynx_code.rstrip("0123456789")
+        first = Heat.Round.HEATS if event.multi_round else Heat.Round.FINAL
+        rounds = [(first, 1, event.start_at)]
+        for plan in event.round_plan or []:
+            if plan.get("dest") not in DEST_ROUND:
+                continue
+            start = None
+            try:
+                h, m = map(int, (plan.get("time") or "").split(":"))
+                start = datetime.combine(datetime.fromisoformat(plan["day"]).date(), time(h, m), tzinfo=tz)
+            except (ValueError, KeyError, TypeError):
+                start = None
+            rounds.append((DEST_ROUND[plan["dest"]], 2 if plan["dest"] == "finalB" else 1, start))
+        for round_no, number, start in rounds:
+            if (event.pk, round_no) in have:
+                continue
+            have.add((event.pk, round_no))
+            out.append(EvtHeat(event_number=event.lynx_number or event.id, round=round_no, heat=number, name=name,
+                               start=timezone.localtime(start) if start else None, competition_id=competition.id,
+                               field_prefix=prefix, field_code=code))
+    return out
+
+
 def competition_evt(competition: Competition, minimal: bool = False, kind: str = "") -> str:
-    """minimal: строки забегов в самой короткой форме из описания Lynx («вид, раунд, забег, название»)."""
+    """minimal: строки забегов в самой короткой форме из описания Lynx («вид, раунд, забег, название»).
+    В файл идут все виды программы: со стартом — забеги со спортсменами, без старта — пустая строка вида."""
+    number_events(competition)                 # у вида без номера Lynx результаты не к чему будет привязать
     heats = evt_heats(competition)
+    have = set(Heat.objects.filter(event__competition=competition).values_list("event_id", "round"))
+    heats += planned_heats(competition, have)
+    heats.sort(key=lambda h: (h.start is None, h.start or timezone.now(), h.event_number, h.round, h.heat))
     if kind == "track":                                    # беговые виды: на компьютер FinishLynx
         heats = [h for h in heats if not h.field_prefix]
     elif kind == "field":                                  # технические виды: на компьютеры FieldLynx

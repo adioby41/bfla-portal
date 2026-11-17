@@ -776,3 +776,18 @@ def test_operator_sees_sector_queue(open_comp, client):
                        {f"m-{a.pk}-1": "X"}).content.decode()                   # ввели — очередь сдвинулась
     assert "Сейчас: <b>Прыгун2 Иван</b>" in page and "Следом: <b>Прыгун4 Иван</b>" in page
     assert page.count('hx-swap-oob') == 0
+
+
+def test_lynx_evt_lists_all_events_even_empty(open_comp, admin_client):
+    run = ev(open_comp, "run-100")
+    run.multi_round = True
+    run.round_plan = [{"dest": "final", "day": run.start_at.date().isoformat(), "time": "18:00"}]
+    run.save()
+    text = admin_client.get(reverse("protocols:lynx_evt", args=[open_comp.pk]) + "?kind=track").content.decode("utf-16")
+    lines = [l for l in text.splitlines() if l and not l.startswith(",")]
+    run.refresh_from_db()
+    assert run.lynx_number                                     # номер Lynx присвоен при выгрузке
+    assert any(l.startswith(f"{run.lynx_number},1,1,") for l in lines)          # забеги, пусто
+    assert any(l.startswith(f"{run.lynx_number},3,1,") and "18.00" in l for l in lines)   # финал по программе
+    field = admin_client.get(reverse("protocols:lynx_evt", args=[open_comp.pk]) + "?kind=field").content.decode("utf-16")
+    assert "#L" in field and "#H" in field                      # длина и высота, хоть и без участников
