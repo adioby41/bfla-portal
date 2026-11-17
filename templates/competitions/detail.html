@@ -126,7 +126,7 @@
   {% for day, rows in program_days.items %}
     <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
     <table class="list program-table">
-      {% for r in rows %}<tr><td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td>{{ r.event.discipline.name }}{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}</td><td>{{ r.event.get_sex_display }}</td><td>{{ r.event.age_group }}</td><td class="muted">{% if r.event.standard %}норматив {{ r.event.standard }}{% endif %}</td></tr>{% endfor %}
+      {% for r in rows %}<tr><td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td>{{ r.event.discipline.name }}{% if r.event.age_group.category != "SEN" %} <b class="age-tag">{{ r.event.age_group.category }}</b>{% endif %}{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}</td><td>{{ r.event.get_sex_display }}</td><td>{{ r.event.age_group }}</td><td class="muted">{% if r.event.standard %}норматив {{ r.event.standard }}{% endif %}</td></tr>{% endfor %}
     </table>
   {% empty %}
     <div>Программа пока не опубликована.</div>

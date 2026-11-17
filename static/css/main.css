@@ -520,3 +520,4 @@ table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-
 .site-nav a.nav-live { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; background: #D92D20; border-radius: 999px; padding: 4px 12px; }
 .site-nav a.nav-live .tab-live-dot { background: #fff; }
 .site-nav a.nav-live:hover { background: #B42318; color: #fff; }
+.age-tag { font-family: "IBM Plex Mono", monospace; font-size: 12px; font-weight: 600; background: #EDEDF7; color: var(--navy); border-radius: 6px; padding: 1px 6px; }

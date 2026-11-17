@@ -30,6 +30,7 @@ class GuestError(ValueError):
 def queue():
     """Кого проверить: участники без карточки со стартами, кроме отложенных «не переносить»."""
     return (Athlete.objects.filter(status=Athlete.Status.GUEST, guest_skipped_at__isnull=True)
+            .exclude(entry_rows__event__discipline__group="relay")      # команды эстафет без заявок
             .annotate(n_starts=Count("entry_rows")).filter(n_starts__gt=0).order_by("last_name", "first_name"))
 
 

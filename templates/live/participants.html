@@ -17,7 +17,7 @@
 
 <section class="card stack">
   <h2>Загрузить список</h2>
-  <p class="muted small">Первая строка — заголовки: <b>Вид</b>, <b>Пол</b>, Забег, Дорожка (или порядок), №, <b>Фамилия</b>, Имя, Год, Команда. Обязательны вид и фамилия (или одна колонка «ФИО»). Вид пишется как в программе: «60 м» с колонкой пола или «60 м М». Без номера забега бег остаётся без забегов: их сделает «Сформировать старт» в стартовых протоколах. Технические виды встают одним потоком по порядку строк.</p>
+  <p class="muted small">Первая строка — заголовки: <b>Вид</b>, <b>Пол</b>, Забег, Дорожка (или порядок), №, <b>Фамилия</b>, Имя, Год, Команда. Обязательны вид и фамилия (или одна колонка «ФИО»). Вид пишется как в программе: «60 м» с колонкой пола или «60 м М». Без номера забега бег остаётся без забегов: их сделает «Сформировать старт» в стартовых протоколах. Технические виды встают одним потоком по порядку строк. Эстафета идёт как личный бег: в строке вместо фамилии название команды («Брестская 1»).</p>
   <form method="post" enctype="multipart/form-data" class="stack">{% csrf_token %}<input type="hidden" name="action" value="import">
     <div class="row-gap"><input type="file" name="file" accept=".xlsx"><button class="btn primary small">Загрузить Excel</button>
       <a class="small" href="{% url 'live:participants_template' competition.pk %}">Шаблон Excel с видами программы</a></div>
@@ -46,7 +46,7 @@
   <h2>Добавить участника</h2>
   <form method="post" class="form-grid cols-3">{% csrf_token %}<input type="hidden" name="action" value="add">
     <label class="lbl">Вид <select class="field" name="event" required>{% for e in events %}<option value="{{ e.pk }}">{{ e.short_label }}</option>{% endfor %}</select></label>
-    <label class="lbl">Фамилия <input class="field" name="last" required></label>
+    <label class="lbl">Фамилия (эстафета — название команды) <input class="field" name="last" required></label>
     <label class="lbl">Имя <input class="field" name="first"></label>
     <label class="lbl">Год рождения <input class="field mono" name="year" inputmode="numeric" placeholder="2007"></label>
     <label class="lbl">Команда <input class="field" name="team" placeholder="пусто: как в базе"></label>

@@ -98,6 +98,22 @@ def get_athlete(last: str, first: str, sex: str, year: int | None = None,
     return guest, False
 
 
+def relay_team(name: str, event: CompetitionEvent) -> Athlete:
+    """Эстафета без заявок идёт как личный бег: участник это команда («Брестская 1», «СДЮШОР-3»).
+    Команда заводится участником без карточки с названием вместо фамилии; в базу её не переносят."""
+    name = " ".join((name or "").split())[:100]
+    sex = event.sex if event.sex in ("M", "F") else "M"
+    team = Athlete.objects.filter(status=Athlete.Status.GUEST, last_name=name, first_name="", sex=sex).first()
+    if team is None:
+        team = Athlete.objects.create(last_name=name, first_name="", sex=sex, status=Athlete.Status.GUEST,
+                                      region=guest_region(), birth_date=date(UNKNOWN_YEAR, 1, 1))
+    return team
+
+
+def is_relay(event: CompetitionEvent) -> bool:
+    return event.discipline.group == "relay"
+
+
 def _taken_bib(competition: Competition, bib: int, athlete: Athlete) -> EntryRow | None:
     return (EntryRow.entered(competition).filter(bib=bib).exclude(athlete=athlete)
             .select_related("athlete").first())
@@ -218,7 +234,11 @@ def sync_from_lynx(event: CompetitionEvent | None, round_no: int, heat_no: int |
         if not bib or bib in present:
             continue
         athlete, team = athlete_by_bib(competition, bib)
-        if athlete is None:
+        if athlete is None and is_relay(event):
+            if not (r.get("name") or "").strip():
+                continue
+            athlete = relay_team(r["name"], event)
+        elif athlete is None:
             last, first = split_name(r.get("name", ""))
             if not last:
                 continue
@@ -388,6 +408,24 @@ def import_rows(competition: Competition, table: list[list[str]]) -> ImportRepor
             continue
         sex = _sex(cell("sex"))
         event = find_event(lookup, cell("event"), sex, cell("group"))
+        relay = event is not None and is_relay(event)
+        if relay:
+            # эстафета: в строке команда — в колонке ФИО (Фамилия) или в колонке «Команда»
+            team_name = " ".join(p for p in (last, first) if p) or cell("team")
+            problems = [] if team_name else ["нет названия команды"]
+            if not problems:
+                try:
+                    add_participant(event, relay_team(team_name, event), bib=_int(cell("bib")),
+                                    heat=_int(cell("heat")), lane=_int(cell("lane")))
+                except ParticipantError as exc:
+                    problems.append(str(exc))
+            if problems:
+                report.problems.append(f"Строка {line_no}: " + "; ".join(problems))
+            else:
+                touched.add(event.pk)
+                report.added += 1
+                report.guests += 1
+            continue
         problems = []
         if not last:
             problems.append("нет фамилии")
@@ -518,6 +556,9 @@ def import_evt(competition: Competition, content: bytes) -> EvtReport:
         sex = event.sex if event.sex in ("M", "F") else "M"
         for a in parsed.athletes:
             athlete, _ = (athlete_by_bib(competition, a.bib) if a.bib else (None, ""))
+            if athlete is None and is_relay(event):
+                athlete = relay_team(" ".join(p for p in (a.last_name, a.first_name) if p), event)
+                a.affiliation = ""
             if athlete is None:
                 athlete, _ = get_athlete(a.last_name, a.first_name, sex,
                                          a.birth_date.year if a.birth_date else None, a.birth_date)

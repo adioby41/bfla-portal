@@ -426,3 +426,48 @@ def _file(content: bytes):
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     return SimpleUploadedFile("lynx.evt", content)
+
+
+# --- эстафеты без заявок: команда как один участник -------------------------------------------------------------
+
+def _relay(open_comp):
+    sen = open_comp.age_groups.get()
+    return CompetitionEvent.objects.create(competition=open_comp, discipline=Discipline.objects.get(code="relay-4x200-sh"),
+                                           age_group=sen, sex="M", start_at=ev(open_comp, "run-100").start_at)
+
+
+def test_relay_teams_as_individual_run(open_comp, client):
+    relay = _relay(open_comp)
+    table = "Вид\tПол\tЗабег\tДорожка\t№\tФамилия\tКоманда\nЭстафета 4×200 м шорт-трек\tМ\t1\t2\t501\tБрестская 1\t\n" \
+            "Эстафета 4×200 м шорт-трек\tМ\t1\t3\t\t\tСДЮШОР-3\n"
+    report = open_start.import_rows(open_comp, open_start.read_table(text=table))
+    assert report.added == 2, report.problems
+    names = {i.display_name: i.position for i in HeatEntry.objects.filter(heat__event=relay)}
+    assert names == {"Брестская 1": 2, "СДЮШОР-3": 3}
+    _login(client, open_comp, _operator(open_comp))
+    heat = relay.heats.get()
+    item = heat.entries.get(position=2)
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, relay.pk, heat.pk]),
+                {f"time-{item.pk}": "1:45.30", f"status-{item.pk}": ""})
+    item.refresh_from_db()
+    assert item.result == "1:45.30" and item.place == 1
+    page = client.get(reverse("lynx:online_event", args=[open_comp.pk, relay.pk])).content.decode()
+    assert "Брестская 1" in page and "1:45.30" in page
+    assert not [g for g in guest_service.queue() if g.last_name == "Брестская 1"]   # команды не в «Из онлайна»
+    # из Lynx: название команды целиком, без деления на фамилию и имя
+    relay.lynx_number = 30
+    relay.save()
+    rows = [finish.FinishRow(None, "", 4, 77, "Гомельская 2", "Гомель", "", "")]
+    ingest.apply_run(open_comp, finish.FinishRun(False, "4х200", "", 30, 3, 1, rows))
+    assert HeatEntry.objects.filter(heat__event=relay, athlete__last_name="Гомельская 2").exists()
+
+
+def test_program_shows_age_and_2000_short_track(open_comp, client):
+    assert Discipline.objects.filter(code="run-2000-sh", short_track=True).exists()
+    u18 = AgeGroup.objects.create(competition=open_comp, category="U18", birth_year_from=2010, birth_year_to=2011)
+    CompetitionEvent.objects.create(competition=open_comp, discipline=Discipline.objects.get(code="run-2000-sh"),
+                                    age_group=u18, sex="M", start_at=ev(open_comp, "run-100").start_at)
+    open_comp.published = True
+    open_comp.save()
+    page = client.get(reverse("competitions:detail", args=[open_comp.pk]) + "?tab=program").content.decode()
+    assert "2000 м шорт-трек" in page and '<b class="age-tag">U18</b>' in page

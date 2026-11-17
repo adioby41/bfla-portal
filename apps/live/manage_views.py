@@ -117,7 +117,11 @@ def _add(request, competition):
         messages.error(request, "Укажите вид и фамилию.")
         return
     year, birth = open_start._year(request.POST.get("year", ""))
-    athlete, from_db = open_start.get_athlete(last, first, event.sex if event.sex in ("M", "F") else "M", year, birth)
+    if open_start.is_relay(event):
+        athlete, from_db = open_start.relay_team(" ".join(p for p in (last, first) if p), event), False
+    else:
+        athlete, from_db = open_start.get_athlete(last, first, event.sex if event.sex in ("M", "F") else "M",
+                                                  year, birth)
     try:
         open_start.add_participant(event, athlete, team=request.POST.get("team", ""), bib=_int(request.POST.get("bib")),
                                    heat=_int(request.POST.get("heat")), lane=_int(request.POST.get("lane")))

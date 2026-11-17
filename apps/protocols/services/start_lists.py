@@ -196,7 +196,7 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
     for event in competition.events.select_related("discipline", "competition"):
         if event.pk in blocked:
             continue
-        if event.discipline.group == Discipline.Group.RELAY:
+        if event.discipline.group == Discipline.Group.RELAY and not competition.is_open_mode:
             total += len(build_relay_event(event, rows_by_event.get(event.id, []), rng))
             continue
         total += len(build_event(event, rows_by_event.get(event.id, []), rng))
