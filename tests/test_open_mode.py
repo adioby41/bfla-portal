@@ -156,7 +156,7 @@ def test_track_heat_entry_is_live_at_once(open_comp, client):
             f"status-{items['Иванов'].pk}": "", f"status-{items['Петров'].pk}": "",
             f"seen-{items['Иванов'].pk}": fingerprint(items["Иванов"]), f"wind-h{heat.pk}": "+1.2"}
     page = client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data).content.decode()
-    assert "Сохранено" in page
+    assert "сохранено" in page and f'id="op-heat-{heat.pk}"' in page          # в ответе только карточка забега
     ivanov = HeatEntry.objects.get(pk=items["Иванов"].pk)
     assert ivanov.result == "10.86" and ivanov.wind == D("1.2") and ivanov.place == 2   # вверх до сотых
     # зрители видят сразу, «Идёт», с местами
@@ -170,16 +170,32 @@ def test_track_heat_entry_is_live_at_once(open_comp, client):
     assert board.round_leaders(run, Heat.Round.HEATS)[0]["name"] == "Петров Иван"
 
 
-def test_conflicting_change_is_not_overwritten(open_comp, client):
+def test_one_field_save_keeps_the_rest(open_comp, client):
+    """Сохраняется только пришедшее поле: реакция из Lynx и время соседа остаются как были."""
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get(number=1)
+    first, second = heat.entries.order_by("position")
+    second.result_value, second.result, second.reaction = D("10.50"), "10.50", D("0.150")
+    second.save()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{first.pk}": "10,9"})
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.result == "10.90" and second.result_value == D("10.50") and second.reaction == D("0.150")
+
+
+@pytest.mark.parametrize("text, shown", [("10,85", "10.85"), ("1,45,30", "1:45.30"), ("1.45.3", "1:45.30"),
+                                         ("1.45,30", "1:45.30"), ("1:45.30", "1:45.30")])
+def test_time_typed_on_phone(open_comp, client, text, shown):
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
     run = ev(open_comp, "run-100")
     _login(client, open_comp, _operator(open_comp))
     heat = run.heats.get(number=2)
     item = heat.entries.get()
-    url = reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk])
-    client.post(url, {f"time-{item.pk}": "11.00", f"seen-{item.pk}": "старый-отпечаток", f"status-{item.pk}": ""})
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": text})
     item.refresh_from_db()
-    assert item.result_value is None                                    # чужая правка: не перезаписали
+    assert item.result == shown
 
 
 def test_field_attempts_from_phone(open_comp, client):
@@ -201,16 +217,55 @@ def test_field_attempts_from_phone(open_comp, client):
     assert reverse("athletes:detail", args=[item.athlete_id]) not in page   # без карточки: без ссылки
 
 
-def test_high_jump_new_height(open_comp, client):
+def test_high_jump_buttons_and_height_chips(open_comp, client):
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
     hj = ev(open_comp, "high-jump")
     _login(client, open_comp, _operator(open_comp))
     item = HeatEntry.objects.get(heat__event=hj)
+    heights = reverse("live:op_heights", args=[open_comp.pk, hj.pk])
+    client.post(heights, {"add": "160"})                           # без точки: сантиметры
+    client.post(heights, {"add": "1,65"})
+    hj.refresh_from_db()
+    assert hj.bar_heights == "1.60 1.65"
     url = reverse("live:op_save_item", args=[open_comp.pk, hj.pk, item.pk])
-    client.post(url, {"heights": "1.60", f"h-{item.pk}-1.60": "XO", f"status-{item.pk}": ""})
-    client.post(url, {"heights": "1.60 1.65", f"h-{item.pk}-1.65": "XXX", f"status-{item.pk}": ""})
+    page = client.get(reverse("live:op_event", args=[open_comp.pk, hj.pk])).content.decode()
+    assert "сейчас прыгают на <b class=\"mono\">1.60</b>" in page
+    for mark in ("X", "O"):
+        client.post(url, {"mark": mark, "height": "1.60"})
+    page = client.post(url, {"mark": "X", "height": "1.60"}).content.decode()   # высота уже взята: не принимаем
+    assert "уже закончены" in page
+    client.post(url, {"mark": "X", "height": "1.65"})
+    client.post(url, {"mark": "r", "height": "1.65"})              # отказался
     item.refresh_from_db()
-    assert item.attempts == {"1.60": "XO", "1.65": "XXX"} and item.result == "1.60"
+    assert item.attempts == {"1.60": "XO", "1.65": "Xr"} and item.result == "1.60"
+    assert "выбыл" in client.get(reverse("live:op_event", args=[open_comp.pk, hj.pk])).content.decode()
+    client.post(url, {"mark": "back", "height": "1.65"})            # ⌫ стирает последнюю отметку
+    item.refresh_from_db()
+    assert item.attempts["1.65"] == "X"
+    page = client.post(heights, {"remove": "1.60"}).content.decode()   # на высоте есть попытки: не убираем
+    assert "уже есть попытки" in page
+
+
+def test_field_shows_current_attempt_and_final_order(open_comp, client):
+    lj = ev(open_comp, "long-jump")
+    names = "\n".join(f"Прыжок в длину М\tПрыгун{n}\tИван\t2005" for n in range(1, 11))
+    open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФамилия\tИмя\tГод\n" + names))
+    _login(client, open_comp, _operator(open_comp))
+    items = list(HeatEntry.objects.filter(heat__event=lj).order_by("position"))
+    page_url = reverse("live:op_event", args=[open_comp.pk, lj.pk])
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, lj.pk, i.pk])  # noqa: E731
+    card = client.post(url(items[0]), {f"m-{items[0].pk}-1": "6,00"}).content.decode()
+    assert f'name="m-{items[0].pk}-2"' in card and "Попытка 2" in card       # следующая попытка сама
+    assert "Отсортировать на финал (8" not in client.get(page_url).content.decode()
+    for n, item in enumerate(items):
+        for a in (1, 2, 3):
+            client.post(url(item), {f"m-{item.pk}-{a}": f"{5 + n / 10:.2f}"})
+    page = client.get(page_url).content.decode()
+    assert "Отсортировать на финал (8" in page
+    final = client.get(page_url + "?final=1").content.decode()
+    order = [final.index(f"Прыгун{n} ") for n in (3, 4, 10)]           # 8-е место первым, 1-е последним
+    assert order == sorted(order) and "Не вошли в финал (2)" in final
+    assert final.count("Попытка 4") == 8 and final.count("в финал не вошёл") == 2
 
 
 def test_confirmed_round_is_locked_for_operators(open_comp, client):
@@ -304,7 +359,7 @@ def test_operator_pages_render(open_comp, client):
     _login(client, open_comp, _operator(open_comp))
     for code in ("run-100", "long-jump", "high-jump"):
         page = client.get(reverse("live:op_event", args=[open_comp.pk, ev(open_comp, code).pk]))
-        assert page.status_code == 200 and "Сохранить" in page.content.decode()
+        assert page.status_code == 200 and "op-card" in page.content.decode()
 
 
 def test_participant_with_result_cannot_be_removed(open_comp):

@@ -27,7 +27,7 @@
   {% if is_field %}
     <tr><th>Место</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
       {% if vertical %}{% for h in b.heights %}<th class="mono">{{ h }}</th>{% endfor %}{% else %}{% for n in b.cols %}<th class="att-col">{{ n }}</th>{% endfor %}{% endif %}
-      <th>Результат</th><th class="hide-sm">ЛР</th><th class="hide-sm">СБ</th><th></th></tr>
+      <th>Результат</th><th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
     {% for r in b.rows %}
     <tr class="{% if r.state == 'now' %}live-row-now{% elif r.state == 'next' %}live-row-next{% endif %}">
       <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
@@ -45,7 +45,7 @@
     {% endfor %}
   {% else %}
     <tr>{% if b.has_results %}<th>Место</th>{% endif %}<th>Дор.</th><th class="hide-sm">№</th><th>Спортсмен</th><th class="hide-sm">Команда</th>
-      {% if b.has_results %}<th>Результат</th>{% if show_reaction %}<th>Реакция</th>{% endif %}{% endif %}<th class="hide-sm">ЛР</th><th class="hide-sm">СБ</th><th></th></tr>
+      {% if b.has_results %}<th>Результат</th>{% if show_reaction %}<th>Реакция</th>{% endif %}{% endif %}<th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
     {% for r in b.rows %}
     <tr>
       {% if b.has_results %}<td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>{% endif %}
@@ -75,5 +75,5 @@
   </form>{% endif %}
 </section>
 {% endfor %}
-<div class="muted small">Q, q: выход в следующий круг. NR: рекорд Беларуси, PB: личный рекорд, SB: лучший результат сезона. ЛР и СБ до соревнования.{% if not chosen.official %} Результаты неофициальные, пока секретарь их не утвердит.{% endif %}</div>
+<div class="muted small">Q, q: выход в следующий круг. NR: рекорд Беларуси, PB: личный рекорд, SB: лучший результат сезона. PB и SB в таблице — до соревнования.{% if not chosen.official %} Результаты неофициальные, пока секретарь их не утвердит.{% endif %}</div>
 {% endif %}

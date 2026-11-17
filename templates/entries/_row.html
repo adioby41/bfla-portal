@@ -12,7 +12,7 @@
            hx-post="{% url 'entries:update_row' entry.pk r.pk %}" hx-trigger="change" hx-target="#row-{{ r.pk }}" hx-swap="outerHTML">
     {% if r.seed_from_sb %}<div class="muted small">из SB, не меняется</div>
     {% else %}<div class="muted small">{{ r.spec.mask }}{% if r.spec.example %}, напр. {{ r.spec.example }}{% endif %}</div>{% endif %}
-    {% if r.pb %}<div class="muted small">ЛР {{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}</div>{% endif %}
+    {% if r.pb %}<div class="muted small">PB {{ r.pb.result }}{% if r.pb.wind_assisted %}*{% endif %}</div>{% endif %}
     {% endif %}
   </div>
   <div>

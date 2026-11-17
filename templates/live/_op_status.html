@@ -1,0 +1,3 @@
+<select class="field op-status" name="status-{{ item.pk }}" id="status-{{ item.pk }}" aria-label="Статус" hx-post="{{ save_url }}" hx-trigger="change" {% if locked %}disabled{% endif %}>
+  {% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{% if code %}{{ code }} — {{ label }}{% else %}—{% endif %}</option>{% endfor %}
+</select>

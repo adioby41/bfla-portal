@@ -12,6 +12,7 @@ urlpatterns = [
     path("op/<int:pk>/event/<int:event_id>/", operator_views.event_page, name="op_event"),
     path("op/<int:pk>/event/<int:event_id>/heat/<int:heat_id>/", operator_views.save_heat, name="op_save_heat"),
     path("op/<int:pk>/event/<int:event_id>/item/<int:item_id>/", operator_views.save_item, name="op_save_item"),
+    path("op/<int:pk>/event/<int:event_id>/heights/", operator_views.heights, name="op_heights"),
     # Секретарь: участники соревнования без заявок и операторы
     path("manage/<int:pk>/participants/", manage_views.participants, name="participants"),
     path("manage/<int:pk>/participants/template.xlsx", manage_views.template, name="participants_template"),

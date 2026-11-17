@@ -1,0 +1,3 @@
+{% if final_order %}<div class="card row-gap op-final"><b>Порядок финала: попытки 4–6, с 8-го места к 1-му.</b> <a class="btn small" href="?round={{ round_no }}">Обычный порядок</a></div>
+{% elif final_ready %}<div class="card row-gap op-final"><span>Три попытки сделаны у всех.</span> <a class="btn primary" href="?round={{ round_no }}&final=1">Отсортировать на финал (8 → 1)</a></div>
+{% else %}<div class="muted small op-final-wait">Когда у всех будет по три попытки, здесь появится кнопка «Отсортировать на финал».</div>{% endif %}

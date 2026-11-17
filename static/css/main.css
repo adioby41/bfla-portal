@@ -521,3 +521,29 @@ table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-
 .site-nav a.nav-live .tab-live-dot { background: #fff; }
 .site-nav a.nav-live:hover { background: #B42318; color: #fff; }
 .age-tag { font-family: "IBM Plex Mono", monospace; font-size: 12px; font-weight: 600; background: #EDEDF7; color: var(--navy); border-radius: 6px; padding: 1px 6px; }
+.op-ok { color: #1d6b3a; font-weight: 600; font-size: 13px; }
+.op-now { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; }
+.op-now:has(.op-now-wind) { grid-template-columns: auto 90px 1fr auto auto; }
+.op-now-label { font-weight: 700; white-space: nowrap; }
+.op-now-mark, .op-now-wind { font-size: 22px; min-height: 52px; width: 100%; }
+.op-key { min-height: 52px; min-width: 52px; justify-content: center; font-size: 20px; }
+.op-all summary { cursor: pointer; color: var(--link); }
+.op-finalist { border-color: var(--gold); }
+.op-final { align-items: center; }
+.op-hj-now { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.op-hj-h { font-size: 20px; font-weight: 700; }
+.op-hj-cell { font-size: 22px; min-width: 60px; text-align: center; letter-spacing: .1em; }
+.op-hj-history { color: var(--muted, #6b7078); }
+.op-out-card { opacity: .6; }
+.op-chips { flex-wrap: wrap; align-items: center; }
+.hj-chip.on { border-color: var(--navy); background: #EDEDF7; }
+.op-new-height { width: 110px; font-size: 18px; min-height: 48px; }
+@media (max-width: 640px) {
+  .op-now { grid-template-columns: auto 1fr; }
+  .op-now:has(.op-now-wind) { grid-template-columns: auto 1fr; }
+  .op-now .op-key { width: 100%; }
+}
+/* Плашка режима соревнования: полное проведение (заявки, старт, протоколы, онлайн) или только онлайн-результаты */
+.mode-tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.mode-tag.full { background: #E7F4EC; color: #1d6b3a; }
+.mode-tag.online { background: #FDEDE6; color: #B4401C; }

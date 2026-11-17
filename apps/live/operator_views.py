@@ -98,7 +98,7 @@ def home(request, pk):
     return render(request, "live/op_home.html", {"competition": competition, "who": who, "rows": rows})
 
 
-def _context(competition, who, event, round_no: int | None):
+def _context(competition, who, event, round_no: int | None, final_order: bool = False):
     heats = list(event.heats.prefetch_related("entries__athlete", "entries__entry_row").order_by("round", "number"))
     rounds = sorted({h.round for h in heats})
     if round_no not in rounds:
@@ -108,28 +108,50 @@ def _context(competition, who, event, round_no: int | None):
     for heat in in_round:
         heat.items = sorted(heat.entries.all(), key=lambda i: i.position)
         for item in heat.items:
-            item.seen = results_apply.fingerprint(item)
             item.time_text = operator_input.shown_time(item)
             item.team = item.entry_row.affiliation(competition)
-            if group in operator_input.HORIZONTAL:
-                have = item.attempts if isinstance(item.attempts, list) else []
-                item.slots = [(n, have[n - 1] if n <= len(have) and isinstance(have[n - 1], dict) else {})
-                              for n in range(1, 7)]
         heat.wind_value = next((i.wind for i in heat.items if i.wind is not None), None)
-    heights = operator_input.event_heights(event) if group == "jump_v" else []
-    if group == "jump_v":
-        for heat in in_round:
-            for item in heat.items:
-                cells = item.attempts if isinstance(item.attempts, dict) else {}
-                item.cells = [(h, cells.get(h, "")) for h in heights]
+    context = {"competition": competition, "who": who, "event": event, "heats": in_round, "round_no": round_no,
+               "group": group, "is_track": group in operator_input.TRACK, "is_vertical": group == "jump_v",
+               "is_horizontal": group in operator_input.HORIZONTAL,
+               "wind": operator_input.wind_needed(event), "statuses": HeatEntry.Status.choices,
+               "locked": round_no is not None and operator_input.round_locked(event, round_no)}
     names = {Heat.Round.HEATS: "Забеги / квалификация", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}
-    return {"competition": competition, "who": who, "event": event, "heats": in_round, "round_no": round_no,
-            "rounds": [(r, names.get(r, str(r))) for r in rounds], "group": group,
-            "is_track": group in operator_input.TRACK, "is_vertical": group == "jump_v",
-            "is_horizontal": group in operator_input.HORIZONTAL, "heights": heights,
-            "wind": operator_input.wind_needed(event), "statuses": HeatEntry.Status.choices,
-            "cells": operator_input.VERTICAL_CELLS,
-            "locked": round_no is not None and operator_input.round_locked(event, round_no)}
+    context["rounds"] = [(r, names.get(r, str(r))) for r in rounds]
+    items = [i for h in in_round for i in h.items]
+    if group in operator_input.HORIZONTAL:
+        top = results_apply.top_eight(event, in_round)
+        ready = bool(top and top.get("ready"))
+        finalists = {i.pk for i in top["order"]} if ready else None
+        for item in items:
+            have = item.attempts if isinstance(item.attempts, list) else []
+            item.slots = [(n, have[n - 1] if n <= len(have) and isinstance(have[n - 1], dict) else {})
+                          for n in range(1, 7)]
+            item.current = operator_input.current_attempt(item, finalists)
+            item.current_slot = dict(item.slots).get(item.current, {}) if item.current else {}
+            item.finalist = finalists is not None and item.pk in finalists
+        context.update(final_ready=ready, final_order=final_order and ready)
+        if final_order and ready:
+            # попытки 4-6: финалисты в порядке выступления (с 8-го места к 1-му), не вошедшие ниже
+            by_pk = {i.pk: i for i in items}
+            context["ordered"] = [by_pk[i.pk] for i in top["order"]]
+            context["out"] = [by_pk[i.pk] for i in top["out"]]
+        else:
+            context["ordered"] = items
+            context["out"] = []
+    if group == "jump_v":
+        heights = operator_input.event_heights(event)
+        now = operator_input.current_height(heights, items)
+        for item in items:
+            cells = item.attempts if isinstance(item.attempts, dict) else {}
+            item.cells = [(h, cells.get(h, "")) for h in heights]
+            item.done_cells = [(h, c) for h, c in item.cells if c]
+            item.out = operator_input.out_of_competition(cells)
+            item.now_cell = cells.get(now, "") if now else ""
+            item.now_finished = operator_input.cell_finished(item.now_cell)
+        context.update(heights=heights, now_height=now, cells=operator_input.VERTICAL_CELLS,
+                       hj_buttons=operator_input.HJ_BUTTONS, ordered=items)
+    return context
 
 
 def _event_for(request, pk, event_id):
@@ -143,52 +165,86 @@ def _event_for(request, pk, event_id):
     return competition, who, event
 
 
+def _round(request):
+    value = request.GET.get("round", "") or request.POST.get("round", "")
+    return int(value) if value.isdecimal() else None
+
+
 def event_page(request, pk, event_id):
     competition, who, event = _event_for(request, pk, event_id)
     if who is None:
         return redirect("live:op_login", pk=pk)
-    round_no = request.GET.get("round", "")
-    context = _context(competition, who, event, int(round_no) if round_no.isdecimal() else None)
+    context = _context(competition, who, event, _round(request), final_order=request.GET.get("final") == "1")
     return render(request, "live/op_event.html", context)
 
 
-def _saved(request, competition, who, event, round_no, message, ok=True):
-    context = _context(competition, who, event, round_no)
-    context.update({"message": message, "ok": ok})
-    return render(request, "live/_op_body.html", context)
+def _card(request, competition, who, event, round_no, *, heat=None, item=None, message="", ok=True):
+    """После сохранения отдаём только карточку (забег или спортсмена): поля в остальных карточках не трогаются."""
+    context = _context(competition, who, event, round_no, final_order=request.POST.get("final") == "1")
+    context.update({"card_message": message, "saved": ok and not message, "oob": True})
+    if heat is not None:
+        context["heat"] = next(h for h in context["heats"] if h.pk == heat.pk)
+        return render(request, "live/_op_heat.html", context)
+    context["item"] = next(i for h in context["heats"] for i in h.items if i.pk == item.pk)
+    template = "live/_op_hj_item.html" if context["is_vertical"] else "live/_op_field_item.html"
+    return render(request, template, context)
+
+
+LOCKED = "Секретарь уже утвердил этот круг: изменить можно только через секретаря."
+EXPIRED = "Вход по PIN истёк, обновите страницу"
 
 
 @require_POST
 def save_heat(request, pk, event_id, heat_id):
     competition, who, event = _event_for(request, pk, event_id)
     if who is None:
-        return HttpResponse("Вход по PIN истёк, обновите страницу", status=403)
+        return HttpResponse(EXPIRED, status=403)
     heat = get_object_or_404(Heat.objects.prefetch_related("entries"), pk=heat_id, event=event)
     try:
-        conflicts = operator_input.save_heat(event, heat, request.POST)
+        operator_input.save_heat(event, heat, request.POST)
     except operator_input.Locked:
-        return _saved(request, competition, who, event, heat.round, "Секретарь уже утвердил этот круг: изменить "
-                                                                    "можно только через секретаря.", ok=False)
-    return _saved(request, competition, who, event, heat.round, *_message(heat.label, conflicts))
+        return _card(request, competition, who, event, heat.round, heat=heat, message=LOCKED, ok=False)
+    return _card(request, competition, who, event, heat.round, heat=heat)
 
 
 @require_POST
 def save_item(request, pk, event_id, item_id):
     competition, who, event = _event_for(request, pk, event_id)
     if who is None:
-        return HttpResponse("Вход по PIN истёк, обновите страницу", status=403)
+        return HttpResponse(EXPIRED, status=403)
     item = get_object_or_404(HeatEntry.objects.select_related("heat", "athlete"), pk=item_id, heat__event=event)
+    posted = request.POST.copy()
+    message = ""
     try:
-        conflicts = operator_input.save_item(event, item, request.POST)
+        mark, height = request.POST.get("mark"), request.POST.get("height", "")
+        if mark and event.discipline.group == "jump_v":
+            # кнопка O, X, -, r или ⌫ у текущей высоты
+            cells = item.attempts if isinstance(item.attempts, dict) else {}
+            if height not in operator_input.event_heights(event):
+                raise operator_input.InputError("Такой высоты нет: добавьте её плашкой сверху.")
+            posted[f"h-{item.pk}-{height}"] = operator_input.next_cell(cells.get(height, ""), mark)
+        operator_input.save_item(event, item, posted)
     except operator_input.Locked:
-        return _saved(request, competition, who, event, item.heat.round, "Секретарь уже утвердил этот круг: изменить "
-                                                                         "можно только через секретаря.", ok=False)
-    return _saved(request, competition, who, event, item.heat.round, *_message(item.athlete.full_name, conflicts))
+        message = LOCKED
+    except operator_input.InputError as exc:
+        message = str(exc)
+    return _card(request, competition, who, event, item.heat.round, item=item, message=message, ok=not message)
 
 
-def _message(what: str, conflicts) -> tuple[str, bool]:
-    if conflicts:
-        names = ", ".join(i.athlete.full_name for i in conflicts[:5])
-        return (f"Не сохранено у {names}: результат уже поменял кто-то другой (секретарь или Lynx). "
-                "Проверьте и введите заново.", False)
-    return f"Сохранено: {what}. Уже в онлайне.", True
+@require_POST
+def heights(request, pk, event_id):
+    """Высота и шест: плашки высот — добавить новую или убрать лишнюю (если на ней ещё нет попыток)."""
+    competition, who, event = _event_for(request, pk, event_id)
+    if who is None:
+        return HttpResponse(EXPIRED, status=403)
+    message = ""
+    try:
+        if request.POST.get("remove"):
+            operator_input.remove_height(event, request.POST["remove"])
+        else:
+            operator_input.add_height(event, request.POST.get("add", ""))
+    except operator_input.InputError as exc:
+        message = str(exc)
+    context = _context(competition, who, event, _round(request))
+    context.update({"message": message, "ok": not message})
+    return render(request, "live/_op_body.html", context)

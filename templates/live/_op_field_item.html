@@ -1,0 +1,34 @@
+{% url 'live:op_save_item' competition.pk event.pk item.pk as save_url %}
+<div class="card stack op-card{% if item.finalist and final_order %} op-finalist{% endif %}" id="op-item-{{ item.pk }}" hx-target="this" hx-swap="outerHTML" hx-vals='{"round": "{{ round_no }}", "final": "{% if final_order %}1{% endif %}"}'>
+  <div class="row-gap op-card-head">
+    <span class="mono op-lane" title="Порядок">{{ item.position }}</span>
+    <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }}{% endif %}{% if item.entry_row.bib and item.team %} · {% endif %}{{ item.team }}</span></span>
+    <span class="mono op-best">{% if item.place %}{{ item.place }} м. · {% endif %}<b>{{ item.result }}</b></span>
+    {% if saved %}<span class="op-ok">✓</span>{% endif %}
+  </div>
+  {% if card_message %}<div class="flash error">{{ card_message }}</div>{% endif %}
+  {% if item.status %}
+    <div class="muted">Статус: <b>{{ item.status }}</b>. Чтобы вернуть к попыткам, выберите «—» в «Все попытки».</div>
+  {% elif item.current and not locked %}
+    <div class="op-now">
+      <span class="op-now-label">Попытка {{ item.current }}</span>
+      {% if wind %}<input class="field mono op-now-wind" id="w-{{ item.pk }}-{{ item.current }}" name="w-{{ item.pk }}-{{ item.current }}" value="{{ item.current_slot.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ item.current }}">{% endif %}
+      <input class="field mono op-now-mark" id="m-{{ item.pk }}-{{ item.current }}" name="m-{{ item.pk }}-{{ item.current }}" value="{{ item.current_slot.m|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="7,45" hx-post="{{ save_url }}" hx-trigger="change"{% if wind %} hx-include="#w-{{ item.pk }}-{{ item.current }}"{% endif %}>
+      <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-vals='{"m-{{ item.pk }}-{{ item.current }}": "X"}'>X</button>
+      <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-vals='{"m-{{ item.pk }}-{{ item.current }}": "-"}'>–</button>
+    </div>
+  {% elif not locked %}
+    <div class="muted">{% if item.finalist or not final_ready %}Попытки сделаны.{% else %}Три попытки сделаны{% if final_ready %}, в финал не вошёл{% endif %}.{% endif %}</div>
+  {% endif %}
+  <details class="op-all">
+    <summary>Все попытки: {% for n, a in item.slots %}{% if a.m %}<span class="mono">{{ a.m }}</span>{% if not forloop.last %} · {% endif %}{% endif %}{% empty %}пока нет{% endfor %}</summary>
+    <div class="op-attempts">
+      {% for n, a in item.slots %}{% if n != item.current or locked or item.status %}<label class="op-att"><span class="muted small">{{ n }}</span>
+        <input class="field mono" id="m-{{ item.pk }}-{{ n }}" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m|default:'' }}" inputmode="decimal" autocomplete="off" hx-post="{{ save_url }}" hx-trigger="change"{% if wind %} hx-include="#w-{{ item.pk }}-{{ n }}"{% endif %} {% if locked %}disabled{% endif %}>
+        {% if wind %}<input class="field mono op-att-wind" id="w-{{ item.pk }}-{{ n }}" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ n }}" {% if locked %}disabled{% endif %}>{% endif %}
+      </label>{% endif %}{% endfor %}
+    </div>
+    <div class="row-gap"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</div>
+  </details>
+</div>
+{% if oob %}<div id="op-final-bar" hx-swap-oob="true">{% include "live/_op_final_bar.html" %}</div>{% endif %}

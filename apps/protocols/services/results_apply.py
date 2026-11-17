@@ -48,9 +48,21 @@ def clean_heights(text: str) -> list[str]:
 
 
 def normalize_cell(text: str) -> str:
-    """Клетка высоты: только O, X и прочерк: «хxо» → «XXO»."""
-    table = {"X": "X", "Х": "X", "O": "O", "О": "O", "0": "O", "-": "-", "–": "-"}
+    """Клетка высоты: O, X, прочерк (пропуск) и r (отказался от дальнейших попыток): «хxо» → «XXO», «xR» → «Xr»."""
+    table = {"X": "X", "Х": "X", "O": "O", "О": "O", "0": "O", "-": "-", "–": "-", "R": "r", "Р": "r"}
     return "".join(table.get(ch.upper(), "") for ch in (text or ""))
+
+
+def normalize_time_text(text: str) -> str:
+    """Время с телефона, где нет двоеточия: «10,85» → «10.85», «1,45,30» и «1.45.30» → «1:45.30»,
+    «1.02.03,4» → «1:02:03.4». С двоеточием оставляем как есть (только запятую в точку)."""
+    text = (text or "").strip().replace(" ", "")
+    if ":" in text:
+        return text.replace(",", ".")
+    parts = [p for p in text.replace(",", ".").split(".")]
+    if len(parts) <= 2:
+        return ".".join(parts)
+    return ":".join(parts[:-1]) + "." + parts[-1]
 
 
 def _vertical_record(item: HeatEntry) -> rules.HeightRecord:
@@ -276,7 +288,7 @@ def read_post(event, post, conflicts: list | None = None) -> list[str]:
             item.attempts = [{"m": post.get(f"m-{key}-{n}", "").strip(), "w": post.get(f"w-{key}-{n}", "").strip()}
                              for n in range(1, 7)]
         else:
-            text = post.get(f"time-{key}", "")
+            text = normalize_time_text(post.get(f"time-{key}", ""))
             shown = (item.result or "").replace("*", "") if item.result_value is not None else ""
             if not (shown and text.strip() == shown):
                 # время не трогали: тысячные из Lynx остаются (в поле показано округлённое до сотых)

@@ -1,45 +1,34 @@
-// Ввод результатов оператором: кнопки X и – в технике, новая высота в высоте и шесте.
+// Ввод результатов оператором: сохранение при уходе из поля, ввод не теряется, пока сохраняется соседнее поле.
 (function () {
-  // X или прочерк в первую пустую попытку спортсмена
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest("[data-fill]");
-    if (!btn) return;
-    var card = btn.closest("form");
-    var inputs = card.querySelectorAll('input[name^="m-"]');
-    for (var i = 0; i < inputs.length; i++) {
-      if (!inputs[i].value.trim()) { inputs[i].value = btn.dataset.fill; inputs[i].focus(); return; }
+  // Enter на телефоне («Готово», «Далее»): уходим из поля — срабатывает сохранение
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var el = e.target;
+    if (el.id === "op-new-height") {
+      e.preventDefault();
+      var add = document.getElementById("op-add-height");
+      if (add) add.click();
+      return;
     }
+    if (el.tagName === "INPUT" && el.closest(".op-card")) { e.preventDefault(); el.blur(); }
   });
 
-  function newHeight() {
-    var input = document.getElementById("op-new-height");
-    if (!input) return "";
-    var v = input.value.trim().replace(",", ".");
-    if (!/^\d+(\.\d{1,2})?$/.test(v)) return "";
-    if (v.indexOf(".") < 0 && v.length >= 3) v = (parseInt(v, 10) / 100).toFixed(2);   // 185 → 1.85
-    return parseFloat(v).toFixed(2);
-  }
-
-  // Новая высота: у каждого спортсмена появляется клетка под неё
-  document.addEventListener("input", function (e) {
-    if (e.target.id !== "op-new-height") return;
-    var h = newHeight();
-    document.querySelectorAll(".op-att-new").forEach(function (label) {
-      label.hidden = !h;
-      label.querySelector("[data-new-height]").textContent = h;
-    });
+  // Пока сохраняется одно поле, оператор уже печатает в другом той же карточки: карточка придёт с сервера заново,
+  // поэтому набранное в активном поле переносим в новую карточку
+  var typing = null;
+  document.body.addEventListener("htmx:beforeSwap", function () {
+    var el = document.activeElement;
+    typing = (el && el.tagName === "INPUT" && el.id) ? {id: el.id, value: el.value,
+      start: el.selectionStart, end: el.selectionEnd} : null;
   });
-
-  // При сохранении клетка новой высоты уходит вместе с остальными
-  document.addEventListener("htmx:configRequest", function (e) {
-    var form = e.detail.elt;
-    if (!form || !form.hasAttribute || !form.hasAttribute("data-heights")) return;
-    var h = newHeight();
-    if (!h) return;
-    var seen = form.querySelector('input[name^="seen-"]');
-    var id = seen ? seen.name.slice(5) : "";
-    var cell = form.querySelector("[data-new-cell]");
-    e.detail.parameters["heights"] = (e.detail.parameters["heights"] || "") + " " + h;
-    if (id && cell && cell.value) e.detail.parameters["h-" + id + "-" + h] = cell.value;
+  document.body.addEventListener("htmx:afterSwap", function () {
+    if (!typing) return;
+    var el = document.getElementById(typing.id);
+    if (el && el.tagName === "INPUT" && el.value !== typing.value) {
+      el.value = typing.value;
+      el.focus();
+      try { el.setSelectionRange(typing.start, typing.end); } catch (err) { /* type=number */ }
+    }
+    typing = null;
   });
 })();

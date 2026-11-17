@@ -1,74 +1,16 @@
 {% if message %}<div class="flash {% if ok %}success{% else %}error{% endif %} op-flash">{{ message }}</div>{% endif %}
-{% if locked %}<div class="flash warn">Секретарь утвердил этот круг: результаты официальные, ввод закрыт.</div>{% endif %}
+{% if locked %}<div class="flash">Секретарь утвердил этот круг: результаты официальные, ввод закрыт.</div>{% endif %}
 {% if not heats %}
 <section class="card">Участников в этом виде пока нет. Их добавляет секретарь (или они придут из Lynx).</section>
 {% elif is_track %}
-  {% for heat in heats %}
-  <form class="card stack op-card" hx-post="{% url 'live:op_save_heat' competition.pk event.pk heat.pk %}" hx-target="#op-body" hx-swap="innerHTML">
-    <div class="row-gap op-card-head"><h2>{{ heat.label }}</h2>{% if heat.start_at %}<span class="mono muted">{{ heat.start_at|time:"H:i" }}</span>{% endif %}
-      {% if wind %}<label class="lbl op-wind">Ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" inputmode="decimal" placeholder="+0.0" {% if locked %}disabled{% endif %}></label>{% endif %}
-    </div>
-    {% for item in heat.items %}
-    <div class="op-row">
-      <input type="hidden" name="seen-{{ item.pk }}" value="{{ item.seen }}">
-      <span class="mono op-lane" title="Дорожка">{{ item.position }}</span>
-      <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }} · {% endif %}{{ item.team }}</span></span>
-      <span class="mono op-place">{% if item.place %}{{ item.place }} м.{% endif %}</span>
-      <input class="field mono op-time-in" name="time-{{ item.pk }}" value="{{ item.time_text }}" inputmode="decimal" placeholder="10.85 или 1:58.40" aria-label="Время" {% if locked %}disabled{% endif %}>
-      <select class="field op-status" name="status-{{ item.pk }}" aria-label="Статус" {% if locked %}disabled{% endif %}>
-        {% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{% if code %}{{ code }}{% else %}—{% endif %}</option>{% endfor %}
-      </select>
-    </div>
-    {% endfor %}
-    {% if not locked %}<button class="btn primary op-save">Сохранить {{ heat.label|lower }}</button>{% endif %}
-  </form>
-  {% endfor %}
+  <p class="muted small op-hint">Время можно вводить через точку или запятую: 7,45 · 1,45,30 (станет 1:45.30). Сохраняется само, когда переходите к следующему полю.</p>
+  {% for heat in heats %}{% include "live/_op_heat.html" %}{% endfor %}
 {% elif is_horizontal %}
-  <p class="muted small op-hint">Попытка: число (7.45), <b>X</b> заступ, <b>-</b> пропуск. Кнопки X и – вставляют отметку в следующую пустую попытку. Сохраняйте после каждой попытки.</p>
-  {% for heat in heats %}{% for item in heat.items %}
-  <form class="card stack op-card" id="op-item-{{ item.pk }}" hx-post="{% url 'live:op_save_item' competition.pk event.pk item.pk %}" hx-target="#op-body" hx-swap="innerHTML">
-    <input type="hidden" name="seen-{{ item.pk }}" value="{{ item.seen }}">
-    <div class="row-gap op-card-head">
-      <span class="mono op-lane" title="Порядок">{{ item.position }}</span>
-      <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }} · {% endif %}{{ item.team }}</span></span>
-      <span class="mono op-best">{% if item.place %}{{ item.place }} м. · {% endif %}<b>{{ item.result }}</b></span>
-    </div>
-    <div class="op-attempts">
-      {% for n, a in item.slots %}<label class="op-att"><span class="muted small">{{ n }}</span>
-        <input class="field mono" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m|default:'' }}" inputmode="decimal" autocomplete="off" {% if locked %}disabled{% endif %}>
-        {% if wind %}<input class="field mono op-att-wind" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w|default:'' }}" inputmode="decimal" placeholder="ветер" {% if locked %}disabled{% endif %}>{% endif %}
-      </label>{% endfor %}
-    </div>
-    {% if not locked %}<div class="row-gap">
-      <button type="button" class="btn small" data-fill="X">X</button><button type="button" class="btn small" data-fill="-">–</button>
-      <select class="field op-status" name="status-{{ item.pk }}" aria-label="Статус">{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{% if code %}{{ code }}{% else %}—{% endif %}</option>{% endfor %}</select>
-      <button class="btn primary op-save">Сохранить</button>
-    </div>{% endif %}
-  </form>
-  {% endfor %}{% endfor %}
+  <p class="muted small op-hint">Для каждого спортсмена показана попытка, которую он делает сейчас: число (7,45), <b>X</b> заступ, <b>–</b> пропуск. Сохраняется само при переходе к следующему полю. Остальные попытки — в «Все попытки».</p>
+  <div id="op-final-bar">{% include "live/_op_final_bar.html" %}</div>
+  {% for item in ordered %}{% include "live/_op_field_item.html" %}{% endfor %}
+  {% if out %}<details class="card op-out"><summary><b>Не вошли в финал ({{ out|length }})</b></summary>{% for item in out %}{% include "live/_op_field_item.html" %}{% endfor %}</details>{% endif %}
 {% elif is_vertical %}
-  <form class="card row-gap op-heights" onsubmit="return false">
-    <span class="muted small">Высоты: {% for h in heights %}<span class="mono">{{ h }}</span>{% if not forloop.last %}, {% endif %}{% empty %}пока нет{% endfor %}</span>
-    {% if not locked %}<input class="field mono" id="op-new-height" inputmode="decimal" placeholder="новая высота, 1.85"><span class="muted small">добавится при сохранении</span>{% endif %}
-  </form>
-  {% for heat in heats %}{% for item in heat.items %}
-  <form class="card stack op-card" hx-post="{% url 'live:op_save_item' competition.pk event.pk item.pk %}" hx-target="#op-body" hx-swap="innerHTML" data-heights>
-    <input type="hidden" name="seen-{{ item.pk }}" value="{{ item.seen }}"><input type="hidden" name="heights" value="{{ heights|join:' ' }}">
-    <div class="row-gap op-card-head">
-      <span class="mono op-lane">{{ item.position }}</span>
-      <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }} · {% endif %}{{ item.team }}</span></span>
-      <span class="mono op-best">{% if item.place %}{{ item.place }} м. · {% endif %}<b>{{ item.result }}</b></span>
-    </div>
-    <div class="op-attempts">
-      {% for h, cell in item.cells %}<label class="op-att"><span class="mono small">{{ h }}</span>
-        <select class="field mono" name="h-{{ item.pk }}-{{ h }}" {% if locked %}disabled{% endif %}>{% for c in cells %}<option value="{{ c }}"{% if c == cell %} selected{% endif %}>{{ c|default:"·" }}</option>{% endfor %}</select>
-      </label>{% endfor %}
-      <label class="op-att op-att-new" hidden><span class="mono small" data-new-height></span><select class="field mono" data-new-cell>{% for c in cells %}<option value="{{ c }}">{{ c|default:"·" }}</option>{% endfor %}</select></label>
-    </div>
-    {% if not locked %}<div class="row-gap">
-      <select class="field op-status" name="status-{{ item.pk }}" aria-label="Статус">{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{% if code %}{{ code }}{% else %}—{% endif %}</option>{% endfor %}</select>
-      <button class="btn primary op-save">Сохранить</button>
-    </div>{% endif %}
-  </form>
-  {% endfor %}{% endfor %}
+  {% include "live/_op_heights.html" %}
+  {% for item in ordered %}{% include "live/_op_hj_item.html" %}{% endfor %}
 {% endif %}

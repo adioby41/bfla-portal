@@ -18,7 +18,7 @@
 </section>
 
 <section class="card stack">
-  <h2>Личные рекорды</h2>
+  <h2>Личные рекорды (PB)</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
     {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="mono">{{ p.result }}{% if p.wind_assisted %}*{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td>{{ p.competition }}</td></tr>
@@ -28,7 +28,7 @@
 
 {% if sbs %}
 <section class="card stack">
-  <h2>Лучшие в сезоне</h2>
+  <h2>Лучшие в сезоне (SB)</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
     {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}{% if s.wind_assisted %}*{% endif %}</td><td class="mono">{{ s.wind|default:"" }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}

@@ -1,0 +1,19 @@
+{% url 'live:op_save_heat' competition.pk event.pk heat.pk as save_url %}
+<div class="card stack op-card" id="op-heat-{{ heat.pk }}" hx-target="this" hx-swap="outerHTML" hx-vals='{"round": "{{ round_no }}"}'>
+  <div class="row-gap op-card-head"><h2>{{ heat.label }}</h2>{% if heat.start_at %}<span class="mono muted">{{ heat.start_at|time:"H:i" }}</span>{% endif %}
+    {% if saved %}<span class="op-ok">✓ сохранено</span>{% endif %}
+    {% if wind %}<label class="lbl op-wind">Ветер <input class="field mono" id="wind-h{{ heat.pk }}" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" inputmode="decimal" placeholder="+0.0" autocomplete="off" hx-post="{{ save_url }}" hx-trigger="change" {% if locked %}disabled{% endif %}></label>{% endif %}
+  </div>
+  {% if card_message %}<div class="flash error">{{ card_message }}</div>{% endif %}
+  {% for item in heat.items %}
+  <div class="op-row">
+    <span class="mono op-lane" title="Дорожка">{{ item.position }}</span>
+    <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }}{% endif %}{% if item.entry_row.bib and item.team %} · {% endif %}{{ item.team }}</span></span>
+    <span class="mono op-place">{% if item.place %}{{ item.place }} м.{% endif %}</span>
+    {% with save_url=save_url %}
+    <input class="field mono op-time-in" id="time-{{ item.pk }}" name="time-{{ item.pk }}" value="{{ item.time_text }}" inputmode="decimal" autocomplete="off" placeholder="7,45" aria-label="Время" hx-post="{{ save_url }}" hx-trigger="change" {% if locked %}disabled{% endif %}>
+    {% include "live/_op_status.html" %}
+    {% endwith %}
+  </div>
+  {% endfor %}
+</div>

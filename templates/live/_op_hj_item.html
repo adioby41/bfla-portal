@@ -1,0 +1,30 @@
+{% url 'live:op_save_item' competition.pk event.pk item.pk as save_url %}
+<div class="card stack op-card{% if item.out %} op-out-card{% endif %}" id="op-item-{{ item.pk }}" hx-target="this" hx-swap="outerHTML" hx-vals='{"round": "{{ round_no }}"}'>
+  <div class="row-gap op-card-head">
+    <span class="mono op-lane" title="Порядок">{{ item.position }}</span>
+    <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }}{% endif %}{% if item.entry_row.bib and item.team %} · {% endif %}{{ item.team }}</span></span>
+    <span class="mono op-best">{% if item.place %}{{ item.place }} м. · {% endif %}<b>{{ item.result }}</b></span>
+    {% if saved %}<span class="op-ok">✓</span>{% endif %}
+  </div>
+  {% if card_message %}<div class="flash error">{{ card_message }}</div>{% endif %}
+  {% if item.done_cells %}<div class="mono small op-hj-history">{% for h, c in item.done_cells %}{{ h }} <b>{{ c }}</b>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+  {% if item.status %}<div class="muted">Статус: <b>{{ item.status }}</b>.</div>
+  {% elif item.out %}<div><span class="badge">выбыл</span></div>
+  {% elif now_height and not locked %}
+    <div class="op-hj-now">
+      <span class="mono op-hj-h">{{ now_height }}</span>
+      <span class="mono op-hj-cell">{{ item.now_cell|default:"·" }}</span>
+      {% for b in hj_buttons %}<button type="button" class="btn op-key{% if b == 'O' %} primary{% endif %}" hx-post="{{ save_url }}" hx-vals='{"mark": "{{ b }}", "height": "{{ now_height }}"}' {% if item.now_finished %}disabled{% endif %} title="{% if b == 'O' %}взял{% elif b == 'X' %}не взял{% elif b == '-' %}пропуск{% else %}отказался от дальнейших попыток{% endif %}">{% if b == '-' %}–{% else %}{{ b }}{% endif %}</button>{% endfor %}
+      <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-vals='{"mark": "back", "height": "{{ now_height }}"}' {% if not item.now_cell %}disabled{% endif %} title="Стереть последнюю отметку">⌫</button>
+    </div>
+  {% endif %}
+  <details class="op-all">
+    <summary>Все высоты и статус</summary>
+    <div class="op-attempts">
+      {% for h, cell in item.cells %}<label class="op-att"><span class="mono small">{{ h }}</span>
+        <select class="field mono" id="h-{{ item.pk }}-{{ h }}" name="h-{{ item.pk }}-{{ h }}" hx-post="{{ save_url }}" hx-trigger="change" {% if locked %}disabled{% endif %}>{% for c in cells %}<option value="{{ c }}"{% if c == cell %} selected{% endif %}>{{ c|default:"·" }}</option>{% endfor %}</select>
+      </label>{% endfor %}
+    </div>
+    <div class="row-gap"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</div>
+  </details>
+</div>
