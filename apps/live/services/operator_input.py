@@ -257,3 +257,22 @@ def next_jump_off(text: str, height: str, mark: str) -> str:
     if mark not in ("O", "X"):
         raise InputError("В перепрыжке только O или X.")
     return rules.format_jump_off(attempts + [(Decimal(value), mark == "O")])
+
+
+def start_height_cells(event, item, text: str) -> dict:
+    """Начальная высота спортсмена: все высоты ниже неё — пропуск («-»), если там ещё ничего нет.
+    Высоты, которой нет в подъёме, добавляется. Возвращает клетки для сохранения."""
+    height = parse_height(text)
+    if height is None:
+        raise InputError("Начальная высота не понята: введите 1.60 или 160.")
+    if height not in event_heights(event):
+        add_height(event, height)
+    cells = dict(item.attempts) if isinstance(item.attempts, dict) else {}
+    lower = [h for h in event_heights(event) if Decimal(h) < Decimal(height)]
+    if any(cells.get(h, "").replace("-", "") for h in lower):
+        raise InputError("Ниже этой высоты у спортсмена уже есть попытки: исправьте их в «Все высоты».")
+    for h in lower:
+        cells[h] = "-"
+    for h in [h for h in cells if Decimal(h) >= Decimal(height) and cells[h] == "-"]:
+        cells[h] = ""                          # начальную высоту опустили: пропуски выше неё снимаем
+    return cells

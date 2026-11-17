@@ -149,6 +149,9 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
             item.out = operator_input.out_of_competition(cells)
             item.now_cell = cells.get(now, "") if now else ""
             item.now_finished = operator_input.cell_finished(item.now_cell)
+            # начальная высота: первая, где не пропуск; пока попыток нет, её можно поменять
+            item.started = any(c.replace("-", "") for c in cells.values())
+            item.start_height = next((h for h in heights if cells.get(h, "") != "-"), "")
         # выбывшие и со статусом опускаются вниз: оператору остаются те, кто ещё прыгает
         active = [i for i in items if not (i.out or i.status)]
         tied = operator_input.jump_off_needed(items, active)
@@ -232,7 +235,11 @@ def save_item(request, pk, event_id, item_id):
     try:
         mark, height = request.POST.get("mark"), request.POST.get("height", "")
         jo_mark = request.POST.get("jo_mark")
-        if jo_mark and event.discipline.group == "jump_v":
+        if request.POST.get("start_height") and event.discipline.group == "jump_v":
+            cells = operator_input.start_height_cells(event, item, request.POST["start_height"])
+            for h, cell in cells.items():
+                posted[f"h-{item.pk}-{h}"] = cell
+        elif jo_mark and event.discipline.group == "jump_v":
             posted[f"jo-{item.pk}"] = operator_input.next_jump_off(item.jump_off, request.POST.get("jo_height", ""),
                                                                    jo_mark)
         elif mark and event.discipline.group == "jump_v":

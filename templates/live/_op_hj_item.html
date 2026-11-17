@@ -8,6 +8,12 @@
   </div>
   {% if card_message %}<div class="flash error">{{ card_message }}</div>{% endif %}
   {% if item.done_cells %}<div class="mono small op-hj-history">{% for h, c in item.done_cells %}{{ h }} <b>{{ c }}</b>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+  {% if not item.started and not item.status and not locked %}
+    <div class="row-gap op-start-h"><span class="muted small">Начальная высота</span>
+      <input class="field mono op-new-height" id="sh-{{ item.pk }}" name="start_height" value="{{ item.start_height }}" inputmode="decimal" autocomplete="off" placeholder="160">
+      <button type="button" class="btn small" hx-post="{{ save_url }}" hx-include="#sh-{{ item.pk }}">Задать</button>
+    </div>
+  {% endif %}
   {% if item.status %}<div class="muted">Статус: <b>{{ item.status }}</b>.</div>
   {% elif item.out %}<div><span class="badge">выбыл</span></div>
   {% elif now_height and not locked %}

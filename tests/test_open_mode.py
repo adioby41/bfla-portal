@@ -700,3 +700,64 @@ def test_thousandths_typed_are_kept(open_comp, client):
     client.post(url, {f"time-{a.pk}": "10.86"})                     # переписали с сотыми: снова сотые
     a.refresh_from_db()
     assert a.result == "10.86" and not a.thousandths
+
+
+def test_on_sector_highlight_for_manual_input(open_comp, client):
+    names = "\n".join(f"Прыжок в длину М\tПрыгун{n}\tИван" for n in range(1, 4))
+    open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФамилия\tИмя\n" + names))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    a, b, c = HeatEntry.objects.filter(heat__event=lj).order_by("position")
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, lj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {f"m-{a.pk}-1": "6.10"})
+    rows = board.event_view(lj)["rounds"][0]["blocks"][0]["rows"]
+    states = {r["name"]: r["state"] for r in rows}
+    assert states["Прыгун2 Иван"] == "now" and states["Прыгун3 Иван"] == "next" and states["Прыгун1 Иван"] == ""
+    page = client.get(reverse("lynx:online_event", args=[open_comp.pk, lj.pk])).content.decode()
+    assert "в секторе" in page and "следом" in page
+    for i in (b, c):
+        client.post(url(i), {f"m-{i.pk}-1": "X"})
+    states = {r["name"]: r["state"] for r in board.event_view(lj)["rounds"][0]["blocks"][0]["rows"]}
+    assert states["Прыгун1 Иван"] == "now" and states["Прыгун2 Иван"] == "next"     # второй круг попыток
+
+
+def test_on_sector_highlight_high_jump(open_comp, client):
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 4))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.save()
+    _login(client, open_comp, _operator(open_comp))
+    a, b, c = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, hj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {"mark": "O", "height": "1.40"})
+    client.post(url(b), {"mark": "X", "height": "1.40"})
+    states = {r["name"]: r["state"] for r in board.event_view(hj)["rounds"][0]["blocks"][0]["rows"]}
+    # на 1.40: третья ещё не прыгала (0 попыток) — в секторе, вторая (1 попытка) — следом; первая взяла
+    assert states["Прыгунья3 Анна"] == "now" and states["Прыгунья2 Анна"] == "next" and states["Прыгунья1 Анна"] == ""
+
+
+def test_high_jump_start_height(open_comp, client):
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45 1.50"
+    hj.save()
+    _login(client, open_comp, _operator(open_comp))
+    a, b = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    url = reverse("live:op_save_item", args=[open_comp.pk, hj.pk, a.pk])
+    client.post(url, {"start_height": "150"})
+    a.refresh_from_db()
+    assert a.attempts == {"1.40": "-", "1.45": "-"}
+    client.post(url, {"start_height": "1.55"})                         # высоты 1.55 не было: добавится
+    a.refresh_from_db()
+    hj.refresh_from_db()
+    assert "1.55" in hj.bar_heights and a.attempts.get("1.50") == "-"
+    client.post(url, {"start_height": "1.45"})                         # опустили: пропуски выше сняты
+    a.refresh_from_db()
+    assert a.attempts.get("1.40") == "-" and not a.attempts.get("1.45") and not a.attempts.get("1.50")
+    # на 1.40 в секторе вторая, первая начинает с 1.45 и не мешает
+    states = {r["name"]: r["state"] for r in board.event_view(hj)["rounds"][0]["blocks"][0]["rows"]}
+    client.post(reverse("live:op_save_item", args=[open_comp.pk, hj.pk, b.pk]), {"mark": "X", "height": "1.40"})
+    states = {r["name"]: r["state"] for r in board.event_view(hj)["rounds"][0]["blocks"][0]["rows"]}
+    assert states["Прыгунья2 Анна"] == "now" and states["Прыгунья1 Анна"] == ""

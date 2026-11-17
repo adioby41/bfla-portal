@@ -365,7 +365,7 @@ def _official_flags(bench, item: HeatEntry) -> list[str]:
 
 def _base_row(item: HeatEntry, competition, pbs, sbs) -> dict:
     return {
-        "position": item.position, "bib": item.entry_row.bib, "name": item.display_name,
+        "position": item.position, "bib": item.entry_row.bib, "name": item.display_name, "item_id": item.pk,
         # участник без карточки: без ссылки на карточку и без звёздочки «Мои»
         "athlete_id": None if item.athlete.is_guest else item.athlete_id, "team": _affiliation(item, competition),
         "pb": pbs.get(item.athlete_id, ""), "sb": sbs.get(item.athlete_id, ""),
@@ -406,6 +406,39 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
         rows.append(row)
     rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"]))
     return rows
+
+
+def _mark_on_sector(event, rows: list[dict], heats) -> None:
+    """Ручной ввод техники: кто выполняет попытку сейчас («в секторе») и кто следом.
+
+    Длина, тройной, метания: круг попыток по порядку выступления — следующим идёт тот, у кого меньше попыток,
+    при равенстве раньше по порядку; попытки 4-6 только у финалистов и в порядке финала (с 8-го места к 1-му).
+    Высота и шест: на текущей высоте первым идёт тот, у кого меньше попыток на ней, при равенстве по порядку."""
+    from apps.protocols.services.results_apply import top_eight
+    from apps.live.services.operator_input import cell_finished, out_of_competition
+
+    active = [r for r in rows if r["result"] not in ("DNS", "DNF", "DQ", "NM") and not r.get("status")]
+    queue: list[tuple] = []
+    if event.discipline.group == "jump_v":
+        heights = _heights(rows, event)
+        bar = _bar_now(rows, heights)
+        for r in active:
+            before = {k: v for k, v in r["cells"].items() if Decimal(k) < Decimal(bar)} if bar else {}
+            cell = r["cells"].get(bar, "") if bar else ""
+            if bar and not out_of_competition(before) and not cell_finished(cell):
+                queue.append((len(cell), r["position"] or 0, r))
+    else:
+        top = top_eight(event, heats)
+        final = [i.pk for i in top["order"]] if top and top.get("ready") else None
+        for r in active:
+            made = sum(1 for a in r["attempts"] if (a.get("m") or "").strip())
+            if made < 3:
+                queue.append((made, r["position"] or 0, r))
+            elif final is not None and r["item_id"] in final and made < 6:
+                queue.append((made, final.index(r["item_id"]), r))
+    queue.sort(key=lambda q: (q[0], q[1]))
+    for (_, _, r), state in zip(queue, ("now", "next")):
+        r["state"] = state
 
 
 def _has_input(heat) -> bool:
@@ -588,6 +621,8 @@ def event_view(event, now: datetime | None = None) -> dict:
                     # без заявок: ручной ввод виден сразу, места посчитаны, но не утверждены
                     rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, {})]
                     rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"] or 0))
+                    if status == "live":
+                        _mark_on_sector(event, rows, in_round)     # кто сейчас в секторе и кто следом
                 elif has_live and round_no == live_field_round:
                     done = field_complete(group, index.field_rows.get((event.lynx_number, round_no), []))
                     # все попытки сделаны: никого «в секторе» и «следом» уже нет
