@@ -27,11 +27,54 @@ class GuestError(ValueError):
     """Перенос не сделан: текст для администратора."""
 
 
-def queue():
-    """Кого проверить: участники без карточки со стартами, кроме отложенных «не переносить»."""
-    return (Athlete.objects.filter(status=Athlete.Status.GUEST, guest_skipped_at__isnull=True)
-            .exclude(entry_rows__event__discipline__group="relay")      # команды эстафет без заявок
-            .annotate(n_starts=Count("entry_rows")).filter(n_starts__gt=0).order_by("last_name", "first_name"))
+def queue(competition_id: int | None = None):
+    """Кого проверить: участники без карточки со стартами, кроме отложенных «не переносить»;
+    с competition_id — только участники этого соревнования."""
+    query = (Athlete.objects.filter(status=Athlete.Status.GUEST, guest_skipped_at__isnull=True)
+             .exclude(entry_rows__event__discipline__group="relay"))     # команды эстафет без заявок
+    if competition_id:
+        query = query.filter(entry_rows__entry__competition_id=competition_id)
+    return query.annotate(n_starts=Count("entry_rows", distinct=True)).filter(n_starts__gt=0).order_by(
+        "last_name", "first_name")
+
+
+def competitions_in_queue():
+    """Соревнования, из которых есть кого проверить: для фильтра."""
+    from apps.competitions.models import Competition
+
+    return (Competition.objects.filter(entries__rows__athlete__in=queue().values("pk")).distinct()
+            .order_by("-start_date"))
+
+
+def exact_match(guest: Athlete) -> Athlete | None:
+    """Единственный спортсмен базы с тем же ФИО и годом рождения: его можно связать без ручной проверки."""
+    if guest.birth_year is None:
+        return None
+    strong = [c.athlete for c in candidates(guest) if c.strong]
+    return strong[0] if len(strong) == 1 else None
+
+
+def link_all(guests) -> tuple[int, list[str]]:
+    """Связать всех, у кого точное совпадение. Возвращает (связано, кто не связан и почему)."""
+    linked, problems = 0, []
+    for guest in guests:
+        athlete = exact_match(guest)
+        if athlete is None:
+            continue
+        try:
+            link(guest, athlete)
+            linked += 1
+        except GuestError as exc:
+            problems.append(f"{guest.full_name}: {exc}")
+    return linked, problems
+
+
+def skip_all(guests) -> int:
+    n = 0
+    for guest in guests:
+        skip(guest)
+        n += 1
+    return n
 
 
 @dataclass

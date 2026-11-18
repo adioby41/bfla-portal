@@ -1,3 +1,21 @@
+<section class="card stack">
+  <form method="get" class="row-gap"><input type="hidden" name="tab" value="online">
+    <label class="lbl">Соревнование <select class="field" name="comp" onchange="this.form.submit()"><option value="">Все соревнования</option>{% for c in comps %}<option value="{{ c.pk }}"{% if c.pk == comp_id %} selected{% endif %}>{{ c.start_date|date:"d.m.Y" }} · {{ c.name }}</option>{% endfor %}</select></label>
+  </form>
+  {% if items %}
+  <div class="row-gap">
+    <form method="post" action="{% url 'athletes:guests_bulk' %}" class="inline" onsubmit="return confirm('Связать со спортсменами базы всех, у кого то же ФИО и год рождения ({{ exact }})?')">{% csrf_token %}
+      <input type="hidden" name="action" value="link_all"><input type="hidden" name="comp" value="{{ comp_id|default_if_none:'' }}">
+      <button class="btn primary small"{% if not exact %} disabled{% endif %}>Связать всех с точным совпадением ({{ exact }})</button>
+    </form>
+    <form method="post" action="{% url 'athletes:guests_bulk' %}" class="inline" onsubmit="return confirm('Не переносить {{ total }} участников{% if comp_id %} этого соревнования{% endif %}? Они останутся без карточки.')">{% csrf_token %}
+      <input type="hidden" name="action" value="skip_all"><input type="hidden" name="comp" value="{{ comp_id|default_if_none:'' }}">
+      <button class="btn small">Не переносить всех ({{ total }})</button>
+    </form>
+  </div>
+  <div class="muted small">Точное совпадение — в базе ровно один спортсмен с тем же ФИО и годом рождения. Добавить в базу как новых можно только по одному: нужна полная дата рождения.</div>
+  {% endif %}
+</section>
 {% for g in items %}
 <section class="card stack">
   <div class="comp">

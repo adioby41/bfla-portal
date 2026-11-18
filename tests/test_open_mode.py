@@ -965,3 +965,25 @@ def test_lynx_thousandths_shown_only_to_split_hundredth_ties(open_comp):
     assert [shown[b] for b in bibs] == ["8.123", "8.124", "8.50"][:len(bibs)]
     places = {i.entry_row.bib: i.place for i in heat.entries.select_related("entry_row")}
     assert places[bibs[0]] < places[bibs[1]]
+
+
+def test_guests_bulk_link_exact_and_skip_all_by_competition(open_comp, admin_client):
+    from apps.athletes.services import guests
+
+    region = Region.objects.first() or Region.objects.create(name="Брестская", short_name="Br")
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    page = admin_client.get(reverse("athletes:review") + f"?tab=online&comp={open_comp.pk}").content.decode()
+    assert "Не переносить всех" in page and "Связать всех с точным совпадением" in page
+    total = guests.queue(open_comp.pk).count()
+    assert total > 0
+    admin_client.post(reverse("athletes:guests_bulk"), {"action": "skip_all", "comp": open_comp.pk})
+    assert guests.queue(open_comp.pk).count() == 0
+
+    other = Athlete.objects.create(last_name="Сидоров", first_name="Олег", sex="M", birth_date=date(2004, 2, 2),
+                                   region=region)
+    guest = Athlete.objects.get(last_name="Сидоров", status=Athlete.Status.GUEST)
+    guest.guest_skipped_at = None
+    guest.save()
+    linked, problems = guests.link_all([guest])
+    assert linked == 1 and not problems
+    assert EntryRow.objects.filter(athlete=other).exists()

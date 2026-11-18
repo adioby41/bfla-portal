@@ -141,11 +141,15 @@ def review_list(request):
             item.default_until = item.valid_until or submissions.default_valid_until(item.kind)
         context.update(status=status, statuses=DocumentSubmission.Status.choices, items=items)
     elif tab == "online":
-        items = list(guest_service.queue()[:100])
+        comp_id = int(request.GET["comp"]) if request.GET.get("comp", "").isdecimal() else None
+        items = list(guest_service.queue(comp_id)[:100])
+        context.update(comp_id=comp_id, comps=guest_service.competitions_in_queue(),
+                       total=guest_service.queue(comp_id).count())
         for guest in items:
             guest.candidates = guest_service.candidates(guest)
             guest.teams = guest_service.teams(guest)
             guest.start_rows = list(guest_service.starts(guest)[:6])
+        context["exact"] = sum(1 for g in items if guest_service.exact_match(g) is not None)
         context.update(items=items, regions=Region.objects.order_by("sort_order", "name"))
     else:
         context["groups"] = coach_tools.duplicate_groups()
@@ -189,6 +193,25 @@ def review_decide(request, pk):
         change_service.reject(item, request.user, comment)
         messages.success(request, f"Правка для «{item.athlete}» отклонена.")
     return redirect(reverse("athletes:review") + "?tab=athletes")
+
+
+@login_required
+@require_POST
+def guests_bulk(request):
+    """«Из онлайна»: связать всех с точным совпадением или не переносить всех (всё или одно соревнование)."""
+    _federation(request)
+    comp = request.POST.get("comp", "")
+    comp_id = int(comp) if comp.isdecimal() else None
+    guests = list(guest_service.queue(comp_id))
+    if request.POST.get("action") == "link_all":
+        linked, problems = guest_service.link_all(guests)
+        messages.success(request, f"Связано со спортсменами базы: {linked}. Остальных проверьте вручную.")
+        for p in problems[:10]:
+            messages.error(request, p)
+    elif request.POST.get("action") == "skip_all":
+        n = guest_service.skip_all(guests)
+        messages.success(request, f"Не переносить: {n} участников остаются без карточки.")
+    return redirect(reverse("athletes:review") + "?tab=online" + (f"&comp={comp_id}" if comp_id else ""))
 
 
 @login_required
