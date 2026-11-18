@@ -300,10 +300,10 @@ def _column(header: str) -> str | None:
 def read_table(text: str = "", content: bytes | None = None) -> list[list[str]]:
     """Строки таблицы: из файла Excel или из текста, вставленного из таблицы (табуляция, ; или ,)."""
     if content:
-        from openpyxl import load_workbook
+        from apps.accounts.uploads import open_workbook
 
         try:
-            sheet = load_workbook(io.BytesIO(content), read_only=True, data_only=True).worksheets[0]
+            sheet = open_workbook(content, read_only=True, data_only=True).worksheets[0]
         except Exception as exc:  # noqa: BLE001 — не Excel
             raise ParticipantError("Не удалось прочитать файл: нужен Excel (.xlsx)") from exc
         rows = []

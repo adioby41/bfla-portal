@@ -12,6 +12,8 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from apps.accounts.uploads import open_workbook
+
 SCHOOL_HEADER = ["Название", "Тип", "Регион", "Адрес"]
 COACH_HEADER = ["Фамилия", "Имя", "Отчество", "Место работы", "Категория"]
 # Дата рождения тренера необязательна: старые файлы без неё тоже принимаются; на сайте она не показывается
@@ -51,7 +53,7 @@ def _date(value) -> date | None:
 
 def _rows(content: bytes, header: list[str], optional_tail: int = 0):
     try:
-        wb = load_workbook(BytesIO(content), data_only=True)
+        wb = open_workbook(content, data_only=True)
     except Exception as exc:  # noqa: BLE001
         raise ValueError("Не удалось прочитать файл. Нужен .xlsx из шаблона.") from exc
     ws = wb.active

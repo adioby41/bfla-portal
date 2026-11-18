@@ -846,7 +846,12 @@ def upload_lif(request, competition_id):
     files = request.FILES.getlist("files")
     if not files:
         messages.error(request, "Выберите файлы .lif или .rif.")
+    from apps.accounts.uploads import MAX_LYNX, MB
+
     for f in files:
+        if f.size > MAX_LYNX:
+            messages.error(request, f"{f.name}: файл больше {MAX_LYNX // MB} МБ, пропущен.")
+            continue
         if f.name.lower().endswith(".rif"):                     # реакции ReacTime
             from apps.lynx.services.rif import apply_rif
 

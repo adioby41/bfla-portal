@@ -176,4 +176,9 @@ def protected_media(request, path: str):
     content_type = mimetypes.guess_type(full.name)[0] or "application/octet-stream"
     response = FileResponse(open(full, "rb"), content_type=content_type)
     response["Content-Disposition"] = f'inline; filename="{full.name}"'
+    from apps.accounts.uploads import SAFE_HEADERS
+
+    for name, value in SAFE_HEADERS.items():
+        if not (name == "Content-Security-Policy" and content_type == "application/pdf"):  # Chrome не покажет PDF
+            response[name] = value
     return response

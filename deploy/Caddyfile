@@ -1,6 +1,8 @@
 # SITE_ADDRESS в .env: домен (test.example.by) даёт HTTPS автоматически, ":80" работает по IP без HTTPS.
 {$SITE_ADDRESS::80} {
 	encode gzip
+	# Браузер ходит на портал только по HTTPS (на ":80" по IP заголовок браузеры игнорируют)
+	header Strict-Transport-Security "max-age=31536000"
 	# Картинки соревнований, положения и фото отдаёт Caddy напрямую.
 	# Сертификаты, договоры и присланные документы идут в Django: там проверяются права.
 	# Итоговый отчёт Минского полумарафона 2026: статическая страница, содержимое зашифровано паролем (StatiCrypt).
@@ -12,6 +14,11 @@
 	}
 	@public_media path /media/competitions/* /media/athletes/*
 	handle @public_media {
+		# Загруженные файлы не выполняют скрипты (html или svg вместо картинки) и тип не угадывается по содержимому.
+		# PDF без sandbox: с ним Chrome не показывает PDF; .pdf и так открывается только как PDF (nosniff)
+		header X-Content-Type-Options nosniff
+		@not_pdf not path *.pdf *.PDF
+		header @not_pdf Content-Security-Policy "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
 		root * /srv
 		file_server
 	}

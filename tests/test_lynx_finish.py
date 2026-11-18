@@ -130,7 +130,7 @@ def test_secretary_uploads_photofinish_by_file_name(db, admin_client, client, co
     comp.save()
     rows = [{"place": 1, "status": "", "lane": 1, "bib": 1, "name": "Первый", "team": "К", "time": "7.20", "reaction": ""}]
     run = LiveRun.objects.create(competition=comp, event_no=9, round=1, heat=1, finished=True, rows=rows)
-    png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\x9e\x8b\x00\x00\x00\x00IEND\xaeB`\x82")
+    png = _png()
     url = reverse("lynx:upload_photos", args=[comp.pk])
     admin_client.post(url, {"photos": [SimpleUploadedFile("009-1-01.png", png), SimpleUploadedFile("bad.png", png),
                                       SimpleUploadedFile("099-1-01.png", png)]})
@@ -149,7 +149,7 @@ def test_foul_photo_is_attached_to_attempt(db, admin_client, client, comp, setti
     comp.published = True
     comp.save()
     LiveAttempt.objects.create(competition=comp, event_no=15, bib=121, name="А", attempt=2, kind="X")
-    png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\x9e\x8b\x00\x00\x00\x00IEND\xaeB`\x82")
+    png = _png()
     url = reverse("lynx:upload_fouls", args=[comp.pk])
     admin_client.post(url, {"fouls": [SimpleUploadedFile("z15-121-2.png", png), SimpleUploadedFile("z15-121-5.png", png)]})
     attempt = LiveAttempt.objects.get(bib=121)
@@ -182,3 +182,13 @@ def test_russian_status_codes_from_lynx():
     run = finish.parse_run("R" + E.join(body) + "")
     assert [(r.bib, r.status, r.note) for r in run.rows] == [(300, "DNF", ""), (135, "DQ", ""), (154, "DQ", "TR 16.8")]
     assert run.finished
+
+
+def _png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (2, 2)).save(buf, "PNG")
+    return buf.getvalue()

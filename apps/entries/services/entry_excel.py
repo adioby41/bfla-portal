@@ -15,6 +15,8 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from apps.accounts.uploads import open_workbook
+
 HEADER = ["Спортсмен", "Вид", "Заявочный результат", "Участие"]
 SEX_LABELS = {"M": "м", "F": "ж"}
 PARTICIPATION_LABELS = {"k": "к", "l": "л", "vk": "в/к"}
@@ -137,7 +139,7 @@ def read_upload(content: bytes) -> list[UploadRow]:
     if unpacked > MAX_UNPACKED_BYTES:
         raise ValueError("Файл слишком большой для шаблона заявки.")
     try:
-        wb = load_workbook(BytesIO(content), data_only=True)
+        wb = open_workbook(content, data_only=True)
     except Exception as exc:  # noqa: BLE001 — любой битый файл для пользователя одно и то же
         raise ValueError("Не удалось прочитать файл. Нужен .xlsx из шаблона заявки.") from exc
     ws = wb["Заявка"] if "Заявка" in wb.sheetnames else wb.active

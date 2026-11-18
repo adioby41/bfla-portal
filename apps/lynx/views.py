@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import can_manage, is_organizer
+from apps.accounts.uploads import UploadError, check_image
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import LiveAttempt, LiveRun, LiveState
@@ -266,6 +267,11 @@ def upload_photos(request, pk):
         if run is None:
             errors.append(f"{f.name}: забег ещё не пришёл из Lynx")
             continue
+        try:
+            check_image(f)
+        except UploadError as exc:
+            errors.append(f"{f.name}: {exc}")
+            continue
         run.photo.save(f.name, f, save=True)
         done += 1
     if done:
@@ -295,6 +301,11 @@ def upload_fouls(request, pk):
                                              attempt=int(m.group(3))).order_by("-round").first()
         if attempt is None:
             errors.append(f"{f.name}: такой попытки нет")
+            continue
+        try:
+            check_image(f)
+        except UploadError as exc:
+            errors.append(f"{f.name}: {exc}")
             continue
         attempt.photo.save(f.name, f, save=True)
         done += 1
