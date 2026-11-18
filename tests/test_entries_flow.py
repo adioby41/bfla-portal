@@ -205,3 +205,31 @@ def test_rows_added_after_submit_are_not_entered_until_resent(client, setup):
     client.post(reverse("entries:update_row", args=[entry.pk, new.pk]), {"seed_result": "7.40"})
     client.post(reverse("entries:confirm", args=[entry.pk]), {"agree": "1"})
     assert EntryRow.entered(setup["comp"]).count() == 2
+
+
+def test_late_row_accepted_by_secretary_is_not_an_error(client, setup):
+    from apps.entries.services import checks
+    from apps.entries.services import validation as v
+
+    comp = setup["comp"]
+    client.force_login(setup["rep"])
+    client.get(reverse("entries:start", args=[comp.pk]))
+    entry = Entry.objects.get()
+    client.post(reverse("entries:add_row", args=[entry.pk]), {"athlete": setup["athletes"][0].pk,
+                                                              "event": setup["run60"].pk})
+    row = entry.rows.get()
+    row.added_after_submit = True
+    row.save()
+    comp.entries_deadline = timezone.now() - timedelta(hours=1)
+    comp.save()
+    codes = lambda: {i.code for i in checks.entry_issues(entry).get(row.pk, []) if i.level == v.ERROR}  # noqa: E731
+    assert "deadline" in codes()
+    row.status = EntryRow.Status.ACCEPTED
+    row.save()
+    assert "deadline" not in codes()
+
+
+def test_old_results_address_redirects(admin_client, setup):
+    event = setup["run60"]
+    response = admin_client.get(f"/start/event/{event.pk}/results/")
+    assert response.status_code == 301 and response["Location"] == reverse("protocols:results", args=[event.pk])

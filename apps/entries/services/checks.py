@@ -118,7 +118,8 @@ def row_info(row: EntryRow) -> v.RowInfo:
         participation=row.participation,
         organization_id=row.entry.organization_id,
         seed_result=row.seed_result,
-        new=row.added_after_submit,
+        # строку после дедлайна секретарь уже принял: срок приёма к ней больше не относится
+        new=row.added_after_submit and row.status != row.Status.ACCEPTED,
         replaces=replaces,
         organization_name=row.entry.organization.name,
         pb=getattr(row, "pb_value", None),

@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
 
@@ -19,6 +20,8 @@ urlpatterns = [
     path("competitions/<int:competition_id>/tech/pdf/", views.competition_tech_pdf, name="competition_tech_pdf"),
     path("start/event/<int:event_id>/tech/pdf/", views.event_tech_pdf, name="event_tech_pdf"),
     path("results/event/<int:event_id>/", views.event_results, name="results"),
+    # старый адрес ввода результатов
+    path("start/event/<int:event_id>/results/", RedirectView.as_view(pattern_name="protocols:results", permanent=True)),
     path("start/event/<int:event_id>/", views.event_start, name="event"),
     path("results/event/<int:event_id>/next-round/", views.next_round, name="next_round"),
     path("results/event/<int:event_id>/drop-round/", views.drop_round, name="drop_round"),

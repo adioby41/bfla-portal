@@ -5,7 +5,11 @@
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a> · <a href="{% url 'protocols:event' event.pk %}">старт</a></div>
     <h1>{{ title }}</h1>
-    <div class="comp-meta">Ввод результатов. Время: 10.39 или 1:02.45. Реакция меньше 0,100 — фальстарт.{% if not event.competition.is_indoor %} Ветер больше +2,0 помечается «*».{% endif %}</div>
+    <div class="comp-meta">Ввод результатов.
+      {% if group == "jump_v" %}Попытки на высоте: O удачно, X неудачно, - пропуск, r отказ.
+      {% elif group == "jump_h" or group == "throw" %}Попытки: 6.58, X — неудачная, - пропуск.
+      {% else %}Время: 10.39 или 1:02.45.{% if group == "run" or group == "hurdles" or group == "relay" %} Реакция меньше 0,100 — фальстарт.{% endif %}{% endif %}
+      {% if not event.competition.is_indoor and group == "run" or not event.competition.is_indoor and group == "hurdles" or not event.competition.is_indoor and group == "jump_h" %}Ветер больше +2,0 помечается «*».{% endif %}</div>
   </div>
   <div class="comp-side">
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
