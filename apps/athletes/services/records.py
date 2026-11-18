@@ -10,7 +10,8 @@ from apps.entries.services.validation import parse_result
 from ..models import NationalRecord
 
 # какой список рекордов берётся для возрастной группы соревнования
-CATEGORY_FOR_AGE = {"SEN": "RB", "U23": "U23", "U20": "U20", "U18": "U18"}
+# у U16 своего списка нет: показывается рекорд U18
+CATEGORY_FOR_AGE = {"SEN": "RB", "U23": "U23", "U20": "U20", "U18": "U18", "U16": "U18"}
 FIELD = {"прыжок в высоту": "high-jump", "прыжок с шестом": "pole-vault", "прыжок в длину": "long-jump",
          "тройной прыжок": "triple-jump", "толкание ядра": "shot-put", "метание диска": "discus",
          "метание молота": "hammer", "метание копья": "javelin"}
@@ -80,7 +81,7 @@ def import_records(rows: list[dict]) -> tuple[int, int, list[str]]:
 
 
 def record_for_event(event) -> NationalRecord | None:
-    """Рекорд РБ для вида: по возрасту группы (взрослые, U23, U20, U18); у остальных возрастов рекорда нет."""
+    """Рекорд РБ для вида: по возрасту группы (взрослые, U23, U20, U18; у U16 рекорд U18); у U14 рекорда нет."""
     category = CATEGORY_FOR_AGE.get(event.age_group.category)
     if category is None:
         return None
@@ -102,12 +103,13 @@ MAX_AGE = {"U14": 13, "U16": 15, "U18": 17, "U20": 19, "U23": 22}
 
 
 def record_label(record: NationalRecord | None) -> str:
-    """«Рекорд РБ» у взрослых, «Рекорд РБ U18» у возрастных списков."""
+    """Рекорд только у взрослых; у возрастных списков высшее национальное достижение: «Высшее национальное
+    достижение РБ U18»."""
     if record is None or record.category == "RB":
         return "Рекорд РБ"
     if record.category == "VND":
-        return record.get_category_display()
-    return f"Рекорд РБ {record.category}"
+        return "Высшее национальное достижение РБ"
+    return f"Высшее национальное достижение РБ {record.category}"
 
 
 def oldest_birth_year(event) -> int | None:

@@ -364,6 +364,14 @@ class CompetitionEvent(models.Model):
             return f"{self.discipline.name} {self.sex_label}".strip()
         return self.full_label
 
+    @property
+    def title_label(self) -> str:
+        """Заголовок страницы вида: «60 м · юноши U18», «60 м · мужчины»."""
+        from apps.protocols.services.naming import sex_group
+
+        group = sex_group(self.sex, self.age_group.category)
+        return f"{self.discipline.name} · {group.lower()}" if group else self.discipline.name
+
 
 class Venue(models.Model):
     """Спортивный объект, где проводят соревнования: число дорожек вводится один раз и подставляется в жеребьёвку."""

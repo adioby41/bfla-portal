@@ -820,9 +820,9 @@ def test_record_and_season_leader_by_age_group(db):
     athlete("Юноша", today.year - 16, "7.10")
     athlete("Младший", today.year - 14, "6.80")
 
-    assert records.record_label(records.record_for_event(e18)) == "Рекорд РБ U18"
+    assert records.record_label(records.record_for_event(e18)) == "Высшее национальное достижение РБ U18"
     assert records.record_text(records.record_for_event(e18)).startswith("7.66")
-    assert records.record_for_event(e16) is None
+    assert records.record_label(records.record_for_event(e16)) == "Высшее национальное достижение РБ U18"
     assert records.season_best_text(e18) == "7.10 Юноша Иван"
     assert records.season_best_text(e16) == "6.80 Младший Иван"
     assert records.season_label(e16) == "Лучший результат сезона U16"

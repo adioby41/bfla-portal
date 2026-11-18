@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{{ event.short_label }} · Онлайн · {{ competition.name }}{% endblock %}
+{% block title %}{{ event.title_label }} · Онлайн · {{ competition.name }}{% endblock %}
 {% block head %}<script src="{% static 'js/online.js' %}" defer></script>{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
@@ -9,7 +9,7 @@
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">← Онлайн · {{ competition.name }}</a></div>
-    <h1>{{ event.short_label }}</h1>
+    <h1>{{ event.title_label }}</h1>
     <div class="comp-meta stack" style="gap:2px">
       {% if record %}<div>{{ record_label }}: <span class="mono">{{ record }}</span></div>{% endif %}
       {% if season_best %}<div>{{ season_label }}: <span class="mono">{{ season_best }}</span></div>{% endif %}

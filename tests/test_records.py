@@ -49,7 +49,7 @@ def test_import_real_file_and_record_for_event_by_age(db, comp):
     assert records.record_text(records.record_for_event(ev_sen)).startswith("10.27 Корнелюк")
     young = records.record_for_event(ev_u18)
     assert young.category == "U18" and young.result == "10.75"          # по возрасту, а не взрослый
-    assert records.record_for_event(ev_u16) is None                     # для U16 списка нет
+    assert records.record_for_event(ev_u16) == young                     # у U16 своего списка нет: рекорд U18
 
 
 def test_record_in_protocols_and_public_page(admin_client, client, comp):
