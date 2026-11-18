@@ -97,12 +97,40 @@ def record_text(record: NationalRecord | None) -> str:
     return " ".join(p for p in parts if p)
 
 
+# сколько лет исполняется в сезоне самым старшим в группе: U18 → 17
+MAX_AGE = {"U14": 13, "U16": 15, "U18": 17, "U20": 19, "U23": 22}
+
+
+def record_label(record: NationalRecord | None) -> str:
+    """«Рекорд РБ» у взрослых, «Рекорд РБ U18» у возрастных списков."""
+    if record is None or record.category == "RB":
+        return "Рекорд РБ"
+    if record.category == "VND":
+        return record.get_category_display()
+    return f"Рекорд РБ {record.category}"
+
+
+def oldest_birth_year(event) -> int | None:
+    """Самый ранний год рождения, который входит в группу вида; None у взрослых."""
+    group = event.age_group
+    if group.category == "SEN":
+        return None
+    if group.birth_year_from:
+        return group.birth_year_from
+    age = MAX_AGE.get(group.category)
+    return event.competition.start_date.year - age if age else None
+
+
 def season_best_text(event) -> str:
-    """Лучший результат вида в сезоне соревнования среди спортсменов базы: «6.62 Иванов Иван»."""
+    """Лучший результат вида в сезоне соревнования среди спортсменов базы этой возрастной группы (и младше):
+    «6.62 Иванов Иван»."""
     from apps.athletes.models import SeasonBest
 
     query = SeasonBest.objects.filter(discipline=event.discipline, season=event.competition.start_date.year,
                                       value__isnull=False).select_related("athlete")
+    oldest = oldest_birth_year(event)
+    if oldest:
+        query = query.filter(athlete__birth_date__year__gte=oldest)
     if event.sex in ("M", "F"):
         query = query.filter(athlete__sex=event.sex)
     best = query.order_by("value" if event.discipline.lower_is_better else "-value").first()
@@ -126,15 +154,20 @@ def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
 def records_box(event, record) -> list[dict]:
     """Рамка на первом листе стартового протокола: рекорд РБ и лучший результат сезона, прочерк если данных нет."""
     if record is not None:
-        label = "Рекорд РБ" if record.category == "RB" else f"Рекорд РБ {record.category}"
-        row = {"label": label, "result": record.result.strip() or "—", "holder": record.athletes.strip(),
+        row = {"label": record_label(record), "result": record.result.strip() or "—", "holder": record.athletes.strip(),
                "date": f"{record.date:%d.%m.%Y}" if record.date else ""}
     else:
         row = {"label": "Рекорд РБ", "result": "—", "holder": "", "date": ""}
     best = season_best_text(event)
     if best:
         result, _, holder = best.partition(" ")
-        season = {"label": "Лучший результат сезона", "result": result, "holder": holder, "date": ""}
+        season = {"label": season_label(event), "result": result, "holder": holder, "date": ""}
     else:
-        season = {"label": "Лучший результат сезона", "result": "—", "holder": "", "date": ""}
+        season = {"label": season_label(event), "result": "—", "holder": "", "date": ""}
     return [row, season]
+
+
+def season_label(event) -> str:
+    """«Лучший результат сезона» у взрослых, «Лучший результат сезона U18» у групп."""
+    category = event.age_group.category
+    return "Лучший результат сезона" + ("" if category == "SEN" else f" {category}")

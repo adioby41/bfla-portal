@@ -791,3 +791,38 @@ def test_lynx_evt_lists_all_events_even_empty(open_comp, admin_client):
     assert any(l.startswith(f"{run.lynx_number},3,1,") and "18.00" in l for l in lines)   # финал по программе
     field = admin_client.get(reverse("protocols:lynx_evt", args=[open_comp.pk]) + "?kind=field").content.decode("utf-16")
     assert "#L" in field and "#H" in field                      # длина и высота, хоть и без участников
+
+
+def test_record_and_season_leader_by_age_group(db):
+    from apps.athletes.models import NationalRecord, SeasonBest
+    from apps.athletes.services import records
+
+    today = timezone.localdate()
+    comp = Competition.objects.create(name="Юношеский турнир", city="Брест", season="indoor", start_date=today,
+                                      end_date=today, entries_deadline=timezone.now(), entries_mode="open",
+                                      team_scoring=False)
+    u18 = AgeGroup.objects.create(competition=comp, category="U18", birth_year_from=today.year - 16,
+                                  birth_year_to=today.year - 15)
+    u16 = AgeGroup.objects.create(competition=comp, category="U16")
+    lj = Discipline.objects.get(code="long-jump")
+    e18 = CompetitionEvent.objects.create(competition=comp, discipline=lj, age_group=u18, sex="M")
+    e16 = CompetitionEvent.objects.create(competition=comp, discipline=lj, age_group=u16, sex="M")
+    NationalRecord.objects.create(category="RB", sex="M", source_name="прыжок в длину", discipline=lj, result="8.38")
+    NationalRecord.objects.create(category="U18", sex="M", source_name="прыжок в длину", discipline=lj, result="7.66")
+    region = Region.objects.first() or Region.objects.create(name="Брестская", short_name="Br")
+
+    def athlete(last, year, result):
+        a = Athlete.objects.create(last_name=last, first_name="Иван", sex="M", birth_date=date(year, 3, 1),
+                                   region=region)
+        SeasonBest.objects.create(athlete=a, discipline=lj, result=result, date=today.replace(month=1, day=10))
+
+    athlete("Взрослый", today.year - 25, "7.90")
+    athlete("Юноша", today.year - 16, "7.10")
+    athlete("Младший", today.year - 14, "6.80")
+
+    assert records.record_label(records.record_for_event(e18)) == "Рекорд РБ U18"
+    assert records.record_text(records.record_for_event(e18)).startswith("7.66")
+    assert records.record_for_event(e16) is None
+    assert records.season_best_text(e18) == "7.10 Юноша Иван"
+    assert records.season_best_text(e16) == "6.80 Младший Иван"
+    assert records.season_label(e16) == "Лучший результат сезона U16"
