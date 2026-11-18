@@ -891,3 +891,29 @@ def test_operators_page_has_event_filter(open_comp, admin_client):
     page = admin_client.get(reverse("live:operators", args=[open_comp.pk])).content.decode()
     assert 'id="op-filter-q"' in page and 'data-f="disc"' in page and 'data-v="Прыжок в длину"' in page
     assert 'data-f="sex"' in page and 'data-kind="Прыжки"' in page and "operator_filter.js" in page
+
+
+def test_entering_result_clears_dns_but_keeps_dq(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    _login(client, open_comp, _operator(open_comp))
+    lj = ev(open_comp, "long-jump")
+    jumper = HeatEntry.objects.get(heat__event=lj)
+    url = reverse("live:op_save_item", args=[open_comp.pk, lj.pk, jumper.pk])
+    client.post(url, {f"status-{jumper.pk}": "DNS"})
+    client.post(url, {f"m-{jumper.pk}-1": "1.11"})
+    jumper.refresh_from_db()
+    assert jumper.status == "" and jumper.result == "1.11"
+
+    run = ev(open_comp, "run-100")
+    heat = run.heats.first()
+    a, b = list(heat.entries.all())[:2]
+    heat_url = reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk])
+    client.post(heat_url, {f"status-{a.pk}": "DNF"})
+    client.post(heat_url, {f"time-{a.pk}": "11.20"})
+    client.post(heat_url, {f"time-{b.pk}": "11.30"})
+    client.post(heat_url, {f"status-{b.pk}": "DQ"})
+    client.post(heat_url, {f"time-{b.pk}": "11.25"})
+    a.refresh_from_db()
+    b.refresh_from_db()
+    assert a.status == "" and a.result_value is not None
+    assert b.status == "DQ"

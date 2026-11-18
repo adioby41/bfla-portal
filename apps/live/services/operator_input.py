@@ -92,9 +92,22 @@ def _check_status(group: str, item: HeatEntry, posted, has_result: bool | None =
         raise InputError(f"{status} в этом виде поставить нельзя.")
 
 
+# статусы «без результата»: ввод времени или попытки их снимает (DQ остаётся: дисквалифицируют и с результатом)
+CLEARED_BY_INPUT = ("DNS", "DNF", "NM")
+
+
+def _entered(item: HeatEntry, posted) -> bool:
+    """Оператор ввёл время, попытку или отметку на высоте этому спортсмену."""
+    key = item.pk
+    prefixes = (f"time-{key}", f"m-{key}-", f"h-{key}-", f"jo-{key}")
+    return any(name.startswith(prefixes) and (value or "").strip() for name, value in posted.items())
+
+
 def _base(item: HeatEntry, posted) -> dict:
     key = item.pk
     status = posted.get(f"status-{key}", item.status)
+    if f"status-{key}" not in posted and status in CLEARED_BY_INPUT and _entered(item, posted):
+        status = ""
     return {f"status-{key}": status, f"snote-{key}": item.status_note if status else "",
             f"void-{key}": item.void_reason}
 
