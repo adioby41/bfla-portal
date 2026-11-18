@@ -917,3 +917,22 @@ def test_entering_result_clears_dns_but_keeps_dq(open_comp, client):
     b.refresh_from_db()
     assert a.status == "" and a.result_value is not None
     assert b.status == "DQ"
+
+
+def test_statuses_go_to_bottom_nm_before_dns(open_comp, client):
+    rows = ["Вид\tПол\tФамилия\tИмя\t№"] + [f"Прыжок в длину\tМ\tПрыгун{n}\tИван\t{30 + n}" for n in range(1, 5)]
+    open_start.import_rows(open_comp, open_start.read_table(text="\n".join(rows)))
+    _login(client, open_comp, _operator(open_comp))
+    lj = ev(open_comp, "long-jump")
+    items = {i.athlete.last_name: i for i in HeatEntry.objects.filter(heat__event=lj).select_related("athlete")}
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, lj.pk, i.pk])  # noqa: E731
+    first = items["Прыгун1"]
+    client.post(url(first), {f"status-{first.pk}": "DNS"})
+    nm = items["Прыгун2"]
+    client.post(url(nm), {f"m-{nm.pk}-1": "X", f"m-{nm.pk}-2": "X", f"m-{nm.pk}-3": "X"})
+    ok = items["Прыгун3"]
+    client.post(url(ok), {f"m-{ok.pk}-1": "6.10"})
+    names = [r["name"] for r in board.event_view(lj)["rounds"][0]["blocks"][0]["rows"]]
+    assert names[0] == "Прыгун3 Иван" and names[-2:] == ["Прыгун2 Иван", "Прыгун1 Иван"]
+    page = client.get(reverse("live:op_event", args=[open_comp.pk, lj.pk])).content.decode()
+    assert page.index("Прыгун4") < page.index("Прыгун1")

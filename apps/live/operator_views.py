@@ -141,7 +141,8 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
             context["ordered"] = [by_pk[i.pk] for i in top["order"]]
             context["out"] = [by_pk[i.pk] for i in top["out"]]
         else:
-            context["ordered"] = items
+            # со статусом (DNS, DNF, DQ, NM вручную) — в самый низ, порядок остальных как в секторе
+            context["ordered"] = [i for i in items if not i.status] + [i for i in items if i.status]
             context["out"] = []
     if group == "jump_v":
         heights = operator_input.event_heights(event)

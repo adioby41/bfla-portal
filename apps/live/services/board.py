@@ -404,8 +404,18 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
         elif event.discipline.group in TECH:
             row["attempts"] = _attempt_cells(item)
         rows.append(row)
-    rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"]))
+    rows.sort(key=row_order)
     return rows
+
+
+# без места: сначала кто выступал (NM — были попытки, но все неудачные), потом DNF, DQ, в самом конце DNS
+TAIL = {"": 0, "NM": 1, "DNF": 2, "DQ": 3, "DNS": 4}
+
+
+def row_order(r: dict) -> tuple:
+    """Порядок строк вида: места по порядку, ниже без места — ещё выступающие, NM, DNF, DQ, DNS."""
+    return (r["place"] is None, r["place"] or 0, TAIL.get(r["result"] if r["place"] is None else "", 0),
+            r["position"] or 0)
 
 
 def _mark_on_sector(event, rows: list[dict], heats) -> None:
@@ -465,7 +475,7 @@ def _live_run_rows(run: LiveRun, base: list[dict], bibs: dict) -> list[dict]:
         rows.append(row)
     rows += list(by_bib.values())
     if run.finished:
-        rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"] or 0))
+        rows.sort(key=row_order)
     else:
         rows.sort(key=lambda r: r["position"] or 0)
     return rows
@@ -622,14 +632,14 @@ def event_view(event, now: datetime | None = None) -> dict:
             # техника: один список на круг, потоки вместе (места общие по кругу)
             if official:
                 rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, quals)]
-                rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0))
+                rows.sort(key=row_order)
             else:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
                 if not has_live and (event.pk, round_no) in index.manual:
                     # без заявок: ручной ввод виден сразу, места посчитаны, но не утверждены
                     rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, {})]
-                    rows.sort(key=lambda r: (r["place"] is None, r["place"] or 0, r["position"] or 0))
+                    rows.sort(key=row_order)
                     if status == "live":
                         _mark_on_sector(event, rows, in_round)     # кто сейчас в секторе и кто следом
                 elif has_live and round_no == live_field_round:
