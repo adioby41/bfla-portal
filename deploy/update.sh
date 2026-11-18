@@ -12,4 +12,16 @@ fi
 git log -1 --format='%h|%cI' > VERSION
 docker compose -f docker-compose.prod.yml up -d --build
 docker image prune -f >/dev/null
+# Caddyfile подключён в контейнер файлом: после pull Caddy видит старую версию, пока контейнер не пересоздан.
+# Пересоздаём только если файл изменился и новая версия проходит проверку (иначе работает старый Caddy).
+COMPOSE="docker compose -f docker-compose.prod.yml"
+if ! $COMPOSE exec -T caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - deploy/Caddyfile; then
+  if docker run --rm -v "$(pwd)/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+       caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+    echo "Caddyfile изменился: пересоздаю caddy"
+    $COMPOSE up -d --force-recreate caddy
+  else
+    echo "ВНИМАНИЕ: новый Caddyfile с ошибкой, caddy оставлен на старой версии" >&2
+  fi
+fi
 docker compose -f docker-compose.prod.yml ps
