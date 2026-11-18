@@ -397,6 +397,7 @@ def confirm(request, pk):
     for row in active:
         summary[row.event.short_label].append(row)
     context["summary"] = dict(summary)
+    context["errors"] = [(r, e) for r in active for e in r.errors]
     context["warnings"] = [(r, w) for r in active for w in r.warnings]
 
     if request.method == "POST":
