@@ -573,6 +573,15 @@ def summary_rows(blocks: list[dict]) -> list[dict]:
     return rows + rest
 
 
+def _heat_places(rows: list[dict]) -> None:
+    """Места внутри забега по порядку общих мест круга (финал по времени хранит места по всем забегам):
+    2, 3, 4, 6 → 1, 2, 3, 4; равные остаются равными."""
+    old = [r.get("place") for r in rows]
+    for r, place in zip(rows, old):
+        if place:
+            r["place"] = 1 + sum(1 for x in old if x and x < place)
+
+
 def named_finals(blocks: list[dict]) -> bool:
     """Забеги с названием («Финал А», «Финал Б»): места между ними по положению, а не по времени."""
     return any(getattr(b.get("heat"), "name", "") for b in blocks)
@@ -677,6 +686,9 @@ def event_view(event, now: datetime | None = None) -> dict:
                 b["state"] = "live" if is_field and status == "live" else "unofficial"
             else:
                 b["state"] = "start"
+        if not is_field and len(blocks) > 1 and not named_finals(blocks):
+            for b in blocks:
+                _heat_places(b["rows"])      # в забеге свои места 1, 2, 3…; общие места только в сводной
         # Финал А и Финал Б по времени не сводятся: Финал Б занимает места после Финала А
         summary = summary_rows(blocks) if not is_field and len(blocks) > 1 and not named_finals(blocks) else []
         label = advance.round_name(event, round_no) if event.multi_round else ""

@@ -826,3 +826,37 @@ def test_record_and_season_leader_by_age_group(db):
     assert records.season_best_text(e18) == "7.10 Юноша Иван"
     assert records.season_best_text(e16) == "6.80 Младший Иван"
     assert records.season_label(e16) == "Лучший результат сезона U16"
+
+
+def test_timed_final_places_inside_each_heat_and_overall_in_summary(open_comp, client):
+    run = ev(open_comp, "run-100")
+    rows = ["Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя"]
+    for n in range(1, 7):
+        rows.append(f"100 м\tМ\t{1 + n % 2}\t{n}\tБегун{n}\tИван")
+    open_start.import_rows(open_comp, open_start.read_table(text="\n".join(rows)))
+    _login(client, open_comp, _operator(open_comp))
+    times = {1: "11.00", 2: "10.50", 3: "10.90", 4: "10.60", 5: "10.95", 6: "10.40"}
+    for heat in run.heats.all():
+        data = {f"time-{i.pk}": times[int(i.athlete.last_name.removeprefix("Бегун"))]
+                for i in heat.entries.select_related("athlete")}
+        client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data)
+    rnd = board.event_view(run)["rounds"][0]
+    for block in rnd["blocks"]:
+        assert sorted(r["place"] for r in block["rows"]) == [1, 2, 3]
+    assert [(r["name"], r["overall"]) for r in rnd["summary"]][:2] == [("Бегун6 Иван", 1), ("Бегун2 Иван", 2)]
+
+
+def test_athlete_card_hides_unpublished_competitions(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    real = Athlete.objects.create(last_name="Настоящий", first_name="Пётр", sex="M", birth_date=date(2004, 1, 1),
+                                  region=Region.objects.first())
+    row = EntryRow.objects.filter(entry__competition=open_comp).first()
+    row.athlete = real
+    row.save()
+    url = reverse("athletes:detail", args=[real.pk])
+    open_comp.published = True
+    open_comp.save()
+    assert "Открытые старты" in client.get(url).content.decode()
+    open_comp.published = False
+    open_comp.save()
+    assert "Открытые старты" not in client.get(url).content.decode()

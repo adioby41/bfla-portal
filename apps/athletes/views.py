@@ -58,7 +58,8 @@ def detail(request, pk):
     pbs = athlete.personalbests.select_related("discipline").order_by("discipline__sort_order")
     sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "discipline__sort_order")
     starts = (
-        EntryRow.objects.filter(athlete=athlete)
+        # только опубликованные соревнования: черновики и тестовые в карточку не попадают
+        EntryRow.objects.filter(athlete=athlete, entry__competition__published=True)
         .exclude(status__in=EntryRow.NOT_ENTERED)
         .exclude(entry__status__in=["draft", "withdrawn", "rejected"])
         .select_related("event__discipline", "event__age_group", "entry__competition")
