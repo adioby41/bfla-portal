@@ -371,7 +371,7 @@ def run_display(run: LiveRun, bibs: dict[int, int] | None = None) -> dict:
 @transaction.atomic
 def approve_run(run: LiveRun) -> dict:
     """Секретарь принимает забег FinishLynx в протокол: время (округление вверх до 0,01), статус, реакция, ветер."""
-    from apps.protocols.services.results import round_time_up
+    from apps.protocols.services.results import round_time_up, split_by_thousandths
 
     heat = Heat.objects.filter(event__competition=run.competition, event__lynx_number=run.event_no, round=run.round,
                                number=run.heat).select_related("event__discipline").first()
@@ -381,16 +381,22 @@ def approve_run(run: LiveRun) -> dict:
     wind = None if run.competition.is_indoor else finish.FinishRun(
         False, "", run.wind, None, None, None).wind
     applied, unmatched = 0, []
+    raw = {r["bib"]: finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds
+           for r in run.rows if not r["status"] and r["time"]}
+    split = split_by_thousandths(raw)        # равны в сотых, разные в тысячные: храним тысячные и показываем их
     for r in run.rows:
         entry = entries.get(r["bib"])
         if entry is None:
             unmatched.append(r["bib"])
             continue
         seconds = finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds
+        entry.thousandths = False
         if r["status"]:
             entry.status, entry.result_value = r["status"], None
             if r.get("note") and not entry.status_note:
                 entry.status_note = r["note"]
+        elif seconds is not None and r["bib"] in split:
+            entry.status, entry.result_value, entry.thousandths = "", seconds, True
         elif seconds is not None:
             entry.status, entry.result_value = "", round_time_up(seconds)
         else:
@@ -399,7 +405,7 @@ def approve_run(run: LiveRun) -> dict:
         if reaction is not None:
             entry.reaction = reaction
         entry.wind = wind
-        entry.save(update_fields=["status", "status_note", "result_value", "reaction", "wind"])
+        entry.save(update_fields=["status", "status_note", "result_value", "reaction", "wind", "thousandths"])
         applied += 1
     if applied:
         results_apply.recompute_event(heat.event)

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from apps.competitions.models import Competition
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results_apply
+from apps.protocols.services.results import split_by_thousandths
 
 from .lif import parse_lif
 
@@ -38,6 +39,7 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
     entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row", "athlete")
                if e.entry_row.bib}
     changed = []
+    split = split_by_thousandths({row.bib: row.time for row in lif.rows if not row.status and row.time is not None})
     for row in lif.rows:
         entry = entries.get(row.bib)
         if entry is None:
@@ -50,12 +52,13 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
         elif row.time is not None:
             entry.status = ""
             entry.result_value = row.time
+            entry.thousandths = row.bib in split      # равны в сотых: печатаются тысячные
         else:
             report.errors.append(f"№ {row.bib} {row.last_name}: нет времени")
             continue
         entry.reaction = row.reaction if row.reaction and row.reaction > 0 else None
         entry.wind = lif.wind
-        entry.save(update_fields=["status", "result_value", "reaction", "wind"])
+        entry.save(update_fields=["status", "result_value", "reaction", "wind", "thousandths"])
         changed.append(entry)
         report.applied += 1
     if changed:

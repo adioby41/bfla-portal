@@ -40,6 +40,20 @@ def round_time_up(seconds: Decimal, step: Decimal = HUNDREDTH) -> Decimal:
     return (seconds / step).to_integral_value(rounding=ROUND_CEILING) * step
 
 
+def split_by_thousandths(times: dict) -> set:
+    """Кому показывать тысячные: время одинаковое в сотых (вверх), но разное в тысячных — 8.123 и 8.124 оба 8.13,
+    место решают тысячные, и они печатаются (WA). {ключ: секунды} → ключи с таким равенством."""
+    groups: dict[Decimal, set] = {}
+    for key, seconds in times.items():
+        if seconds is not None:
+            groups.setdefault(round_time_up(seconds), set()).add(key)
+    out = set()
+    for keys in groups.values():
+        if len({times[k] for k in keys}) > 1:
+            out |= keys
+    return out
+
+
 def format_time(seconds: Decimal, step: Decimal = HUNDREDTH) -> str:
     """10.39 → «10.39», 1760.86 → «29:20.86», 3723.45 → «1:02:03.45»; с шагом 0,1: «59:26.4»; с шагом 1: «2:09:45»."""
     value = round_time_up(seconds, step)

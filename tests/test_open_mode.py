@@ -936,3 +936,32 @@ def test_statuses_go_to_bottom_nm_before_dns(open_comp, client):
     assert names[0] == "Прыгун3 Иван" and names[-2:] == ["Прыгун2 Иван", "Прыгун1 Иван"]
     page = client.get(reverse("live:op_event", args=[open_comp.pk, lj.pk])).content.decode()
     assert page.index("Прыгун4") < page.index("Прыгун1")
+
+
+def test_lynx_thousandths_shown_only_to_split_hundredth_ties(open_comp):
+    from apps.lynx.models import LiveRun
+    from apps.lynx.services import ingest as lynx_ingest
+    from apps.protocols.services.results import split_by_thousandths
+
+    assert split_by_thousandths({1: D("8.123"), 2: D("8.124"), 3: D("8.22"), 4: D("8")}) == {1, 2}
+    assert split_by_thousandths({1: D("8.121"), 2: D("8.13")}) == {1, 2}
+    assert split_by_thousandths({1: D("8.13"), 2: D("8.13")}) == set()      # одинаковые и в тысячных: равенство
+    assert board._time_text("8.123", None, thousandths=True) == "8.123"
+    assert board._time_text("8.123", None) == "8.13"
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    run.lynx_number = 5
+    run.save()
+    heat = run.heats.get(number=1)
+    bibs = [i.entry_row.bib for i in heat.entries.select_related("entry_row")]
+    times = ["8.123", "8.124", "8.5"]
+    rows = [{"bib": b, "time": t, "status": "", "place": n, "lane": n, "name": "", "team": "", "reaction": ""}
+            for n, (b, t) in enumerate(zip(bibs, times), 1)]
+    lr = LiveRun.objects.create(competition=open_comp, event=run, event_no=5, round=heat.round, heat=1,
+                                finished=True, rows=rows)
+    lynx_ingest.approve_run(lr)
+    shown = {i.entry_row.bib: i.result for i in heat.entries.select_related("entry_row")}
+    assert [shown[b] for b in bibs] == ["8.123", "8.124", "8.50"][:len(bibs)]
+    places = {i.entry_row.bib: i.place for i in heat.entries.select_related("entry_row")}
+    assert places[bibs[0]] < places[bibs[1]]

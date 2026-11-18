@@ -466,11 +466,13 @@ def _live_run_rows(run: LiveRun, base: list[dict], bibs: dict) -> list[dict]:
     shown = ingest.run_display(run, bibs)
     by_bib = {r["bib"]: r for r in base}
     rows = []
+    split = _thousandths_needed(shown["rows"], run.event)
     for r in shown["rows"]:
         row = dict(by_bib.pop(r["bib"], None) or {
             "position": r.get("lane"), "bib": r["bib"], "name": r["name"], "athlete_id": bibs.get(r["bib"]),
             "team": r["team"], "pb": "", "sb": "", "qual": "", "attempts": [], "cells": {}, "state": "", "rank": ""})
-        row.update({"place": r["place"], "result": r["status"] or _time_text(r["time"], run.event),
+        row.update({"place": r["place"],
+                    "result": r["status"] or _time_text(r["time"], run.event, thousandths=r["bib"] in split),
                     "reaction": r.get("reaction") or "", "false_start": r["false_start"], "flags": r["flags"]})
         rows.append(row)
     rows += list(by_bib.values())
@@ -481,16 +483,32 @@ def _live_run_rows(run: LiveRun, base: list[dict], bibs: dict) -> list[dict]:
     return rows
 
 
-def _time_text(raw: str, event=None) -> str:
-    """Время из FinishLynx с тысячными показываем как в протоколе: вверх до 0,01 (7.231 → 7.24)."""
+def _lynx_seconds(raw: str):
+    from apps.lynx.services.finish_stream import FinishRow
+
+    return FinishRow(None, "", None, None, "", "", raw, "").seconds if raw else None
+
+
+def _thousandths_needed(rows: list[dict], event) -> set:
+    """Номера, у кого время равно в сотых, но разное в тысячных: им показываем тысячные."""
+    from apps.protocols.services.results import HUNDREDTH, split_by_thousandths, time_step
+
+    if event is not None and time_step(event.discipline.group, event.discipline.distance_m) != HUNDREDTH:
+        return set()
+    return split_by_thousandths({r["bib"]: _lynx_seconds(r["time"]) for r in rows if not r["status"]})
+
+
+def _time_text(raw: str, event=None, thousandths: bool = False) -> str:
+    """Время из FinishLynx как в протоколе: вверх до 0,01 (7.231 → 7.24); при равенстве в сотых — тысячные (8.123)."""
     if not raw:
         return ""
-    from apps.lynx.services.finish_stream import FinishRow
     from apps.protocols.services.results import format_time, time_step
 
-    seconds = FinishRow(None, "", None, None, "", "", raw, "").seconds
+    seconds = _lynx_seconds(raw)
     if seconds is None:
         return raw
+    if thousandths:
+        return format_time(seconds, Decimal("0.001"))
     step = time_step(event.discipline.group, event.discipline.distance_m) if event is not None else None
     return format_time(seconds, step) if step else format_time(seconds)
 
