@@ -8,7 +8,7 @@
   </div>
   {% if card_message %}<div class="flash error">{{ card_message }}</div>{% endif %}
   {% if item.status %}
-    <div class="muted">Статус: <b>{{ item.status }}</b>. Чтобы вернуть к попыткам, выберите «—» в «Все попытки».</div>
+    <div class="muted">Статус: <b>{{ item.status }}</b>. Чтобы вернуть к попыткам, выберите статус «—» в «Все попытки».</div>
   {% elif item.current and not locked %}
     <div class="op-now">
       <span class="op-now-label">Попытка {{ item.current }}</span>
@@ -28,7 +28,7 @@
         {% if wind %}<input class="field mono op-att-wind" id="w-{{ item.pk }}-{{ n }}" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ n }}" {% if locked %}disabled{% endif %}>{% endif %}
       </label>{% endif %}{% endfor %}
     </div>
-    <div class="row-gap"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</div>
+    <label class="op-status-row"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</label>
   </details>
 </div>
 {% if oob %}<div id="op-final-bar" hx-swap-oob="true">{% include "live/_op_final_bar.html" %}</div>{% endif %}

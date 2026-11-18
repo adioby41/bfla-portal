@@ -860,3 +860,34 @@ def test_athlete_card_hides_unpublished_competitions(open_comp, client):
     open_comp.published = False
     open_comp.save()
     assert "Открытые старты" not in client.get(url).content.decode()
+
+
+def test_status_with_result_only_dq(open_comp, client):
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    _login(client, open_comp, _operator(open_comp))
+    run = ev(open_comp, "run-100")
+    heat = run.heats.first()
+    item = heat.entries.first()
+    url = reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk])
+    client.post(url, {f"time-{item.pk}": "10.80"})
+    page = client.post(url, {f"status-{item.pk}": "DNF"}).content.decode()
+    item.refresh_from_db()
+    assert item.status == "" and "можно только DQ" in page
+    client.post(url, {f"status-{item.pk}": "DQ"})
+    item.refresh_from_db()
+    assert item.status == "DQ"
+
+    lj = ev(open_comp, "long-jump")
+    jumper = HeatEntry.objects.get(heat__event=lj)
+    item_url = reverse("live:op_save_item", args=[open_comp.pk, lj.pk, jumper.pk])
+    client.post(item_url, {f"m-{jumper.pk}-1": "X", f"m-{jumper.pk}-2": "5.53"})
+    page = client.post(item_url, {f"status-{jumper.pk}": "DNS"}).content.decode()
+    jumper.refresh_from_db()
+    assert jumper.status == "" and "можно только DQ" in page
+    assert 'value="DNS"' not in page and 'value="DQ"' in page
+
+
+def test_operators_page_has_event_filter(open_comp, admin_client):
+    page = admin_client.get(reverse("live:operators", args=[open_comp.pk])).content.decode()
+    assert 'id="op-filter-q"' in page and 'data-f="disc"' in page and 'data-v="Прыжок в длину"' in page
+    assert 'data-f="sex"' in page and 'data-kind="Прыжки"' in page and "operator_filter.js" in page

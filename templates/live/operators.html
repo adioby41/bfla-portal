@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Операторы · {{ competition.name }}{% endblock %}
 {% block nav_manage %}active{% endblock %}
+{% block head %}<script src="{% static 'js/operator_filter.js' %}" defer></script>{% endblock %}
 {% block content %}
 <section class="card stack">
   <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">{{ competition.name }}</a></div>
@@ -14,7 +16,17 @@
   <form method="post" class="stack">{% csrf_token %}
     <label class="lbl">Кто вводит <input class="field" name="name" required placeholder="Сектор длины / Судья на финише Иванов"></label>
     <div class="muted small">Какие виды ему доступны (ничего не отмечено — все виды):</div>
-    <div class="form-grid cols-3">{% for e in events %}<label class="op-check"><input type="checkbox" name="events" value="{{ e.pk }}"><span>{{ e.short_label }}{% if e.start_at %} <span class="muted small mono">{{ e.start_at|date:"d.m H:i" }}</span>{% endif %}</span></label>{% endfor %}</div>
+    <div class="op-filter stack" id="op-filter">
+      <input class="field" type="search" id="op-filter-q" placeholder="Найти вид: длина, 60, U16…" autocomplete="off" aria-label="Найти вид">
+      {% for key, title, opts in filters %}<div class="op-filter-row"><span class="muted small">{{ title }}</span><div class="chips">{% for o in opts %}<button type="button" class="chip" data-f="{{ key }}" data-v="{{ o }}">{{ o }}</button>{% endfor %}</div></div>{% endfor %}
+      <div class="row-gap">
+        <button type="button" class="btn small" id="op-filter-check">Отметить показанные</button>
+        <button type="button" class="btn small" id="op-filter-uncheck">Снять показанные</button>
+        <button type="button" class="btn small" id="op-filter-reset">Сбросить фильтр</button>
+        <span class="muted small" id="op-filter-count"></span>
+      </div>
+    </div>
+    <div class="form-grid cols-3" id="op-events">{% for e in events %}<label class="op-check" data-disc="{{ e.discipline.name }}" data-kind="{{ e.kind }}" data-sex="{{ e.sex_label }}" data-age="{{ e.age_group.get_category_display }}" data-day="{{ e.day }}"><input type="checkbox" name="events" value="{{ e.pk }}"><span>{{ e.short_label }}{% if e.start_at %} <span class="muted small mono">{{ e.start_at|date:"d.m H:i" }}</span>{% endif %}</span></label>{% endfor %}</div>
     <div><button class="btn primary">Создать и получить PIN</button></div>
   </form>
 </section>

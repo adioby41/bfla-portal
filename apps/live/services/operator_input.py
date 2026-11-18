@@ -43,6 +43,55 @@ def shown_time(item: HeatEntry) -> str:
     return (item.result or "").replace("*", "") if item.result_value is not None else ""
 
 
+def _started(group: str, item: HeatEntry) -> bool:
+    """Есть хоть одна отметка попытки (техника)."""
+    if group == "jump_v":
+        cells = item.attempts if isinstance(item.attempts, dict) else {}
+        return any(c.replace("-", "") for c in cells.values())
+    attempts = item.attempts if isinstance(item.attempts, list) else []
+    return any(isinstance(a, dict) and (a.get("m") or "").strip() for a in attempts)
+
+
+def _has_mark(group: str, item: HeatEntry) -> bool:
+    """Есть результат: время в беге, удачная попытка в технике, взятая высота в высоте и шесте."""
+    if group in TRACK:
+        return item.result_value is not None
+    if group == "jump_v":
+        cells = item.attempts if isinstance(item.attempts, dict) else {}
+        return any("O" in c.upper() for c in cells.values())
+    attempts = item.attempts if isinstance(item.attempts, list) else []
+    return bool(results_apply._valid_marks(HeatEntry(attempts=[a for a in attempts if isinstance(a, dict)])))
+
+
+def allowed_statuses(group: str, item: HeatEntry, has_result: bool | None = None) -> list[str]:
+    """Какие статусы можно поставить. С результатом — только DQ (дисквалификация бывает и после финиша);
+    бег — DNS, DNF, DQ; техника — DNS (пока нет попыток), NM, DQ. Текущий статус всегда в списке."""
+    if has_result is None:
+        has_result = _has_mark(group, item)
+    if has_result:
+        codes = ["", "DQ"]
+    elif group in TRACK:
+        codes = ["", "DNS", "DNF", "DQ"]
+    elif _started(group, item):
+        codes = ["", "NM", "DQ"]
+    else:
+        codes = ["", "DNS", "NM", "DQ"]
+    if item.status and item.status not in codes:
+        codes.append(item.status)
+    return codes
+
+
+def _check_status(group: str, item: HeatEntry, posted, has_result: bool | None = None) -> None:
+    status = posted.get(f"status-{item.pk}")
+    if status is None or status == item.status:
+        return
+    if status not in allowed_statuses(group, item, has_result):
+        if has_result if has_result is not None else _has_mark(group, item):
+            raise InputError(f"У спортсмена есть результат: {status} поставить нельзя (можно только DQ). "
+                             "Если результат ошибочный, сначала сотрите его.")
+        raise InputError(f"{status} в этом виде поставить нельзя.")
+
+
 def _base(item: HeatEntry, posted) -> dict:
     key = item.pk
     status = posted.get(f"status-{key}", item.status)
@@ -58,6 +107,7 @@ def save_heat(event, heat: Heat, posted) -> list[HeatEntry]:
     items = list(heat.entries.all())
     for item in items:
         key = item.pk
+        _check_status(event.discipline.group, item, posted, bool(posted.get(f"time-{key}", shown_time(item)).strip()))
         data.update(_base(item, posted))
         data[f"time-{key}"] = posted.get(f"time-{key}", shown_time(item))
         data[f"react-{key}"] = "" if item.reaction is None else str(item.reaction)
@@ -74,6 +124,7 @@ def save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
         raise Locked
     group = event.discipline.group
     key = item.pk
+    _check_status(group, item, posted)
     data = _base(item, posted)
     if group == "jump_v":
         cells = item.attempts if isinstance(item.attempts, dict) else {}

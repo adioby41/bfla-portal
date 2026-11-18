@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import can_manage
@@ -189,11 +190,32 @@ def operators(request, pk):
             operator.events.set(competition.events.filter(pk__in=ids))
             messages.success(request, f"Оператор «{name}» создан, PIN {operator.pin}.")
         return redirect("live:operators", pk=pk)
+    events = list(competition.events.select_related("discipline", "age_group").order_by("start_at", "pk"))
+    for e in events:
+        e.kind = KINDS.get(e.discipline.group, "Другое")
+        e.day = f"{timezone.localtime(e.start_at):%d.%m}" if e.start_at else ""
+
+    def values(attr, key=None):
+        return sorted({getattr(e, attr) for e in events if getattr(e, attr)}, key=key)
+
+    filters = [
+        ("disc", "Вид", sorted({e.discipline.name for e in events},
+                               key=lambda n: min(e.discipline.sort_order for e in events if e.discipline.name == n))),
+        ("kind", "Тип", [k for k in KIND_ORDER if any(e.kind == k for e in events)]),
+        ("sex", "Пол", [x for x in ("М", "Ж") if any(e.sex_label == x for e in events)]),
+        ("age", "Группа", sorted({e.age_group.get_category_display() for e in events})),
+        ("day", "День", values("day")),
+    ]
     return render(request, "live/operators.html", {
         "competition": competition,
         "operators": competition.operators.prefetch_related("events__discipline", "events__age_group"),
-        "events": competition.events.select_related("discipline", "age_group").order_by("start_at", "pk"),
+        "events": events, "filters": [f for f in filters if len(f[2]) > 1],
         "login_url": request.build_absolute_uri(reverse("live:op_login", args=[pk]))})
+
+
+KINDS = {"run": "Бег", "hurdles": "Бег", "steeple": "Бег", "walk": "Ходьба", "relay": "Эстафеты",
+         "jump_h": "Прыжки", "jump_v": "Прыжки", "throw": "Метания", "combined": "Многоборье"}
+KIND_ORDER = ["Бег", "Ходьба", "Эстафеты", "Прыжки", "Метания", "Многоборье", "Другое"]
 
 
 @login_required

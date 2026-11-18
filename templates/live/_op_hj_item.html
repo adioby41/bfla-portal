@@ -31,6 +31,6 @@
         <select class="field mono" id="h-{{ item.pk }}-{{ h }}" name="h-{{ item.pk }}-{{ h }}" hx-post="{{ save_url }}" hx-trigger="change" {% if locked %}disabled{% endif %}>{% for c in cells %}<option value="{{ c }}"{% if c == cell %} selected{% endif %}>{{ c|default:"·" }}</option>{% endfor %}</select>
       </label>{% endfor %}
     </div>
-    <div class="row-gap"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</div>
+    <label class="op-status-row"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</label>
   </details>
 </div>

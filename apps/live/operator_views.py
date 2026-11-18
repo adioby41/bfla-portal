@@ -119,6 +119,9 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
     names = {Heat.Round.HEATS: "Забеги / квалификация", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}
     context["rounds"] = [(r, names.get(r, str(r))) for r in rounds]
     items = [i for h in in_round for i in h.items]
+    labels = dict(HeatEntry.Status.choices)
+    for item in items:      # у каждого свой список статусов: с результатом только DQ
+        item.status_choices = [(c, labels[c]) for c in operator_input.allowed_statuses(group, item)]
     if group in operator_input.HORIZONTAL:
         top = results_apply.top_eight(event, in_round)
         ready = bool(top and top.get("ready"))
@@ -234,6 +237,8 @@ def save_heat(request, pk, event_id, heat_id):
         operator_input.save_heat(event, heat, request.POST)
     except operator_input.Locked:
         return _card(request, competition, who, event, heat.round, heat=heat, message=LOCKED, ok=False)
+    except operator_input.InputError as exc:
+        return _card(request, competition, who, event, heat.round, heat=heat, message=str(exc), ok=False)
     return _card(request, competition, who, event, heat.round, heat=heat)
 
 
