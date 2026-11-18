@@ -8,12 +8,11 @@
     <div class="muted">{{ competition.get_level_display }} · {{ competition.get_season_display }}</div>
     <h1>{{ competition.name }}</h1>
     <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}</div>
-    <div class="muted">Группы: {{ competition.age_groups_label|default:"не заданы" }}</div>
+    <div class="muted comp-format">Группы: {{ competition.age_groups_label|default:"не заданы" }} {% with c=competition %}{% if c.is_open_mode %}<span class="mode-tag online" title="Без заявок: только онлайн-результаты и протоколы">Онлайн-результаты</span>{% else %}<span class="mode-tag full" title="Заявки команд, старт, протоколы и онлайн">Полное проведение</span>{% endif %}{% endwith %}</div>
   </div>
   <div class="comp-side">
     {% with st=competition.status %}
     <span class="badge {{ st }}{% if st == 'finished' %} done{% endif %}">{{ competition.status_label }}</span>
-    {% with c=competition %}{% if c.is_open_mode %}<span class="mode-tag online" title="Без заявок: только онлайн-результаты и протоколы">Онлайн-результаты</span>{% else %}<span class="mode-tag full" title="Заявки команд, старт, протоколы и онлайн">Полное проведение</span>{% endif %}{% endwith %}
     {% if competition.is_open_mode %}{% else %}<div>Приём до <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>{% endif %}
     {% if my_entry %}
       <a class="btn small" href="{% url 'entries:builder' my_entry.pk %}">Моя заявка: {{ my_entry.get_status_display|lower }}</a>

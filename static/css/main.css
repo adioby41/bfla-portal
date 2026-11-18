@@ -545,10 +545,14 @@ table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-
   .op-now:has(.op-now-wind) { grid-template-columns: auto 1fr; }
   .op-now .op-key { width: 100%; }
 }
-/* Плашка режима соревнования: полное проведение (заявки, старт, протоколы, онлайн) или только онлайн-результаты */
-.mode-tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.mode-tag.full { background: #E7F4EC; color: #1d6b3a; }
-.mode-tag.online { background: #FDEDE6; color: #B4401C; }
+/* Формат соревнования (полное проведение или только онлайн-результаты): контурная метка в строке с группами,
+   чтобы не путалась со статусом по датам справа («Скоро», «Идёт») */
+.comp-format { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.mode-tag { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; background: transparent; border: 1px solid currentColor; }
+.mode-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.mode-tag.full { color: #1d6b3a; }
+.mode-tag.full::before { content: "✓"; width: auto; height: auto; background: none; font-size: 12px; line-height: 1; }
+.mode-tag.online { color: #B4401C; }
 .ol-bar-now { color: #B4401C; font-weight: 700; }
 .op-out-title { margin: 16px 0 4px; color: #6b7078; font-size: 16px; }
 
