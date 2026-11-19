@@ -50,3 +50,26 @@ def test_public_media_served_with_safe_headers(db, client, settings, tmp_path):
     assert png["X-Content-Type-Options"] == "nosniff"
     pdf = client.get("/media/competitions/b.pdf")
     assert pdf["X-Content-Type-Options"] == "nosniff" and "Content-Security-Policy" not in pdf
+
+
+def test_competition_page_has_social_preview(db, client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.competitions.models import AgeGroup, Competition
+
+    today = timezone.localdate()
+    comp = Competition.objects.create(name='Турнир "ДИНАМО"', city="Минск", season="indoor", start_date=today,
+                                      end_date=today + timedelta(days=1), entries_deadline=timezone.now())
+    AgeGroup.objects.create(competition=comp, category="U18", birth_year_from=2010, birth_year_to=2011)
+    page = client.get(f"/competitions/{comp.pk}/").content.decode()
+    assert '<meta property="og:title" content="Турнир &quot;ДИНАМО&quot;">' in page
+    assert 'og:image" content="http://testserver/static/img/og-default.png"' in page
+    assert "Минск" in page.split('og:description" content="')[1].split('">')[0]
+    comp.image = "competitions/images/cover.jpg"
+    comp.save()
+    page = client.get(f"/competitions/{comp.pk}/").content.decode()
+    assert 'og:image" content="http://testserver/media/competitions/images/cover.jpg"' in page
+    online = client.get(f"/competitions/{comp.pk}/online/").content.decode()
+    assert "og:title\" content=\"Онлайн-результаты · " in online

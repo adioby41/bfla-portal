@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Онлайн · {{ competition.name }}{% endblock %}
+{% block og_title %}Онлайн-результаты · {{ competition.name }}{% endblock %}
+{% block og_description %}{{ competition.start_date|date:"d.m" }}–{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}{% if competition.age_groups_label %} · {{ competition.age_groups_label }}{% endif %}{% endblock %}
+{% block og_image %}{% if competition.image %}{{ competition.image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block head %}<script src="{% static 'js/online.js' %}" defer></script>{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}

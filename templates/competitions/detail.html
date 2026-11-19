@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ competition.name }} · Портал БФЛА{% endblock %}
+{% block og_title %}{{ competition.name }}{% endblock %}
+{% block og_description %}{{ competition.start_date|date:"d.m" }}–{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}{% if competition.age_groups_label %} · {{ competition.age_groups_label }}{% endif %}{% endblock %}
+{% block og_image %}{% if competition.image %}{{ competition.image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block nav_events %}active{% endblock %}
 {% block content %}
 <section class="card comp-row">
