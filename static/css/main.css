@@ -586,3 +586,16 @@ tr.fav-row td.sticky-col { background: #FFF8E6; }
 .op-check[hidden] { display: none; }
 @media (max-width: 640px) { .op-filter-row { grid-template-columns: 1fr; gap: 4px; } }
 .op-check:has(input:checked) { border-color: var(--navy); background: #EDEDF7; }
+
+/* Инструкции /help/…: читаемый текст, таблицы на всю ширину */
+.guide { max-width: 900px; line-height: 1.55; }
+.guide h1 { margin-top: 0; }
+.guide h2 { margin-top: 28px; }
+.guide h3 { margin-top: 20px; font-size: 1rem; }
+.guide hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
+.guide ul, .guide ol { padding-left: 22px; }
+.guide li { margin: 4px 0; }
+.guide code { font-family: "IBM Plex Mono", monospace; background: #F4F4F4; padding: 1px 5px; border-radius: 4px; }
+.guide .table-scroll { margin: 10px 0 16px; }
+.guide-actions { float: right; margin-left: 12px; }
+@media (max-width: 640px) { .guide-actions { float: none; margin: 0 0 12px; } }

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Портал БФЛА{% endblock %}
+{% block og_title %}{{ title }}{% endblock %}
+{% block og_description %}Портал БФЛА: заявки, протоколы и онлайн-результаты{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="card guide">
+  {% if has_docx %}<div class="guide-actions"><a class="btn small" href="{% url 'help_docx' slug %}">Скачать Word</a></div>{% endif %}
+  {{ body|safe }}
+</section>
+{% endblock %}

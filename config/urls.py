@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path, re_path
 
+from apps.accounts import help_views
 from apps.athletes.doc_views import protected_media
 
 admin.site.site_header = "Портал БФЛА"
@@ -12,6 +13,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html"), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("help/<slug:slug>/", help_views.guide, name="help"),
+    path("help/<slug:slug>.docx", help_views.guide_docx, name="help_docx"),
     path("", include("apps.competitions.urls")),
     path("", include("apps.entries.urls")),
     path("", include("apps.protocols.urls")),
