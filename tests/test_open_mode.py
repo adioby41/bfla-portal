@@ -809,7 +809,7 @@ def test_record_and_season_leader_by_age_group(db):
     e16 = CompetitionEvent.objects.create(competition=comp, discipline=lj, age_group=u16, sex="M")
     NationalRecord.objects.create(category="RB", sex="M", source_name="прыжок в длину", discipline=lj, result="8.38")
     NationalRecord.objects.create(category="U18", sex="M", source_name="прыжок в длину", discipline=lj, result="7.66")
-    region = Region.objects.first() or Region.objects.create(name="Брестская", short_name="Br")
+    region = Region.objects.first() or Region.objects.create(name="Брестская")
 
     def athlete(last, year, result):
         a = Athlete.objects.create(last_name=last, first_name="Иван", sex="M", birth_date=date(year, 3, 1),
@@ -970,7 +970,7 @@ def test_lynx_thousandths_shown_only_to_split_hundredth_ties(open_comp):
 def test_guests_bulk_link_exact_and_skip_all_by_competition(open_comp, admin_client):
     from apps.athletes.services import guests
 
-    region = Region.objects.first() or Region.objects.create(name="Брестская", short_name="Br")
+    region = Region.objects.first() or Region.objects.create(name="Брестская")
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
     page = admin_client.get(reverse("athletes:review") + f"?tab=online&comp={open_comp.pk}").content.decode()
     assert "Не переносить всех" in page and "Связать всех с точным совпадением" in page

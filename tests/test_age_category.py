@@ -11,7 +11,7 @@ from apps.athletes.models import Athlete
 
 
 def _athlete(year, **kw):
-    region = Region.objects.first() or Region.objects.create(name="Брестская", short_name="Br")
+    region = Region.objects.first() or Region.objects.create(name="Брестская")
     return Athlete.objects.create(last_name=kw.pop("last", "Иванов"), first_name="Иван", sex="M",
                                   birth_date=date(year, 6, 1), region=region, **kw)
 
