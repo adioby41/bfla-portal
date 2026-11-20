@@ -4,14 +4,19 @@ from urllib.parse import urlencode
 
 from django.db.models import Q
 from django.http import Http404
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.models import Region
 from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
+from apps.entries.services.validation import category_birth_years
 
 from .models import Athlete, Coach
+
+
+AGE_FILTERS = {"U14": "U14", "U16": "U16", "U18": "U18", "U20": "U20", "U23": "U23", "SEN": "Взрослые"}
 
 
 def registry(request):
@@ -22,6 +27,7 @@ def registry(request):
     sex = request.GET.get("sex", "")
     region = request.GET.get("region", "")
     year_from, year_to = request.GET.get("from", ""), request.GET.get("to", "")
+    age = request.GET.get("age", "")
     if q:
         for word in q.split():
             qs = qs.filter(Q(last_name__icontains=word) | Q(first_name__icontains=word)
@@ -37,11 +43,19 @@ def registry(request):
         qs = qs.filter(birth_date__year__gte=year_param(year_from))
     if year_param(year_to):
         qs = qs.filter(birth_date__year__lte=year_param(year_to))
+    if age in AGE_FILTERS:
+        # группа в текущем году (меняется 1 января), как метка у спортсмена
+        oldest, youngest = category_birth_years(age, timezone.localdate().year)
+        if oldest:
+            qs = qs.filter(birth_date__year__gte=oldest)
+        if youngest:
+            qs = qs.filter(birth_date__year__lte=youngest)
     page = paginate(request, qs, 50)
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "athletes/registry.html", {
-        "page": page, "q": q, "sex": sex, "region": region, "year_from": year_from,
+        "page": page, "q": q, "sex": sex, "region": region, "year_from": year_from, "age": age,
+        "age_filters": AGE_FILTERS,
         "year_to": year_to, "regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),
         "query": params.urlencode(),
     })

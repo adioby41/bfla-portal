@@ -171,6 +171,17 @@ def parse_result(text: str, unit: str) -> Decimal:
 # --- возраст ----------------------------------------------------------------
 
 
+def category_birth_years(code: str, year: int) -> tuple[int | None, int | None]:
+    """Годы рождения группы в этом году: U18 в 2026 → (2009, 2010); U14 — до конца (2013, None); взрослые (None, 2003)."""
+    if code == "SEN":
+        return None, year - CATEGORY_MAX_AGE["U23"] - 1
+    if code not in CATEGORY_MAX_AGE:
+        return None, None
+    idx = CATEGORIES.index(code)
+    youngest_age = CATEGORY_MAX_AGE[CATEGORIES[idx - 1]] + 1 if idx else None
+    return year - CATEGORY_MAX_AGE[code], (year - youngest_age) if youngest_age is not None else None
+
+
 def natural_category(birth_date: date, competition_year: int) -> str:
     age = competition_year - birth_date.year
     for code in CATEGORIES[:-1]:

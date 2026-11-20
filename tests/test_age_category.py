@@ -48,3 +48,30 @@ def test_card_and_registry_show_category(db, client):
     assert '<span class="age-tag" title="Возрастная группа в этом году">U18</span>' in card
     assert "age-tag" not in client.get(reverse("athletes:detail", args=[adult.pk])).content.decode()
     assert ">U18</span>" in client.get(reverse("athletes:registry")).content.decode()
+
+
+def test_category_birth_years():
+    from apps.entries.services.validation import category_birth_years
+
+    assert category_birth_years("U14", 2026) == (2013, None)
+    assert category_birth_years("U16", 2026) == (2011, 2012)
+    assert category_birth_years("U18", 2026) == (2009, 2010)
+    assert category_birth_years("U20", 2026) == (2007, 2008)
+    assert category_birth_years("U23", 2026) == (2004, 2006)
+    assert category_birth_years("SEN", 2026) == (None, 2003)
+    assert category_birth_years("U18", 2027) == (2010, 2011)      # с 1 января группа сдвигается
+    assert category_birth_years("XX", 2026) == (None, None)
+
+
+def test_registry_filter_by_age_group(db, client):
+    year = date.today().year
+    _athlete(year - 16, last="Юноша")      # U18
+    _athlete(year - 14, last="Младший")    # U16
+    _athlete(1990, last="Мастер")          # взрослый
+    page = lambda age: client.get(reverse("athletes:registry"), {"age": age}).content.decode()  # noqa: E731
+    assert "Юноша" in page("U18") and "Младший" not in page("U18") and "Мастер" not in page("U18")
+    assert "Младший" in page("U16") and "Юноша" not in page("U16")
+    assert "Мастер" in page("SEN") and "Юноша" not in page("SEN")
+    assert all(n in page("") for n in ("Юноша", "Младший", "Мастер"))
+    assert all(n in page("garbage") for n in ("Юноша", "Младший", "Мастер"))
+    assert '<option value="U18" selected>U18</option>' in page("U18")
