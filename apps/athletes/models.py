@@ -166,6 +166,19 @@ class Athlete(models.Model):
             return None
         return self.birth_date.year
 
+    @property
+    def age_category(self) -> str:
+        """Возрастная группа сейчас: U14, U16, U18, U20, U23 по году рождения и текущему году (меняется 1 января).
+        Взрослым и участникам без известного года — пусто."""
+        from django.utils import timezone
+
+        from apps.entries.services.validation import natural_category
+
+        if self.birth_year is None:
+            return ""
+        category = natural_category(self.birth_date, timezone.localdate().year)
+        return "" if category == "SEN" else category
+
     def second_region_active(self, on: date | None = None) -> bool:
         """Вторая область действует, пока не истёк договор. Потом только первая (очки x1 за неё одну)."""
         if not self.region2_id:

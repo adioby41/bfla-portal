@@ -4,7 +4,7 @@
     <div>
       <div class="ath-name">{{ a.full_name }}</div>
       <div class="muted small">{{ a.last_name_lat|upper }} {{ a.first_name_lat }}</div>
-      <div class="muted small"><span class="mono">{{ a.birth_date|date:"d.m.Y" }}</span> · {{ a.get_sex_display }} · {{ a.affiliation }}</div>
+      <div class="muted small"><span class="mono">{{ a.birth_date|date:"d.m.Y" }}</span>{% if a.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ a.age_category }}</span>{% endif %} · {{ a.get_sex_display }} · {{ a.affiliation }}</div>
       {% if a.coaches_text %}<div class="muted small">Тренер: {{ a.coaches_text }}</div>{% endif %}
     </div>
     {% if a.fits %}

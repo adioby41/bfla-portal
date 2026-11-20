@@ -21,7 +21,7 @@
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Год рождения</th><th>Регион</th><th>Учреждение</th></tr>
     {% for a in page %}
-    <tr><td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{{ a.affiliation }}</td><td>{{ a.school|default:"" }}</td></tr>
+    <tr><td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}{% if a.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ a.age_category }}</span>{% endif %}</td><td>{{ a.affiliation }}</td><td>{{ a.school|default:"" }}</td></tr>
     {% empty %}<tr><td colspan="4">Никого не нашли.</td></tr>{% endfor %}
   </table></div>
   {% include "_pager.html" %}

@@ -89,7 +89,7 @@
     {% for row in rows %}{% with a=row.athlete %}
     <tr>
       <td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td>
-      <td class="mono">{{ a.birth_date|date:"d.m.Y" }}</td>
+      <td class="mono">{{ a.birth_date|date:"d.m.Y" }}{% if a.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ a.age_category }}</span>{% endif %}</td>
       <td>{{ a.affiliation }}{% if a.region2_id and a.region2_until %}<div class="muted small">договор {% if a.region2_until < today %}<span class="issue error">истёк {{ a.region2_until|date:"d.m.Y" }}</span>{% else %}до {{ a.region2_until|date:"d.m.Y" }}{% endif %}</div>{% endif %}</td>
       <td>{{ a.school|default:"" }}</td>
       <td>{% if row.license %}<span class="issue {% if row.license_soon %}warning{% else %}ok{% endif %} mono">{{ row.license|date:"d.m.Y" }}</span>{% else %}<span class="issue error">нет</span>{% endif %}</td>
