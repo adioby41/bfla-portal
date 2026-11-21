@@ -23,6 +23,8 @@ def test_pair_kinds(db):
     assert merge.pair_kind(mk("Сидорова", "Анастасия"), mk("Сидорова", "Анасасия")) == merge.TYPO
     assert merge.pair_kind(mk("Иванов", "Иван", sex="M"), mk("Петров", "Иван", sex="M")) is None   # мужчины фамилию не меняют
     assert merge.pair_kind(mk("Иванова", "Анна"), mk("Петрова", "Анна", dob=date(2005, 3, 2))) is None
+    kid = date(date.today().year - 12, 5, 5)
+    assert merge.pair_kind(mk("Сидорова", "Мария", dob=kid), mk("Козлова", "Мария", dob=kid)) is None   # дети: тёзки
 
 
 def test_candidates_skip_marked_different(db):

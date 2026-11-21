@@ -11,10 +11,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.utils import timezone
 
 from ..models import Athlete, NotSameAthlete, PersonalBest, SeasonBest
 
 SURNAME = "смена фамилии"
+ADULT_AGE = 18
 TYPO = "опечатка"
 # Поля, которые берутся у второго профиля, если у основного пусто
 FILL = ["middle_name", "last_name_lat", "first_name_lat", "citizenship_id", "school_id", "school2_id", "rank",
@@ -61,7 +63,8 @@ def pair_kind(a: Athlete, b: Athlete) -> str | None:
     if fa == fb and la != lb:
         if min(len(la), len(lb)) >= 4 and distance(la, lb) <= 2:
             return TYPO
-        if a.sex == "F" and b.sex == "F":
+        # фамилию меняют после брака: только взрослые (18+ в этом году), иначе это просто тёзки с одной датой
+        if a.sex == "F" and b.sex == "F" and timezone.localdate().year - a.birth_date.year >= ADULT_AGE:
             return SURNAME
         return None
     if la == lb and min(len(fa), len(fb)) >= 4 and distance(fa, fb) <= 2:
