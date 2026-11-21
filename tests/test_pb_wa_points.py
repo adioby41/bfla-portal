@@ -43,3 +43,14 @@ def test_profile_shows_wa_column_and_best(db, client):
     pb(a, "shot-put", "15.00", "15.00", implement="ядро 5 кг (U18)")
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Очки WA" in page and f"<b>{wa.points('M', 'run-100', '10.40')}</b>" in page and "Лучшие очки WA" in page
+
+
+def test_hand_timing_marked_up_to_600m(db, client):
+    a = mk(date(2013, 1, 1))
+    pb(a, "run-60", "9.4", "9.4")
+    pb(a, "run-600", "1:45.3", "105.3")
+    pb(a, "run-800", "2:30.1", "150.1")                    # 800 м: десятые — не признак ручного
+    pb(a, "run-200", "28.45", "28.45")
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "9.4h" in page and "1:45.3h" in page and "2:30.1h" not in page and "28.45h" not in page
+    assert "h — ручной хронометраж" in page

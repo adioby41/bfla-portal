@@ -242,6 +242,14 @@ class AthleteDocument(models.Model):
         return document_valid_on(self.issued_on, self.valid_until, on_date)
 
 
+def is_hand_timed(discipline, result: str) -> bool:
+    """Ручной хронометраж: десятые доли (9.4, 36.3, 1:25.4) в беге и барьерах до 600 м включительно."""
+    import re
+
+    return (discipline.group in ("run", "hurdles") and bool(discipline.distance_m) and discipline.distance_m <= 600
+            and bool(re.fullmatch(r"(?:\d+:)?\d{1,2}[.,]\d", (result or "").strip())))
+
+
 class BestResult(models.Model):
     """Общие поля ЛР и СБ. Результат хранится строкой как в протоколе и числом для сравнения."""
 
@@ -292,6 +300,10 @@ class BestResult(models.Model):
     def wind_assisted(self) -> bool:
         """Попутный ветер больше +2,0: в рекорды не идёт, помечается «*»."""
         return self.wind is not None and self.wind > 2
+
+    @property
+    def hand_timed(self) -> bool:
+        return is_hand_timed(self.discipline, self.result)
 
 
 class PersonalBest(BestResult):
@@ -352,6 +364,10 @@ class ProtocolResult(models.Model):
     @property
     def wind_assisted(self) -> bool:
         return self.wind is not None and self.wind > 2
+
+    @property
+    def hand_timed(self) -> bool:
+        return is_hand_timed(self.discipline, self.result)
 
 
 class NotSameAthlete(models.Model):
