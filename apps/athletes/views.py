@@ -80,7 +80,12 @@ def detail(request, pk):
     )
     if athlete.is_guest:
         raise Http404("Участник соревнования без заявок: карточки нет")
-    pbs = athlete.personalbests.select_related("discipline").order_by("discipline__sort_order")
+    from .services.wa_points import best_points
+
+    pbs = list(athlete.personalbests.select_related("discipline").order_by("discipline__sort_order"))
+    for p in pbs:
+        p.wa_points = best_points(p, athlete)
+    top_wa = max((p for p in pbs if p.wa_points), key=lambda p: p.wa_points, default=None)
     sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "discipline__sort_order")
     starts = (
         # только опубликованные соревнования: черновики и тестовые в карточку не попадают
@@ -95,7 +100,7 @@ def detail(request, pk):
     for r in athlete.protocol_results.select_related("discipline").order_by("-date", "discipline__sort_order", "pk"):
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
-        "athlete": athlete, "pbs": pbs, "sbs": sbs, "starts": starts, "result_seasons": list(seasons.items()),
+        "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa, "starts": starts, "result_seasons": list(seasons.items()),
         "sb_years": sorted({s.season for s in sbs}, reverse=True),
     })
 

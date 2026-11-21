@@ -20,10 +20,11 @@
 
 <section class="card stack">
   <h2>Личные рекорды (PB)</h2>
+  {% if top_wa %}<div>Лучшие очки WA: <b class="mono">{{ top_wa.wa_points }}</b> <span class="muted">· {{ top_wa.discipline }}, {{ top_wa.result }}</span></div>{% endif %}
   <div class="table-scroll"><table class="list results-table">
-    <tr><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
-    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="mono">{{ p.result }}{% if p.wind_assisted %}*{% endif %}{% if p.implement %} <span class="muted small">{{ p.implement }}</span>{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td class="comp-name">{{ p.competition }}</td></tr>
-    {% empty %}<tr><td colspan="5" class="muted">Пока нет. Появятся после итоговых протоколов.</td></tr>{% endfor %}
+    <tr><th>Вид</th><th>Результат</th><th title="Очки World Athletics (таблицы 2025). Только для взрослых барьеров и снарядов">Очки WA</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
+    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="mono">{{ p.result }}{% if p.wind_assisted %}*{% endif %}{% if p.implement %} <span class="muted small">{{ p.implement }}</span>{% endif %}</td><td class="mono">{% if p.wa_points %}<b>{{ p.wa_points }}</b>{% else %}<span class="muted" title="Таблицы WA нет для этого вида, снаряда или высоты барьеров">—</span>{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td class="comp-name">{{ p.competition }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Пока нет. Появятся после итоговых протоколов.</td></tr>{% endfor %}
   </table></div>
 </section>
 
