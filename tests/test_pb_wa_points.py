@@ -54,3 +54,23 @@ def test_hand_timing_marked_up_to_600m(db, client):
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "9.4h" in page and "1:45.3h" in page and "2:30.1h" not in page and "28.45h" not in page
     assert "h — ручной хронометраж" in page
+
+
+def test_main_disciplines_by_wa_points(db):
+    from apps.athletes.services.wa_points import main_disciplines, update_main_disciplines
+
+    sprinter = mk(date(1998, 1, 1))
+    pb(sprinter, "run-100", "10.30", "10.30")
+    pb(sprinter, "run-200-sh", "20.90", "20.90")                 # близко по очкам: тоже основной (стадионный 200 м)
+    pb(sprinter, "long-jump", "6.00", "6.00")                   # далеко
+    codes = [d.code for d in main_disciplines(sprinter)]
+    assert codes[0] in ("run-100", "run-200") and set(codes) == {"run-100", "run-200"}
+    dec = mk(date(1997, 1, 1))
+    pb(dec, "combined-10", "8310", "8310")
+    pb(dec, "hurdles-110", "14.22", "14.22")
+    assert [d.code for d in main_disciplines(dec)][0] == "combined-10"
+    kid = mk(date(2013, 1, 1))
+    pb(kid, "shot-put", "12.00", "12.00", implement="ядро 3 кг (U14)")
+    kid.main_disciplines.set([Discipline.objects.get(code="shot-put")])
+    stats = update_main_disciplines([sprinter, dec, kid])
+    assert stats["нет очков WA: без изменений"] == 1 and set(sprinter.main_disciplines.values_list("code", flat=True)) == {"run-100", "run-200"}
