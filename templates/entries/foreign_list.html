@@ -19,6 +19,7 @@
     <div class="comp-info">
       <h2>{{ app.full_name }}{% if app.last_name_lat %} <span class="muted">{{ app.last_name_lat }} {{ app.first_name_lat }}</span>{% endif %}</h2>
       <div class="muted">{{ app.country }}{% if app.club %} · {{ app.club }}{% endif %} · {{ app.get_sex_display }} · {{ app.birth_date|date:"d.m.Y" }}{% if app.coach %} · тренер {{ app.coach }}{% endif %}</div>
+      <div><a href="{{ app.wa_url }}" target="_blank" rel="noopener noreferrer">Профиль World Athletics</a></div>
       <div class="muted small">{{ app.email }}{% if app.phone %} · {{ app.phone }}{% endif %} · подана {{ app.created_at|date:"d.m.Y H:i" }}</div>
     </div>
     <span class="badge {% if app.status == 'accepted' %}open{% elif app.status == 'rejected' %}closed{% elif app.status == 'withdrawn' %}done{% else %}running{% endif %}">{{ app.get_status_display }}</span>

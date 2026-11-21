@@ -31,6 +31,7 @@
       {% include "competitions/manage/_field.html" with field=form.coach %}
       {% include "competitions/manage/_field.html" with field=form.email %}
       {% include "competitions/manage/_field.html" with field=form.phone %}
+      {% include "competitions/manage/_field.html" with field=form.wa_url wide=True %}
     </div>
     <datalist id="countries">{% for c in countries %}<option value="{{ c }}">{% endfor %}</datalist>
   </section>

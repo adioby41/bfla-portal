@@ -177,6 +177,7 @@ class ForeignApplication(models.Model):
     coach = models.CharField("тренер", max_length=200, blank=True)
     email = models.EmailField("e-mail")
     phone = models.CharField("телефон", max_length=40, blank=True)
+    wa_url = models.URLField("профиль World Athletics", max_length=300)
     antidoping_kind = models.CharField("антидопинговый сертификат", max_length=10, choices=Antidoping.choices)
     antidoping_agency = models.CharField("агентство", max_length=100, blank=True)
     antidoping_until = models.DateField("сертификат действует до")

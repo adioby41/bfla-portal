@@ -16,7 +16,7 @@
 <section class="card stack">
   {% if app.status == 'pending' %}<p>Заявка получена и ждёт проверки секретарём. Сохраните ссылку на эту страницу: здесь будет решение. / Your entry is awaiting review. Keep the link to this page to see the decision.</p>{% endif %}
   {% if app.reject_reason %}<div class="issue error">{{ app.reject_reason }}</div>{% endif %}
-  <div class="muted">{{ app.country }}{% if app.club %} · {{ app.club }}{% endif %} · {{ app.birth_date|date:"d.m.Y" }} · {{ app.antidoping_label }} до / until {{ app.antidoping_until|date:"d.m.Y" }}</div>
+  <div class="muted">{{ app.country }}{% if app.club %} · {{ app.club }}{% endif %} · {{ app.birth_date|date:"d.m.Y" }} · {{ app.antidoping_label }} до / until {{ app.antidoping_until|date:"d.m.Y" }} · <a href="{{ app.wa_url }}" target="_blank" rel="noopener noreferrer">World Athletics</a></div>
   <div class="table-scroll"><table class="list">
     <thead><tr><th>Вид / Event</th><th>Группа / Age group</th><th>PB</th><th>SB</th></tr></thead>
     <tbody>{% for item in items %}<tr><td>{{ item.event.discipline.name }}</td><td>{{ item.event.age_group }}</td><td class="mono">{{ item.pb|default:"—" }}</td><td class="mono">{{ item.sb|default:"—" }}</td></tr>{% endfor %}</tbody>

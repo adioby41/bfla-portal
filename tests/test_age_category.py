@@ -74,4 +74,4 @@ def test_registry_filter_by_age_group(db, client):
     assert "Мастер" in page("SEN") and "Юноша" not in page("SEN")
     assert all(n in page("") for n in ("Юноша", "Младший", "Мастер"))
     assert all(n in page("garbage") for n in ("Юноша", "Младший", "Мастер"))
-    assert '<option value="U18" selected>U18</option>' in page("U18")
+    assert 'class="btn small dark" href="?age=U18">U18</a>' in page("U18")

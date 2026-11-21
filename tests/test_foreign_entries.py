@@ -33,7 +33,8 @@ def comp(db, settings, tmp_path):
 
 def form_data(comp, **kw):
     data = {"last_name": "Smith", "first_name": "John", "sex": "M", "birth_date": "1998-05-04", "country": "Латвия",
-            "email": "john@example.com", "antidoping_kind": "adel", "antidoping_until": "2027-12-31",
+            "email": "john@example.com",
+            "wa_url": "https://worldathletics.org/athletes/latvia/john-smith-14123456", "antidoping_kind": "adel", "antidoping_until": "2027-12-31",
             "antidoping_file": SimpleUploadedFile("adel.pdf", PDF, content_type="application/pdf"),
             f"ev_{comp.run60.pk}": "1", f"pb_{comp.run60.pk}": "6.81", f"sb_{comp.run60.pk}": "6,9",
             f"ev_{comp.lj.pk}": "1", f"pb_{comp.lj.pk}": "7.45"}
@@ -98,6 +99,13 @@ def test_fake_pdf_and_belarus_rejected(client, comp):
                            form_data(comp, antidoping_file=fake, country="Беларусь"))
     text = response.content.decode()
     assert "не PDF" in text and "заявляет их команда" in text and not ForeignApplication.objects.exists()
+
+
+def test_wa_profile_link_required(client, comp):
+    for url in ("", "https://example.com/athletes/latvia/x-1", "https://worldathletics.org/"):
+        response = client.post(reverse("entries:foreign_apply", args=[comp.pk]), form_data(comp, wa_url=url))
+        assert response.status_code == 200
+    assert not ForeignApplication.objects.exists()
 
 
 def test_form_off_or_closed(client, comp):

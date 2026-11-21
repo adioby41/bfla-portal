@@ -54,7 +54,17 @@ def registry(request):
     page = paginate(request, qs, 50)
     params = request.GET.copy()
     params.pop("page", None)
+    # Плашки групп, как в рекордах: остальные фильтры сохраняются, повторный клик снимает группу
+    base = params.copy()
+    base.pop("age", None)
+    age_links = []
+    for code, label in [("", "Все"), *AGE_FILTERS.items()]:
+        link = base.copy()
+        if code:
+            link["age"] = code
+        age_links.append((code, label, "?" + link.urlencode() if link else "?"))
     return render(request, "athletes/registry.html", {
+        "age_links": age_links,
         "page": page, "q": q, "sex": sex, "region": region, "year_from": year_from, "age": age,
         "age_filters": AGE_FILTERS,
         "year_to": year_to, "regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),

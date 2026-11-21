@@ -47,12 +47,13 @@ class ForeignForm(forms.ModelForm):
     class Meta:
         model = ForeignApplication
         fields = ["last_name", "first_name", "last_name_lat", "first_name_lat", "sex", "birth_date", "country", "club",
-                  "coach", "email", "phone", "antidoping_kind", "antidoping_agency", "antidoping_until",
+                  "coach", "email", "phone", "wa_url", "antidoping_kind", "antidoping_agency", "antidoping_until",
                   "antidoping_file", "insurance_file", "note"]
         labels = {
             "last_name": "Фамилия / Last name", "first_name": "Имя / First name",
             "last_name_lat": "Фамилия латиницей / Last name (Latin)", "first_name_lat": "Имя латиницей / First name (Latin)",
             "sex": "Пол / Sex", "birth_date": "Дата рождения / Date of birth", "country": "Страна / Country",
+            "wa_url": "Ссылка на профиль World Athletics / World Athletics profile link",
             "club": "Клуб / Club", "coach": "Тренер / Coach", "email": "E-mail", "phone": "Телефон / Phone",
             "antidoping_kind": "Антидопинговый сертификат / Anti-doping certificate",
             "antidoping_agency": "Агентство (если национальное) / Agency (if national)",
@@ -67,7 +68,10 @@ class ForeignForm(forms.ModelForm):
             "country": forms.TextInput(attrs={"list": "countries", "autocomplete": "country-name"}),
             "note": forms.Textarea(attrs={"rows": 2}),
             "sex": forms.RadioSelect,
+            "wa_url": forms.URLInput(attrs={"placeholder": "https://worldathletics.org/athletes/..."}),
         }
+        help_texts = {"wa_url": "Обязательно. Найдите себя на worldathletics.org и скопируйте адрес страницы. "
+                                "/ Required: find yourself on worldathletics.org and copy the page address."}
 
     def clean_birth_date(self):
         value = self.cleaned_data["birth_date"]
@@ -79,6 +83,18 @@ class ForeignForm(forms.ModelForm):
         value = " ".join(self.cleaned_data["country"].split())
         if value.lower() in ("беларусь", "belarus", "рб", "blr"):
             raise forms.ValidationError("Спортсменов Беларуси заявляет их команда. / Belarusian athletes are entered by their team.")
+        return value
+
+    def clean_wa_url(self):
+        from urllib.parse import urlparse
+
+        value = self.cleaned_data["wa_url"].strip()
+        url = urlparse(value)
+        if (url.scheme not in ("http", "https") or url.hostname not in ("worldathletics.org", "www.worldathletics.org")
+                or not url.path.startswith("/athletes/") or len(url.path.strip("/").split("/")) < 3):
+            raise forms.ValidationError("Нужна ссылка на страницу спортсмена на worldathletics.org, например "
+                                        "https://worldathletics.org/athletes/latvia/... "
+                                        "/ A link to your athlete page on worldathletics.org is required.")
         return value
 
     def clean_antidoping_agency(self):
