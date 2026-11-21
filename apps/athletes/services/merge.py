@@ -113,8 +113,9 @@ def _add_former(keep: Athlete, surname: str) -> None:
 
 
 @transaction.atomic
-def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None) -> Athlete:
-    """Объединить other в keep. current_last_name — фамилия, которая остаётся (по умолчанию фамилия keep)."""
+def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None, typo: bool = False) -> Athlete:
+    """Объединить other в keep. current_last_name — фамилия, которая остаётся (по умолчанию фамилия keep).
+    typo — второй профиль заведён с опечаткой: его фамилия не запоминается как прежняя."""
     from apps.entries.models import EntryRow
     from apps.protocols.models import HeatEntry
 
@@ -157,8 +158,10 @@ def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None
     old_last = keep.last_name
     if current_last_name and _norm(current_last_name) != _norm(keep.last_name):
         keep.last_name = current_last_name
-        _add_former(keep, old_last)
-    _add_former(keep, other.last_name)
+        if not typo:
+            _add_former(keep, old_last)
+    if not typo:
+        _add_former(keep, other.last_name)
     keep.save()
     other.delete()
     return keep

@@ -200,7 +200,8 @@ def merge_athletes(request):
     if surname and surname not in (a.last_name, b.last_name):
         surname = None
     try:
-        merge_service.merge(keep, other, current_last_name=surname)
+        merge_service.merge(keep, other, current_last_name=surname,
+                            typo=merge_service.pair_kind(a, b) == merge_service.TYPO)
     except merge_service.MergeError as exc:
         messages.error(request, str(exc))
         return redirect(back)

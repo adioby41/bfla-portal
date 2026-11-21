@@ -56,6 +56,13 @@ def test_merge_can_take_other_surname_as_current(db):
     assert keep.last_name == "Петрова" and keep.former_names == "Иванова"
 
 
+def test_merge_typo_does_not_remember_misspelling(db):
+    keep, other = mk("Касьмина", "Арина"), mk("Касмина", "Арина")
+    merge.merge(keep, other, typo=True)
+    keep.refresh_from_db()
+    assert keep.former_names == "" and keep.last_name == "Касьмина"
+
+
 def test_merge_refuses_two_entries_in_same_event(db):
     from django.utils import timezone
 
