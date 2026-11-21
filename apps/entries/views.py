@@ -495,6 +495,8 @@ def organizer(request, competition_id):
     return render(request, "entries/organizer.html", {
         "competition": competition, "entries": entries, "statuses": Entry.Status.choices,
         "open_entry": int(open_entry) if open_entry.isdecimal() else None,
+        "foreign_total": competition.foreign_applications.count(),
+        "foreign_pending": competition.foreign_applications.filter(status="pending").count(),
     })
 
 

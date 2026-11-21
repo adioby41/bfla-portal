@@ -22,6 +22,7 @@
     {% elif st == 'open' and organization %}
       <a class="btn primary small" href="{% url 'entries:start' competition.pk %}">Заявить</a>
     {% endif %}
+    {% if competition.foreign_entries and st == 'open' and not competition.is_open_mode %}<a class="btn small" href="{% url 'entries:foreign_apply' competition.pk %}">Иностранным спортсменам / Foreign athletes</a>{% endif %}
     {% if is_organizer and competition.is_open_mode %}<a class="btn primary small" href="{% url 'live:participants' competition.pk %}">Участники</a>
     <a class="btn small" href="{% url 'live:operators' competition.pk %}">Операторы (PIN)</a>
     <a class="btn small" href="{% url 'live:op_home' competition.pk %}">Ввод результатов</a>{% endif %}

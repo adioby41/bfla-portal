@@ -128,3 +128,100 @@ class EntryRow(models.Model):
             .exclude(entry__status__in=[Entry.Status.DRAFT, Entry.Status.WITHDRAWN, Entry.Status.REJECTED])
             .exclude(status__in=cls.NOT_ENTERED)
         )
+
+
+def _foreign_token() -> str:
+    import secrets
+
+    return secrets.token_urlsafe(24)
+
+
+def _foreign_upload(instance, filename: str) -> str:
+    # Папка со случайным именем: адрес файла не угадать
+    import secrets
+
+    return f"foreign/{secrets.token_urlsafe(16)}/{filename[-80:]}"
+
+
+class ForeignApplication(models.Model):
+    """Заявка иностранного спортсмена: он сам заполняет форму на сайте, в базе федерации его нет.
+
+    Лицензия БФЛА не нужна, нужен антидопинговый сертификат (ADeL, I Run Clean, РУСАДА или национального агентства).
+    Секретарь принимает заявку, тогда спортсмен заводится участником без карточки в служебной заявке
+    «Иностранные участники», и дальше старт, протоколы, Lynx и онлайн работают как с обычной заявкой."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "На проверке"
+        ACCEPTED = "accepted", "Принята"
+        REJECTED = "rejected", "Отклонена"
+        WITHDRAWN = "withdrawn", "Отозвана"
+
+    class Antidoping(models.TextChoices):
+        ADEL = "adel", "ADeL (WADA)"
+        IRUNCLEAN = "irunclean", "I Run Clean (European Athletics)"
+        RUSADA = "rusada", "РУСАДА / RUSADA"
+        NADA = "nada", "Национальное агентство страны / National anti-doping agency"
+
+    competition = models.ForeignKey(Competition, verbose_name="соревнование", on_delete=models.CASCADE,
+                                    related_name="foreign_applications")
+    token = models.CharField(max_length=40, unique=True, default=_foreign_token, editable=False)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PENDING)
+    last_name = models.CharField("фамилия", max_length=100)
+    first_name = models.CharField("имя", max_length=100)
+    last_name_lat = models.CharField("фамилия латиницей", max_length=100, blank=True)
+    first_name_lat = models.CharField("имя латиницей", max_length=100, blank=True)
+    sex = models.CharField("пол", max_length=1, choices=[("M", "Мужчины / Men"), ("F", "Женщины / Women")])
+    birth_date = models.DateField("дата рождения")
+    country = models.CharField("страна", max_length=100)
+    club = models.CharField("клуб", max_length=200, blank=True)
+    coach = models.CharField("тренер", max_length=200, blank=True)
+    email = models.EmailField("e-mail")
+    phone = models.CharField("телефон", max_length=40, blank=True)
+    antidoping_kind = models.CharField("антидопинговый сертификат", max_length=10, choices=Antidoping.choices)
+    antidoping_agency = models.CharField("агентство", max_length=100, blank=True)
+    antidoping_until = models.DateField("сертификат действует до")
+    antidoping_file = models.FileField("файл сертификата", upload_to=_foreign_upload)
+    insurance_file = models.FileField("страховка", upload_to=_foreign_upload, blank=True)
+    note = models.TextField("комментарий спортсмена", blank=True)
+    reject_reason = models.CharField("причина отклонения", max_length=255, blank=True)
+    athlete = models.ForeignKey(Athlete, verbose_name="участник", on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="+")
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="решение принял", on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+    decided_at = models.DateTimeField("решение", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["competition", "-created_at"]
+        verbose_name = "заявка иностранного спортсмена"
+        verbose_name_plural = "заявки иностранных спортсменов"
+
+    def __str__(self):
+        return f"{self.last_name} {self.first_name} ({self.country}) → {self.competition}"
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.last_name} {self.first_name}"
+
+    @property
+    def antidoping_label(self) -> str:
+        if self.antidoping_kind == self.Antidoping.NADA and self.antidoping_agency:
+            return self.antidoping_agency
+        return self.get_antidoping_kind_display()
+
+
+class ForeignApplicationEvent(models.Model):
+    """Вид в заявке иностранца с его личным рекордом и лучшим результатом сезона (вписывает сам)."""
+
+    application = models.ForeignKey(ForeignApplication, on_delete=models.CASCADE, related_name="events")
+    event = models.ForeignKey(CompetitionEvent, verbose_name="вид", on_delete=models.CASCADE, related_name="+")
+    pb = models.CharField("PB", max_length=20, blank=True)
+    sb = models.CharField("SB", max_length=20, blank=True)
+    entry_row = models.ForeignKey(EntryRow, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        ordering = ["application", "event__discipline__sort_order"]
+        constraints = [models.UniqueConstraint(fields=["application", "event"], name="one_foreign_event")]
+
+    def __str__(self):
+        return f"{self.application} — {self.event}"

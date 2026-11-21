@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import relay_views, views
+from . import foreign_views, relay_views, views
 
 app_name = "entries"
 
@@ -31,5 +31,10 @@ urlpatterns = [
     path("entries/<int:pk>/final/", views.final_entry, name="final"),
     path("entries/<int:pk>/final/export/", views.final_export, name="final_export"),
     path("entries/<int:pk>/final/pdf/<str:sort>/", views.final_pdf, name="final_pdf"),
+    # Иностранные спортсмены: сами подают заявку на сайте, секретарь принимает
+    path("competitions/<int:competition_id>/foreign/", foreign_views.apply, name="foreign_apply"),
+    path("foreign/<str:token>/", foreign_views.status, name="foreign_status"),
+    path("competitions/<int:competition_id>/entries/foreign/", foreign_views.organizer_list, name="foreign_list"),
+    path("entries/foreign/<int:pk>/decide/", foreign_views.organizer_decide, name="foreign_decide"),
     path("entries/<int:pk>/status/", views.organizer_entry, name="organizer_entry"),
 ]

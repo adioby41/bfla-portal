@@ -9,6 +9,7 @@
   </div>
   <div class="comp-side">
     <a class="btn small" href="{% url 'entries:competition_relays' competition.pk %}">Эстафетные команды</a>
+    {% if competition.foreign_entries or foreign_total %}<a class="btn small" href="{% url 'entries:foreign_list' competition.pk %}">Иностранные спортсмены{% if foreign_pending %}: {{ foreign_pending }} на проверке{% endif %}</a>{% endif %}
     {% if competition.final_ready %}
     <a class="btn primary small" href="{% url 'entries:organizer_export' competition.pk %}">Скачать окончательную заявку в Excel</a>
     <a class="btn dark small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>

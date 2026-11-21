@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Заявка иностранного спортсмена · {{ competition.name }}{% endblock %}
+{% block og_title %}{{ competition.name }}: заявка иностранного спортсмена / Foreign athlete entry{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Заявка иностранного спортсмена · Foreign athlete entry</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }} · приём до / deadline <span class="mono">{{ competition.entries_deadline|date:"d.m.Y H:i" }}</span></div>
+  </div>
+</section>
+{% if not is_open %}
+<section class="card"><p>Приём заявок закрыт. / Entries are closed.</p></section>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="stack" id="foreign-form">
+  {% csrf_token %}
+  <input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+  {% if errors or form.non_field_errors %}<section class="card stack">{% for e in errors %}<div class="issue error">{{ e }}</div>{% endfor %}{% for e in form.non_field_errors %}<div class="issue error">{{ e }}</div>{% endfor %}</section>{% endif %}
+  <section class="card stack">
+    <h2>Спортсмен / Athlete</h2>
+    <p class="muted small">Лицензия БФЛА не нужна. Нужен действующий на дату старта антидопинговый сертификат. / No Belarus federation licence is required, only an anti-doping certificate valid on the competition date.</p>
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.last_name %}
+      {% include "competitions/manage/_field.html" with field=form.first_name %}
+      {% include "competitions/manage/_field.html" with field=form.last_name_lat %}
+      {% include "competitions/manage/_field.html" with field=form.first_name_lat %}
+      <div class="lbl">{{ form.sex.label }}<span class="row-gap">{% for r in form.sex %}<label class="row-gap">{{ r.tag }} {{ r.choice_label }}</label>{% endfor %}</span>{% for e in form.sex.errors %}<span class="issue error">{{ e }}</span>{% endfor %}</div>
+      {% include "competitions/manage/_field.html" with field=form.birth_date %}
+      {% include "competitions/manage/_field.html" with field=form.country %}
+      {% include "competitions/manage/_field.html" with field=form.club %}
+      {% include "competitions/manage/_field.html" with field=form.coach %}
+      {% include "competitions/manage/_field.html" with field=form.email %}
+      {% include "competitions/manage/_field.html" with field=form.phone %}
+    </div>
+    <datalist id="countries">{% for c in countries %}<option value="{{ c }}">{% endfor %}</datalist>
+  </section>
+  <section class="card stack">
+    <h2>Антидопинг / Anti-doping</h2>
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.antidoping_kind %}
+      {% include "competitions/manage/_field.html" with field=form.antidoping_agency %}
+      {% include "competitions/manage/_field.html" with field=form.antidoping_until %}
+      {% include "competitions/manage/_field.html" with field=form.antidoping_file %}
+      {% include "competitions/manage/_field.html" with field=form.insurance_file %}
+    </div>
+  </section>
+  <section class="card stack">
+    <h2>Виды, PB и SB / Events, PB and SB</h2>
+    <p class="muted small">Отметьте виды (не больше {{ max_events }}) и впишите личный рекорд и лучший результат сезона, например 10.85, 1:52.30, 7.45. Заявочным будет SB, если его нет — PB. / Tick your events (up to {{ max_events }}) and enter PB and SB. SB is used for seeding, PB if there is no SB.</p>
+    <p class="muted small" id="pick-sex">Сначала выберите пол. / Choose sex first.</p>
+    <div class="table-scroll"><table class="list" id="foreign-events">
+      <thead><tr><th></th><th>Вид / Event</th><th>Группа / Age group</th><th>PB</th><th>SB</th></tr></thead>
+      <tbody>
+      {% for e in events %}
+      <tr data-sex="{{ e.sex }}">
+        <td><input type="checkbox" name="ev_{{ e.pk }}" value="1" id="ev_{{ e.pk }}"></td>
+        <td><label for="ev_{{ e.pk }}">{{ e.discipline.name }}</label></td>
+        <td>{{ e.age_group }}</td>
+        <td><input class="field mono" name="pb_{{ e.pk }}" maxlength="20" size="8" placeholder="{{ e.discipline.result_hint }}"></td>
+        <td><input class="field mono" name="sb_{{ e.pk }}" maxlength="20" size="8"></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% include "competitions/manage/_field.html" with field=form.note wide=True %}
+  <div><button class="btn primary" type="submit">Отправить заявку / Submit entry</button></div>
+</form>
+{{ posted|json_script:"foreign-posted" }}
+<script>
+(function () {
+  var form = document.getElementById("foreign-form"), hint = document.getElementById("pick-sex");
+  var posted = JSON.parse(document.getElementById("foreign-posted").textContent);
+  function apply() {
+    var picked = form.querySelector("input[name=sex]:checked"), sex = picked ? picked.value : "";
+    hint.hidden = !!sex;
+    form.querySelectorAll("#foreign-events tbody tr").forEach(function (tr) {
+      var on = tr.dataset.sex === sex;
+      tr.hidden = !on;
+      tr.querySelectorAll("input").forEach(function (i) { i.disabled = !on; });
+    });
+  }
+  Object.keys(posted).forEach(function (name) {
+    var el = form.elements[name];
+    if (!el) return;
+    if (el.type === "checkbox") el.checked = true; else el.value = posted[name];
+  });
+  form.querySelectorAll("input[name=sex]").forEach(function (r) { r.addEventListener("change", apply); });
+  apply();
+})();
+</script>
+{% endif %}
+{% endblock %}

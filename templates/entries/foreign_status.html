@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Заявка · {{ competition.name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Заявка иностранного спортсмена · Foreign athlete entry</div>
+    <h1>{{ app.full_name }}</h1>
+    <div class="comp-meta">{{ competition.name }} · {{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}</div>
+  </div>
+  <div class="comp-side">
+    <span class="badge {% if app.status == 'accepted' %}open{% elif app.status == 'rejected' %}closed{% elif app.status == 'withdrawn' %}done{% else %}running{% endif %}">
+      {{ app.get_status_display }} / {% if app.status == 'accepted' %}Accepted{% elif app.status == 'rejected' %}Rejected{% elif app.status == 'withdrawn' %}Withdrawn{% else %}Under review{% endif %}</span>
+  </div>
+</section>
+<section class="card stack">
+  {% if app.status == 'pending' %}<p>Заявка получена и ждёт проверки секретарём. Сохраните ссылку на эту страницу: здесь будет решение. / Your entry is awaiting review. Keep the link to this page to see the decision.</p>{% endif %}
+  {% if app.reject_reason %}<div class="issue error">{{ app.reject_reason }}</div>{% endif %}
+  <div class="muted">{{ app.country }}{% if app.club %} · {{ app.club }}{% endif %} · {{ app.birth_date|date:"d.m.Y" }} · {{ app.antidoping_label }} до / until {{ app.antidoping_until|date:"d.m.Y" }}</div>
+  <div class="table-scroll"><table class="list">
+    <thead><tr><th>Вид / Event</th><th>Группа / Age group</th><th>PB</th><th>SB</th></tr></thead>
+    <tbody>{% for item in items %}<tr><td>{{ item.event.discipline.name }}</td><td>{{ item.event.age_group }}</td><td class="mono">{{ item.pb|default:"—" }}</td><td class="mono">{{ item.sb|default:"—" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if app.status == 'pending' %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="withdraw">
+    <button class="btn small" type="submit" onclick="return confirm('Отозвать заявку? / Withdraw the entry?')">Отозвать заявку / Withdraw</button></form>
+  {% endif %}
+</section>
+{% endblock %}
