@@ -43,6 +43,7 @@ def test_profile_shows_results_by_season(db, client):
     load([rec(), rec(date="2026-01-10", code="run-60", result="7.95", value=7.95)])
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Результаты" in page and "8:54.6" in page and "7.95" in page and "V Открытый турнир" in page
+    assert 'class="row-gap season-pills" data-target="res-table"' in page and 'data-year="2026"' in page
 
 
 def test_merge_keeps_one_copy_of_same_result(db):
@@ -57,14 +58,20 @@ def test_implement_note_from_protocol_or_age():
 
     day = date(2026, 5, 1)
     assert note("shot-put", "M", date(2000, 1, 1), day) == ""                         # взрослый
-    assert note("shot-put", "M", date(2009, 1, 1), day, "5 кг") == "ядро 5 кг"          # из протокола
+    assert note("shot-put", "M", date(2009, 1, 1), day, "5 кг") == "ядро 5 кг (U18)"    # из протокола
     assert note("shot-put", "M", date(2009, 1, 1), day, "7,26 кг") == ""
     assert note("shot-put", "M", date(2009, 1, 1), day) == "ядро 5 кг (U18, по возрасту)"
     assert note("javelin", "M", date(2007, 1, 1), day) == ""                           # U20: копьё 800 г как у взрослых
     assert note("discus", "M", date(2007, 1, 1), day) == "диск 1,75 кг (U20, по возрасту)"
     assert note("shot-put", "F", date(2007, 1, 1), day) == ""                          # юниорки: ядро 4 кг
     assert note("shot-put", "F", date(2009, 1, 1), day, "7,26 кг") == "ядро 3 кг (U18, по возрасту)"  # невозможный вес
-    assert note("javelin", "F", date(2012, 1, 1), day) == "детский снаряд (U16)"
+    assert note("javelin", "F", date(2012, 1, 1), day) == "копьё, детский снаряд (U16)"
+    assert note("hammer", "M", date(2013, 1, 1), day, "3 кг") == "молот 3 кг (U14)"
+    assert note("hurdles-60", "M", date(2008, 1, 1), day) == "барьеры U20"
+    assert note("hurdles-60", "F", date(2008, 1, 1), day) == ""                        # юниорки: взрослые барьеры
+    assert note("hurdles-60-sh", "F", date(2010, 1, 1), day) == "барьеры U18"
+    assert note("hurdles-400", "M", date(2008, 1, 1), day) == ""
+    assert note("hurdles-110", "M", date(1999, 1, 1), day) == ""
     assert note("run-100", "M", date(2012, 1, 1), day) == ""
 
 
@@ -87,7 +94,7 @@ def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):
     pb = PersonalBest.objects.get(athlete=a, discipline=shot)
     assert pb.result == "13.80" and pb.implement == "ядро 6 кг (U20, по возрасту)"
     assert PersonalBest.objects.get(athlete=a, discipline__code="run-100").result == "10.99"
-    assert SeasonBest.objects.get(athlete=a, discipline=shot, season=2025).implement == "ядро 5 кг"
+    assert SeasonBest.objects.get(athlete=a, discipline=shot, season=2025).implement == "ядро 5 кг (U20)"
     assert stats["ЛР: новых"] == 1 and stats["ЛР: остался прежний"] == 1
     assert rebuild_bests()["ЛР: остался прежний"] == 2                                # повторный пересчёт ничего не портит
 

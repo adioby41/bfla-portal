@@ -96,6 +96,7 @@ def detail(request, pk):
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "starts": starts, "result_seasons": list(seasons.items()),
+        "sb_years": sorted({s.season for s in sbs}, reverse=True),
     })
 
 

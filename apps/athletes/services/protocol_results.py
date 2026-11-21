@@ -81,28 +81,45 @@ def age_group(birth: date, day: date) -> str:
     return "U14" if age <= 13 else "U16" if age <= 15 else "U18" if age <= 17 else "U20" if age <= 19 else ""
 
 
+# Барьеры: высота ниже взрослой. Мужчины: 60/110 м с/б — у юниоров (U20) и младше; 400 м с/б — у юношей (U18) и
+# младше; 100 и 300 м с/б — юношеские дистанции. Женщины: 60/100 м с/б — у девушек (U18) и младше.
+HURDLES_YOUTH = {("hurdles-60", "M"): 20, ("hurdles-110", "M"): 20, ("hurdles-400", "M"): 18,
+                 ("hurdles-100", "M"): 20, ("hurdles-300", "M"): 18,
+                 ("hurdles-60", "F"): 18, ("hurdles-100", "F"): 18}
+GROUP_RANK = {"U14": 0.1, "U16": 0.2, "U18": 0.3, "U20": 0.35}
+
+
 def implement_note(code: str, sex: str, birth: date, day: date, weight: str = "") -> str:
-    """Пометка невзрослого снаряда. Пусто — взрослый снаряд (или это не метание)."""
+    """Пометка невзрослого снаряда или барьеров с возрастной группой. Пусто — взрослые."""
+    group = age_group(birth, day)
+    code = code.removesuffix("-sh")
+    if code.startswith("hurdles"):
+        limit = HURDLES_YOUTH.get((code, sex))
+        return f"барьеры {group}" if limit and group and day.year - birth.year < limit else ""
     if code not in THROW_NAMES or (code, sex) not in ADULT_KG:
         return ""
     adult, name = ADULT_KG[(code, sex)], THROW_NAMES[code]
+    tail = f" ({group})" if group else ""
     kg = _parse_kg(weight)
     if kg is not None and kg <= adult + 0.001:
-        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}"
-    group = age_group(birth, day)                 # веса в протоколе нет (или он невозможен): по возрасту
-    if not group:
+        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}{tail}"
+    if not group:                                 # веса в протоколе нет (или он невозможен): по возрасту
         return ""
     if group in ("U18", "U20"):
         kg = AGE_KG[(code, sex)][group]
         return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group}, по возрасту)"
-    return f"детский снаряд ({group})"
+    return f"{name}, детский снаряд ({group})"
 
 
 def implement_rank(note: str) -> float:
-    """Чем больше, тем «взрослее» снаряд: взрослый выше любого, известный вес — по весу, детский без веса ниже."""
+    """Чем больше, тем «взрослее»: взрослые выше всех, затем по весу снаряда, затем по возрастной группе."""
     if not note:
         return 100.0
-    return _parse_kg(note) or 0.0
+    kg = _parse_kg(note)
+    if kg:
+        return kg
+    group = re.search(r"U\d\d", note)
+    return GROUP_RANK.get(group[0], 0.0) if group else 0.0
 
 
 def _norm(s: str) -> str:

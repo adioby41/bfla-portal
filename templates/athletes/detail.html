@@ -30,9 +30,10 @@
 {% if sbs %}
 <section class="card stack">
   <h2>Лучшие в сезоне (SB)</h2>
-  <div class="table-scroll"><table class="list">
+  {% if sb_years|length > 1 %}<div class="row-gap season-pills" data-target="sb-table">{% for y in sb_years %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ y }}">{{ y }}</button>{% endfor %}</div>{% endif %}
+  <div class="table-scroll"><table class="list" id="sb-table">
     <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th>Соревнование</th></tr>
-    {% for s in sbs %}<tr><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}{% if s.wind_assisted %}*{% endif %}{% if s.implement %} <span class="muted small">{{ s.implement }}</span>{% endif %}</td><td class="mono">{{ s.wind|default:"" }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
+    {% for s in sbs %}<tr data-year="{{ s.season }}"><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}{% if s.wind_assisted %}*{% endif %}{% if s.implement %} <span class="muted small">{{ s.implement }}</span>{% endif %}</td><td class="mono">{{ s.wind|default:"" }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td>{{ s.competition }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}
@@ -40,15 +41,11 @@
 {% if result_seasons %}
 <section class="card stack">
   <h2>Результаты</h2>
-  {% for year, rows in result_seasons %}
-  <details{% if forloop.first %} open{% endif %}>
-    <summary><b class="mono">{{ year }}</b> <span class="muted small">· стартов: {{ rows|length }}</span></summary>
-    <div class="table-scroll"><table class="list">
-      <tr><th>Дата</th><th>Соревнование</th><th>Вид</th><th>Раунд</th><th>Место</th><th>Результат</th><th>Ветер</th></tr>
-      {% for r in rows %}<tr><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td>{{ r.competition }}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.wind_assisted %}*{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endfor %}
-    </table></div>
-  </details>
-  {% endfor %}
+  {% if result_seasons|length > 1 %}<div class="row-gap season-pills" data-target="res-table">{% for year, rows in result_seasons %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ year }}">{{ year }} <span class="muted small">{{ rows|length }}</span></button>{% endfor %}</div>{% endif %}
+  <div class="table-scroll"><table class="list" id="res-table">
+    <tr><th>Дата</th><th>Соревнование</th><th>Вид</th><th>Раунд</th><th>Место</th><th>Результат</th><th>Ветер</th></tr>
+    {% for year, rows in result_seasons %}{% for r in rows %}<tr data-year="{{ year }}"><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td>{{ r.competition }}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.wind_assisted %}*{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endfor %}{% endfor %}
+  </table></div>
   <p class="muted small">Из протоколов соревнований. Если нашли ошибку, напишите в федерацию.</p>
 </section>
 {% endif %}
@@ -61,4 +58,16 @@
     {% empty %}<tr><td colspan="4" class="muted">Заявок пока нет.</td></tr>{% endfor %}
   </table></div>
 </section>
+<script>
+// Плашки сезонов, как в рекордах: показываем строки выбранного года
+document.querySelectorAll(".season-pills").forEach(function (bar) {
+  var table = document.getElementById(bar.dataset.target);
+  function show(year) {
+    bar.querySelectorAll("button").forEach(function (b) { b.classList.toggle("dark", b.dataset.year === year); });
+    table.querySelectorAll("tr[data-year]").forEach(function (tr) { tr.hidden = tr.dataset.year !== year; });
+  }
+  bar.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.year); });
+  show(bar.querySelector("button").dataset.year);
+});
+</script>
 {% endblock %}
