@@ -96,8 +96,13 @@ def detail(request, pk):
         .order_by("-entry__competition__start_date")
     )
     # Результаты из архивных протоколов по сезонам: свежий сезон раскрыт
+    from .services.record_marks import mark_records
+
+    results = list(athlete.protocol_results.select_related("discipline").order_by("-date", "discipline__sort_order", "pk"))
+    sbs = list(sbs)
+    mark_records(athlete, pbs, sbs, results)
     seasons = {}
-    for r in athlete.protocol_results.select_related("discipline").order_by("-date", "discipline__sort_order", "pk"):
+    for r in results:
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa,

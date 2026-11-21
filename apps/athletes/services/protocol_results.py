@@ -133,7 +133,7 @@ def load(records, *, dry_run: bool = False) -> Counter:
     for pk, last, first, dob, sex in (Athlete.objects.exclude(status=Athlete.Status.GUEST)
                                       .values_list("pk", "last_name", "first_name", "birth_date", "sex")):
         index.setdefault((_norm(last), _norm(first), dob.isoformat()), []).append((pk, sex, dob))
-    existing = set(ProtocolResult.objects.values_list("athlete_id", "discipline_id", "date", "value", "round"))
+    existing = set(ProtocolResult.objects.values_list("athlete_id", "discipline_id", "date", "result", "round"))
     bounds = record_bounds()
     # Первый проход: какие виды протоколов разобраны неверно (много «рекордов»)
     block_total, block_bad = Counter(), Counter()
@@ -149,7 +149,7 @@ def load(records, *, dry_run: bool = False) -> Counter:
         discipline = disciplines.get(rec["code"])
         block = (rec.get("file", ""), rec.get("header", ""), rec["code"])
         bad = False
-        if len(found) == 1 and discipline is not None and rec.get("date"):
+        if len(found) == 1 and discipline is not None and rec.get("date") and rec.get("value") is not None:
             value = Decimal(str(rec["value"])).quantize(Decimal("0.001"))
             bad = beyond_record(bounds, rec["code"], found[0][1], discipline.lower_is_better, value, found[0][2],
                                 date.fromisoformat(rec["date"]))
@@ -177,9 +177,9 @@ def load(records, *, dry_run: bool = False) -> Counter:
         if discipline is None or not rec.get("date"):
             stats["нет дисциплины или даты"] += 1
             continue
-        value = Decimal(str(rec["value"])).quantize(Decimal("0.001"))
+        value = Decimal(str(rec["value"])).quantize(Decimal("0.001")) if rec.get("value") is not None else None
         day = date.fromisoformat(rec["date"])
-        key = (pk, discipline.pk, day, value, rec.get("round", "")[:20])
+        key = (pk, discipline.pk, day, rec["result"][:20], rec.get("round", "")[:20])
         if key in existing:
             stats["уже есть"] += 1
             continue
@@ -237,7 +237,7 @@ def rebuild_bests(athlete_ids=None) -> Counter:
     в ЛР и СБ не идёт вовсе: ручное и электронное время не сравниваются, а уже записанные ручные ЛР и СБ снимаются.
     Уже записанный ЛР (например, с WA) заменяется, только если новый лучше на том же снаряде или снаряд «взрослее»."""
     stats = Counter()
-    qs = ProtocolResult.objects.select_related("discipline").exclude(wind__gt=2)
+    qs = ProtocolResult.objects.select_related("discipline").exclude(wind__gt=2).exclude(value=None)
     if athlete_ids is not None:
         qs = qs.filter(athlete_id__in=athlete_ids)
     by_pb, by_sb = {}, {}

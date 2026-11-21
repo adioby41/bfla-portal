@@ -135,3 +135,27 @@ def test_hand_timed_results_never_become_bests(db):
     assert not PersonalBest.objects.filter(athlete=a, discipline__code__in=["run-200", "run-100"]).exists()
     assert stats["ручной хронометраж: не в ЛР и СБ"] == 2 and stats["ЛР: снято с ручным временем"] == 1
     assert a.protocol_results.count() == 3                                    # в результатах ручное остаётся
+
+
+def test_no_mark_statuses_and_record_badges(db, client):
+    from apps.athletes.models import NationalRecord, PersonalBest
+    from apps.athletes.services.protocol_results import rebuild_bests
+    from apps.competitions.models import Discipline
+
+    a = mk("Волков", "Матвей", dob=date(2004, 3, 13))
+    pv = dict(code="pole-vault", last="Волков", first="Матвей", dob="2004-03-13", header="Прыжок с шестом. Мужчины")
+    stats = load([rec(**pv, date="2026-02-21", result="6.01", value=6.01, place=1),
+                  rec(**pv, date="2026-08-05", result="NM", value=None, place=None),
+                  rec(**pv, date="2026-08-05", result="NM", value=None, place=None),       # таблица попыток: дубль
+                  rec(**pv, date="2026-07-22", result="DNS", value=None)])
+    assert stats["добавлено"] == 3 and stats["уже есть"] == 1
+    rebuild_bests()
+    assert PersonalBest.objects.get(athlete=a).result == "6.01"                         # NM и DNS в ЛР не идут
+    disc = Discipline.objects.get(code="pole-vault")
+    for cat in ("RB", "U23"):
+        NationalRecord.objects.create(category=cat, sex="M", discipline=disc, source_name="Шест", result="6.01",
+                                      value="6.010", athletes="Волков Матвей", date=date(2026, 2, 20))
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert page.count('<span class="rec-tag">NR</span>') >= 2 and '<span class="rec-tag">NU23R</span>' in page
+    assert ">NM<" in page or "NM</td>" in page or "NM" in page
+    assert 'data-year="2026">2026 (3)</button>' in page

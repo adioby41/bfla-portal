@@ -176,9 +176,9 @@ def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None
     # Результаты из протоколов: одинаковые у обоих профилей (один и тот же старт) не дублируем
     from ..models import ProtocolResult
 
-    mine = set(ProtocolResult.objects.filter(athlete=keep).values_list("discipline_id", "date", "value", "round"))
+    mine = set(ProtocolResult.objects.filter(athlete=keep).values_list("discipline_id", "date", "result", "round"))
     for r in ProtocolResult.objects.filter(athlete=other):
-        if (r.discipline_id, r.date, r.value, r.round) in mine:
+        if (r.discipline_id, r.date, r.result, r.round) in mine:
             r.delete()
 
     # Все остальные ссылки на спортсмена (заявки, результаты, документы, правки, заявки на нового...)

@@ -339,8 +339,9 @@ class ProtocolResult(models.Model):
     athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE,
                                 related_name="protocol_results")
     discipline = models.ForeignKey(Discipline, verbose_name="дисциплина", on_delete=models.PROTECT, related_name="+")
+    # Результат как в протоколе; без результата — NM, DNS, DNF, DQ (значения тогда нет)
     result = models.CharField("результат", max_length=20)
-    value = models.DecimalField("значение", max_digits=10, decimal_places=3)
+    value = models.DecimalField("значение", max_digits=10, decimal_places=3, null=True, blank=True)
     wind = models.DecimalField("ветер, м/с", max_digits=3, decimal_places=1, null=True, blank=True)
     date = models.DateField("дата")
     competition = models.CharField("соревнование", max_length=250)
@@ -355,8 +356,8 @@ class ProtocolResult(models.Model):
         ordering = ["-date", "discipline__sort_order"]
         verbose_name = "результат из протокола"
         verbose_name_plural = "результаты из протоколов"
-        constraints = [models.UniqueConstraint(fields=["athlete", "discipline", "date", "value", "round"],
-                                               name="unique_protocol_result")]
+        constraints = [models.UniqueConstraint(fields=["athlete", "discipline", "date", "result", "round"],
+                                               name="unique_protocol_result_v2")]
 
     def __str__(self):
         return f"{self.athlete} {self.discipline}: {self.result} ({self.date:%d.%m.%Y})"

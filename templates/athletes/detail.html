@@ -23,7 +23,7 @@
   {% if top_wa %}<div>Лучшие очки WA: <b class="mono">{{ top_wa.wa_points }}</b> <span class="muted">· {{ top_wa.discipline }}, {{ top_wa.result }}</span></div>{% endif %}
   <div class="table-scroll"><table class="list results-table">
     <tr><th>Вид</th><th>Результат</th><th>Очки WA</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
-    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="mono">{{ p.result }}{% if p.hand_timed %}h{% endif %}{% if p.wind_assisted %}*{% endif %}{% if p.implement %} <span class="muted small">{{ p.implement }}</span>{% endif %}</td><td class="mono">{% if p.wa_points %}<b>{{ p.wa_points }}</b>{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td class="comp-name">{{ p.competition }}</td></tr>
+    {% for p in pbs %}<tr><td>{{ p.discipline }}</td><td class="mono">{{ p.result }}{% if p.hand_timed %}h{% endif %}{% if p.wind_assisted %}*{% endif %}{% for m in p.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% if p.implement %} <span class="muted small">{{ p.implement }}</span>{% endif %}</td><td class="mono">{% if p.wa_points %}<b>{{ p.wa_points }}</b>{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono">{{ p.wind|default:"" }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td class="comp-name">{{ p.competition }}</td></tr>
     {% empty %}<tr><td colspan="6" class="muted">Пока нет. Появятся после итоговых протоколов.</td></tr>{% endfor %}
   </table></div>
   {% if pb_hand %}<p class="muted small">h — ручной хронометраж</p>{% endif %}
@@ -35,7 +35,7 @@
   {% if sb_years|length > 1 %}<div class="row-gap season-pills" data-target="sb-table">{% for y in sb_years %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ y }}">{{ y }}</button>{% endfor %}</div>{% endif %}
   <div class="table-scroll"><table class="list results-table" id="sb-table">
     <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
-    {% for s in sbs %}<tr data-year="{{ s.season }}"><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}{% if s.hand_timed %}h{% endif %}{% if s.wind_assisted %}*{% endif %}{% if s.implement %} <span class="muted small">{{ s.implement }}</span>{% endif %}</td><td class="mono">{{ s.wind|default:"" }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td class="comp-name">{{ s.competition }}</td></tr>{% endfor %}
+    {% for s in sbs %}<tr data-year="{{ s.season }}"><td class="mono">{{ s.season }}</td><td>{{ s.discipline }}</td><td class="mono">{{ s.result }}{% if s.hand_timed %}h{% endif %}{% if s.wind_assisted %}*{% endif %}{% for m in s.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% if s.implement %} <span class="muted small">{{ s.implement }}</span>{% endif %}</td><td class="mono">{{ s.wind|default:"" }}</td><td class="mono">{{ s.date|date:"d.m.Y" }}</td><td class="comp-name">{{ s.competition }}</td></tr>{% endfor %}
   </table></div>
   {% if sb_hand %}<p class="muted small">h — ручной хронометраж</p>{% endif %}
 </section>
@@ -44,10 +44,10 @@
 {% if result_seasons %}
 <section class="card stack">
   <h2>Результаты</h2>
-  {% if result_seasons|length > 1 %}<div class="row-gap season-pills" data-target="res-table">{% for year, rows in result_seasons %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ year }}">{{ year }}</button>{% endfor %}</div>{% endif %}
+  {% if result_seasons %}<div class="row-gap season-pills" data-target="res-table">{% for year, rows in result_seasons %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ year }}">{{ year }} ({{ rows|length }})</button>{% endfor %}</div>{% endif %}
   <div class="table-scroll"><table class="list results-table" id="res-table">
     <tr><th>Дата</th><th class="comp-name">Соревнование</th><th>Вид</th><th>Раунд</th><th>Место</th><th>Результат</th><th>Ветер</th></tr>
-    {% for year, rows in result_seasons %}{% for r in rows %}<tr data-year="{{ year }}"><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{{ r.competition }}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endfor %}{% endfor %}
+    {% for year, rows in result_seasons %}{% for r in rows %}<tr data-year="{{ year }}"><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{{ r.competition }}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% for m in r.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endfor %}{% endfor %}
   </table></div>
   <p class="muted small">h — ручной хронометраж, * — попутный ветер больше +2,0 м/с. Из протоколов соревнований. Если нашли ошибку, напишите в федерацию.</p>
 </section>
@@ -63,6 +63,8 @@
 </section>
 <style>
 .results-table td, .results-table th { white-space: nowrap; }
+.rec-tag { display: inline-block; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px;
+  border-radius: 999px; background: var(--navy, #232357); color: #fff; vertical-align: middle; }
 .results-table td.comp-name, .results-table th.comp-name { white-space: normal; width: 100%; min-width: 220px; }
 </style>
 <script>
