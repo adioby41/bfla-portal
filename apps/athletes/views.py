@@ -32,7 +32,8 @@ def registry(request):
         for word in q.split():
             qs = qs.filter(Q(last_name__icontains=word) | Q(first_name__icontains=word)
                            | Q(last_name__icontains=word.capitalize()) | Q(first_name__icontains=word.capitalize())
-                           | Q(last_name_lat__icontains=word))
+                           | Q(last_name_lat__icontains=word) | Q(former_names__icontains=word)
+                           | Q(former_names__icontains=word.capitalize()))
     if sex in ("M", "F"):
         qs = qs.filter(sex=sex)
     region_id = int_param(region)

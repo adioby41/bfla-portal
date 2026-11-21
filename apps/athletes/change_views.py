@@ -19,6 +19,7 @@ from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, Docu
 from .services import changes as change_service
 from .services import guests as guest_service
 from .services import coach_tools, submissions
+from .services import merge as merge_service
 from .services.documents import expires_soon
 
 
@@ -120,7 +121,7 @@ def review_list(request):
     """Раздел «Правки» для администратора федерации: вкладки «Спортсмены», «Документы», «Тренеры»."""
     _federation(request)
     tab = request.GET.get("tab")
-    tab = tab if tab in ("documents", "coaches", "new", "online") else "athletes"
+    tab = tab if tab in ("documents", "coaches", "new", "online", "duplicates") else "athletes"
     context = {"tab": tab}
     if tab == "athletes":
         status = request.GET.get("status", AthleteChangeRequest.Status.PENDING)
@@ -151,6 +152,17 @@ def review_list(request):
             guest.start_rows = list(guest_service.starts(guest)[:6])
         context["exact"] = sum(1 for g in items if guest_service.exact_match(g) is not None)
         context.update(items=items, regions=Region.objects.order_by("sort_order", "name"))
+    elif tab == "duplicates":
+        kind = request.GET.get("kind", "")
+        kind = kind if kind in (merge_service.SURNAME, merge_service.TYPO) else None
+        pairs = merge_service.candidate_pairs(kind, limit=100)
+        for p in pairs:
+            for a in (p.first, p.second):
+                a.n_starts = a.entry_rows.count() + a.heat_entries.count()
+                a.n_bests = a.personalbests.count()
+            # основной профиль по умолчанию — тот, где больше данных
+            p.keep = p.first if (p.first.n_starts, p.first.n_bests) >= (p.second.n_starts, p.second.n_bests) else p.second
+        context.update(pairs=pairs, kind=kind or "", kinds=[merge_service.SURNAME, merge_service.TYPO])
     else:
         context["groups"] = coach_tools.duplicate_groups()
     context["counts"] = {
@@ -160,6 +172,40 @@ def review_list(request):
         "new": NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count(),
     }
     return render(request, "athletes/review.html", context)
+
+
+@login_required
+@require_POST
+def merge_athletes(request):
+    """Дубли: объединить два профиля в один или отметить, что это разные люди."""
+    _federation(request)
+    ids = [int(x) for x in (request.POST.get("first", ""), request.POST.get("second", "")) if x.isdecimal()]
+    found = {a.pk: a for a in Athlete.objects.filter(pk__in=ids)}
+    back = reverse("athletes:review") + "?tab=duplicates" + (f"&kind={request.POST['kind']}" if request.POST.get("kind") else "")
+    if len(found) != 2:
+        messages.error(request, "Профиль уже объединён или удалён.")
+        return redirect(back)
+    a, b = found[ids[0]], found[ids[1]]
+    if request.POST.get("action") == "different":
+        merge_service.mark_different(a, b, request.user)
+        messages.success(request, f"{a.full_name} и {b.full_name}: отмечено, что это разные люди.")
+        return redirect(back)
+    keep_id = request.POST.get("keep", "")
+    if not keep_id.isdecimal() or int(keep_id) not in found:
+        messages.error(request, "Выберите, какой профиль оставить.")
+        return redirect(back)
+    keep = found[int(keep_id)]
+    other = b if keep is a else a
+    surname = request.POST.get("surname", "").strip() or None
+    if surname and surname not in (a.last_name, b.last_name):
+        surname = None
+    try:
+        merge_service.merge(keep, other, current_last_name=surname)
+    except merge_service.MergeError as exc:
+        messages.error(request, str(exc))
+        return redirect(back)
+    messages.success(request, f"Объединено в профиль «{keep.full_name}». Прежние фамилии: {keep.former_names or '—'}.")
+    return redirect(back)
 
 
 @login_required

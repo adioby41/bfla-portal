@@ -129,6 +129,8 @@ class Athlete(models.Model):
     coaches = models.ManyToManyField(Coach, verbose_name="тренеры", blank=True, related_name="athletes")
     # Тренеры строкой, как в заявке. Из неё заполняется справочник тренеров.
     coaches_text = models.CharField("тренеры (как в заявке)", max_length=255, blank=True)
+    # Прежние фамилии (брак, развод, опечатки в протоколах): по ним тоже находится спортсмен. Через запятую
+    former_names = models.CharField("прежние фамилии", max_length=255, blank=True)
 
     rank = models.CharField("разряд / звание", max_length=5, choices=SportsRank.choices, blank=True)
     rank_date = models.DateField("дата присвоения", null=True, blank=True)
@@ -314,6 +316,25 @@ class SeasonBest(BestResult):
         ]
         verbose_name = "лучший в сезоне"
         verbose_name_plural = "лучшие в сезоне"
+
+
+class NotSameAthlete(models.Model):
+    """Администратор решил, что два похожих спортсмена — разные люди: пара больше не предлагается к объединению."""
+
+    first = models.ForeignKey(Athlete, on_delete=models.CASCADE, related_name="+")
+    second = models.ForeignKey(Athlete, on_delete=models.CASCADE, related_name="+")
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["first", "second"], name="unique_not_same_athlete")]
+        verbose_name = "разные люди"
+        verbose_name_plural = "разные люди"
+
+    @classmethod
+    def pair(cls, a_id: int, b_id: int) -> tuple[int, int]:
+        return (a_id, b_id) if a_id < b_id else (b_id, a_id)
 
 
 class AthleteChangeRequest(models.Model):

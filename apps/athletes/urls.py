@@ -23,5 +23,6 @@ urlpatterns = [
     path("federation/guests/<int:pk>/", change_views.guest_decide, name="guest_decide"),
     path("federation/guests/bulk/", change_views.guests_bulk, name="guests_bulk"),
     path("federation/coaches/merge/", change_views.merge_coaches, name="merge_coaches"),
+    path("federation/athletes/merge/", change_views.merge_athletes, name="merge_athletes"),
     path("federation/changes/<int:pk>/", change_views.review_decide, name="review_decide"),
 ]

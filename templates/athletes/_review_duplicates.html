@@ -1,0 +1,21 @@
+{% for p in pairs %}
+<section class="card stack">
+  <div class="row-gap"><span class="badge">{{ p.kind|capfirst }}</span><span class="muted small">{{ p.first.birth_date|date:"d.m.Y" }}</span></div>
+  <form method="post" action="{% url 'athletes:merge_athletes' %}" class="stack">
+    {% csrf_token %}
+    <input type="hidden" name="first" value="{{ p.first.pk }}"><input type="hidden" name="second" value="{{ p.second.pk }}">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <div class="table-scroll"><table class="list">
+      <tr><th>Оставить профиль</th><th>Фамилия сейчас</th><th>Спортсмен</th><th>Пол</th><th>Регион</th><th>Старты</th><th>ЛР</th></tr>
+      {% with a=p.first %}{% include "athletes/_review_duplicate_row.html" %}{% endwith %}
+      {% with a=p.second %}{% include "athletes/_review_duplicate_row.html" %}{% endwith %}
+    </table></div>
+    <div class="row-gap">
+      <button class="btn primary small" name="action" value="merge" onclick="return confirm('Объединить два профиля в один? Второй профиль будет удалён, его старты и результаты перейдут в оставленный.')">Объединить</button>
+      <button class="btn small" name="action" value="different">Это разные люди</button>
+    </div>
+  </form>
+</section>
+{% empty %}
+<section class="card muted">Похожих профилей не нашли.</section>
+{% endfor %}

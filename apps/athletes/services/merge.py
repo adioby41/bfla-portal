@@ -1,0 +1,166 @@
+"""Дубли спортсменов: поиск пар и объединение в один профиль.
+
+Пары двух видов:
+- «смена фамилии» — женщины с тем же именем и датой рождения, разные фамилии (брак, развод);
+- «опечатка» — та же дата рождения, а фамилия или имя отличаются на 1–2 буквы.
+
+Объединение переносит на основной профиль заявки, результаты, документы, правки, ЛР и СБ (по виду остаётся лучший),
+тренеров и основные виды, дополняет пустые поля и запоминает фамилию второго профиля как прежнюю."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+
+from django.db import transaction
+
+from ..models import Athlete, NotSameAthlete, PersonalBest, SeasonBest
+
+SURNAME = "смена фамилии"
+TYPO = "опечатка"
+# Поля, которые берутся у второго профиля, если у основного пусто
+FILL = ["middle_name", "last_name_lat", "first_name_lat", "citizenship_id", "school_id", "school2_id", "rank",
+        "rank_date", "id_document", "coaches_text", "region2_id", "region2_contract", "region2_until", "photo"]
+
+
+class MergeError(Exception):
+    pass
+
+
+@dataclass
+class Pair:
+    kind: str
+    first: Athlete
+    second: Athlete
+
+
+def _norm(s: str) -> str:
+    return s.lower().replace("ё", "е").strip()
+
+
+def distance(a: str, b: str, limit: int = 2) -> int:
+    """Расстояние Левенштейна (с ранним выходом, если больше limit)."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        if min(cur) > limit:
+            return limit + 1
+        prev = cur
+    return prev[-1]
+
+
+def pair_kind(a: Athlete, b: Athlete) -> str | None:
+    """Вид пары или None, если это не похоже на одного человека."""
+    if a.birth_date != b.birth_date:
+        return None
+    la, lb, fa, fb = _norm(a.last_name), _norm(b.last_name), _norm(a.first_name), _norm(b.first_name)
+    if la == lb and fa == fb:
+        return TYPO
+    if fa == fb and la != lb:
+        if min(len(la), len(lb)) >= 4 and distance(la, lb) <= 2:
+            return TYPO
+        if a.sex == "F" and b.sex == "F":
+            return SURNAME
+        return None
+    if la == lb and min(len(fa), len(fb)) >= 4 and distance(fa, fb) <= 2:
+        return TYPO
+    return None
+
+
+def candidate_pairs(kind: str | None = None, limit: int = 300) -> list[Pair]:
+    """Пары-кандидаты по всей базе (без гостей онлайна и без отмеченных «разные люди»)."""
+    athletes = list(Athlete.objects.exclude(status=Athlete.Status.GUEST).select_related("region"))
+    skip = set(NotSameAthlete.objects.values_list("first_id", "second_id"))
+    by_date = defaultdict(list)
+    for a in athletes:
+        by_date[a.birth_date].append(a)
+    pairs = []
+    for group in by_date.values():
+        if len(group) < 2:
+            continue
+        for i, a in enumerate(group):
+            for b in group[i + 1:]:
+                if NotSameAthlete.pair(a.pk, b.pk) in skip:
+                    continue
+                k = pair_kind(a, b)
+                if k and (kind is None or k == kind):
+                    first, second = (a, b) if a.pk < b.pk else (b, a)
+                    pairs.append(Pair(k, first, second))
+    pairs.sort(key=lambda p: (p.kind != SURNAME, _norm(p.first.last_name)))
+    return pairs[:limit]
+
+
+def _better(model, x, y):
+    """Лучший из двух результатов по одному виду (время — меньше, остальное — больше)."""
+    if x.value is None:
+        return y
+    if y.value is None:
+        return x
+    lower = x.discipline.lower_is_better
+    return x if (x.value <= y.value if lower else x.value >= y.value) else y
+
+
+def _add_former(keep: Athlete, surname: str) -> None:
+    names = [n.strip() for n in keep.former_names.split(",") if n.strip()]
+    if surname and _norm(surname) != _norm(keep.last_name) and _norm(surname) not in {_norm(n) for n in names}:
+        names.append(surname)
+    keep.former_names = ", ".join(names)[:255]
+
+
+@transaction.atomic
+def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None) -> Athlete:
+    """Объединить other в keep. current_last_name — фамилия, которая остаётся (по умолчанию фамилия keep)."""
+    from apps.entries.models import EntryRow
+    from apps.protocols.models import HeatEntry
+
+    if keep.pk == other.pk:
+        raise MergeError("Это один и тот же профиль.")
+    if keep.is_guest or other.is_guest:
+        raise MergeError("Участника онлайна без карточки переносят во вкладке «Из онлайна».")
+    clash = EntryRow.objects.filter(athlete=keep, event_id__in=EntryRow.objects.filter(athlete=other)
+                                    .values("event_id")).exists()
+    if clash:
+        raise MergeError("Оба профиля заявлены в одном и том же виде одного соревнования: это разные люди.")
+
+    # ЛР и СБ: по виду (и сезону) остаётся лучший
+    for model, keys in ((PersonalBest, ("discipline_id",)), (SeasonBest, ("discipline_id", "season"))):
+        mine = {tuple(getattr(r, k) for k in keys): r for r in model.objects.filter(athlete=keep).select_related("discipline")}
+        for r in model.objects.filter(athlete=other).select_related("discipline"):
+            key = tuple(getattr(r, k) for k in keys)
+            if key not in mine:
+                model.objects.filter(pk=r.pk).update(athlete=keep)
+            elif _better(model, r, mine[key]) is r:
+                mine[key].delete()
+                model.objects.filter(pk=r.pk).update(athlete=keep)
+            else:
+                r.delete()
+
+    # Все остальные ссылки на спортсмена (заявки, результаты, документы, правки, заявки на нового...)
+    for rel in Athlete._meta.related_objects:
+        if rel.many_to_many or rel.related_model in (PersonalBest, SeasonBest, NotSameAthlete):
+            continue
+        rel.related_model._base_manager.filter(**{rel.field.name: other}).update(**{rel.field.name: keep})
+    assert not EntryRow.objects.filter(athlete=other).exists() and not HeatEntry.objects.filter(athlete=other).exists()
+
+    keep.coaches.add(*other.coaches.all())
+    keep.main_disciplines.add(*other.main_disciplines.all())
+    for field in FILL:
+        if not getattr(keep, field) and getattr(other, field):
+            setattr(keep, field, getattr(other, field))
+    for name in [n for n in other.former_names.split(",") if n.strip()]:
+        _add_former(keep, name.strip())
+    old_last = keep.last_name
+    if current_last_name and _norm(current_last_name) != _norm(keep.last_name):
+        keep.last_name = current_last_name
+        _add_former(keep, old_last)
+    _add_former(keep, other.last_name)
+    keep.save()
+    other.delete()
+    return keep
+
+
+def mark_different(a: Athlete, b: Athlete, user=None) -> None:
+    first, second = NotSameAthlete.pair(a.pk, b.pk)
+    NotSameAthlete.objects.get_or_create(first_id=first, second_id=second, defaults={"decided_by": user})

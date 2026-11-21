@@ -6,6 +6,7 @@
   <div class="comp-info">
     <div class="muted"><a href="{% url 'athletes:registry' %}">← Спортсмены</a></div>
     <h1>{{ athlete.full_name }}</h1>
+    {% if athlete.former_names %}<div class="muted">ранее: {{ athlete.former_names }}</div>{% endif %}
     {% if athlete.last_name_lat %}<div class="muted">{{ athlete.last_name_lat|upper }} {{ athlete.first_name_lat }}</div>{% endif %}
     <div class="comp-meta">{{ athlete.birth_date.year }} г.р.{% if athlete.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ athlete.age_category }}</span>{% endif %} · {{ athlete.affiliation }}{% if athlete.rank %} · {{ athlete.get_rank_display }}{% endif %}</div>
     {% if athlete.school %}<div>Учреждение: {{ athlete.school }}{% if athlete.school2 %}, {{ athlete.school2 }}{% endif %}</div>{% endif %}
