@@ -1,0 +1,69 @@
+"""Аналитика: доступ только администраторам федерации, все вкладки открываются, ключевые расчёты."""
+
+from datetime import date
+
+import pytest
+from django.urls import reverse
+
+from apps.accounts.models import Region
+from apps.analytics import services as s
+from apps.analytics.models import QualifyingStandard
+from apps.athletes.models import Athlete, Coach, NationalRecord
+from apps.athletes.services.protocol_results import load
+from apps.competitions.models import Discipline
+
+
+@pytest.fixture
+def data(db):
+    brest, gomel = Region.objects.get(name="Брестская"), Region.objects.get(name="Гомельская")
+    people = []
+    for i, (region, born) in enumerate([(brest, 1998), (brest, 2009), (gomel, 2000), (gomel, 2009)]):
+        people.append(Athlete.objects.create(last_name=f"Бегун{i}", first_name="Иван", sex="M",
+                                             birth_date=date(born, 5, 1), region=region))
+    coach = Coach.objects.create(last_name="Тренеров", first_name="Иван")
+    coach.athletes.add(people[0], people[1])
+    recs = []
+    for i, a in enumerate(people):
+        for j, (day, t) in enumerate([("2025-06-01", 10.9), ("2026-05-01", 10.6), ("2026-06-01", 10.5), ("2026-07-01", 10.7)]):
+            if i == 3 and day.startswith("2026"):
+                continue                                  # не выступил в 2026: отсев
+            v = round(t + i * 0.2, 2)
+            recs.append({"file": "x.pdf", "comp": "Чемпионат", "date": day, "code": "run-100", "sex": "M", "round": "",
+                         "header": "100 м", "last": a.last_name, "first": "Иван", "dob": a.birth_date.isoformat(),
+                         "result": f"{v:.2f}", "value": v, "wind": "", "place": i + 1})
+    recs.append({"file": "x.pdf", "comp": "Кубок", "date": "2026-06-05", "code": "run-100", "sex": "M", "round": "",
+                 "header": "100 м", "last": "Бегун0", "first": "Иван", "dob": "1998-05-01", "result": "10.2",
+                 "value": 10.2, "wind": "", "place": 1})            # ручное время: в топ не идёт
+    load(recs)
+    NationalRecord.objects.create(category="RB", sex="M", discipline=Discipline.objects.get(code="run-100"),
+                                  source_name="100 м", result="10.18", value="10.180")
+    QualifyingStandard.objects.create(name="ЧЕ U18", discipline=Discipline.objects.get(code="run-100"), sex="M",
+                                      group="U18", result="11.00", season=2026)
+    return people
+
+
+def test_only_federation_admin(client, django_user_model, data):
+    assert client.get(reverse("analytics:index")).status_code == 302
+    client.force_login(django_user_model.objects.create_user("x", password="p-12345678"))
+    assert client.get(reverse("analytics:index")).status_code == 403
+
+
+@pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "age", "coaches", "depth",
+                                 "standards", "calendar", "stability", "quality"])
+def test_all_tabs_render(admin_client, data, tab):
+    response = admin_client.get(reverse("analytics:index"), {"tab": tab, "season": 2026, "a": data[0].pk, "b": data[2].pk})
+    assert response.status_code == 200
+
+
+def test_leaders_progression_dropout_and_standards(data):
+    d = Discipline.objects.get(code="run-100")
+    top = s.leaders(2026, d.pk, "M")["top"]
+    assert [b.result for b in top] == ["10.50", "10.70", "10.90"] and top[0].pct_nr == 97.0 and top[0].wa
+    assert s.leaders(2026, d.pk, "M", hand=True)["top"][0].result == "10.2"
+    prog = s.progression(data[0], d.pk)
+    assert [p["pb"] for p in prog["points"]] == [True, True, True, False, False]
+    drop = s.dropout(2026)
+    assert drop["was"] == 4 and drop["gone"] == 1
+    std = s.standards()
+    assert [b.athlete.pk for b in std[0]["athletes"]] == [data[1].pk]   # U18 в 2026: 2009 г.р.
+    assert s.coaches_and_schools(2026)[0]["growth"] is not None

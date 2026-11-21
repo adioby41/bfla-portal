@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.scoring",
     "apps.lynx",
     "apps.live",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [

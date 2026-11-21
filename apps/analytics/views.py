@@ -1,0 +1,99 @@
+"""Аналитика результатов: одна страница с вкладками, только для администраторов федерации."""
+
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from django.shortcuts import render
+
+from apps.accounts.models import Region
+from apps.accounts.roles import is_federation_admin
+from apps.athletes.models import Athlete
+from apps.competitions.models import Discipline
+
+from . import services as s
+
+TABS = [("overview", "Обзор"), ("leaders", "Лидеры сезона"), ("athlete", "Спортсмен"), ("regions", "Регионы"),
+        ("ranks", "Разряды"), ("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"),
+        ("depth", "Глубина вида"), ("standards", "Нормативы отбора"), ("calendar", "Календарь формы"),
+        ("stability", "Стабильность"), ("quality", "Качество данных")]
+SEXES = [("M", "Мужчины"), ("F", "Женщины")]
+DISCIPLINE_GROUPS = [("", "Все виды"), ("run", "Бег"), ("hurdles", "Барьеры"), ("steeple", "С/п"), ("walk", "Ходьба"),
+                     ("jump_h", "Прыжки горизонт."), ("jump_v", "Прыжки вертик."), ("throw", "Метания")]
+
+
+def _int(value):
+    return int(value) if value and str(value).isdecimal() else None
+
+
+@login_required
+def analytics(request):
+    if not is_federation_admin(request.user):
+        raise PermissionDenied("Аналитика доступна администраторам федерации")
+    g = request.GET
+    tab = g.get("tab") if g.get("tab") in dict(TABS) else "overview"
+    seasons = s.seasons() or [2026]
+    season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
+    group = g.get("group") if g.get("group") in s.GROUPS else ""
+    region_id = _int(g.get("region"))
+    disciplines = list(s.disciplines_with_results())
+    discipline_id = _int(g.get("d")) or (next((d.pk for d in disciplines if d.code == "run-100"), None)
+                                          or (disciplines[0].pk if disciplines else None))
+    ctx = {"tabs": TABS, "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
+           "group": group, "groups": [(c, s.GROUP_LABELS[c]) for c in s.GROUPS], "region": region_id,
+           "regions": Region.objects.order_by("sort_order", "name"), "disciplines": disciplines, "d": discipline_id,
+           "query": g.copy()}
+
+    if tab == "overview":
+        ctx["data"] = s.overview()
+    elif tab == "leaders" and discipline_id:
+        hand = g.get("hand") == "1"
+        implement = g.get("impl", "")
+        ctx.update(hand=hand, impl=implement,
+                   data=s.leaders(season, discipline_id, sex, group, region_id, hand=hand, implement=implement),
+                   discipline=Discipline.objects.get(pk=discipline_id))
+    elif tab == "athlete":
+        q = g.get("q", "").strip()
+        a, b = _int(g.get("a")), _int(g.get("b"))
+        if q:
+            words = q.split()
+            qs = Athlete.objects.exclude(status=Athlete.Status.GUEST)
+            for w in words:
+                qs = qs.filter(Q(last_name__icontains=w) | Q(first_name__icontains=w) | Q(last_name__icontains=w.capitalize()))
+            ctx["found"] = qs.select_related("region").order_by("last_name", "first_name")[:30]
+        ctx["q"] = q
+        if a:
+            athlete = Athlete.objects.select_related("region").filter(pk=a).first()
+            if athlete:
+                own = list(Discipline.objects.filter(pk__in=athlete.protocol_results.exclude(value=None)
+                                                     .values_list("discipline_id", flat=True)).order_by("sort_order"))
+                other = Athlete.objects.filter(pk=b).first() if b else None
+                common = s.common_disciplines(athlete, other) if other else own
+                d_id = _int(g.get("ad")) if _int(g.get("ad")) in {d.pk for d in common} else (common[0].pk if common else None)
+                ctx.update(athlete=athlete, other=other, own=own, common=common, ad=d_id,
+                           profile=s.athlete_profile(athlete, season),
+                           prog=s.progression(athlete, d_id) if d_id else None,
+                           prog_other=s.progression(other, d_id) if other and d_id else None)
+    elif tab == "regions":
+        ctx["data"] = s.regions(season, g.get("sex") if g.get("sex") in ("M", "F") else None)
+        ctx["any_sex"] = g.get("sex") not in ("M", "F")
+    elif tab == "ranks":
+        by = g.get("by") if g.get("by") in ("region", "school", "coach") else "region"
+        ctx.update(by=by, data=s.ranks_summary(season, by))
+    elif tab == "age":
+        ctx.update(pyramid=s.age_pyramid(season, region_id), drop=s.dropout(season) if season - 1 in seasons else None)
+    elif tab == "coaches":
+        by = g.get("by") if g.get("by") in ("coach", "school") else "coach"
+        ctx.update(by=by, data=s.coaches_and_schools(season, by), has_prev=season - 1 in seasons)
+    elif tab == "depth":
+        ctx.update(data=s.depth(season, sex, group or "SEN"), depth_group=group or "SEN")
+    elif tab == "standards":
+        ctx["data"] = s.standards()
+    elif tab == "calendar":
+        dg = g.get("dg") if g.get("dg") in dict(DISCIPLINE_GROUPS) else ""
+        ctx.update(dg=dg, dgroups=DISCIPLINE_GROUPS, data=s.form_calendar(season, dg))
+    elif tab == "stability" and discipline_id:
+        ctx.update(data=s.stability(season, discipline_id, sex, group), discipline=Discipline.objects.get(pk=discipline_id))
+    elif tab == "quality":
+        ctx["data"] = s.suspicious()
+    return render(request, "analytics/index.html", ctx)
