@@ -73,9 +73,9 @@ def _better(lower: bool, a: Decimal, b: Decimal) -> bool:
 
 def season_bests(season: int, *, discipline_id: int | None = None, sex: str | None = None, group: str | None = None,
                  region_id: int | None = None, implement: str | None = None, hand: bool = False) -> list[Best]:
-    """Лучшие результаты сезона: по одной строке на спортсмена, вид и снаряд."""
-    qs = (ProtocolResult.objects.filter(date__year=season).exclude(value=None).exclude(wind__gt=2)
-          .select_related("athlete__region", "discipline"))
+    """Лучшие результаты сезона: по одной строке на спортсмена, вид и снаряд.
+    Результаты читаются кортежами, спортсмены и виды — один раз: на 100 тыс. строк это секунды, а не десятки."""
+    qs = ProtocolResult.objects.filter(date__year=season).exclude(value=None).exclude(wind__gt=2)
     if discipline_id:
         qs = qs.filter(discipline_id=discipline_id)
     if sex:
@@ -84,26 +84,36 @@ def season_bests(season: int, *, discipline_id: int | None = None, sex: str | No
         qs = qs.filter(athlete__region_id=region_id)
     if implement is not None:
         qs = qs.filter(implement=implement)
-    best: dict[tuple, Best] = {}
-    for r in qs.iterator(chunk_size=5000):
-        is_hand = is_hand_timed(r.discipline, r.result)
+    disciplines = {d.pk: d for d in Discipline.objects.all()}
+    groups: dict[int, str] = {}
+    best: dict[tuple, list] = {}
+    hand_cache: dict[tuple, bool] = {}
+    for a_id, d_id, result, value, day, comp, impl, wind, birth in qs.values_list(
+            "athlete_id", "discipline_id", "result", "value", "date", "competition", "implement", "wind",
+            "athlete__birth_date").iterator(chunk_size=10000):
+        d = disciplines[d_id]
+        hk = (d_id, result)
+        is_hand = hand_cache.get(hk)
+        if is_hand is None:
+            is_hand = hand_cache[hk] = is_hand_timed(d, result)
         if is_hand and not hand:
             continue
-        g = group_of(r.athlete.birth_date, season)
+        g = groups.get(a_id)
+        if g is None:
+            g = groups[a_id] = group_of(birth, season)
         if group and g != group:
             continue
-        key = (r.athlete_id, r.discipline_id, r.implement)
+        key = (a_id, d_id, impl)
         cur = best.get(key)
         if cur is None:
-            best[key] = Best(r.athlete, r.discipline, r.result, r.value, r.date, r.competition, r.implement, r.wind,
-                             g, is_hand, 1, [r.value])
+            best[key] = [result, value, day, comp, wind, is_hand, [value]]
             continue
-        cur.n += 1
-        cur.values.append(r.value)
-        if _better(r.discipline.lower_is_better, r.value, cur.value):
-            cur.result, cur.value, cur.date, cur.competition, cur.wind, cur.hand = (
-                r.result, r.value, r.date, r.competition, r.wind, is_hand)
-    return list(best.values())
+        cur[6].append(value)
+        if _better(d.lower_is_better, value, cur[1]):
+            cur[:6] = [result, value, day, comp, wind, is_hand]
+    athletes = Athlete.objects.select_related("region", "school").in_bulk({k[0] for k in best})
+    return [Best(athletes[a], disciplines[d], v[0], v[1], v[2], v[3], i, v[4], groups[a], v[5], len(v[6]), v[6])
+            for (a, d, i), v in best.items()]
 
 
 def national_records() -> dict[tuple[str, str], Decimal]:
@@ -124,8 +134,8 @@ def enrich(rows: list[Best], season: int) -> list[Best]:
         d = b.discipline
         b.wa = best_points(b, b.athlete)
         key = ranks.event_key(d.code.removesuffix("-sh"), d.group, d.distance_m, d.short_track)
-        b.rank = "" if b.hand or b.implement and d.group == "throw" and "по возрасту" not in b.implement else \
-            ranks.rank_for(key, b.athlete.sex, b.group, b.value)
+        # разряд: не за ручное время и не за детский снаряд без веса (у порогов для метаний свой вес по возрасту)
+        b.rank = "" if b.hand or "детский снаряд" in b.implement else ranks.rank_for(key, b.athlete.sex, b.group, b.value)
         nr = records.get((d.code.removesuffix("-sh"), b.athlete.sex))
         if nr and b.value and not b.implement:
             b.pct_nr = round(float(nr / b.value * 100) if d.lower_is_better else float(b.value / nr * 100), 1)
@@ -245,13 +255,41 @@ def common_disciplines(a: Athlete, b: Athlete) -> list[Discipline]:
 
 # --- 4–5. Регионы и разряды ------------------------------------------------------------------------------------------
 
+_MEMO: dict = {}
+
+
+def _version() -> int:
+    """Меняется, когда загружены новые результаты: тогда все кэши аналитики считаются заново."""
+    return ProtocolResult.objects.count()
+
+
 def _all_bests(season: int, sex: str | None = None) -> list[Best]:
-    key = f"analytics:bests:{season}:{sex}"
-    rows = cache.get(key)
-    if rows is None:
-        rows = enrich(season_bests(season, sex=sex), season)
-        cache.set(key, rows, CACHE_SECONDS)
+    """Лучшие результаты сезона по всем видам — в памяти процесса (большой список, в Redis его не кладём)."""
+    import time
+
+    key = (season, sex, _version())
+    hit = _MEMO.get(key)
+    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    rows = enrich(season_bests(season, sex=sex), season)
+    _MEMO.clear()
+    _MEMO[key] = (time.monotonic(), rows)
     return rows
+
+
+def cached(name: str):
+    """Итог вкладки — в общий кэш (Redis): он маленький, а считается долго."""
+    def wrap(fn):
+        def inner(*args, **kwargs):
+            key = f"analytics:{name}:{_version()}:{args}:{sorted(kwargs.items())}"
+            data = cache.get(key)
+            if data is None:
+                data = fn(*args, **kwargs)
+                cache.set(key, data, CACHE_SECONDS * 6)
+            return data
+        inner.__wrapped__ = fn
+        return inner
+    return wrap
 
 
 def top_athletes(rows: list[Best], n: int = TOP_N) -> set[int]:
@@ -274,16 +312,19 @@ def athlete_rank(rows: list[Best]) -> dict[int, str]:
     return best
 
 
+@cached("regions")
 def regions(season: int, sex: str | None = None) -> list[dict]:
     rows = _all_bests(season, sex)
     tops, rank = top_athletes(rows), athlete_rank(rows)
     by_region = defaultdict(list)
+    wa_best = defaultdict(int)
     for b in rows:
         by_region[b.athlete.region.name if b.athlete.region else "—"].append(b)
+        wa_best[b.athlete.pk] = max(wa_best[b.athlete.pk], b.wa or 0)
     out = []
     for name, items in by_region.items():
         athletes = {b.athlete.pk for b in items}
-        best_wa = sorted((max((x.wa or 0) for x in items if x.athlete.pk == a) for a in athletes), reverse=True)[:10]
+        best_wa = sorted((wa_best[a] for a in athletes), reverse=True)[:10]
         out.append({"region": name, "athletes": len(athletes), "top": len(athletes & tops),
                     "high": sum(1 for a in athletes if rank.get(a) in HIGH_RANKS),
                     "ms": sum(1 for a in athletes if rank.get(a) in ("МС", "МСМК")),
@@ -291,6 +332,7 @@ def regions(season: int, sex: str | None = None) -> list[dict]:
     return sorted(out, key=lambda r: (-r["top"], -r["high"]))
 
 
+@cached("ranks")
 def ranks_summary(season: int, by: str = "region") -> dict:
     """Сколько спортсменов выполнили разряды: по областям, учреждениям или тренерам."""
     rows = _all_bests(season)
@@ -374,6 +416,7 @@ def improvement(season: int) -> dict[int, float]:
     return {a: statistics.mean(v) for a, v in per.items()}
 
 
+@cached("coaches")
 def coaches_and_schools(season: int, by: str = "coach") -> list[dict]:
     rows = _all_bests(season)
     tops, rank, growth = top_athletes(rows), athlete_rank(rows), improvement(season)
@@ -404,6 +447,7 @@ def coaches_and_schools(season: int, by: str = "coach") -> list[dict]:
 
 # --- 8. Глубина вида -------------------------------------------------------------------------------------------------
 
+@cached("depth")
 def depth(season: int, sex: str, group: str = "SEN") -> list[dict]:
     rows = [b for b in _all_bests(season, sex) if b.group == group and not b.implement]
     by = defaultdict(list)
@@ -443,16 +487,23 @@ def standards() -> list[dict]:
 
 # --- 10. Календарь формы ---------------------------------------------------------------------------------------------
 
-def form_calendar(season: int, group_code: str = "") -> dict:
-    """По месяцам: сколько результатов и сколько лучших результатов сезона показано в этом месяце."""
+@cached("calendar")
+def form_calendar(season: int, group_code: str = "", age: str = "") -> dict:
+    """По месяцам: сколько результатов и сколько лучших результатов сезона показано в этом месяце.
+    Можно ограничить группой видов и возрастной группой."""
     rows = _all_bests(season)
     if group_code:
         rows = [b for b in rows if b.discipline.group == group_code]
+    if age:
+        rows = [b for b in rows if b.group == age]
     bests = Counter(b.date.month for b in rows)
     qs = ProtocolResult.objects.filter(date__year=season).exclude(value=None)
     if group_code:
         qs = qs.filter(discipline__group=group_code)
-    starts = Counter(dict(qs.values_list("date__month").annotate(n=Count("id"))))
+    starts = Counter()
+    for month, birth in qs.values_list("date__month", "athlete__birth_date").iterator(chunk_size=10000):
+        if not age or group_of(birth, season) == age:
+            starts[month] += 1
     months = list(range(1, 13))
     return {"labels": ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"],
             "starts": [starts.get(m, 0) for m in months], "bests": [bests.get(m, 0) for m in months]}
@@ -482,27 +533,38 @@ JUMP_PCT = {"time": 8.0, "distance": 15.0, "points": 15.0}
 def suspicious(limit: int = 300) -> list[dict]:
     """Подозрительные результаты: сильно лучше остальных результатов спортсмена в виде (при 3 и больше стартах),
     или почти рекорд РБ у не взрослого."""
-    out = []
+    data = cache.get("analytics:suspicious")
+    if data is None:
+        data = _suspicious_ids()
+        cache.set("analytics:suspicious", data, CACHE_SECONDS)
+    rows = ProtocolResult.objects.select_related("athlete", "discipline").in_bulk([pk for pk, _ in data[:limit]])
+    return [{"r": rows[pk], "why": why} for pk, why in data[:limit] if pk in rows]
+
+
+def _suspicious_ids() -> list[tuple[int, str]]:
     records = national_records()
+    disciplines = {d.pk: d for d in Discipline.objects.all()}
     per = defaultdict(list)
-    for r in (ProtocolResult.objects.exclude(value=None).select_related("athlete", "discipline")
-              .iterator(chunk_size=5000)):
-        per[(r.athlete_id, r.discipline_id, r.implement)].append(r)
-    for items in per.values():
-        d = items[0].discipline
+    for row in (ProtocolResult.objects.exclude(value=None)
+                .values_list("pk", "athlete_id", "discipline_id", "implement", "value", "date", "athlete__sex",
+                             "athlete__birth_date").iterator(chunk_size=10000)):
+        per[(row[1], row[2], row[3])].append(row)
+    out = []
+    for (a_id, d_id, impl), items in per.items():
+        d = disciplines[d_id]
         if len(items) >= 3:
-            vals = sorted(float(r.value) for r in items)
-            med = statistics.median(vals)
+            med = statistics.median(float(r[4]) for r in items)
             for r in items:
-                diff = (med - float(r.value)) / med * 100 if d.lower_is_better else (float(r.value) - med) / med * 100
+                v = float(r[4])
+                diff = (med - v) / med * 100 if d.lower_is_better else (v - med) / med * 100
                 if diff > JUMP_PCT.get(d.unit, 15.0):
-                    out.append({"r": r, "why": f"лучше своих обычных на {diff:.0f}%"})
-        nr = records.get((d.code.removesuffix("-sh"), items[0].athlete.sex))
-        if nr:
+                    out.append((r[5], r[0], f"лучше своих обычных на {diff:.0f}%"))
+        nr = records.get((d.code.removesuffix("-sh"), items[0][6]))
+        if nr and not impl:
             for r in items:
-                age = r.date.year - r.athlete.birth_date.year
-                pct = float(nr / r.value * 100) if d.lower_is_better else float(r.value / nr * 100)
-                if age < 18 and not r.implement and pct >= 97:
-                    out.append({"r": r, "why": f"{pct:.0f}% от рекорда РБ в {age} лет"})
-    out.sort(key=lambda x: x["r"].date, reverse=True)
-    return out[:limit]
+                age = r[5].year - r[7].year
+                pct = float(nr / r[4] * 100) if d.lower_is_better else float(r[4] / nr * 100)
+                if age < 18 and pct >= 97:
+                    out.append((r[5], r[0], f"{pct:.0f}% от рекорда РБ в {age} лет"))
+    out.sort(key=lambda x: x[0], reverse=True)
+    return [(pk, why) for _, pk, why in out]

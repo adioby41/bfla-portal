@@ -91,7 +91,7 @@ def analytics(request):
         ctx["data"] = s.standards()
     elif tab == "calendar":
         dg = g.get("dg") if g.get("dg") in dict(DISCIPLINE_GROUPS) else ""
-        ctx.update(dg=dg, dgroups=DISCIPLINE_GROUPS, data=s.form_calendar(season, dg))
+        ctx.update(dg=dg, dgroups=DISCIPLINE_GROUPS, data=s.form_calendar(season, dg, group))
     elif tab == "stability" and discipline_id:
         ctx.update(data=s.stability(season, discipline_id, sex, group), discipline=Discipline.objects.get(pk=discipline_id))
     elif tab == "quality":

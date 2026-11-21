@@ -35,7 +35,7 @@
     {% if tab in "leaders depth stability regions" %}
     <div class="row-gap">{% if tab == "regions" %}<a class="btn small{% if any_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% endif %}{% for code, label in sexes %}<a class="btn small{% if code == sex and not any_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
     {% endif %}
-    {% if tab in "leaders depth stability" %}
+    {% if tab in "leaders depth stability calendar" %}
     <div class="row-gap">{% if tab != "depth" %}<a class="btn small{% if not group %} dark{% endif %}" href="{% querystring group=None %}">Все группы</a>{% endif %}{% for code, label in groups %}<a class="btn small{% if code == group or tab == 'depth' and code == depth_group %} dark{% endif %}" href="{% querystring group=code %}">{{ label }}</a>{% endfor %}</div>
     {% endif %}
   </div>
@@ -281,7 +281,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 {% if tab == "calendar" %}
 <section class="card stack">
-  <h2>Календарь формы · {{ season }}</h2>
+  <h2>Календарь формы · {{ season }}{% if group %} · {{ group }}{% endif %}</h2>
   <p class="muted small">Сколько стартов в каждом месяце и в каком месяце спортсмены показали свой лучший результат сезона.</p>
   <div class="an-chart"><canvas id="ch-cal"></canvas></div>
 </section>

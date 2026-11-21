@@ -104,6 +104,10 @@ else:
     }
 
 REDIS_URL = os.environ.get("REDIS_URL")
+# Общий кэш для всех процессов сайта (аналитика, ограничение частоты заявок); без Redis — в памяти процесса
+if REDIS_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL,
+                          "KEY_PREFIX": "bfla"}}
 if REDIS_URL:
     CHANNEL_LAYERS = {
         "default": {

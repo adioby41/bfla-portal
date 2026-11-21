@@ -107,7 +107,7 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
         return ""
     if group in ("U18", "U20"):
         kg = AGE_KG[(code, sex)][group]
-        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group}, по возрасту)"
+        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group})"
     return f"{name}, детский снаряд ({group})"
 
 
