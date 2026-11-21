@@ -90,3 +90,22 @@ def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):
     assert SeasonBest.objects.get(athlete=a, discipline=shot, season=2025).implement == "ядро 5 кг"
     assert stats["ЛР: новых"] == 1 and stats["ЛР: остался прежний"] == 1
     assert rebuild_bests()["ЛР: остался прежний"] == 2                                # повторный пересчёт ничего не портит
+
+
+def test_load_drops_impossible_results_and_test_formats(db):
+    from apps.athletes.models import NationalRecord
+    from apps.competitions.models import Discipline
+
+    lj = Discipline.objects.get(code="long-jump")
+    NationalRecord.objects.create(category="U18", sex="M", discipline=lj, result="7.66", value="7.660")
+    NationalRecord.objects.create(category="RB", sex="M", discipline=lj, result="8.33", value="8.330")
+    kid = mk(dob=date(2013, 1, 1))
+    ljr = dict(code="long-jump", dob="2013-01-01", date="2026-04-01", header="длина юноши", file="2026__апрель__Гродненская.pdf")
+    good = [rec(**ljr, result=f"4.{i:02d}", value=4 + i / 100) for i in range(30)]
+    stats = load(good + [rec(**ljr, result="9.00", value=9.0)])          # 9 м у 13-летнего: ошибка разбора
+    assert stats["лучше рекорда своей категории"] == 1 and kid.protocol_results.count() == 30
+    stats = load([rec(**{**ljr, "header": "длина девушки", "file": "x.pdf"}, result="6.90", value=6.9),
+                  rec(**{**ljr, "header": "длина девушки", "file": "x.pdf"}, result="4.10", value=4.1)])
+    assert stats["вид в протоколе разобран неверно"] == 2                     # половина «рекордов»: весь вид в сторону
+    assert load([rec(file="2025__ноябрь__Школиада.pdf")])["тестирования и многоборья"] == 1
+    assert load([rec(header="Связка №8. Тройной прыжок с места")])["тестирования и многоборья"] == 1

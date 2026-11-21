@@ -19,6 +19,38 @@ from apps.competitions.models import Discipline
 from ..models import Athlete, PersonalBest, ProtocolResult, SeasonBest
 
 EXCLUDE = re.compile(r"master|ветеран|топаем", re.I)
+# Тестирования и многоборья: в строке несколько испытаний или очки, результат вида из них не вытащить
+TEST_FILES = re.compile(r"школиад|300\s*талант|спартакиада\s*уор|связк|многобор|combined", re.I)
+TEST_HEADERS = re.compile(r"связк|бросок|подтяг|с\s*места|тест|многобор|челноч|наклон|пресс", re.I)
+BAD_SHARE = 0.05          # если в виде протокола столько результатов «лучше рекорда» — вид разобран неверно
+
+
+def record_bounds() -> dict:
+    """Лучшие национальные результаты: {(код без -sh, пол, категория): число}. Категория: RB (вместе с ВНД), U20, U18."""
+    from ..models import NationalRecord
+
+    bounds = {}
+    for r in NationalRecord.objects.select_related("discipline").exclude(value=None):
+        cat = "RB" if r.category in ("RB", "VND", "U23") else r.category
+        key = (r.discipline.code.removesuffix("-sh"), r.sex, cat)
+        lower = r.discipline.lower_is_better
+        if key not in bounds or (r.value < bounds[key] if lower else r.value > bounds[key]):
+            bounds[key] = r.value
+    return bounds
+
+
+def beyond_record(bounds: dict, code: str, sex: str, lower: bool, value: Decimal, birth: date, day: date) -> bool:
+    """Результат лучше национального рекорда своей возрастной категории: это ошибка разбора, а не результат.
+    Младшим 16 лет граница от рекорда U18 строже (у 14–15 лет на 2–7 %, у 13 лет и младше на 5–15 %)."""
+    base, age = code.removesuffix("-sh"), day.year - birth.year
+    order = ["U18", "U20", "RB"] if age < 18 else ["U20", "RB"] if age < 20 else ["RB"]
+    bound = next((bounds[(base, sex, c)] for c in order if (base, sex, c) in bounds), None)
+    if bound is None:
+        return False
+    if age <= 15:
+        time_k, dist_k = (Decimal("1.05"), Decimal("0.85")) if age <= 13 else (Decimal("1.02"), Decimal("0.93"))
+        bound = bound * time_k if lower else bound * dist_k
+    return value < bound if lower else value > bound
 
 # --- снаряд в метаниях ---------------------------------------------------------------------------------------------
 
@@ -85,10 +117,36 @@ def load(records, *, dry_run: bool = False) -> Counter:
                                       .values_list("pk", "last_name", "first_name", "birth_date", "sex")):
         index.setdefault((_norm(last), _norm(first), dob.isoformat()), []).append((pk, sex, dob))
     existing = set(ProtocolResult.objects.values_list("athlete_id", "discipline_id", "date", "value", "round"))
-    new = []
+    bounds = record_bounds()
+    # Первый проход: какие виды протоколов разобраны неверно (много «рекордов»)
+    block_total, block_bad = Counter(), Counter()
+    checked = []
     for rec in records:
         if EXCLUDE.search(rec.get("file", "")):
             stats["ветераны / Топаем-Бегаем"] += 1
+            continue
+        if TEST_FILES.search(rec.get("file", "")) or TEST_HEADERS.search(rec.get("header", "")):
+            stats["тестирования и многоборья"] += 1
+            continue
+        found = index.get((_norm(rec["last"]), _norm(rec["first"]), rec["dob"]), [])
+        discipline = disciplines.get(rec["code"])
+        block = (rec.get("file", ""), rec.get("header", ""), rec["code"])
+        bad = False
+        if len(found) == 1 and discipline is not None and rec.get("date"):
+            value = Decimal(str(rec["value"])).quantize(Decimal("0.001"))
+            bad = beyond_record(bounds, rec["code"], found[0][1], discipline.lower_is_better, value, found[0][2],
+                                date.fromisoformat(rec["date"]))
+        block_total[block] += 1
+        block_bad[block] += bad
+        checked.append((rec, block, bad))
+    broken = {b for b, n in block_total.items() if block_bad[b] / n > BAD_SHARE}
+    new = []
+    for rec, block, bad in checked:
+        if block in broken:
+            stats["вид в протоколе разобран неверно"] += 1
+            continue
+        if bad:
+            stats["лучше рекорда своей категории"] += 1
             continue
         found = index.get((_norm(rec["last"]), _norm(rec["first"]), rec["dob"]), [])
         if len(found) != 1:
