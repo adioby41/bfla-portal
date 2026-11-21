@@ -281,7 +281,10 @@ def cached(name: str):
     """Итог вкладки — в общий кэш (Redis): он маленький, а считается долго."""
     def wrap(fn):
         def inner(*args, **kwargs):
-            key = f"analytics:{name}:{_version()}:{args}:{sorted(kwargs.items())}"
+            import hashlib
+
+            raw = f"{_version()}:{args}:{sorted(kwargs.items())}"
+            key = f"analytics:{name}:{hashlib.md5(raw.encode()).hexdigest()}"
             data = cache.get(key)
             if data is None:
                 data = fn(*args, **kwargs)
