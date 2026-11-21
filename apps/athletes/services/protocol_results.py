@@ -126,8 +126,36 @@ def _norm(s: str) -> str:
     return (s or "").lower().replace("ё", "е").strip()
 
 
+def collapse_repeats(records) -> tuple[list, int]:
+    """Итоговая таблица и таблица попыток одного вида дают две строки одного старта, иногда с соседними датами.
+    Одинаковый результат спортсмена в виде одного протокола с датами в пределах 2 дней — один старт:
+    остаётся строка с местом (её дата), иначе — более ранняя."""
+    groups: dict[tuple, list] = {}
+    for rec in records:
+        key = (rec.get("file", ""), _norm(rec["last"]), _norm(rec["first"]), rec["dob"], rec["code"], rec["result"],
+               rec.get("round", ""))
+        groups.setdefault(key, []).append(rec)
+    out, dropped = [], 0
+    for items in groups.values():
+        items.sort(key=lambda r: (r.get("date") or "", r.get("place") is None))
+        kept: list = []
+        for rec in items:
+            twin = next((k for k in kept if rec.get("date") and k.get("date") and
+                         abs((date.fromisoformat(rec["date"]) - date.fromisoformat(k["date"])).days) <= 2), None)
+            if twin is None:
+                kept.append(dict(rec))
+                continue
+            dropped += 1
+            if twin.get("place") is None and rec.get("place") is not None:
+                twin["place"], twin["date"] = rec["place"], rec["date"]
+        out.extend(kept)
+    return out, dropped
+
+
 def load(records, *, dry_run: bool = False) -> Counter:
     stats = Counter()
+    records, dropped = collapse_repeats(records)
+    stats["повтор старта в протоколе"] += dropped
     disciplines = {d.code: d for d in Discipline.objects.all()}
     index: dict[tuple, list[tuple[int, str, date]]] = {}
     for pk, last, first, dob, sex in (Athlete.objects.exclude(status=Athlete.Status.GUEST)

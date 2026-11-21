@@ -148,7 +148,7 @@ def test_no_mark_statuses_and_record_badges(db, client):
                   rec(**pv, date="2026-08-05", result="NM", value=None, place=None),
                   rec(**pv, date="2026-08-05", result="NM", value=None, place=None),       # таблица попыток: дубль
                   rec(**pv, date="2026-07-22", result="DNS", value=None)])
-    assert stats["добавлено"] == 3 and stats["уже есть"] == 1
+    assert stats["добавлено"] == 3 and stats["повтор старта в протоколе"] == 1
     rebuild_bests()
     assert PersonalBest.objects.get(athlete=a).result == "6.01"                         # NM и DNS в ЛР не идут
     disc = Discipline.objects.get(code="pole-vault")
@@ -159,3 +159,13 @@ def test_no_mark_statuses_and_record_badges(db, client):
     assert page.count('<span class="rec-tag">NR</span>') >= 2 and '<span class="rec-tag">NU23R</span>' in page
     assert ">NM<" in page or "NM</td>" in page or "NM" in page
     assert 'data-year="2026">2026 (3)</button>' in page
+
+
+def test_results_and_attempts_tables_are_one_start(db):
+    a = mk("Котковец", "Алексей", dob=date(1998, 6, 7))
+    jt = dict(code="javelin", last="Котковец", first="Алексей", dob="1998-06-07", header="Метание копья. Мужчины",
+              result="83.73", value=83.73)
+    stats = load([rec(**jt, date="2026-08-06", place=None), rec(**jt, date="2026-08-05", place=1),
+                  rec(**jt, date="2026-08-20", place=2)])                          # через две недели — другой старт
+    assert stats["повтор старта в протоколе"] == 1
+    assert sorted((r.date.isoformat(), r.place) for r in a.protocol_results.all()) == [("2026-08-05", 1), ("2026-08-20", 2)]
