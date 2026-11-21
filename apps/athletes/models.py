@@ -318,6 +318,39 @@ class SeasonBest(BestResult):
         verbose_name_plural = "лучшие в сезоне"
 
 
+class ProtocolResult(models.Model):
+    """Результат спортсмена из протокола соревнования, которое проводилось не на портале (архив PDF-протоколов).
+    Для статистики и карточки; ЛР и СБ из них сами не пересчитываются."""
+
+    athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE,
+                                related_name="protocol_results")
+    discipline = models.ForeignKey(Discipline, verbose_name="дисциплина", on_delete=models.PROTECT, related_name="+")
+    result = models.CharField("результат", max_length=20)
+    value = models.DecimalField("значение", max_digits=10, decimal_places=3)
+    wind = models.DecimalField("ветер, м/с", max_digits=3, decimal_places=1, null=True, blank=True)
+    date = models.DateField("дата")
+    competition = models.CharField("соревнование", max_length=250)
+    event_label = models.CharField("вид в протоколе", max_length=150, blank=True)
+    round = models.CharField("раунд", max_length=20, blank=True)
+    place = models.PositiveSmallIntegerField("место", null=True, blank=True)
+    source = models.CharField("файл протокола", max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "discipline__sort_order"]
+        verbose_name = "результат из протокола"
+        verbose_name_plural = "результаты из протоколов"
+        constraints = [models.UniqueConstraint(fields=["athlete", "discipline", "date", "value", "round"],
+                                               name="unique_protocol_result")]
+
+    def __str__(self):
+        return f"{self.athlete} {self.discipline}: {self.result} ({self.date:%d.%m.%Y})"
+
+    @property
+    def wind_assisted(self) -> bool:
+        return self.wind is not None and self.wind > 2
+
+
 class NotSameAthlete(models.Model):
     """Администратор решил, что два похожих спортсмена — разные люди: пара больше не предлагается к объединению."""
 

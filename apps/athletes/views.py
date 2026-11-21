@@ -90,8 +90,12 @@ def detail(request, pk):
         .select_related("event__discipline", "event__age_group", "entry__competition")
         .order_by("-entry__competition__start_date")
     )
+    # Результаты из архивных протоколов по сезонам: свежий сезон раскрыт
+    seasons = {}
+    for r in athlete.protocol_results.select_related("discipline").order_by("-date", "discipline__sort_order", "pk"):
+        seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
-        "athlete": athlete, "pbs": pbs, "sbs": sbs, "starts": starts,
+        "athlete": athlete, "pbs": pbs, "sbs": sbs, "starts": starts, "result_seasons": list(seasons.items()),
     })
 
 
