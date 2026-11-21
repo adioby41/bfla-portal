@@ -23,3 +23,10 @@ def test_top_ranking_ties_and_limit():
     rows = wa.top(perf, "M", limit=3)
     assert [r.place for r in rows] == [1, 1, 3] and len(rows) == 3 and rows[0].points > rows[2].points
     assert [r.perf.athlete for r in wa.top(perf, "F")] == ["Ж"]
+
+
+def test_combined_events_tables():
+    assert wa.points("M", "combined-10", 9747) == 1400 and wa.points("M", "combined-7-sh", 7265) == 1400
+    assert wa.points("M", "combined-10", 9745) == 1399                       # между строками: меньшие очки
+    assert wa.points("F", "combined-7", 7635) == 1400 and wa.points("F", "combined-5", 5589) == 1400
+    assert wa.points("M", "combined-10", 8310) > wa.points("M", "combined-10", 8000) > 0

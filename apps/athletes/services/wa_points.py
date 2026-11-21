@@ -5,6 +5,7 @@
 - прыжки — всегда;
 - барьеры и стипль-чез — только если по возрасту на дату результата высота взрослая;
 - метания — только взрослым снарядом (нет пометки снаряда и по возрасту вес взрослый);
+- многоборья (десятиборье, семиборье, пятиборье и семиборье в помещении) — только у взрослых;
 - попутный ветер больше +2,0 — без очков."""
 
 from __future__ import annotations
@@ -42,7 +43,10 @@ def best_points(best, athlete) -> int | None:
             return None                       # по возрасту на дату результата — юношеские барьеры или снаряд
     if group == "steeple" and best.date.year - athlete.birth_date.year < STEEPLE_ADULT_AGE.get(sex, 18):
         return None
-    if group in ("relay", "combined"):
+    if group == "relay":
+        return None
+    # многоборья: у юношей и юниоров (мужчины до 20 лет) и девушек (до 18) другие снаряды и барьеры
+    if group == "combined" and best.date.year - athlete.birth_date.year < (20 if sex == "M" else 18):
         return None
     pts = wa.points(sex, code, best.value, manual=_manual(best.result, code))
     return pts or None

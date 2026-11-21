@@ -16,6 +16,7 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "wa_tables.json"
 FIELD = {"high-jump", "pole-vault", "long-jump", "triple-jump", "shot-put", "discus", "hammer", "javelin"}
+COMBINED = {"combined-5", "combined-7", "combined-7-sh", "combined-10"}   # сумма очков многоборья: больше — лучше
 ADD_024 = {"run-60", "run-100", "run-200", "hurdles-60", "hurdles-100", "hurdles-110"}
 ADD_014 = {"run-300", "run-400", "hurdles-300", "hurdles-400"}
 
@@ -52,7 +53,7 @@ def points(sex: str, code: str, mark, manual: bool = False) -> int:
         return 0
     marks, pts = table
     value = to_number(mark)
-    if code in FIELD:
+    if code in FIELD or code in COMBINED:
         i = bisect_right(marks, value + 1e-9)  # лучший табличный результат <= value
         return pts[i - 1] if i else 0
     if manual:

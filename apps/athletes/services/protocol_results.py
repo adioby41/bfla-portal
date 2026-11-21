@@ -16,7 +16,7 @@ from django.db import transaction
 
 from apps.competitions.models import Discipline
 
-from ..models import Athlete, PersonalBest, ProtocolResult, SeasonBest
+from ..models import Athlete, PersonalBest, ProtocolResult, SeasonBest, is_hand_timed
 
 EXCLUDE = re.compile(r"master|ветеран|топаем", re.I)
 # Тестирования и многоборья: в строке несколько испытаний или очки, результат вида из них не вытащить
@@ -233,23 +233,34 @@ def _fill(best, r) -> None:
 
 @transaction.atomic
 def rebuild_bests(athlete_ids=None) -> Counter:
-    """ЛР и СБ по результатам протоколов. Попутный ветер больше +2,0 не идёт. Уже записанный ЛР (например, с WA)
-    заменяется, только если новый лучше на том же снаряде или снаряд «взрослее»."""
+    """ЛР и СБ по результатам протоколов. Попутный ветер больше +2,0 не идёт. Ручной хронометраж (десятые до 600 м)
+    в ЛР и СБ не идёт вовсе: ручное и электронное время не сравниваются, а уже записанные ручные ЛР и СБ снимаются.
+    Уже записанный ЛР (например, с WA) заменяется, только если новый лучше на том же снаряде или снаряд «взрослее»."""
     stats = Counter()
     qs = ProtocolResult.objects.select_related("discipline").exclude(wind__gt=2)
     if athlete_ids is not None:
         qs = qs.filter(athlete_id__in=athlete_ids)
     by_pb, by_sb = {}, {}
     for r in qs.iterator(chunk_size=5000):
+        if is_hand_timed(r.discipline, r.result):
+            stats["ручной хронометраж: не в ЛР и СБ"] += 1
+            continue
         by_pb.setdefault((r.athlete_id, r.discipline_id), []).append(r)
         by_sb.setdefault((r.athlete_id, r.discipline_id, r.date.year), []).append(r)
     for model, groups, key_fields in ((PersonalBest, by_pb, ("athlete_id", "discipline_id")),
                                       (SeasonBest, by_sb, ("athlete_id", "discipline_id", "season"))):
+        label = "ЛР" if model is PersonalBest else "СБ"
+        hand = model.objects.filter(discipline__group__in=("run", "hurdles"), discipline__distance_m__lte=600)
+        if athlete_ids is not None:
+            hand = hand.filter(athlete_id__in=athlete_ids)
+        hand_ids = [b.pk for b in hand.select_related("discipline") if b.hand_timed]
+        if hand_ids:
+            model.objects.filter(pk__in=hand_ids).delete()
+            stats[f"{label}: снято с ручным временем"] += len(hand_ids)
         athletes = {k[0] for k in groups}
         existing = {tuple(getattr(b, f) for f in key_fields): b
                     for b in model.objects.filter(athlete_id__in=athletes)}
         create, update = [], []
-        label = "ЛР" if model is PersonalBest else "СБ"
         for key, results in groups.items():
             lower = results[0].discipline.lower_is_better
             best = _pick(results, lower)

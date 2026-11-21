@@ -116,3 +116,22 @@ def test_load_drops_impossible_results_and_test_formats(db):
     assert stats["вид в протоколе разобран неверно"] == 2                     # половина «рекордов»: весь вид в сторону
     assert load([rec(file="2025__ноябрь__Школиада.pdf")])["тестирования и многоборья"] == 1
     assert load([rec(header="Связка №8. Тройной прыжок с места")])["тестирования и многоборья"] == 1
+
+
+def test_hand_timed_results_never_become_bests(db):
+    from apps.athletes.models import PersonalBest
+    from apps.athletes.services.protocol_results import rebuild_bests
+    from apps.competitions.models import Discipline
+
+    a = mk()
+    run = dict(code="run-60", header="60 метров. Юноши")
+    load([rec(**run, date="2026-01-14", result="8.9", value=8.9),            # ручное: быстрее, но не в ЛР
+          rec(**run, date="2026-02-01", result="9.05", value=9.05),
+          rec(code="run-200", date="2026-01-14", result="28.3", value=28.3)])
+    PersonalBest.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="13.1",
+                                value=13.1, date=date(2025, 6, 1))           # старый ручной ЛР снимается
+    stats = rebuild_bests()
+    assert PersonalBest.objects.get(athlete=a, discipline__code="run-60").result == "9.05"
+    assert not PersonalBest.objects.filter(athlete=a, discipline__code__in=["run-200", "run-100"]).exists()
+    assert stats["ручной хронометраж: не в ЛР и СБ"] == 2 and stats["ЛР: снято с ручным временем"] == 1
+    assert a.protocol_results.count() == 3                                    # в результатах ручное остаётся
