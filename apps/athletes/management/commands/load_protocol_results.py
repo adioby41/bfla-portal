@@ -4,7 +4,7 @@ import json
 
 from django.core.management.base import BaseCommand
 
-from apps.athletes.services.protocol_results import load
+from apps.athletes.services.protocol_results import load, rebuild_bests
 
 
 class Command(BaseCommand):
@@ -13,11 +13,15 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("path")
         parser.add_argument("--dry-run", action="store_true")
+        parser.add_argument("--bests", action="store_true", help="после загрузки пересчитать ЛР и СБ")
 
-    def handle(self, path, dry_run=False, **options):
+    def handle(self, path, dry_run=False, bests=False, **options):
         with open(path, encoding="utf-8") as f:
             records = [json.loads(line) for line in f if line.strip()]
         stats = load(records, dry_run=dry_run)
         self.stdout.write(f"строк: {len(records)}")
         for key, n in stats.most_common():
             self.stdout.write(f"  {key}: {n}")
+        if bests and not dry_run:
+            for key, n in sorted(rebuild_bests().items()):
+                self.stdout.write(f"  {key}: {n}")

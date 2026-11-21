@@ -258,6 +258,8 @@ class BestResult(models.Model):
     date = models.DateField("дата")
     competition = models.CharField("соревнование", max_length=200, blank=True)
     source = models.URLField("источник", blank=True)
+    # Невзрослый снаряд в метаниях: «ядро 3 кг», «ядро 5 кг (U18, по возрасту)», «детский снаряд (U16)»; пусто — взрослый
+    implement = models.CharField("снаряд", max_length=60, blank=True)
 
     class Meta:
         abstract = True
@@ -333,6 +335,7 @@ class ProtocolResult(models.Model):
     event_label = models.CharField("вид в протоколе", max_length=150, blank=True)
     round = models.CharField("раунд", max_length=20, blank=True)
     place = models.PositiveSmallIntegerField("место", null=True, blank=True)
+    implement = models.CharField("снаряд", max_length=60, blank=True)
     source = models.CharField("файл протокола", max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

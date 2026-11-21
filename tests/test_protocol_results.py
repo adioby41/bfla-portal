@@ -50,3 +50,43 @@ def test_merge_keeps_one_copy_of_same_result(db):
     load([rec(), rec(dob="2010-09-21"), rec(dob="2010-09-21", code="run-60", result="8.10", value=8.1)])
     merge.merge(a, b, typo=True)
     assert a.protocol_results.count() == 2
+
+
+def test_implement_note_from_protocol_or_age():
+    from apps.athletes.services.protocol_results import implement_note as note
+
+    day = date(2026, 5, 1)
+    assert note("shot-put", "M", date(2000, 1, 1), day) == ""                         # взрослый
+    assert note("shot-put", "M", date(2009, 1, 1), day, "5 кг") == "ядро 5 кг"          # из протокола
+    assert note("shot-put", "M", date(2009, 1, 1), day, "7,26 кг") == ""
+    assert note("shot-put", "M", date(2009, 1, 1), day) == "ядро 5 кг (U18, по возрасту)"
+    assert note("javelin", "M", date(2007, 1, 1), day) == ""                           # U20: копьё 800 г как у взрослых
+    assert note("discus", "M", date(2007, 1, 1), day) == "диск 1,75 кг (U20, по возрасту)"
+    assert note("shot-put", "F", date(2007, 1, 1), day) == ""                          # юниорки: ядро 4 кг
+    assert note("shot-put", "F", date(2009, 1, 1), day, "7,26 кг") == "ядро 3 кг (U18, по возрасту)"  # невозможный вес
+    assert note("javelin", "F", date(2012, 1, 1), day) == "детский снаряд (U16)"
+    assert note("run-100", "M", date(2012, 1, 1), day) == ""
+
+
+def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):
+    from apps.athletes.models import PersonalBest, SeasonBest
+    from apps.athletes.services.protocol_results import rebuild_bests
+    from apps.competitions.models import Discipline
+
+    a = mk(dob=date(2007, 3, 1))
+    sp = dict(code="shot-put", header="Толкание ядра. Юноши", dob="2007-03-01")
+    load([rec(**sp, date="2025-05-01", result="15.10", value=15.1, weight="5 кг"),     # U18, 5 кг
+          rec(**sp, date="2026-05-01", result="13.40", value=13.4),                    # U20 по возрасту: 6 кг
+          rec(**sp, date="2026-06-01", result="13.80", value=13.8),
+          rec(code="run-100", dob="2007-03-01", date="2026-06-01", result="10.90", value=10.9, wind="+2.4"),   # попутный: не в ЛР
+          rec(code="run-100", dob="2007-03-01", date="2026-06-02", result="11.05", value=11.05, wind="+1.0")])
+    shot = Discipline.objects.get(code="shot-put")
+    PersonalBest.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="10.99",
+                                date=date(2025, 7, 1))                                 # прежний ЛР лучше: остаётся
+    stats = rebuild_bests()
+    pb = PersonalBest.objects.get(athlete=a, discipline=shot)
+    assert pb.result == "13.80" and pb.implement == "ядро 6 кг (U20, по возрасту)"
+    assert PersonalBest.objects.get(athlete=a, discipline__code="run-100").result == "10.99"
+    assert SeasonBest.objects.get(athlete=a, discipline=shot, season=2025).implement == "ядро 5 кг"
+    assert stats["ЛР: новых"] == 1 and stats["ЛР: остался прежний"] == 1
+    assert rebuild_bests()["ЛР: остался прежний"] == 2                                # повторный пересчёт ничего не портит
