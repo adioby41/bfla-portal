@@ -121,3 +121,14 @@ def test_merge_requires_federation_admin(db, client, django_user_model):
     client.force_login(django_user_model.objects.create_user("rep", password="x"))
     r = client.post(reverse("athletes:merge_athletes"), {"first": a.pk, "second": b.pk, "keep": a.pk, "action": "merge"})
     assert r.status_code == 403 and Athlete.objects.filter(pk=b.pk).exists()
+
+
+def test_same_name_different_dates(db):
+    a, b = mk("Лазарь", "Артем", dob=date(2006, 2, 22), sex="M"), mk("Лазарь", "Артём", dob=date(2006, 2, 27), sex="M")
+    mk("Лазарь", "Артем", dob=date(2001, 6, 1), sex="M")                                  # тёзка: годы далеко
+    swapped = mk("Павлюкова", "Алина", dob=date(2008, 1, 8)), mk("Павлюкова", "Алина", dob=date(2008, 8, 1))
+    pairs = {(p.first.pk, p.second.pk) for p in merge.candidate_pairs(merge.DATE)}
+    assert pairs == {(a.pk, b.pk), (swapped[0].pk, swapped[1].pk)}
+    merge.merge(a, b, typo=True)
+    a.refresh_from_db()
+    assert a.birth_date == date(2006, 2, 22) and a.former_names == ""

@@ -2,7 +2,9 @@
 
 Пары двух видов:
 - «смена фамилии» — женщины с тем же именем и датой рождения, разные фамилии (брак, развод);
-- «опечатка» — та же дата рождения, а фамилия или имя отличаются на 1–2 буквы.
+- «опечатка» — та же дата рождения, а фамилия или имя отличаются на 1–2 буквы;
+- «разные даты» — те же фамилия, имя и пол, а даты разные: опечатка в одной цифре даты или переставлены
+  день и месяц, либо тот же регион и годы рождения рядом (±2).
 
 Объединение переносит на основной профиль заявки, результаты, документы, правки, ЛР и СБ (по виду остаётся лучший),
 тренеров и основные виды, дополняет пустые поля и запоминает фамилию второго профиля как прежнюю."""
@@ -18,6 +20,8 @@ from ..models import Athlete, NotSameAthlete, PersonalBest, SeasonBest
 SURNAME = "смена фамилии"
 ADULT_AGE = 18
 TYPO = "опечатка"
+DATE = "разные даты"
+ORDER = {SURNAME: 0, TYPO: 1, DATE: 2}
 # Поля, которые берутся у второго профиля, если у основного пусто
 FILL = ["middle_name", "last_name_lat", "first_name_lat", "citizenship_id", "school_id", "school2_id", "rank",
         "rank_date", "id_document", "coaches_text", "region2_id", "region2_contract", "region2_until", "photo"]
@@ -72,6 +76,24 @@ def pair_kind(a: Athlete, b: Athlete) -> str | None:
     return None
 
 
+def _date_typo(a, b) -> bool:
+    """Даты отличаются одной цифрой (дд.мм.гггг) или переставлены день и месяц."""
+    da, db = a.strftime("%d%m%Y"), b.strftime("%d%m%Y")
+    swapped = a.year == b.year and a.day == b.month and a.month == b.day
+    return swapped or sum(x != y for x, y in zip(da, db)) == 1
+
+
+def date_pair(a: Athlete, b: Athlete) -> bool:
+    """Один человек под двумя датами рождения (см. «разные даты»)."""
+    if a.birth_date == b.birth_date or a.sex != b.sex:
+        return False
+    if _norm(a.last_name) != _norm(b.last_name) or _norm(a.first_name) != _norm(b.first_name):
+        return False
+    if _date_typo(a.birth_date, b.birth_date):
+        return True
+    return a.region_id == b.region_id and abs(a.birth_date.year - b.birth_date.year) <= 2
+
+
 def candidate_pairs(kind: str | None = None, limit: int = 300) -> list[Pair]:
     """Пары-кандидаты по всей базе (без гостей онлайна и без отмеченных «разные люди»)."""
     athletes = list(Athlete.objects.exclude(status=Athlete.Status.GUEST).select_related("region"))
@@ -91,7 +113,17 @@ def candidate_pairs(kind: str | None = None, limit: int = 300) -> list[Pair]:
                 if k and (kind is None or k == kind):
                     first, second = (a, b) if a.pk < b.pk else (b, a)
                     pairs.append(Pair(k, first, second))
-    pairs.sort(key=lambda p: (p.kind != SURNAME, _norm(p.first.last_name)))
+    if kind in (None, DATE):
+        by_name = defaultdict(list)
+        for a in athletes:
+            by_name[(_norm(a.last_name), _norm(a.first_name), a.sex)].append(a)
+        for group in by_name.values():
+            for i, a in enumerate(group):
+                for b in group[i + 1:]:
+                    if NotSameAthlete.pair(a.pk, b.pk) not in skip and date_pair(a, b):
+                        first, second = (a, b) if a.pk < b.pk else (b, a)
+                        pairs.append(Pair(DATE, first, second))
+    pairs.sort(key=lambda p: (ORDER[p.kind], _norm(p.first.last_name)))
     return pairs[:limit]
 
 

@@ -154,7 +154,7 @@ def review_list(request):
         context.update(items=items, regions=Region.objects.order_by("sort_order", "name"))
     elif tab == "duplicates":
         kind = request.GET.get("kind", "")
-        kind = kind if kind in (merge_service.SURNAME, merge_service.TYPO) else None
+        kind = kind if kind in merge_service.ORDER else None
         pairs = merge_service.candidate_pairs(kind, limit=100)
         for p in pairs:
             for a in (p.first, p.second):
@@ -162,7 +162,7 @@ def review_list(request):
                 a.n_bests = a.personalbests.count()
             # основной профиль по умолчанию — тот, где больше данных
             p.keep = p.first if (p.first.n_starts, p.first.n_bests) >= (p.second.n_starts, p.second.n_bests) else p.second
-        context.update(pairs=pairs, kind=kind or "", kinds=[merge_service.SURNAME, merge_service.TYPO])
+        context.update(pairs=pairs, kind=kind or "", kinds=list(merge_service.ORDER))
     else:
         context["groups"] = coach_tools.duplicate_groups()
     context["counts"] = {
@@ -201,7 +201,7 @@ def merge_athletes(request):
         surname = None
     try:
         merge_service.merge(keep, other, current_last_name=surname,
-                            typo=merge_service.pair_kind(a, b) == merge_service.TYPO)
+                            typo=merge_service.pair_kind(a, b) == merge_service.TYPO or merge_service.date_pair(a, b))
     except merge_service.MergeError as exc:
         messages.error(request, str(exc))
         return redirect(back)

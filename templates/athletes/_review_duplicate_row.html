@@ -2,5 +2,6 @@
   <td><input type="radio" name="keep" value="{{ a.pk }}" {% if a.pk == p.keep.pk %}checked{% endif %}></td>
   <td><label><input type="radio" name="surname" value="{{ a.last_name }}" {% if a.pk == p.keep.pk %}checked{% endif %}> {{ a.last_name }}</label></td>
   <td><a href="{% url 'athletes:detail' a.pk %}" target="_blank">{{ a.full_name }}</a>{% if a.former_names %} <span class="muted small">(ранее {{ a.former_names }})</span>{% endif %}{% if a.last_name_lat %} <span class="muted small">{{ a.last_name_lat|upper }} {{ a.first_name_lat }}</span>{% endif %}</td>
+  <td class="mono">{{ a.birth_date|date:"d.m.Y" }}</td>
   <td>{{ a.get_sex_display|slice:":1" }}</td><td>{{ a.region }}</td><td class="mono">{{ a.n_starts }}</td><td class="mono">{{ a.n_bests }}</td>
 </tr>

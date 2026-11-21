@@ -1,12 +1,12 @@
 {% for p in pairs %}
 <section class="card stack">
-  <div class="row-gap"><span class="badge">{{ p.kind|capfirst }}</span><span class="muted small">{{ p.first.birth_date|date:"d.m.Y" }}</span></div>
+  <div class="row-gap"><span class="badge">{{ p.kind|capfirst }}</span>{% if p.first.birth_date != p.second.birth_date %}<span class="muted small">выберите профиль с верной датой рождения: она останется</span>{% else %}<span class="muted small">{{ p.first.birth_date|date:"d.m.Y" }}</span>{% endif %}</div>
   <form method="post" action="{% url 'athletes:merge_athletes' %}" class="stack">
     {% csrf_token %}
     <input type="hidden" name="first" value="{{ p.first.pk }}"><input type="hidden" name="second" value="{{ p.second.pk }}">
     <input type="hidden" name="kind" value="{{ kind }}">
     <div class="table-scroll"><table class="list">
-      <tr><th>Оставить профиль</th><th>Фамилия сейчас</th><th>Спортсмен</th><th>Пол</th><th>Регион</th><th>Старты</th><th>ЛР</th></tr>
+      <tr><th>Оставить профиль</th><th>Фамилия сейчас</th><th>Спортсмен</th><th>Дата рождения</th><th>Пол</th><th>Регион</th><th>Старты</th><th>ЛР</th></tr>
       {% with a=p.first %}{% include "athletes/_review_duplicate_row.html" %}{% endwith %}
       {% with a=p.second %}{% include "athletes/_review_duplicate_row.html" %}{% endwith %}
     </table></div>
