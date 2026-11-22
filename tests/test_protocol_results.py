@@ -169,3 +169,13 @@ def test_results_and_attempts_tables_are_one_start(db):
                   rec(**jt, date="2026-08-20", place=2)])                          # через две недели — другой старт
     assert stats["повтор старта в протоколе"] == 1
     assert sorted((r.date.isoformat(), r.place) for r in a.protocol_results.all()) == [("2026-08-05", 1), ("2026-08-20", 2)]
+
+
+def test_results_found_by_former_surname(db):
+    a = mk("Таранда", "Карина", dob=date(1999, 2, 10), sex="F")
+    a.former_names = "Демидик"
+    a.save()
+    hj = dict(code="high-jump", first="Карина", dob="1999-02-10", sex="F", header="Прыжок в высоту. Женщины")
+    stats = load([rec(**hj, last="Демидик", date="2023-06-01", result="1.90", value=1.9),
+                  rec(**hj, last="Таранда", date="2026-02-01", result="1.94", value=1.94)])
+    assert stats["добавлено"] == 2 and a.protocol_results.count() == 2

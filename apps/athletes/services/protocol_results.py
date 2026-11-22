@@ -158,9 +158,13 @@ def load(records, *, dry_run: bool = False) -> Counter:
     stats["повтор старта в протоколе"] += dropped
     disciplines = {d.code: d for d in Discipline.objects.all()}
     index: dict[tuple, list[tuple[int, str, date]]] = {}
-    for pk, last, first, dob, sex in (Athlete.objects.exclude(status=Athlete.Status.GUEST)
-                                      .values_list("pk", "last_name", "first_name", "birth_date", "sex")):
+    for pk, last, first, dob, sex, former in (Athlete.objects.exclude(status=Athlete.Status.GUEST)
+                                              .values_list("pk", "last_name", "first_name", "birth_date", "sex",
+                                                           "former_names")):
         index.setdefault((_norm(last), _norm(first), dob.isoformat()), []).append((pk, sex, dob))
+        # прежние фамилии (брак, развод): старые протоколы тоже находят спортсмена
+        for name in {_norm(n) for n in (former or "").split(",") if n.strip()} - {_norm(last)}:
+            index.setdefault((name, _norm(first), dob.isoformat()), []).append((pk, sex, dob))
     existing = set(ProtocolResult.objects.values_list("athlete_id", "discipline_id", "date", "result", "round"))
     bounds = record_bounds()
     # Первый проход: какие виды протоколов разобраны неверно (много «рекордов»)
