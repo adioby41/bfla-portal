@@ -22,6 +22,7 @@ EXCLUDE = re.compile(r"master|ветеран|топаем", re.I)
 # Тестирования и многоборья: в строке несколько испытаний или очки, результат вида из них не вытащить
 TEST_FILES = re.compile(r"школиад|300\s*талант|спартакиада\s*уор|связк|многобор|combined", re.I)
 TEST_HEADERS = re.compile(r"связк|бросок|подтяг|с\s*места|тест|многобор|челноч|наклон|пресс", re.I)
+BAD_TIME = re.compile(r"^(?:\d+:)?\d+:[6-9]\d")      # «2:91.64», «14:91.43» — опечатка в протоколе
 BAD_SHARE = 0.05          # если в виде протокола столько результатов «лучше рекорда» — вид разобран неверно
 
 
@@ -173,6 +174,9 @@ def load(records, *, dry_run: bool = False) -> Counter:
     for rec in records:
         if EXCLUDE.search(rec.get("file", "")):
             stats["ветераны / Топаем-Бегаем"] += 1
+            continue
+        if BAD_TIME.search(rec.get("result", "")):
+            stats["невозможное время (секунд 60 и больше)"] += 1
             continue
         if TEST_FILES.search(rec.get("file", "")) or TEST_HEADERS.search(rec.get("header", "")):
             stats["тестирования и многоборья"] += 1

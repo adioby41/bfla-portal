@@ -179,3 +179,9 @@ def test_results_found_by_former_surname(db):
     stats = load([rec(**hj, last="Демидик", date="2023-06-01", result="1.90", value=1.9),
                   rec(**hj, last="Таранда", date="2026-02-01", result="1.94", value=1.94)])
     assert stats["добавлено"] == 2 and a.protocol_results.count() == 2
+
+
+def test_impossible_time_skipped(db):
+    mk()
+    stats = load([rec(code="run-800", result="2:91.64", value=211.64), rec(code="run-800", result="2:11.64", value=131.64)])
+    assert stats["невозможное время (секунд 60 и больше)"] == 1 and stats["добавлено"] == 1
