@@ -151,8 +151,27 @@ def collapse_repeats(records) -> tuple[list, int]:
             dropped += 1
             if twin.get("place") is None and rec.get("place") is not None:
                 twin["place"], twin["date"] = rec["place"], rec["date"]
+            if not twin.get("round") and rec.get("round"):
+                twin["round"] = rec["round"]          # итоговая строка + строка финала: остаётся метка «финал»
         out.extend(kept)
     return out, dropped
+
+
+def _find(rec, index, by_year, stats) -> list:
+    """Спортсмен по фамилии (или прежней), имени и дате рождения. Если такого нет — по году рождения, когда в базе
+    ровно один такой человек: в старых протоколах бывает только год («Герман Эльвира 1997») или дата с ошибкой.
+    Российские старты по году не привязываются: там легко попасть на однофамильца."""
+    key = (_norm(rec["last"]), _norm(rec["first"]))
+    found = index.get(key + (rec.get("dob") or "",), []) if rec.get("dob") else []
+    if found or "в России" in rec.get("file", ""):
+        return found
+    year = rec.get("yob") or (int(rec["dob"][:4]) if rec.get("dob") else None)
+    same = {f[0]: f for f in by_year.get(key + (year,), [])} if year else {}
+    if len(same) == 1:
+        if stats is not None:
+            stats["найден по году рождения"] += 1
+        return list(same.values())
+    return []
 
 
 def load(records, *, dry_run: bool = False) -> Counter:
@@ -161,13 +180,14 @@ def load(records, *, dry_run: bool = False) -> Counter:
     stats["повтор старта в протоколе"] += dropped
     disciplines = {d.code: d for d in Discipline.objects.all()}
     index: dict[tuple, list[tuple[int, str, date]]] = {}
+    by_year: dict[tuple, list[tuple[int, str, date]]] = {}
     for pk, last, first, dob, sex, former in (Athlete.objects.exclude(status=Athlete.Status.GUEST)
                                               .values_list("pk", "last_name", "first_name", "birth_date", "sex",
                                                            "former_names")):
-        index.setdefault((_norm(last), _norm(first), dob.isoformat()), []).append((pk, sex, dob))
-        # прежние фамилии (брак, развод): старые протоколы тоже находят спортсмена
-        for name in {_norm(n) for n in (former or "").split(",") if n.strip()} - {_norm(last)}:
+        names = {_norm(last)} | {_norm(n) for n in (former or "").split(",") if n.strip()}
+        for name in names:      # прежние фамилии (брак, развод): старые протоколы тоже находят спортсмена
             index.setdefault((name, _norm(first), dob.isoformat()), []).append((pk, sex, dob))
+            by_year.setdefault((name, _norm(first), dob.year), []).append((pk, sex, dob))
     existing = set(ProtocolResult.objects.values_list("athlete_id", "discipline_id", "date", "result", "round"))
     # без раунда: запись итоговой таблицы и запись забега с тем же результатом — один старт
     existing_any = {k[:4] for k in existing}
@@ -186,7 +206,7 @@ def load(records, *, dry_run: bool = False) -> Counter:
         if TEST_FILES.search(rec.get("file", "")) or TEST_HEADERS.search(rec.get("header", "")):
             stats["тестирования и многоборья"] += 1
             continue
-        found = index.get((_norm(rec["last"]), _norm(rec["first"]), rec["dob"]), [])
+        found = _find(rec, index, by_year, stats)
         discipline = disciplines.get(rec["code"])
         block = (rec.get("file", ""), rec.get("header", ""), rec["code"])
         bad = False
@@ -206,7 +226,7 @@ def load(records, *, dry_run: bool = False) -> Counter:
         if bad:
             stats["лучше рекорда своей категории"] += 1
             continue
-        found = index.get((_norm(rec["last"]), _norm(rec["first"]), rec["dob"]), [])
+        found = _find(rec, index, by_year, None)
         if len(found) != 1:
             stats["нет в базе" if not found else "несколько в базе"] += 1
             continue

@@ -195,3 +195,17 @@ def test_summary_and_heat_rows_are_one_start(db):
     assert stats["добавлено"] == 3 and stats["повтор старта в протоколе"] == 1
     assert load([rec(**w, round="забеги", file="другой.pdf")])["уже есть"] == 1     # уже есть без раунда
     assert a.protocol_results.count() == 3
+
+
+def test_year_only_and_wrong_dob_found_by_birth_year(db):
+    a = mk("Граборенко", "Эльвира", dob=date(1997, 1, 9), sex="F")
+    a.former_names = "Герман"
+    a.save()
+    mk("Иванова", "Анна", dob=date(2000, 1, 1), sex="F"); mk("Иванова", "Анна", dob=date(2000, 5, 5), sex="F")
+    base = dict(code="run-60", sex="F", header="60 м. Девушки")
+    stats = load([rec(**base, last="Герман", first="Эльвира", dob="", yob=1997, result="8.00", value=8.0, date="2014-02-18"),
+                  rec(**base, last="Герман", first="Эльвира", dob="1997-06-19", result="7.90", value=7.9, date="2016-02-18"),
+                  rec(**base, last="Иванова", first="Анна", dob="", yob=2000, result="8.10", value=8.1),           # две такие
+                  rec(**base, last="Герман", first="Эльвира", dob="", yob=1997, result="7.80", value=7.8,
+                      file="2023__2023 в России__x.pdf")])                                                  # Россия: нет
+    assert a.protocol_results.count() == 2 and stats["найден по году рождения"] == 2
