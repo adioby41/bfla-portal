@@ -379,7 +379,7 @@ class Achievement(models.Model):
     category = models.CharField("старт", max_length=100)
     competition = models.CharField("соревнование", max_length=200)
     venue = models.CharField("место проведения", max_length=200, blank=True)
-    date = models.DateField("дата")
+    date = models.DateField("дата", null=True, blank=True, help_text="Пусто — известно только звание, без года")
     discipline = models.ForeignKey(Discipline, verbose_name="дисциплина", on_delete=models.SET_NULL, null=True,
                                    blank=True, related_name="+")
     discipline_name = models.CharField("вид", max_length=100)
@@ -394,7 +394,7 @@ class Achievement(models.Model):
         verbose_name_plural = "достижения"
 
     def __str__(self):
-        return f"{self.athlete}: {self.category} {self.date:%Y} — {self.place}"
+        return f"{self.athlete}: {self.category} {self.date.year if self.date else ''} — {self.place}"
 
 
 class NotSameAthlete(models.Model):

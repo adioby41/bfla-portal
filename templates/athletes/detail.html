@@ -23,7 +23,7 @@
   <h2>Достижения</h2>
   <div class="table-scroll"><table class="list results-table">
     <tr><th>Год</th><th class="comp-name">Старт</th><th>Вид</th><th>Место</th><th>Результат</th></tr>
-    {% for a in achievements %}<tr><td class="mono">{{ a.date|date:"Y" }}</td><td class="comp-name"><b>{{ a.category }}</b> <span class="muted small">· {{ a.competition }}{% if a.venue %}, {{ a.venue }}{% endif %}</span></td><td>{{ a.discipline.name|default:a.discipline_name }}</td><td class="mono"><b>{{ a.place }}</b></td><td class="mono">{{ a.mark }}</td></tr>{% endfor %}
+    {% for a in achievements %}<tr><td class="mono">{{ a.date|date:"Y"|default:"—" }}</td><td class="comp-name"><b>{{ a.category }}</b>{% if a.competition or a.venue %} <span class="muted small">· {{ a.competition }}{% if a.venue %}, {{ a.venue }}{% endif %}</span>{% endif %}</td><td>{{ a.discipline.name|default:a.discipline_name }}</td><td class="mono"><b>{{ a.place }}</b></td><td class="mono">{{ a.mark }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}

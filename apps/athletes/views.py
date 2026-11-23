@@ -2,7 +2,7 @@
 
 from urllib.parse import urlencode
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import Http404
 from django.utils import timezone
 from django.shortcuts import get_object_or_404, render
@@ -125,7 +125,7 @@ def detail(request, pk):
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa,
-        "achievements": athlete.achievements.select_related("discipline").order_by("-date"),
+        "achievements": athlete.achievements.select_related("discipline").order_by(F("date").desc(nulls_last=True), "place"),
         "sb_chart": _sb_chart(athlete, sbs),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
         "sb_years": sorted({s.season for s in sbs}, reverse=True),

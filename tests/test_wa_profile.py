@@ -49,3 +49,13 @@ def test_import_profile(db, client):
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Достижения" in page and "Олимпийские игры" in page and "профиль World Athletics" in page
     assert a.personalbests.get(discipline__code="high-jump").result == "2.37"
+
+
+def test_title_without_date_shown(db, client):
+    from apps.athletes.models import Achievement
+    a = Athlete.objects.create(last_name="Тихон", first_name="Иван", sex="M", birth_date=date(1976, 7, 24),
+                               region=Region.objects.get(name="Гродненская"))
+    Achievement.objects.create(athlete=a, category="Чемпионат мира", competition="2 раза", discipline_name="Метание молота",
+                               place="1")
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Чемпионат мира" in page and "2 раза" in page and "Достижения" in page
