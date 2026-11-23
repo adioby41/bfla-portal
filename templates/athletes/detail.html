@@ -42,6 +42,8 @@
 {% if sbs %}
 <section class="card stack">
   <h2>Лучшие в сезоне (SB)</h2>
+  {% if sb_chart %}<div class="sb-charts">{% for c in sb_chart %}<div class="sb-chart"><div class="muted small">{{ c.name }}</div><div style="position:relative;height:220px"><canvas id="sbc-{{ forloop.counter }}"></canvas></div></div>{% endfor %}</div>
+  {{ sb_chart|json_script:"sb-chart-data" }}{% endif %}
   {% if sb_years|length > 1 %}<div class="row-gap season-pills" data-target="sb-table">{% for y in sb_years %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ y }}">{{ y }}</button>{% endfor %}</div>{% endif %}
   <div class="table-scroll"><table class="list results-table" id="sb-table">
     <tr><th>Сезон</th><th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
@@ -72,11 +74,26 @@
   </table></div>
 </section>
 <style>
+.sb-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
 .results-table td, .results-table th { white-space: nowrap; }
 .rec-tag { display: inline-block; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px;
   border-radius: 999px; background: var(--navy, #232357); color: #fff; vertical-align: middle; }
 .results-table td.comp-name, .results-table th.comp-name { white-space: normal; width: 100%; min-width: 220px; }
 </style>
+{% if sb_chart %}<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// График СБ по годам: основные виды, стадион и зал отдельно; у бега ось перевёрнута — выше значит быстрее
+(function () {
+  var data = JSON.parse(document.getElementById("sb-chart-data").textContent), colors = ["#232357", "#EC602F"];
+  data.forEach(function (c, i) {
+    new Chart(document.getElementById("sbc-" + (i + 1)), {type: "line",
+      data: {datasets: c.lines.map(function (l, j) { return {label: l.label, data: l.points, borderColor: colors[j], backgroundColor: colors[j], tension: 0.2, pointRadius: 4}; })},
+      options: {maintainAspectRatio: false, parsing: {xAxisKey: "x", yAxisKey: "y"},
+        scales: {x: {type: "linear", ticks: {stepSize: 1, callback: function (v) { return v; }}}, y: {reverse: c.lower}},
+        plugins: {legend: {display: c.lines.length > 1}, tooltip: {callbacks: {label: function (t) { return t.dataset.label + " " + t.raw.x + ": " + t.raw.r; }}}}}});
+  });
+})();
+</script>{% endif %}
 <script>
 // Плашки сезонов, как в рекордах: показываем строки выбранного года
 document.querySelectorAll(".season-pills").forEach(function (bar) {

@@ -72,6 +72,25 @@ def registry(request):
     })
 
 
+def _sb_chart(athlete, sbs) -> list[dict]:
+    """СБ по годам для основных видов: стадион и зал (шорт-трек) отдельными линиями. Только электронное время."""
+    mains = list(athlete.main_disciplines.all())
+    if not mains:
+        return []
+    out = []
+    for main in mains:
+        base = main.code.removesuffix("-sh")
+        lines = []
+        for code, label in ((base, "стадион"), (base + "-sh", "зал")):
+            points = sorted((s.season, float(s.value), s.result) for s in sbs
+                            if s.discipline.code == code and s.value is not None and not s.hand_timed and not s.implement)
+            if points:
+                lines.append({"label": label, "points": [{"x": y, "y": v, "r": r} for y, v, r in points]})
+        if lines and sum(len(l["points"]) for l in lines) >= 2:
+            out.append({"name": main.name, "lower": main.lower_is_better, "lines": lines})
+    return out
+
+
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
@@ -107,6 +126,7 @@ def detail(request, pk):
     return render(request, "athletes/detail.html", {
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa,
         "achievements": athlete.achievements.select_related("discipline").order_by("-date"),
+        "sb_chart": _sb_chart(athlete, sbs),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
         "sb_years": sorted({s.season for s in sbs}, reverse=True),
     })

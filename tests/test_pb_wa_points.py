@@ -74,3 +74,14 @@ def test_main_disciplines_by_wa_points(db):
     kid.main_disciplines.set([Discipline.objects.get(code="shot-put")])
     stats = update_main_disciplines([sprinter, dec, kid])
     assert stats["нет очков WA: без изменений"] == 1 and set(sprinter.main_disciplines.values_list("code", flat=True)) == {"run-100", "run-200"}
+
+
+def test_sb_chart_for_main_discipline(db, client):
+    from apps.athletes.models import SeasonBest
+    a = mk(date(1998, 1, 1))
+    a.main_disciplines.set([Discipline.objects.get(code="run-100")])
+    for y, v in ((2023, "10.60"), (2024, "10.45"), (2025, "10.38")):
+        SeasonBest.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result=v, value=Decimal(v),
+                                  date=date(y, 6, 1))
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert 'id="sb-chart-data"' in page and '"lower": true' in page and "sbc-1" in page
