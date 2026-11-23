@@ -131,3 +131,21 @@ def test_analytics_tab(db, client):
     data = json.loads(re.search(r'id="analytics-data" type="application/json">(.*?)</script>', page).group(1))
     assert data["disciplines"][0]["code"] == "hammer" and len(data["disciplines"][0]["res"]) == 5
     assert data["seasons"][0] == {"year": 2010, "starts": 1, "wins": 0, "podiums": 1}
+
+
+def test_pb_sorted_by_wa_points(db, client):
+    a = Athlete.objects.create(last_name="Тихон", first_name="Иван", sex="M", birth_date=date(1976, 7, 24),
+                               region=Region.objects.get(name="Гродненская"))
+    base = {"file": "x.pdf", "comp": "Кубок", "sex": "M", "wind": "", "round": "", "place": 1, "date": "2012-07-10",
+            "last": "Тихон", "first": "Иван", "dob": "1976-07-24"}
+    load([dict(base, code="shot-put", header="Ядро", result="15.00", value=15.0),
+          dict(base, code="hammer", header="Молот", result="80.00", value=80.0),
+          dict(base, code="javelin", header="Копьё", result="60.00", value=60.0),
+          dict(base, code="discus", header="Диск", result="50.00", value=50.0)])
+    from apps.athletes.services.protocol_results import rebuild_bests
+    rebuild_bests(athlete_ids=[a.pk])
+    a.personalbests.filter(discipline__code__in=["javelin", "discus"]).update(implement="облегчённый")   # очков нет
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    pb = page.split("Личные рекорды (PB)")[1].split("</table>")[0]
+    order = [pb.index(x) for x in ("Метание молота", "Толкание ядра", "Метание диска", "Метание копья")]
+    assert order == sorted(order)

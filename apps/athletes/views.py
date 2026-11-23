@@ -127,6 +127,8 @@ def detail(request, pk):
     pbs = list(athlete.personalbests.select_related("discipline").order_by("discipline__sort_order"))
     for p in pbs:
         p.wa_points = best_points(p, athlete)
+    # сначала виды с очками WA (больше — выше), затем без очков по алфавиту
+    pbs.sort(key=lambda p: (0, -p.wa_points, "") if p.wa_points else (1, 0, p.discipline.name.lower()))
     top_wa = max((p for p in pbs if p.wa_points), key=lambda p: p.wa_points, default=None)
     sbs = athlete.seasonbests.select_related("discipline").order_by("-season", "discipline__sort_order")
     starts = (
