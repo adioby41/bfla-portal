@@ -47,7 +47,7 @@ def test_import_profile(db, client):
     a.refresh_from_db()
     assert a.wa_url.endswith("14650634") and a.last_name_lat == "Nedasekau"
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Достижения" in page and "Олимпийские игры" in page and "профиль World Athletics" in page
+    assert "Достижения" in page and "Бронзовый призёр Олимпийских игр" in page and "профиль World Athletics" in page
     assert a.personalbests.get(discipline__code="high-jump").result == "2.37"
 
 
@@ -58,4 +58,17 @@ def test_title_without_date_shown(db, client):
     Achievement.objects.create(athlete=a, category="Чемпионат мира", competition="2 раза", discipline_name="Метание молота",
                                place="1")
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Чемпионат мира" in page and "2 раза" in page and "Достижения" in page
+    assert "Чемпион мира" in page and "2×" in page and "Достижения" in page
+
+
+def test_medals_only_podium():
+    from types import SimpleNamespace as N
+    from apps.athletes.services.medals import medals
+    rows = [N(category="Чемпионат мира", place="1", date=date(2003, 8, 25), competition=""),
+            N(category="Чемпионат мира", place="1", date=date(2007, 8, 27), competition=""),
+            N(category="Олимпийские игры", place="2", date=date(2016, 8, 19), competition=""),
+            N(category="Олимпийские игры", place="4", date=date(2000, 9, 24), competition=""),
+            N(category="Чемпионат Европы", place="6", date=date(2018, 8, 7), competition="")]
+    out = medals(rows)
+    assert [(m["title"], m["count"], m["years"]) for m in out] == [
+        ("Чемпион мира", 2, "2003, 2007"), ("Серебряный призёр Олимпийских игр", 1, "2016")]

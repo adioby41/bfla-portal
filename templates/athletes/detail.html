@@ -18,13 +18,14 @@
   {% if athlete.status == "disqualified" %}<div class="comp-side"><span class="badge err">Дисквалифицирован</span></div>{% endif %}
 </section>
 
-{% if achievements %}
+{% if medals %}
 <section class="card stack">
   <h2>Достижения</h2>
-  <div class="table-scroll"><table class="list results-table">
-    <tr><th>Год</th><th class="comp-name">Старт</th><th>Вид</th><th>Место</th><th>Результат</th></tr>
-    {% for a in achievements %}<tr><td class="mono">{{ a.date|date:"Y"|default:"—" }}</td><td class="comp-name"><b>{{ a.category }}</b>{% if a.competition or a.venue %} <span class="muted small">· {{ a.competition }}{% if a.venue %}, {{ a.venue }}{% endif %}</span>{% endif %}</td><td>{{ a.discipline.name|default:a.discipline_name }}</td><td class="mono"><b>{{ a.place }}</b></td><td class="mono">{{ a.mark }}</td></tr>{% endfor %}
-  </table></div>
+  <div class="medals">{% for m in medals %}<div class="medal-card" title="{{ m.years }}">
+    <div class="medal-title">{{ m.title }}{% if m.years %}<div class="muted small mono">{{ m.years }}</div>{% endif %}</div>
+    <svg class="medal-icon {{ m.medal }}" viewBox="0 0 40 60" aria-hidden="true"><path d="M8 2 L17 30 M32 2 L23 30" /><circle cx="20" cy="42" r="14" /></svg>
+    <span class="medal-count">{{ m.count }}×</span>
+  </div>{% endfor %}</div>
 </section>
 {% endif %}
 
@@ -74,6 +75,14 @@
   </table></div>
 </section>
 <style>
+.medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.medal-card { position: relative; display: flex; align-items: center; min-height: 110px; padding: 16px 64px 16px 18px;
+  background: #F4F4F4; border: 3px solid #D9CCF2; border-radius: 12px; }
+.medal-title { font-weight: 600; font-size: 17px; line-height: 1.3; color: #232357; position: relative; z-index: 1; }
+.medal-icon { position: absolute; right: 18px; top: 8px; width: 40px; height: 60px; fill: none; stroke-width: 3; opacity: .9; }
+.medal-icon.gold { stroke: #D4A82C; } .medal-icon.silver { stroke: #A9A9B3; } .medal-icon.bronze { stroke: #B8763E; }
+.medal-count { position: absolute; top: -3px; right: -3px; background: #D9CCF2; color: #232357; font: 600 18px "IBM Plex Mono", monospace;
+  padding: 4px 8px; border-radius: 0 12px 0 8px; }
 .sb-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
 .results-table td, .results-table th { white-space: nowrap; }
 .rec-tag { display: inline-block; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px;
