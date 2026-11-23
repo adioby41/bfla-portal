@@ -192,9 +192,10 @@ def test_summary_and_heat_rows_are_one_start(db):
     w = dict(code="walk-10km", date="2025-05-17", result="43:12", value=2592, place=2)
     stats = load([rec(**w, round=""), rec(**w, round="забеги"), rec(**{**w, "result": "43:30", "value": 2610}, round="забеги"),
                   rec(**{**w, "result": "43:30", "value": 2610}, round="финал")])
-    assert stats["добавлено"] == 3 and stats["повтор старта в протоколе"] == 1
+    # 43:30 в забеге и в финале — одно время из двух таблиц: остаётся забег
+    assert stats["добавлено"] == 2 and stats["повтор старта в протоколе"] == 1 and stats["финал = забег: копия убрана"] == 1
     assert load([rec(**w, round="забеги", file="другой.pdf")])["уже есть"] == 1     # уже есть без раунда
-    assert a.protocol_results.count() == 3
+    assert a.protocol_results.count() == 2
 
 
 def test_year_only_and_wrong_dob_found_by_birth_year(db):
