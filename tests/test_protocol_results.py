@@ -185,3 +185,13 @@ def test_impossible_time_skipped(db):
     mk()
     stats = load([rec(code="run-800", result="2:91.64", value=211.64), rec(code="run-800", result="2:11.64", value=131.64)])
     assert stats["невозможное время (секунд 60 и больше)"] == 1 and stats["добавлено"] == 1
+
+
+def test_summary_and_heat_rows_are_one_start(db):
+    a = mk()
+    w = dict(code="walk-10km", date="2025-05-17", result="43:12", value=2592, place=2)
+    stats = load([rec(**w, round=""), rec(**w, round="забеги"), rec(**{**w, "result": "43:30", "value": 2610}, round="забеги"),
+                  rec(**{**w, "result": "43:30", "value": 2610}, round="финал")])
+    assert stats["добавлено"] == 3 and stats["повтор старта в протоколе"] == 1
+    assert load([rec(**w, round="забеги", file="другой.pdf")])["уже есть"] == 1     # уже есть без раунда
+    assert a.protocol_results.count() == 3

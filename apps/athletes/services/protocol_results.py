@@ -133,16 +133,18 @@ def collapse_repeats(records) -> tuple[list, int]:
     остаётся строка с местом (её дата), иначе — более ранняя."""
     groups: dict[tuple, list] = {}
     for rec in records:
-        key = (rec.get("file", ""), _norm(rec["last"]), _norm(rec["first"]), rec["dob"], rec["code"], rec["result"],
-               rec.get("round", ""))
+        key = (rec.get("file", ""), _norm(rec["last"]), _norm(rec["first"]), rec["dob"], rec["code"], rec["result"])
         groups.setdefault(key, []).append(rec)
     out, dropped = [], 0
     for items in groups.values():
         items.sort(key=lambda r: (r.get("date") or "", r.get("place") is None))
         kept: list = []
         for rec in items:
+            # итоговая таблица (без раунда) и таблица забега/финала — один старт; два разных раунда — два старта
             twin = next((k for k in kept if rec.get("date") and k.get("date") and
-                         abs((date.fromisoformat(rec["date"]) - date.fromisoformat(k["date"])).days) <= 2), None)
+                         abs((date.fromisoformat(rec["date"]) - date.fromisoformat(k["date"])).days) <= 2 and
+                         (k.get("round", "") == rec.get("round", "") or "" in (k.get("round", ""), rec.get("round", "")))),
+                        None)
             if twin is None:
                 kept.append(dict(rec))
                 continue
@@ -167,6 +169,9 @@ def load(records, *, dry_run: bool = False) -> Counter:
         for name in {_norm(n) for n in (former or "").split(",") if n.strip()} - {_norm(last)}:
             index.setdefault((name, _norm(first), dob.isoformat()), []).append((pk, sex, dob))
     existing = set(ProtocolResult.objects.values_list("athlete_id", "discipline_id", "date", "result", "round"))
+    # без раунда: запись итоговой таблицы и запись забега с тем же результатом — один старт
+    existing_any = {k[:4] for k in existing}
+    existing_plain = {k[:4] for k in existing if k[4] == ""}
     bounds = record_bounds()
     # Первый проход: какие виды протоколов разобраны неверно (много «рекордов»)
     block_total, block_bad = Counter(), Counter()
@@ -216,10 +221,13 @@ def load(records, *, dry_run: bool = False) -> Counter:
         value = Decimal(str(rec["value"])).quantize(Decimal("0.001")) if rec.get("value") is not None else None
         day = date.fromisoformat(rec["date"])
         key = (pk, discipline.pk, day, rec["result"][:20], rec.get("round", "")[:20])
-        if key in existing:
+        if key in existing or (key[4] == "" and key[:4] in existing_any) or key[:4] in existing_plain:
             stats["уже есть"] += 1
             continue
         existing.add(key)
+        existing_any.add(key[:4])
+        if key[4] == "":
+            existing_plain.add(key[:4])
         wind = None
         if rec.get("wind"):
             try:
