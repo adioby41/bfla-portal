@@ -30,3 +30,9 @@ function togglePick(button) {
     button.textContent = "˄ Скрыть";
   });
 }
+
+// Телефон: меню в шапке листается вбок — активный пункт сразу виден, а не спрятан за краем
+document.addEventListener("DOMContentLoaded", function () {
+  var nav = document.querySelector(".site-header .left > .site-nav"), a = nav && nav.querySelector("a.active");
+  if (a && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - 16);
+});
