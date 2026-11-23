@@ -34,11 +34,24 @@ CATEGORIES = {
     "Youth Olympic Games": "Юношеские Олимпийские игры", "National Championships": "Чемпионат Беларуси",
     "National Indoor Championships": "Чемпионат Беларуси в помещении",
 }
-RUN = {"60": 60, "100": 100, "110": 110, "200": 200, "300": 300, "400": 400, "600": 600, "800": 800, "1000": 1000, "1500": 1500,
+RUN = {"50": 50, "150": 150, "60": 60, "100": 100, "110": 110, "200": 200, "300": 300, "400": 400, "600": 600, "800": 800, "1000": 1000, "1500": 1500,
        "2000": 2000, "3000": 3000, "5000": 5000, "10,000": 10000}
 FIELD = {"High Jump": "high-jump", "Pole Vault": "pole-vault", "Long Jump": "long-jump", "Triple Jump": "triple-jump",
          "Shot Put": "shot-put", "Discus Throw": "discus", "Hammer Throw": "hammer", "Javelin Throw": "javelin",
          "Decathlon": "combined-10", "Heptathlon": "combined-7", "Pentathlon": "combined-5", "Octathlon": "combined-8"}
+# эстафеты, шоссе, миля; многоборья юношей/юниоров — те же виды со своей пометкой
+OTHER = {
+    "4x100 Metres Relay": "relay-4x100", "4x400 Metres Relay": "relay-4x400", "4x800 Metres Relay": "relay-4x800",
+    "4x200 Metres Relay Short Track": "relay-4x200-sh", "4x400 Metres Relay Short Track": "relay-4x400-sh",
+    "4x100 Metres Relay Mixed": "relay-mixed-4x100", "4x400 Metres Relay Mixed": "relay-mixed-4x400",
+    "4x400 Metres Relay Mixed Short Track": "relay-mixed-4x400-sh",
+    "Half Marathon": "half-marathon", "Marathon": "marathon", "Half Marathon Race Walk": "walk-half-marathon",
+    "Mile": "run-mile", "Mile Short Track": "run-mile-sh", "20,000 Metres Race Walk": "walk-20km",
+    "15 Kilometers Race Walk": "walk-15km", "15 Kilometres Race Walk": "walk-15km",
+    "5 Kilometres Road": "road-5km", "10 Kilometres Road": "road-10km", "15 Kilometres Road": "road-15km",
+    "20 Kilometres Road": "road-20km", "25 Kilometres Road": "road-25km",
+}
+AGE_COMBINED = re.compile(r"^(Decathlon|Heptathlon|Octathlon|Pentathlon) (U20|U18|Boys|Girls)( Short Track)?$")
 ROUNDS = {"F": "финал", "SF": "полуфинал", "H": "забеги", "Q": "забеги", "QF": "забеги"}
 THROW_RU = {"shot-put": "ядро", "discus": "диск", "javelin": "копьё", "hammer": "молот"}
 
@@ -53,6 +66,13 @@ def wa_date(text: str) -> date | None:
 def discipline_code(name: str, indoor: bool) -> tuple[str | None, str]:
     """Код нашей дисциплины и пометка снаряда/барьеров из названия WA: «Shot Put (5kg)», «110 Metres Hurdles (99.0cm)»."""
     note = ""
+    if name in OTHER:
+        return OTHER[name], ""
+    age = AGE_COMBINED.match(name)
+    if age:
+        code, _ = discipline_code(age.group(1) + (age.group(3) or ""), indoor)
+        return code, {"Boys": "U18", "Girls": "U18"}.get(age.group(2), age.group(2))
+    name = re.sub(r"^(\d+)m hurdles", r"\1 Metres Hurdles", name)
     m = re.search(r"\(([\d.,]+)\s*(kg|g|cm)\)", name)
     base = re.sub(r"\s*\(.*?\)", "", name).replace(" Short Track", "").strip()
     short = "Short Track" in name or indoor
@@ -73,7 +93,7 @@ def discipline_code(name: str, indoor: bool) -> tuple[str | None, str]:
                 code = f"run-{meters}"
         elif w:
             code = f"walk-{w.group(1)}km"
-    if code and short and code.startswith("run-") and code != "run-60":
+    if code and short and code.startswith("run-") and code not in ("run-50", "run-60", "run-150"):
         code += "-sh"
     if code == "combined-7" and "Short Track" in name:
         code = "combined-7-sh"

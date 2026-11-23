@@ -119,3 +119,27 @@ def relay_disciplines() -> list[dict]:
         items.append(dict(code=code, name=name, short_name=short, group="relay", unit="time", distance_m=distance,
                           short_track=short_track, indoor=short_track, outdoor=not short_track, sort_order=order))
     return items
+
+
+# Виды из профилей WA/EA, которых не было в справочнике: короткие и нестандартные дистанции, шоссе, миля, 4×800
+EXTRA = [  # (код, название, короткое, группа, дистанция, шорт-трек, порядок)
+    ("run-50", "50 м", "50", "run", 50, False, 5),
+    ("run-150", "150 м", "150", "run", 150, False, 25),
+    ("run-mile", "Миля", "миля", "run", 1609, False, 97),
+    ("run-mile-sh", "Миля шорт-трек", "миля шт", "run", 1609, True, 98),
+    ("hurdles-50", "50 м с/б", "50сб", "hurdles", 50, False, 135),
+    ("walk-15km", "Ходьба 15 км", "15км_сх", "walk", 15000, False, 245),
+    ("road-5km", "Бег по шоссе 5 км", "5км", "run", 5000, False, 3100),
+    ("road-10km", "Бег по шоссе 10 км", "10км", "run", 10000, False, 3110),
+    ("road-15km", "Бег по шоссе 15 км", "15км", "run", 15000, False, 3120),
+    ("road-20km", "Бег по шоссе 20 км", "20км", "run", 20000, False, 3130),
+    ("road-25km", "Бег по шоссе 25 км", "25км", "run", 25000, False, 3135),
+    ("half-marathon", "Полумарафон", "пм", "run", 21097, False, 3140),
+    ("marathon", "Марафон", "марафон", "run", 42195, False, 3150),
+    ("relay-4x800", "Эстафета 4×800 м", "4х800", "relay", 3200, False, 3025),
+]
+
+
+def extra_disciplines() -> list[dict]:
+    return [dict(code=c, name=n, short_name=s, group=g, unit="time", distance_m=d, short_track=sh, sort_order=o)
+            for c, n, s, g, d, sh, o in EXTRA]

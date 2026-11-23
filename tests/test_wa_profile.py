@@ -32,6 +32,13 @@ def test_discipline_names():
     assert discipline_code("Shot Put (5kg)", False) == ("shot-put", "ядро 5 кг")
     assert discipline_code("110 Metres Hurdles (99.0cm)", False)[0] == "hurdles-110"
     assert discipline_code("20 Kilometres Race Walk", False) == ("walk-20km", "")
+    assert discipline_code("4x400 Metres Relay Short Track", True) == ("relay-4x400-sh", "")
+    assert discipline_code("Half Marathon", False) == ("half-marathon", "")
+    assert discipline_code("10 Kilometres Road", False) == ("road-10km", "")
+    assert discipline_code("Decathlon U20", False) == ("combined-10", "U20")
+    assert discipline_code("Heptathlon U18 Short Track", True) == ("combined-7-sh", "U18")
+    assert discipline_code("50 Metres", True) == ("run-50", "")
+    assert discipline_code("400m hurdles (84.0cm)", False) == ("hurdles-400", "барьеры 84 см")
 
 
 def test_import_profile(db, client):
