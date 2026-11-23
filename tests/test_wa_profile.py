@@ -83,3 +83,19 @@ def test_medals_only_podium():
     assert [(m["title"], m["count"], m["years"]) for m in out] == [
         ("Серебряный призёр Олимпийских игр", 1, "2016"), ("Чемпион мира", 2, "2003, 2007"),
         ("Серебряный призёр чемпионата Европы", 1, "2016"), ("Бронзовый призёр первенства мира U20", 1, "1994")]
+
+
+def test_national_titles(db, client):
+    from apps.athletes.services.national_titles import rebuild_national_titles
+    a = Athlete.objects.create(last_name="Тихон", first_name="Иван", sex="M", birth_date=date(1976, 7, 24),
+                               region=Region.objects.get(name="Гродненская"))
+    base = {"file": "x.pdf", "code": "hammer", "sex": "M", "header": "Молот", "last": "Тихон", "first": "Иван",
+            "dob": "1976-07-24", "wind": "", "round": ""}
+    load([dict(base, comp="Открытый чемпионат РБ", date="2012-07-10", result="80.00", value=80.0, place=1),
+          dict(base, comp="Открытый чемпионат РБ", date="2013-07-10", result="79.00", value=79.0, place=1),
+          dict(base, comp="Открытый чемпионат РБ в помещении", date="2014-02-10", result="70.00", value=70.0, place=2),
+          dict(base, comp="Первенство РБ среди юниоров", date="2015-07-10", result="75.00", value=75.0, place=1),
+          dict(base, comp="Открытый чемпионат РБ", date="2016-07-10", result="74.00", value=74.0, place=4)])
+    assert rebuild_national_titles() == 3
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Чемпион Беларуси" in page and "2012, 2013" in page and "Серебряный призёр чемпионата Беларуси в помещении" in page
