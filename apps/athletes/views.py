@@ -91,6 +91,28 @@ def _sb_chart(athlete, sbs) -> list[dict]:
     return out
 
 
+def _analytics(results) -> dict:
+    """Данные вкладки «Аналитика»: результаты по видам (для «результатов по уровням») и старты/победы по сезонам."""
+    by_disc, seasons = {}, {}
+    for r in results:
+        y = seasons.setdefault(r.date.year, {"year": r.date.year, "starts": set(), "wins": 0, "podiums": 0})
+        y["starts"].add((r.date, r.competition))
+        if r.place and r.round in ("", "финал"):
+            y["wins"] += r.place == 1
+            y["podiums"] += r.place in (2, 3)
+        if r.value is None:
+            continue
+        d = by_disc.setdefault(r.discipline.code, {"code": r.discipline.code, "name": r.discipline.name,
+                                                   "lower": r.discipline.lower_is_better, "unit": r.discipline.unit,
+                                                   "order": r.discipline.sort_order, "res": []})
+        regular = not (r.wind_assisted or r.hand_timed or r.implement)
+        d["res"].append([r.date.isoformat(), float(r.value), int(regular)])
+    disciplines = sorted((d for d in by_disc.values() if len(d["res"]) >= 3), key=lambda d: (-len(d["res"]), d["order"]))
+    season_rows = [{"year": y["year"], "starts": len(y["starts"]), "wins": y["wins"], "podiums": y["podiums"]}
+                   for y in sorted(seasons.values(), key=lambda y: y["year"])]
+    return {"disciplines": disciplines, "seasons": season_rows}
+
+
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
@@ -133,6 +155,7 @@ def detail(request, pk):
         "sb_chart": _sb_chart(athlete, sbs),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
         "sb_years": sorted({s.season for s in sbs}, reverse=True), "top": top, "top_mode": top_mode,
+        "analytics": _analytics(results),
     })
 
 

@@ -117,3 +117,17 @@ def test_top_results(db, client):
     page = client.get(reverse("athletes:detail", args=[kid.pk])).content.decode()
     top = page.split("Топ-10 результатов")[1]
     assert "Очков WA пока нет" in top and top.index("9.30") < top.index("9.10")
+
+
+def test_analytics_tab(db, client):
+    a = Athlete.objects.create(last_name="Тихон", first_name="Иван", sex="M", birth_date=date(1976, 7, 24),
+                               region=Region.objects.get(name="Гродненская"))
+    base = {"file": "x.pdf", "comp": "Кубок", "sex": "M", "wind": "", "round": "", "code": "hammer", "header": "Молот",
+            "last": "Тихон", "first": "Иван", "dob": "1976-07-24"}
+    load([dict(base, date=f"20{10 + i}-07-10", result=f"{70 + i}.00", value=70.0 + i, place=1 if i % 2 else 2) for i in range(5)])
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert 'data-pane="analytics"' in page and "Результаты по уровням" in page and "Старты по сезонам" in page
+    import json, re
+    data = json.loads(re.search(r'id="analytics-data" type="application/json">(.*?)</script>', page).group(1))
+    assert data["disciplines"][0]["code"] == "hammer" and len(data["disciplines"][0]["res"]) == 5
+    assert data["seasons"][0] == {"year": 2010, "starts": 1, "wins": 0, "podiums": 1}
