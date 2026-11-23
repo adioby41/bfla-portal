@@ -12,12 +12,12 @@ from apps.competitions.models import Discipline
 
 from . import services as s
 
-TABS = [("overview", "Обзор"), ("leaders", "Лидеры сезона"), ("athlete", "Спортсмен"), ("regions", "Регионы"),
+TABS = [("pulse", "Пульс"), ("overview", "Обзор"), ("leaders", "Лидеры сезона"), ("athlete", "Спортсмен"), ("regions", "Регионы"),
         ("ranks", "Разряды"), ("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"),
         ("depth", "Глубина вида"), ("standards", "Нормативы отбора"), ("calendar", "Календарь формы"),
         ("stability", "Стабильность"), ("competitions", "Соревнования"), ("rank_audit", "Разряды к оформлению"),
         ("records", "Охота за рекордами"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
-        ("talents", "Таланты"), ("quality", "Качество данных")]
+        ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("control", "Контроль"), ("quality", "Качество данных")]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 DISCIPLINE_GROUPS = [("", "Все виды"), ("run", "Бег"), ("hurdles", "Барьеры"), ("steeple", "С/п"), ("walk", "Ходьба"),
                      ("jump_h", "Прыжки горизонт."), ("jump_v", "Прыжки вертик."), ("throw", "Метания")]
@@ -32,7 +32,7 @@ def analytics(request):
     if not is_federation_admin(request.user):
         raise PermissionDenied("Аналитика доступна администраторам федерации")
     g = request.GET
-    tab = g.get("tab") if g.get("tab") in dict(TABS) else "overview"
+    tab = g.get("tab") if g.get("tab") in dict(TABS) else "pulse"
     seasons = s.seasons() or [2026]
     season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
     sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
@@ -46,7 +46,14 @@ def analytics(request):
            "regions": Region.objects.order_by("sort_order", "name"), "disciplines": disciplines, "d": discipline_id,
            "query": g.copy()}
 
-    if tab == "overview":
+    if tab == "pulse":
+        any_sex = g.get("sex") not in ("M", "F")
+        ctx.update(any_sex=any_sex, data=s.pulse(season, "" if any_sex else sex, _int(g.get("d"))))
+    elif tab == "reserve":
+        ctx["data"] = s.reserve(season, seasons[0])
+    elif tab == "control":
+        ctx["data"] = s.control(season)
+    elif tab == "overview":
         ctx["data"] = s.overview()
     elif tab == "leaders" and discipline_id:
         hand = g.get("hand") == "1"

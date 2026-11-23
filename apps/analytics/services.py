@@ -762,3 +762,126 @@ def talents(season: int, max_age: int = 20, n: int = 50) -> list[dict]:
     for r in rows:
         r["athlete"] = athletes[r["a"]]
     return rows
+
+
+# --- 19. Пульс федерации (витрина) -----------------------------------------------------------------------------------
+
+FIRST_FULL_SEASON = 2010          # раньше в базе только зарубежные старты сильнейших — для трендов не годится
+
+
+def pulse(season: int, sex: str = "", discipline_id: int | None = None) -> dict:
+    from apps.athletes.models import Achievement
+
+    from .models import AthleteSeason, DisciplineSeason
+
+    def tiles(y):
+        qs = AthleteSeason.objects.filter(season=y)
+        if sex:
+            qs = qs.filter(sex=sex)
+        active = qs.count()
+        ds = DisciplineSeason.objects.filter(season=y).exclude(top10=None)
+        if sex:
+            ds = ds.filter(sex=sex)
+        idx = [d.top10 for d in ds]
+        medals = Achievement.objects.filter(date__year=y, place__in=["1", "2", "3"]).exclude(source="BLR")
+        return {"active": active, "index": round(statistics.mean(idx)) if idx else None,
+                "pb": round(qs.filter(pb_improved=True).count() / active * 100, 1) if active else None,
+                "medals": medals.count(), "records": NationalRecord.objects.filter(date__year=y).count()}
+    now, before = tiles(season), tiles(season - 1)
+    delta = {k: (now[k] - before[k]) if now[k] is not None and before[k] is not None else None for k in now}
+    # кривая поколений: средние очки топ-10 и топ-50 по видам, по годам
+    ds = DisciplineSeason.objects.filter(season__gte=FIRST_FULL_SEASON)
+    if sex:
+        ds = ds.filter(sex=sex)
+    if discipline_id:
+        ds = ds.filter(discipline_id=discipline_id)
+    by_year = defaultdict(lambda: ([], []))
+    for d in ds:
+        if d.top10:
+            by_year[d.season][0].append(d.top10)
+        if d.top50:
+            by_year[d.season][1].append(d.top50)
+    years = sorted(by_year)
+    curve = {"years": years, "top10": [round(statistics.mean(by_year[y][0])) if by_year[y][0] else None for y in years],
+             "top50": [round(statistics.mean(by_year[y][1])) if by_year[y][1] else None for y in years]}
+    # матрица видов: массовость × мастерство
+    matrix = [{"x": d.athletes, "y": d.top10 or 0, "label": f"{d.discipline.name} {'м' if d.sex == 'M' else 'ж'}"}
+              for d in DisciplineSeason.objects.filter(season=season, athletes__gte=3).select_related("discipline")
+              if not sex or d.sex == sex]
+    return {"now": now, "delta": delta, "curve": curve, "matrix": matrix,
+            "built": AthleteSeason.objects.exists()}
+
+
+# --- 20. Резерв и отсев (витрина) ------------------------------------------------------------------------------------
+
+def reserve(season: int, last_season: int) -> dict:
+    from .models import AthleteSeason
+
+    ages = defaultdict(dict)                       # спортсмен -> {возраст: сезон}
+    sex_of, first_age = {}, {}
+    for a, age, sx, first in AthleteSeason.objects.values_list("athlete_id", "age", "sex", "first"):
+        ages[a][age] = True
+        sex_of[a] = sx
+        if first:
+            first_age[a] = age
+    births = dict(Athlete.objects.filter(pk__in=list(first_age)).values_list("pk", "birth_date"))
+    funnel = {}
+    for sx in ("M", "F"):
+        start = [a for a, fa in first_age.items() if fa <= 14 and sex_of[a] == sx and last_season - births[a].year >= 22]
+        row = {"start": len(start)}
+        for age in (16, 18, 20, 22):
+            n = sum(1 for a in start if any(x >= age for x in ages[a]))
+            row[age] = round(n / len(start) * 100) if start else None
+        funnel[sx] = row
+    gone = Counter(AthleteSeason.objects.filter(last=True, season__lte=last_season - 2, age__gte=10, age__lte=40)
+                   .values_list("age", flat=True))
+    peak = gone.most_common(1)[0][0] if gone else None
+    br = AthleteSeason.objects.filter(season=season, age__gte=14, age__lte=22).exclude(wa_change=None)
+    top = list(br.filter(wa_change__gte=50).order_by("-wa_change").select_related("best_discipline")[:50])
+    people = Athlete.objects.select_related("region").in_bulk([r.athlete_id for r in top])
+    for r in top:
+        r.person = people[r.athlete_id]
+    return {"funnel": funnel, "dropout": sorted(gone.items()), "peak": peak,
+            "plus50": br.filter(wa_change__gte=50).count(), "plus100": br.filter(wa_change__gte=100).count(),
+            "breakthrough": top}
+
+
+# --- 21. Операционный контроль ---------------------------------------------------------------------------------------
+
+WIND_CODES = ["run-100", "run-200", "hurdles-100", "hurdles-110", "long-jump", "triple-jump"]
+HEATS_CODES = ["run-60", "run-100", "run-200", "run-400", "hurdles-60", "hurdles-100", "hurdles-110", "run-200-sh", "run-400-sh"]
+
+
+def control(season: int) -> dict:
+    from datetime import timedelta
+
+    from apps.athletes.models import AthleteDocument, Coach
+
+    from .models import AthleteSeason
+
+    today = date.today()
+    docs = list(AthleteDocument.objects.filter(valid_until__lte=today + timedelta(days=60))
+                .select_related("athlete__region").order_by("valid_until"))
+    for doc in docs:
+        doc.days = (doc.valid_until - today).days
+        doc.status = "red" if doc.days <= 30 else "yellow"
+    res = ProtocolResult.objects.filter(date__year=season).exclude(source__in=["WA", "EA"])
+    wind = res.filter(discipline__code__in=WIND_CODES, date__month__gte=4, date__month__lte=10)
+    track = res.filter(discipline__code__in=HEATS_CODES)
+    active = set(AthleteSeason.objects.filter(season=season).values_list("athlete_id", flat=True))
+    with_coach = set(Coach.athletes.through.objects.filter(athlete_id__in=list(active)).values_list("athlete_id", flat=True))
+    with_school = set(Athlete.objects.filter(pk__in=list(active)).exclude(school=None).values_list("pk", flat=True))
+    with_rank = set(Athlete.objects.filter(pk__in=list(active)).exclude(rank="").values_list("pk", flat=True))
+
+    def share(part, total):
+        return {"n": part, "total": total, "pct": round(part / total * 100, 1) if total else None}
+    health = [
+        ("Спринт и прыжки на стадионе без ветра", share(wind.filter(wind=None).count(), wind.count())),
+        ("Бег до 400 м и барьеры без раунда", share(track.filter(round="").count(), track.count())),
+        ("Результаты без места", share(res.filter(place=None).count(), res.count())),
+        ("Результаты без соревнования в справочнике", share(res.filter(archive_competition=None).count(), res.count())),
+        ("Активные спортсмены без тренера", share(len(active - with_coach), len(active))),
+        ("Активные спортсмены без учреждения", share(len(active - with_school), len(active))),
+        ("Активные спортсмены без разряда в карточке", share(len(active - with_rank), len(active))),
+    ]
+    return {"docs": docs, "health": health, "today": today}

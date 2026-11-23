@@ -50,7 +50,8 @@ def test_only_federation_admin(client, django_user_model, data):
 
 @pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "age", "coaches", "depth",
                                  "standards", "calendar", "stability", "quality", "competitions",
-                                 "rank_audit", "records", "alltime", "juniors", "talents"])
+                                 "rank_audit", "records", "alltime", "juniors", "talents", "pulse",
+                                 "reserve", "control"])
 def test_all_tabs_render(admin_client, data, tab):
     response = admin_client.get(reverse("analytics:index"), {"tab": tab, "season": 2026, "a": data[0].pk, "b": data[2].pk})
     assert response.status_code == 200
@@ -86,3 +87,22 @@ def test_new_tabs_content(admin_client, data):
     assert "Бегун0" in page and "10.50" in page
     talents = s.talents.__wrapped__(2026)
     assert talents and talents[0]["growth"] > 0
+
+
+def test_data_mart_and_pulse(admin_client, data):
+    from apps.analytics.mart import build
+    from apps.analytics.models import AthleteSeason
+    from apps.athletes.services.protocol_results import rebuild_bests
+
+    rebuild_bests(athlete_ids=[a.pk for a in data])
+    stats = build()
+    assert stats["спортсмен×сезон"] == 7                         # 4 спортсмена в 2025, 3 в 2026
+    a0 = AthleteSeason.objects.get(athlete=data[0], season=2026)
+    assert a0.pb_improved and a0.last and not a0.first and a0.wa_change > 0
+    assert AthleteSeason.objects.get(athlete=data[3], season=2025).last
+    p = s.pulse(2026)
+    assert p["now"]["active"] == 3 and p["now"]["pb"] == 100.0
+    page = admin_client.get(reverse("analytics:index"), {"tab": "pulse", "season": 2026}).content.decode()
+    assert "Пульс федерации" in page and "Матрица видов" in page
+    r = s.reserve(2026, 2026)
+    assert r["plus50"] >= 0 and "M" in r["funnel"]

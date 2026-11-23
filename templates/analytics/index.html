@@ -32,8 +32,8 @@
 <section class="card stack">
   <div class="an-filters">
     <div class="row-gap">{% for y in seasons %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>
-    {% if tab in "leaders depth stability regions alltime" %}
-    <div class="row-gap">{% if tab == "regions" %}<a class="btn small{% if any_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% endif %}{% for code, label in sexes %}<a class="btn small{% if code == sex and not any_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
+    {% if tab in "leaders depth stability regions alltime pulse" %}
+    <div class="row-gap">{% if tab == "regions" or tab == "pulse" %}<a class="btn small{% if any_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% endif %}{% for code, label in sexes %}<a class="btn small{% if code == sex and not any_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
     {% endif %}
     {% if tab in "leaders depth stability calendar" %}
     <div class="row-gap">{% if tab != "depth" %}<a class="btn small{% if not group %} dark{% endif %}" href="{% querystring group=None %}">Все группы</a>{% endif %}{% for code, label in groups %}<a class="btn small{% if code == group or tab == 'depth' and code == depth_group %} dark{% endif %}" href="{% querystring group=code %}">{{ label }}</a>{% endfor %}</div>
@@ -357,6 +357,94 @@ document.addEventListener("DOMContentLoaded", function () {
   <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>{{ season|add:"-1" }}</th><th>{{ season }}</th><th>Рост</th><th>Среди ровесников</th></tr>
     {% for r in data %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.athlete.region }}</td><td class="mono">{{ r.prev }}</td><td class="mono"><b>{{ r.now }}</b></td><td class="mono"><b>+{{ r.growth }}</b></td><td class="mono">{{ r.peer_rank }} из {{ r.peers }}</td></tr>
     {% empty %}<tr><td colspan="7" class="muted">Нет данных за два сезона подряд.</td></tr>{% endfor %}</table></div>
+</section>
+{% endif %}
+
+
+{% if tab == "pulse" %}
+{% if not data.built %}<section class="card"><p class="muted">Витрина ещё не посчитана: запустите <code>manage.py build_athlete_seasons</code>.</p></section>{% else %}
+<section class="card stack">
+  <h2>Пульс федерации · {{ season }}</h2>
+  <div class="an-tiles">
+    <div class="an-tile"><b>{{ data.now.active }}</b>активных спортсменов{% if data.delta.active is not None %} <span class="muted small">{% if data.delta.active >= 0 %}+{% endif %}{{ data.delta.active }} к прошлому</span>{% endif %}</div>
+    <div class="an-tile"><b>{{ data.now.index|default:"—" }}</b>индекс уровня (очки WA топ-10){% if data.delta.index is not None %} <span class="muted small">{% if data.delta.index >= 0 %}+{% endif %}{{ data.delta.index }}</span>{% endif %}</div>
+    <div class="an-tile"><b>{{ data.now.pb|default:"—" }}%</b>улучшили личный рекорд{% if data.delta.pb is not None %} <span class="muted small">{% if data.delta.pb >= 0 %}+{% endif %}{{ data.delta.pb|floatformat:1 }}</span>{% endif %}</div>
+    <div class="an-tile"><b>{{ data.now.medals }}</b>финалов и медалей на ОИ, ЧМ, ЧЕ и др. (места 1–3)</div>
+    <div class="an-tile"><b>{{ data.now.records }}</b>рекордов РБ установлено</div>
+  </div>
+  <p class="muted small">Активный — есть хотя бы один результат в сезоне. Индекс — средние очки WA десяти лучших результатов сезона по каждому виду (виды, где выступили 10+ человек), усреднённые по видам. Ручное время и облегчённые снаряды не учитываются.</p>
+</section>
+<section class="card stack">
+  <h2>Уровень по годам</h2>
+  <form method="get" class="an-filters">{% for k, v in query.items %}{% if k != "d" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label class="lbl">Вид <select class="field" name="d" onchange="this.form.submit()"><option value="">Все виды</option>{% for x in disciplines %}<option value="{{ x.pk }}"{% if x.pk|stringformat:"s" == query.d %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label></form>
+  <div class="an-chart"><canvas id="pulse-curve"></canvas></div>
+  <p class="muted small">С {{ 2010 }} года: раньше в базе только зарубежные старты сильнейших, сравнение было бы нечестным.</p>
+</section>
+<section class="card stack">
+  <h2>Матрица видов · {{ season }}</h2>
+  <div class="an-chart tall"><canvas id="pulse-matrix"></canvas></div>
+  <p class="muted small">По горизонтали — сколько спортсменов с очками WA выступили в виде (массовость), по вертикали — средние очки топ-10 (мастерство). Внизу слева — проблемные виды: мало людей и низкий уровень.</p>
+</section>
+{{ data.curve|json_script:"pulse-curve-data" }}{{ data.matrix|json_script:"pulse-matrix-data" }}
+<script>
+(function () {
+  var c = JSON.parse(document.getElementById("pulse-curve-data").textContent);
+  new Chart(document.getElementById("pulse-curve"), {type: "line", data: {labels: c.years, datasets: [
+    {label: "Топ-10", data: c.top10, borderColor: "#232357", backgroundColor: "#232357", tension: .2},
+    {label: "Топ-50", data: c.top50, borderColor: "#EC602F", backgroundColor: "#EC602F", tension: .2}]},
+    options: {maintainAspectRatio: false, spanGaps: true}});
+  var m = JSON.parse(document.getElementById("pulse-matrix-data").textContent);
+  new Chart(document.getElementById("pulse-matrix"), {type: "scatter", data: {datasets: [{data: m, backgroundColor: "#3A3BA8"}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (t) { return t.raw.label + ": " + t.raw.x + " чел., " + t.raw.y; }}}},
+      scales: {x: {type: "logarithmic", title: {display: true, text: "спортсменов"}}, y: {title: {display: true, text: "очки WA топ-10"}}}}});
+})();
+</script>
+{% endif %}
+{% endif %}
+
+{% if tab == "reserve" %}
+<section class="card stack">
+  <h2>Воронка удержания</h2>
+  <p class="muted small">Начали выступать в 14 лет или раньше и сейчас им уже 22+: сколько процентов ещё есть в протоколах в 16, 18, 20 и 22 года. Спортсмен, выступающий только за рубежом или на стартах без протоколов у нас, считается ушедшим.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th></th><th>Начали</th><th>16 лет</th><th>18 лет</th><th>20 лет</th><th>22 года</th></tr>
+    {% for sx, r in data.funnel.items %}<tr><td>{% if sx == "M" %}Юноши{% else %}Девушки{% endif %}</td><td class="mono">{{ r.start }}</td><td class="mono">{{ r.16 }}%</td><td class="mono">{{ r.18 }}%</td><td class="mono">{{ r.20 }}%</td><td class="mono"><b>{{ r.22 }}%</b></td></tr>{% endfor %}</table></div>
+</section>
+<section class="card stack">
+  <h2>Возраст ухода{% if data.peak %} · пик в {{ data.peak }} лет{% endif %}</h2>
+  <div class="an-chart"><canvas id="dropout-chart"></canvas></div>
+  <p class="muted small">Возраст в последнем сезоне с результатами (только те, кого нет в протоколах последние два сезона).</p>
+</section>
+<section class="card stack">
+  <h2>Прорыв сезона · {{ season }}</h2>
+  <div class="an-tiles"><div class="an-tile"><b>{{ data.plus50 }}</b>прибавили 50+ очков WA</div><div class="an-tile"><b>{{ data.plus100 }}</b>прибавили 100+ очков WA</div></div>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>Вид</th><th>Очки WA</th><th>Прирост</th></tr>
+    {% for r in data.breakthrough %}<tr><td><a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.person.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.person.region }}</td><td>{{ r.best_discipline.name }}</td><td class="mono">{{ r.best_wa }}</td><td class="mono"><b>+{{ r.wa_change }}</b></td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Нет данных.</td></tr>{% endfor %}</table></div>
+  <p class="muted small">14–22 года, лучшие очки WA сезона против прошлого сезона. Таланты с местом среди ровесников — на вкладке «Таланты».</p>
+</section>
+{{ data.dropout|json_script:"dropout-data" }}
+<script>
+(function () {
+  var d = JSON.parse(document.getElementById("dropout-data").textContent);
+  new Chart(document.getElementById("dropout-chart"), {type: "bar", data: {labels: d.map(function (x) { return x[0]; }),
+    datasets: [{data: d.map(function (x) { return x[1]; }), backgroundColor: "#EC602F"}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+})();
+</script>
+{% endif %}
+
+{% if tab == "control" %}
+<section class="card stack">
+  <h2>Документы: истекают в ближайшие 60 дней или уже истекли</h2>
+  <div class="table-scroll"><table class="list results-table"><tr><th></th><th>Спортсмен</th><th>Регион</th><th>Документ</th><th>Действует до</th><th>Дней</th></tr>
+    {% for doc in data.docs %}<tr><td><span class="badge {% if doc.status == 'red' %}err{% else %}warn{% endif %}">{% if doc.days < 0 %}истёк{% elif doc.status == 'red' %}≤30{% else %}≤60{% endif %}</span></td><td><a href="{% url 'athletes:detail' doc.athlete.pk %}">{{ doc.athlete.full_name }}</a></td><td>{{ doc.athlete.region }}</td><td>{{ doc.get_kind_display }}</td><td class="mono">{{ doc.valid_until|date:"d.m.Y" }}</td><td class="mono">{{ doc.days }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Нет.</td></tr>{% endfor %}</table></div>
+</section>
+<section class="card stack">
+  <h2>Здоровье данных · {{ season }}</h2>
+  <div class="table-scroll"><table class="list results-table"><tr><th class="wrap">Показатель</th><th>Сколько</th><th>Из</th><th>%</th></tr>
+    {% for name, v in data.health %}<tr><td class="wrap">{{ name }}</td><td class="mono"><b>{{ v.n }}</b></td><td class="mono">{{ v.total }}</td><td class="mono">{{ v.pct|default:"—" }}</td></tr>{% endfor %}</table></div>
 </section>
 {% endif %}
 

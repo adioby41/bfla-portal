@@ -37,3 +37,42 @@ class QualifyingStandard(models.Model):
         except ValueError:
             self.value = None
         super().save(*args, **kwargs)
+
+
+class AthleteSeason(models.Model):
+    """Витрина: спортсмен × сезон. Пересчитывается командой build_athlete_seasons после загрузки протоколов."""
+
+    athlete = models.ForeignKey("athletes.Athlete", on_delete=models.CASCADE, related_name="+")
+    season = models.PositiveSmallIntegerField("сезон")
+    age = models.PositiveSmallIntegerField("возраст в сезоне")
+    sex = models.CharField("пол", max_length=1)
+    region_id = models.IntegerField("регион", null=True)
+    starts = models.PositiveIntegerField("результатов", default=0)
+    best_wa = models.PositiveSmallIntegerField("лучшие очки WA", null=True)
+    best_discipline = models.ForeignKey(Discipline, null=True, on_delete=models.SET_NULL, related_name="+")
+    wa_change = models.SmallIntegerField("прирост очков WA к прошлому сезону", null=True)
+    pb_improved = models.BooleanField("улучшил личный рекорд", default=False)
+    first = models.BooleanField("первый сезон в базе", default=False)
+    last = models.BooleanField("последний сезон в базе", default=False)
+
+    class Meta:
+        unique_together = [("athlete", "season")]
+        indexes = [models.Index(fields=["season", "sex"])]
+        verbose_name = "спортсмен в сезоне"
+        verbose_name_plural = "спортсмены по сезонам"
+
+
+class DisciplineSeason(models.Model):
+    """Витрина: уровень вида в сезоне (по полу): сколько спортсменов и средние очки WA топ-10 и топ-50."""
+
+    discipline = models.ForeignKey(Discipline, on_delete=models.CASCADE, related_name="+")
+    season = models.PositiveSmallIntegerField("сезон")
+    sex = models.CharField("пол", max_length=1)
+    athletes = models.PositiveIntegerField("спортсменов", default=0)
+    top10 = models.PositiveSmallIntegerField("средние очки WA топ-10", null=True)
+    top50 = models.PositiveSmallIntegerField("средние очки WA топ-50", null=True)
+
+    class Meta:
+        unique_together = [("discipline", "season", "sex")]
+        verbose_name = "вид в сезоне"
+        verbose_name_plural = "виды по сезонам"
