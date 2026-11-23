@@ -1,0 +1,51 @@
+"""Профиль World Athletics: достижения, результаты (без дублей), сверка СБ."""
+
+from datetime import date
+
+from django.urls import reverse
+
+from apps.accounts.models import Region
+from apps.athletes.models import Athlete
+from apps.athletes.services.protocol_results import load
+from apps.athletes.services.wa_profile import discipline_code, import_profile
+
+DATA = {
+    "url": "https://worldathletics.org/athletes/belarus/maksim-nedasekau-14650634",
+    "basic": {"familyName": "NEDASEKAU", "givenName": "Maksim", "birthDate": "21 JAN 1998"},
+    "honours": [{"categoryName": "Olympic Games", "results": [
+        {"place": "3.", "discipline": "High Jump", "competition": "The XXXII Olympic Games",
+         "venue": "National Stadium, Tokyo (JPN)", "mark": "2.37", "date": "01 AUG 2021"}]}],
+    "pb": {"results": [{"discipline": "High Jump", "mark": "2.37=", "date": "01 AUG 2021", "indoor": False,
+                        "venue": "National Stadium, Tokyo (JPN)", "notLegal": False}]},
+    "progression": [{"discipline": "High Jump", "indoor": False, "results": [
+        {"season": "2021", "mark": "2.37", "date": "01 AUG 2021", "venue": "Tokyo (JPN)", "competition": "Olympic Games"},
+        {"season": "2025", "mark": "2.24", "date": "30 JAN 2025", "venue": "Minsk (BLR) (i)", "competition": "Minsk Winter Meeting"}]}],
+    "years": {"2025": [{"discipline": "High Jump", "indoor": None, "results": [
+        {"date": "30 JAN 2025", "competition": "Minsk Winter Meeting", "venue": "RTSOP Arena, Minsk (BLR) (i)",
+         "race": "F", "place": "1.", "mark": "2.24", "notLegal": False}]}]},
+}
+
+
+def test_discipline_names():
+    assert discipline_code("High Jump", False) == ("high-jump", "")
+    assert discipline_code("400 Metres", True) == ("run-400-sh", "")
+    assert discipline_code("Shot Put (5kg)", False) == ("shot-put", "ядро 5 кг")
+    assert discipline_code("110 Metres Hurdles (99.0cm)", False)[0] == "hurdles-110"
+    assert discipline_code("20 Kilometres Race Walk", False) == ("walk-20km", "")
+
+
+def test_import_profile(db, client):
+    a = Athlete.objects.create(last_name="Недосеков", first_name="Максим", sex="M", birth_date=date(1998, 1, 21),
+                               region=Region.objects.get(name="Витебская"))
+    load([{"file": "x.pdf", "comp": "Минская зима", "date": "2025-01-30", "code": "high-jump", "sex": "M", "round": "",
+           "header": "Высота", "last": "Недосеков", "first": "Максим", "dob": "1998-01-21", "result": "2.20",
+           "value": 2.2, "wind": "", "place": 1}])
+    report = import_profile(a, DATA)
+    assert report.stats["достижений"] == 1 and a.achievements.get().category == "Олимпийские игры"
+    assert report.stats["добавлено результатов WA"] == 2            # 2.37 (2021) и 2.24 (2025); ЛР 2.37 = тот же старт
+    assert any("2.20" in d[1] and "2.24" in d[2] for d in report.differences)      # у нас 2.20 в тот же день
+    a.refresh_from_db()
+    assert a.wa_url.endswith("14650634") and a.last_name_lat == "Nedasekau"
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Достижения" in page and "Олимпийские игры" in page and "профиль World Athletics" in page
+    assert a.personalbests.get(discipline__code="high-jump").result == "2.37"

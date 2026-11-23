@@ -130,6 +130,7 @@ class Athlete(models.Model):
     # Тренеры строкой, как в заявке. Из неё заполняется справочник тренеров.
     coaches_text = models.CharField("тренеры (как в заявке)", max_length=255, blank=True)
     # Прежние фамилии (брак, развод, опечатки в протоколах): по ним тоже находится спортсмен. Через запятую
+    wa_url = models.URLField("профиль World Athletics", max_length=300, blank=True)
     former_names = models.CharField("прежние фамилии", max_length=255, blank=True)
 
     rank = models.CharField("разряд / звание", max_length=5, choices=SportsRank.choices, blank=True)
@@ -369,6 +370,31 @@ class ProtocolResult(models.Model):
     @property
     def hand_timed(self) -> bool:
         return is_hand_timed(self.discipline, self.result)
+
+
+class Achievement(models.Model):
+    """Достижение на крупном старте (из профиля World Athletics): Олимпиада, ЧМ, ЧЕ, первенства U20/U23 и т. п."""
+
+    athlete = models.ForeignKey(Athlete, verbose_name="спортсмен", on_delete=models.CASCADE, related_name="achievements")
+    category = models.CharField("старт", max_length=100)
+    competition = models.CharField("соревнование", max_length=200)
+    venue = models.CharField("место проведения", max_length=200, blank=True)
+    date = models.DateField("дата")
+    discipline = models.ForeignKey(Discipline, verbose_name="дисциплина", on_delete=models.SET_NULL, null=True,
+                                   blank=True, related_name="+")
+    discipline_name = models.CharField("вид", max_length=100)
+    place = models.CharField("место", max_length=10, blank=True)
+    mark = models.CharField("результат", max_length=20, blank=True)
+    wind = models.CharField("ветер", max_length=10, blank=True)
+    source = models.CharField("источник", max_length=20, default="WA")
+
+    class Meta:
+        ordering = ["-date"]
+        verbose_name = "достижение"
+        verbose_name_plural = "достижения"
+
+    def __str__(self):
+        return f"{self.athlete}: {self.category} {self.date:%Y} — {self.place}"
 
 
 class NotSameAthlete(models.Model):
