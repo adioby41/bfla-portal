@@ -15,7 +15,9 @@ from . import services as s
 TABS = [("overview", "Обзор"), ("leaders", "Лидеры сезона"), ("athlete", "Спортсмен"), ("regions", "Регионы"),
         ("ranks", "Разряды"), ("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"),
         ("depth", "Глубина вида"), ("standards", "Нормативы отбора"), ("calendar", "Календарь формы"),
-        ("stability", "Стабильность"), ("quality", "Качество данных")]
+        ("stability", "Стабильность"), ("competitions", "Соревнования"), ("rank_audit", "Разряды к оформлению"),
+        ("records", "Охота за рекордами"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
+        ("talents", "Таланты"), ("quality", "Качество данных")]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 DISCIPLINE_GROUPS = [("", "Все виды"), ("run", "Бег"), ("hurdles", "Барьеры"), ("steeple", "С/п"), ("walk", "Ходьба"),
                      ("jump_h", "Прыжки горизонт."), ("jump_v", "Прыжки вертик."), ("throw", "Метания")]
@@ -94,6 +96,24 @@ def analytics(request):
         ctx.update(dg=dg, dgroups=DISCIPLINE_GROUPS, data=s.form_calendar(season, dg, group))
     elif tab == "stability" and discipline_id:
         ctx.update(data=s.stability(season, discipline_id, sex, group), discipline=Discipline.objects.get(pk=discipline_id))
+    elif tab == "competitions":
+        level, indoor = g.get("level", ""), g.get("indoor", "")
+        ctx.update(level=level, indoor=indoor, data=s.competitions(season, level, indoor))
+    elif tab == "rank_audit":
+        minimum = g.get("min") if g.get("min") in s.RANK_ORDER else "КМС"
+        ctx.update(minimum=minimum, rank_choices=s.RANK_ORDER[:6], data=s.rank_audit(season, minimum))
+    elif tab == "records":
+        cat = g.get("cat") if g.get("cat") in ("RB", "U23", "U20", "U18") else "RB"
+        ctx.update(cat=cat, data=s.record_hunt(season, cat))
+    elif tab == "alltime":
+        if g.get("d"):
+            ctx.update(data=s.all_time(discipline_id, sex), discipline=Discipline.objects.get(pk=discipline_id))
+        else:
+            ctx.update(wa_list=s.all_time_wa(sex))
+    elif tab == "juniors":
+        ctx["data"] = s.juniors_to_seniors(seasons[0])
+    elif tab == "talents":
+        ctx["data"] = s.talents(season)
     elif tab == "quality":
         ctx["data"] = s.suspicious()
     return render(request, "analytics/index.html", ctx)

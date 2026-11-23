@@ -333,6 +333,40 @@ class SeasonBest(BestResult):
         verbose_name_plural = "лучшие в сезоне"
 
 
+class ArchiveCompetition(models.Model):
+    """Соревнование из архива протоколов: один или несколько файлов (PDF и Excel одного старта) с общим названием и датами.
+    Уровень, город и «зал/стадион» размечаются автоматически командой build_archive_competitions и правятся в админке."""
+
+    class Level(models.TextChoices):
+        INTERNATIONAL = "intl", "Международный"
+        NATIONAL = "national", "Республиканский"
+        REGIONAL = "regional", "Областной"
+        CITY = "city", "Городской"
+        OTHER = "other", "Прочий"
+
+    name = models.CharField("название", max_length=250)
+    start_date = models.DateField("начало")
+    end_date = models.DateField("окончание")
+    level = models.CharField("уровень", max_length=10, choices=Level.choices, default=Level.OTHER)
+    indoor = models.BooleanField("в помещении", default=False)
+    city = models.CharField("город", max_length=80, blank=True)
+    sources = models.TextField("файлы протоколов", blank=True)
+    results = models.PositiveIntegerField("результатов", default=0)
+    athletes = models.PositiveIntegerField("спортсменов", default=0)
+    strength = models.PositiveSmallIntegerField("сила старта", null=True, blank=True,
+                                                help_text="Средние очки WA 10 лучших результатов")
+    edited = models.BooleanField("исправлено вручную", default=False,
+                                 help_text="Автоматическая разметка не меняет уровень, город и зал/стадион")
+
+    class Meta:
+        ordering = ["-start_date", "name"]
+        verbose_name = "соревнование из архива"
+        verbose_name_plural = "соревнования из архива"
+
+    def __str__(self):
+        return f"{self.name} ({self.start_date:%d.%m.%Y})"
+
+
 class ProtocolResult(models.Model):
     """Результат спортсмена из протокола соревнования, которое проводилось не на портале (архив PDF-протоколов).
     Для статистики и карточки; ЛР и СБ из них сами не пересчитываются."""
@@ -351,6 +385,8 @@ class ProtocolResult(models.Model):
     place = models.PositiveSmallIntegerField("место", null=True, blank=True)
     implement = models.CharField("снаряд", max_length=60, blank=True)
     source = models.CharField("файл протокола", max_length=200, blank=True)
+    archive_competition = models.ForeignKey(ArchiveCompetition, verbose_name="соревнование из архива", null=True,
+                                            blank=True, on_delete=models.SET_NULL, related_name="protocol_results")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

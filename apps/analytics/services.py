@@ -571,3 +571,194 @@ def _suspicious_ids() -> list[tuple[int, str]]:
                     out.append((r[5], r[0], f"{pct:.0f}% от рекорда РБ в {age} лет"))
     out.sort(key=lambda x: x[0], reverse=True)
     return [(pk, why) for _, pk, why in out]
+
+
+# --- 13. Соревнования (справочник архива) ----------------------------------------------------------------------------
+
+def competitions(season: int, level: str = "", indoor: str = "") -> dict:
+    from apps.athletes.models import ArchiveCompetition
+
+    qs = ArchiveCompetition.objects.filter(start_date__year=season)
+    totals = {"by_level": [(ArchiveCompetition.Level(k).label, v) for k, v in
+                           Counter(qs.values_list("level", flat=True)).most_common()],
+              "by_city": Counter(c or "—" for c in qs.values_list("city", flat=True)).most_common(12)}
+    if level:
+        qs = qs.filter(level=level)
+    if indoor in ("1", "0"):
+        qs = qs.filter(indoor=indoor == "1")
+    return {"rows": list(qs.order_by("start_date")), "totals": totals,
+            "strongest": list(qs.exclude(strength=None).order_by("-strength")[:10]),
+            "levels": ArchiveCompetition.Level.choices}
+
+
+# --- 14. Разряды к оформлению ----------------------------------------------------------------------------------------
+
+@cached("rank_audit")
+def rank_audit(season: int, minimum: str = "КМС") -> list[dict]:
+    """Кто в сезоне выполнил разряд выше, чем записан в карточке (по порогам текущих разрядных требований)."""
+    limit = RANK_ORDER.index(minimum)
+    best: dict[int, Best] = {}
+    for b in _all_bests(season):
+        if not b.rank or RANK_ORDER.index(b.rank) > limit:
+            continue
+        cur = best.get(b.athlete.pk)
+        if cur is None or RANK_ORDER.index(b.rank) < RANK_ORDER.index(cur.rank) or (b.rank == cur.rank and (b.wa or 0) > (cur.wa or 0)):
+            best[b.athlete.pk] = b
+    out = []
+    for b in best.values():
+        have = b.athlete.rank
+        if have and have in RANK_ORDER and RANK_ORDER.index(have) <= RANK_ORDER.index(b.rank):
+            continue
+        out.append({"athlete": b.athlete, "have": have or "—", "got": b.rank, "discipline": b.discipline.name,
+                    "result": b.result, "date": b.date, "competition": b.competition, "wa": b.wa})
+    return sorted(out, key=lambda r: (RANK_ORDER.index(r["got"]), -(r["wa"] or 0)))
+
+
+# --- 15. Охота за рекордами ------------------------------------------------------------------------------------------
+
+@cached("record_hunt")
+def record_hunt(season: int, category: str = "RB", per_record: int = 5) -> list[dict]:
+    """Кто из выступавших в этом и прошлом сезоне ближе всего к рекорду РБ (или возрастному рекорду)."""
+    age_limit = {"U23": 22, "U20": 19, "U18": 17}.get(category)
+    rows = [b for y in (season, season - 1) for b in _all_bests(y) if not b.implement and not b.hand]
+    best: dict[tuple, Best] = {}
+    for b in rows:
+        if age_limit is not None and season - b.athlete.birth_date.year > age_limit:
+            continue
+        k = (b.athlete.pk, b.discipline.code.removesuffix("-sh") if b.discipline.code != "combined-7-sh" else b.discipline.code,
+             b.discipline.short_track)
+        if k not in best or _better(b.discipline.lower_is_better, b.value, best[k].value):
+            best[k] = b
+    by_disc = defaultdict(list)
+    for (a, code, sh), b in best.items():
+        by_disc[(code, b.discipline.short_track, b.athlete.sex)].append(b)
+    out = []
+    for r in (NationalRecord.objects.filter(category=category, variant="").exclude(value=None)
+              .select_related("discipline").order_by("sex", "discipline__sort_order")):
+        if not r.discipline:
+            continue
+        code = r.discipline.code.removesuffix("-sh") if r.discipline.code != "combined-7-sh" else r.discipline.code
+        cands = by_disc.get((code, r.short_track or r.discipline.short_track, r.sex), [])
+        lower = r.discipline.lower_is_better
+        cands = sorted(cands, key=lambda b: b.value if lower else -b.value)[:per_record]
+        if not cands:
+            continue
+        out.append({"record": r, "lower": lower, "rows": [
+            {"b": b, "pct": round(float(r.value / b.value * 100) if lower else float(b.value / r.value * 100), 1),
+             "gap": (b.value - r.value) if lower else (r.value - b.value)} for b in cands]})
+    out.sort(key=lambda x: -x["rows"][0]["pct"])
+    return out
+
+
+# --- 16. Топ-листы за всё время --------------------------------------------------------------------------------------
+
+def all_time(discipline_id: int, sex: str, n: int = 50) -> list:
+    """Лучший результат каждого спортсмена за всю историю базы (ЛР без облегчённых снарядов, ручного времени и попутного ветра)."""
+    from apps.athletes.models import PersonalBest
+
+    d = Discipline.objects.get(pk=discipline_id)
+    qs = (PersonalBest.objects.filter(discipline=d, athlete__sex=sex, implement="").exclude(value=None)
+          .select_related("athlete__region", "discipline"))
+    rows = [p for p in qs if not p.hand_timed and not p.wind_assisted]
+    rows.sort(key=lambda p: (p.value if d.lower_is_better else -p.value, p.date))
+    for p in rows[:n]:
+        p.wa = best_points(p, p.athlete)
+    return rows[:n]
+
+
+@cached("all_time_wa")
+def all_time_wa(sex: str, n: int = 100) -> list[dict]:
+    """Сильнейшие за всю историю по очкам WA: лучший вид каждого спортсмена."""
+    from apps.athletes.models import PersonalBest
+
+    best: dict[int, tuple] = {}
+    for p in (PersonalBest.objects.filter(athlete__sex=sex, implement="").exclude(value=None)
+              .select_related("athlete__region", "discipline").iterator(chunk_size=5000)):
+        if p.hand_timed:
+            continue
+        pts = best_points(p, p.athlete)
+        if pts and (p.athlete_id not in best or pts > best[p.athlete_id][0]):
+            best[p.athlete_id] = (pts, p)
+    top = sorted(best.values(), key=lambda x: -x[0])[:n]
+    return [{"wa": pts, "athlete": p.athlete, "discipline": p.discipline.name, "result": p.result, "date": p.date,
+             "competition": p.competition} for pts, p in top]
+
+
+# --- 17–18. Юниоры во взрослых и таланты (по очкам WA сезонных лучших) ------------------------------------------------
+
+def _sb_points() -> list[tuple]:
+    """(спортсмен, сезон, возраст в сезоне, очки WA) по всем СБ; лучший вид сезона. В памяти процесса."""
+    import time
+
+    from apps.athletes.models import SeasonBest
+
+    key = ("sbp", _version())
+    hit = _MEMO.get(key)
+    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    best: dict[tuple, int] = {}
+    for sb in (SeasonBest.objects.exclude(value=None).select_related("athlete", "discipline").iterator(chunk_size=5000)):
+        if sb.hand_timed or sb.implement:
+            continue
+        pts = best_points(sb, sb.athlete)
+        if pts:
+            k = (sb.athlete_id, sb.season)
+            if pts > best.get(k, 0):
+                best[k] = pts
+    births = dict(Athlete.objects.filter(pk__in={a for a, _ in best}).values_list("pk", "birth_date"))
+    rows = [(a, s, s - births[a].year, p) for (a, s), p in best.items()]
+    _MEMO[key] = (time.monotonic(), rows)
+    return rows
+
+
+@cached("juniors")
+def juniors_to_seniors(last_season: int) -> dict:
+    """Спортсмены, которым уже исполнилось 23: уровень в 16–19 лет → лучший уровень в 23+ (очки WA)."""
+    youth, adult, seen_adult = defaultdict(int), defaultdict(int), set()
+    for a, s, age, p in _sb_points():
+        if 16 <= age <= 19:
+            youth[a] = max(youth[a], p)
+        elif age >= 23:
+            adult[a] = max(adult[a], p)
+            seen_adult.add(a)
+    births = dict(Athlete.objects.filter(pk__in=list(youth)).values_list("pk", "birth_date"))
+    eligible = [a for a in youth if last_season - births[a].year >= 23 and births[a].year >= 1992]
+    tiers = [(1000, 9999, "1000+"), (900, 999, "900–999"), (800, 899, "800–899"), (700, 799, "700–799")]
+    out = []
+    for lo, hi, label in tiers:
+        ids = [a for a in eligible if lo <= youth[a] <= hi]
+        if not ids:
+            continue
+        stayed = [a for a in ids if a in seen_adult]
+        out.append({"tier": label, "n": len(ids), "stayed": len(stayed), "stayed_pct": round(len(stayed) / len(ids) * 100),
+                    "k1000": sum(adult[a] >= 1000 for a in stayed), "k1100": sum(adult[a] >= 1100 for a in stayed),
+                    "better": sum(adult[a] > youth[a] for a in stayed),
+                    "better_pct": round(sum(adult[a] > youth[a] for a in stayed) / len(stayed) * 100) if stayed else 0})
+    lost = sorted((a for a in eligible if youth[a] >= 950 and a not in seen_adult), key=lambda a: -youth[a])[:30]
+    athletes = Athlete.objects.select_related("region").in_bulk(lost)
+    return {"tiers": out, "lost": [{"athlete": athletes[a], "youth": youth[a]} for a in lost], "n": len(eligible)}
+
+
+@cached("talents")
+def talents(season: int, max_age: int = 20, n: int = 50) -> list[dict]:
+    """Самый быстрый рост очков WA за сезон у молодых (до max_age лет) и место среди ровесников."""
+    now, prev, by_age = {}, {}, defaultdict(list)
+    for a, s, age, p in _sb_points():
+        if s == season and age <= max_age:
+            now[a] = (age, p)
+            by_age[age].append(p)
+        elif s == season - 1:
+            prev[a] = p
+    rows = []
+    for a, (age, p) in now.items():
+        if a not in prev:
+            continue
+        peers = sorted(by_age[age], reverse=True)
+        rows.append({"a": a, "age": age, "now": p, "prev": prev[a], "growth": p - prev[a],
+                     "peer_rank": peers.index(p) + 1, "peers": len(peers)})
+    rows.sort(key=lambda r: -r["growth"])
+    rows = rows[:n]
+    athletes = Athlete.objects.select_related("region").in_bulk([r["a"] for r in rows])
+    for r in rows:
+        r["athlete"] = athletes[r["a"]]
+    return rows

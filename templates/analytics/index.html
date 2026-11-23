@@ -28,17 +28,33 @@
   <nav class="an-tabs">{% for code, label in tabs %}<a class="btn small{% if code == tab %} dark{% endif %}" href="?tab={{ code }}&season={{ season }}">{{ label }}</a>{% endfor %}</nav>
 </section>
 
-{% if tab != "overview" and tab != "standards" and tab != "quality" %}
+{% if tab not in "overview standards quality juniors" %}
 <section class="card stack">
   <div class="an-filters">
     <div class="row-gap">{% for y in seasons %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>
-    {% if tab in "leaders depth stability regions" %}
+    {% if tab in "leaders depth stability regions alltime" %}
     <div class="row-gap">{% if tab == "regions" %}<a class="btn small{% if any_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% endif %}{% for code, label in sexes %}<a class="btn small{% if code == sex and not any_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
     {% endif %}
     {% if tab in "leaders depth stability calendar" %}
     <div class="row-gap">{% if tab != "depth" %}<a class="btn small{% if not group %} dark{% endif %}" href="{% querystring group=None %}">Все группы</a>{% endif %}{% for code, label in groups %}<a class="btn small{% if code == group or tab == 'depth' and code == depth_group %} dark{% endif %}" href="{% querystring group=code %}">{{ label }}</a>{% endfor %}</div>
     {% endif %}
   </div>
+  {% if tab == "alltime" %}
+  <form method="get" class="an-filters">
+    {% for k, v in query.items %}{% if k != "d" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label class="lbl">Вид <select class="field" name="d" onchange="this.form.submit()"><option value="">Все виды по очкам WA</option>{% for x in disciplines %}<option value="{{ x.pk }}"{% if x.pk == d and discipline %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+  </form>
+  {% endif %}
+  {% if tab == "competitions" %}
+  <div class="row-gap"><a class="btn small{% if not level %} dark{% endif %}" href="{% querystring level=None %}">Все уровни</a>{% for code, label in data.levels %}<a class="btn small{% if code == level %} dark{% endif %}" href="{% querystring level=code %}">{{ label }}</a>{% endfor %}</div>
+  <div class="row-gap"><a class="btn small{% if not indoor %} dark{% endif %}" href="{% querystring indoor=None %}">Зал и стадион</a><a class="btn small{% if indoor == '1' %} dark{% endif %}" href="{% querystring indoor='1' %}">Зал</a><a class="btn small{% if indoor == '0' %} dark{% endif %}" href="{% querystring indoor='0' %}">Стадион</a></div>
+  {% endif %}
+  {% if tab == "rank_audit" %}
+  <div class="row-gap">{% for r in rank_choices %}<a class="btn small{% if r == minimum %} dark{% endif %}" href="{% querystring min=r %}">{{ r }} и выше</a>{% endfor %}</div>
+  {% endif %}
+  {% if tab == "records" %}
+  <div class="row-gap"><a class="btn small{% if cat == 'RB' %} dark{% endif %}" href="{% querystring cat='RB' %}">Рекорды РБ</a><a class="btn small{% if cat == 'U23' %} dark{% endif %}" href="{% querystring cat='U23' %}">U23</a><a class="btn small{% if cat == 'U20' %} dark{% endif %}" href="{% querystring cat='U20' %}">U20</a><a class="btn small{% if cat == 'U18' %} dark{% endif %}" href="{% querystring cat='U18' %}">U18</a></div>
+  {% endif %}
   {% if tab in "leaders stability" %}
   <form method="get" class="an-filters">
     {% for k, v in query.items %}{% if k != "d" and k != "region" and k != "impl" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
@@ -265,6 +281,83 @@ document.addEventListener("DOMContentLoaded", function () {
   bar("ch-depth", d.map(function (r) { return r.discipline; }), [{label: "Разрыв 1-го и 8-го, %", data: d.map(function (r) { return r.gap; })}], true);
 });
 </script>
+{% endif %}
+
+
+{% if tab == "competitions" %}
+<section class="card stack">
+  <h2>Соревнования · {{ season }}</h2>
+  <div class="an-tiles">{% for label, n in data.totals.by_level %}<div class="an-tile"><b>{{ n }}</b>{{ label }}</div>{% endfor %}</div>
+  <p class="muted small">Города: {% for c, n in data.totals.by_city %}{{ c }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}. Уровень, город и «зал/стадион» размечены автоматически по названию и шапке протокола, исправить можно в админке («Соревнования из архива»).</p>
+  {% if data.strongest %}<h3>Самые сильные старты</h3>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Дата</th><th class="wrap">Соревнование</th><th>Город</th><th>Сила</th><th>Спортсменов</th></tr>
+    {% for c in data.strongest %}<tr><td class="mono">{{ c.start_date|date:"d.m.Y" }}</td><td class="wrap">{{ c.name }}</td><td>{{ c.city }}</td><td class="mono"><b>{{ c.strength }}</b></td><td class="mono">{{ c.athletes }}</td></tr>{% endfor %}</table></div>{% endif %}
+  <h3>Все соревнования ({{ data.rows|length }})</h3>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Даты</th><th class="wrap">Соревнование</th><th>Город</th><th>Уровень</th><th></th><th>Результатов</th><th>Спортсменов</th><th>Сила</th></tr>
+    {% for c in data.rows %}<tr><td class="mono">{{ c.start_date|date:"d.m" }}{% if c.end_date != c.start_date %}–{{ c.end_date|date:"d.m" }}{% endif %}</td><td class="wrap">{{ c.name }}</td><td>{{ c.city|default:"—" }}</td><td>{{ c.get_level_display }}</td><td>{% if c.indoor %}зал{% else %}стадион{% endif %}</td><td class="mono">{{ c.results }}</td><td class="mono">{{ c.athletes }}</td><td class="mono">{{ c.strength|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Нет соревнований.</td></tr>{% endfor %}</table></div>
+  <p class="muted small">Сила старта — средние очки WA десяти лучших результатов соревнования.</p>
+</section>
+{% endif %}
+
+{% if tab == "rank_audit" %}
+<section class="card stack">
+  <h2>Выполнили разряд выше, чем в карточке · {{ season }}</h2>
+  <p class="muted small">По порогам текущих разрядных требований: результат сезона против разряда, записанного в карточке. Ручное время и облегчённые снаряды не учитываются. Всего: {{ data|length }}.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Регион</th><th>В карточке</th><th>Выполнил</th><th>Вид</th><th>Результат</th><th>Дата</th><th class="wrap">Соревнование</th></tr>
+    {% for r in data|slice:":300" %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a> <span class="muted small">{{ r.athlete.birth_date.year }}</span></td><td>{{ r.athlete.region }}</td><td>{{ r.have }}</td><td><b>{{ r.got }}</b></td><td>{{ r.discipline }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="wrap">{{ r.competition }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Никого.</td></tr>{% endfor %}</table></div>
+</section>
+{% endif %}
+
+{% if tab == "records" %}
+<section class="card stack">
+  <h2>Охота за рекордами · {% if cat == "RB" %}рекорды РБ{% else %}рекорды {{ cat }}{% endif %}</h2>
+  <p class="muted small">Лучшие результаты {{ season|add:"-1" }}–{{ season }} годов в сравнении с рекордом: % от рекорда и сколько не хватает. {% if cat != "RB" %}Только спортсмены этого возраста в {{ season }} году.{% endif %} Облегчённые снаряды и ручное время не учитываются.</p>
+  <div class="an-grid">{% for x in data %}<div class="an-tile">
+    <div><b style="font-size:16px;display:inline">{{ x.record.source_name }}</b> <span class="muted small">{% if x.record.sex == "M" %}муж{% elif x.record.sex == "F" %}жен{% else %}микс{% endif %}{% if x.record.short_track %} · зал{% endif %}</span></div>
+    <div class="small">Рекорд <span class="mono">{{ x.record.result }}</span> · {{ x.record.athletes|truncatechars:40 }}{% if x.record.date %}, {{ x.record.date.year }}{% endif %}</div>
+    <table class="list results-table small">{% for r in x.rows %}<tr><td><a href="{% url 'athletes:detail' r.b.athlete.pk %}">{{ r.b.athlete.full_name }}</a></td><td class="mono">{{ r.b.result }}</td><td class="mono"><b>{{ r.pct }}%</b></td><td class="mono muted">−{{ r.gap|floatformat:2 }}</td></tr>{% endfor %}</table>
+  </div>{% empty %}<p class="muted">Нет данных.</p>{% endfor %}</div>
+</section>
+{% endif %}
+
+{% if tab == "alltime" %}
+<section class="card stack">
+  {% if discipline %}
+  <h2>Все времена · {{ discipline.name }} · {% if sex == "M" %}мужчины{% else %}женщины{% endif %}</h2>
+  <p class="muted small">Лучший результат каждого спортсмена за всю историю базы (протоколы с 2009–2010 годов и зарубежные старты из WA/EA). Без облегчённых снарядов, ручного времени и попутного ветра.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>#</th><th>Результат</th><th>Очки WA</th><th>Спортсмен</th><th>Регион</th><th>Дата</th><th class="wrap">Соревнование</th></tr>
+    {% for p in data %}<tr><td class="mono">{{ forloop.counter }}</td><td class="mono"><b>{{ p.result }}</b></td><td class="mono">{{ p.wa|default:"—" }}</td><td><a href="{% url 'athletes:detail' p.athlete.pk %}">{{ p.athlete.full_name }}</a> <span class="muted small">{{ p.athlete.birth_date.year }}</span></td><td>{{ p.athlete.region }}</td><td class="mono">{{ p.date|date:"d.m.Y" }}</td><td class="wrap">{{ p.competition }}</td></tr>{% endfor %}</table></div>
+  {% else %}
+  <h2>Сильнейшие за всё время по очкам WA · {% if sex == "M" %}мужчины{% else %}женщины{% endif %}</h2>
+  <p class="muted small">Лучший вид каждого спортсмена по очкам World Athletics. Выберите вид выше, чтобы увидеть топ-50 в нём.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>#</th><th>Очки WA</th><th>Спортсмен</th><th>Вид</th><th>Результат</th><th>Дата</th><th class="wrap">Соревнование</th></tr>
+    {% for r in wa_list %}<tr><td class="mono">{{ forloop.counter }}</td><td class="mono"><b>{{ r.wa }}</b></td><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a> <span class="muted small">{{ r.athlete.birth_date.year }}</span></td><td>{{ r.discipline }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="wrap">{{ r.competition }}</td></tr>{% endfor %}</table></div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if tab == "juniors" %}
+<section class="card stack">
+  <h2>Юниоры → взрослые</h2>
+  <p class="muted small">Спортсмены {{ 1992 }} г.р. и моложе, которым уже есть 23 года ({{ data.n }} человек с очками WA в 16–19 лет). Уровень в 16–19 лет — лучшие очки WA за сезон; «остались» — есть результаты в 23 года и старше. Метатели с юношескими снарядами и многоборцы до 20 лет сюда не попадают: для их результатов очков WA нет. Спортсмен мог выступать за рубежом, протоколов которого у нас нет: тогда он попадает в «не остались».</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Очки WA в 16–19 лет</th><th>Спортсменов</th><th>Остались в 23+</th><th>%</th><th>Улучшили уровень</th><th>%</th><th>1000+ взрослыми</th><th>1100+ взрослыми</th></tr>
+    {% for t in data.tiers %}<tr><td>{{ t.tier }}</td><td class="mono">{{ t.n }}</td><td class="mono">{{ t.stayed }}</td><td class="mono"><b>{{ t.stayed_pct }}</b></td><td class="mono">{{ t.better }}</td><td class="mono">{{ t.better_pct }}</td><td class="mono">{{ t.k1000 }}</td><td class="mono">{{ t.k1100 }}</td></tr>{% endfor %}</table></div>
+  {% if data.lost %}<h3>Сильные юниоры, которых нет во взрослых протоколах</h3>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Регион</th><th>Очки WA в 16–19</th></tr>
+    {% for r in data.lost %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a> <span class="muted small">{{ r.athlete.birth_date.year }}</span></td><td>{{ r.athlete.region }}</td><td class="mono">{{ r.youth }}</td></tr>{% endfor %}</table></div>{% endif %}
+</section>
+{% endif %}
+
+{% if tab == "talents" %}
+<section class="card stack">
+  <h2>Таланты · {{ season }}</h2>
+  <p class="muted small">Спортсмены до 20 лет с самым большим ростом очков WA от {{ season|add:"-1" }} к {{ season }} году (лучший вид сезона). «Среди ровесников» — место по очкам среди всех того же возраста в {{ season }} году.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>{{ season|add:"-1" }}</th><th>{{ season }}</th><th>Рост</th><th>Среди ровесников</th></tr>
+    {% for r in data %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.athlete.region }}</td><td class="mono">{{ r.prev }}</td><td class="mono"><b>{{ r.now }}</b></td><td class="mono"><b>+{{ r.growth }}</b></td><td class="mono">{{ r.peer_rank }} из {{ r.peers }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">Нет данных за два сезона подряд.</td></tr>{% endfor %}</table></div>
+</section>
 {% endif %}
 
 {% if tab == "standards" %}

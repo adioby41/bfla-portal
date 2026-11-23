@@ -6,7 +6,7 @@ from django.db.models import Count, Q
 from django.utils.html import format_html
 
 from .admin_import import AthleteImport, CoachImport, SchoolImport
-from .models import (Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission, NationalRecord,
+from .models import (ArchiveCompetition, Athlete, AthleteChangeRequest, AthleteDocument, Coach, DocumentSubmission, NationalRecord,
                      PersonalBest, SeasonBest, SportsSchool)
 from .services import coach_tools
 from .services.athletes_db import find_duplicate
@@ -249,4 +249,19 @@ class NationalRecordAdmin(admin.ModelAdmin):
                 obj.value = parse_result(obj.result.split(" (")[0], obj.discipline.unit)
             except ValueError:
                 obj.value = None
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(ArchiveCompetition)
+class ArchiveCompetitionAdmin(admin.ModelAdmin):
+    list_display = ("start_date", "name", "city", "level", "indoor", "results", "athletes", "strength", "edited")
+    list_editable = ("city", "level", "indoor")
+    list_filter = ("level", "indoor", "edited")
+    search_fields = ("name", "city", "sources")
+    date_hierarchy = "start_date"
+    readonly_fields = ("sources", "results", "athletes", "strength")
+
+    def save_model(self, request, obj, form, change):
+        if change and {"level", "indoor", "city"} & set(form.changed_data):
+            obj.edited = True                      # ручную правку автоматическая разметка не перетирает
         super().save_model(request, obj, form, change)

@@ -49,7 +49,8 @@ def test_only_federation_admin(client, django_user_model, data):
 
 
 @pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "age", "coaches", "depth",
-                                 "standards", "calendar", "stability", "quality"])
+                                 "standards", "calendar", "stability", "quality", "competitions",
+                                 "rank_audit", "records", "alltime", "juniors", "talents"])
 def test_all_tabs_render(admin_client, data, tab):
     response = admin_client.get(reverse("analytics:index"), {"tab": tab, "season": 2026, "a": data[0].pk, "b": data[2].pk})
     assert response.status_code == 200
@@ -67,3 +68,21 @@ def test_leaders_progression_dropout_and_standards(data):
     std = s.standards()
     assert [b.athlete.pk for b in std[0]["athletes"]] == [data[1].pk]   # U18 в 2026: 2009 г.р.
     assert s.coaches_and_schools(2026)[0]["growth"] is not None
+
+
+def test_new_tabs_content(admin_client, data):
+    from apps.athletes.services.archive_competitions import build
+    from apps.athletes.services.protocol_results import rebuild_bests
+
+    rebuild_bests(athlete_ids=[a.pk for a in data])
+    build()
+    page = admin_client.get(reverse("analytics:index"), {"tab": "competitions", "season": 2025}).content.decode()
+    assert "Чемпионат" in page and "Все соревнования (1)" in page          # один файл протокола — одно соревнование
+    hunt = s.record_hunt.__wrapped__(2026)
+    assert hunt[0]["rows"][0]["b"].athlete == data[0] and hunt[0]["rows"][0]["pct"] > 95
+    audit = s.rank_audit.__wrapped__(2026, "1")
+    assert any(r["athlete"] == data[0] for r in audit)               # 10.50: разряд выше, чем пустой в карточке
+    page = admin_client.get(reverse("analytics:index"), {"tab": "alltime", "sex": "M", "d": Discipline.objects.get(code="run-100").pk}).content.decode()
+    assert "Бегун0" in page and "10.50" in page
+    talents = s.talents.__wrapped__(2026)
+    assert talents and talents[0]["growth"] > 0
