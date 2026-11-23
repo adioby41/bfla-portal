@@ -74,6 +74,16 @@
     {% empty %}<tr><td colspan="4" class="muted">Заявок пока нет.</td></tr>{% endfor %}
   </table></div>
 </section>
+{% if top %}
+<section class="card stack">
+  <h2>Топ-10 результатов</h2>
+  <p class="muted small">{% if top_mode == "points" %}Лучшие результаты по очкам World Athletics.{% else %}Очков WA пока нет, поэтому 10 лучших результатов в основном виде: {{ top.0.discipline }}.{% endif %}</p>
+  <div class="table-scroll"><table class="list results-table">
+    <tr><th>#</th>{% if top_mode == "points" %}<th>Очки WA</th>{% endif %}<th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
+    {% for r in top %}<tr><td class="mono">{{ forloop.counter }}</td>{% if top_mode == "points" %}<td class="mono"><b>{{ r.wa_points }}</b></td>{% endif %}<td>{{ r.discipline }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{{ r.competition }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
 <style>
 .medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .medal-card { position: relative; display: flex; align-items: center; min-height: 110px; padding: 16px 64px 16px 18px;

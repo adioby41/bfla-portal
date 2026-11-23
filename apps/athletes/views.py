@@ -121,6 +121,9 @@ def detail(request, pk):
     results = list(athlete.protocol_results.select_related("discipline").order_by("-date", "discipline__sort_order", "pk"))
     sbs = list(sbs)
     mark_records(athlete, pbs, sbs, results)
+    from .services.top_results import top_results
+
+    top_mode, top = top_results(athlete, results, [d.code for d in athlete.main_disciplines.all()])
     seasons = {}
     for r in results:
         seasons.setdefault(r.date.year, []).append(r)
@@ -129,7 +132,7 @@ def detail(request, pk):
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
         "sb_chart": _sb_chart(athlete, sbs),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
-        "sb_years": sorted({s.season for s in sbs}, reverse=True),
+        "sb_years": sorted({s.season for s in sbs}, reverse=True), "top": top, "top_mode": top_mode,
     })
 
 

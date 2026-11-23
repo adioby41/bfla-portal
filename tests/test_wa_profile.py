@@ -99,3 +99,21 @@ def test_national_titles(db, client):
     assert rebuild_national_titles() == 3
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Чемпион Беларуси" in page and "2012, 2013" in page and "Серебряный призёр чемпионата Беларуси в помещении" in page
+
+
+def test_top_results(db, client):
+    a = Athlete.objects.create(last_name="Тихон", first_name="Иван", sex="M", birth_date=date(1976, 7, 24),
+                               region=Region.objects.get(name="Гродненская"))
+    kid = Athlete.objects.create(last_name="Малыш", first_name="Петя", sex="M", birth_date=date(2015, 1, 1),
+                                 region=Region.objects.get(name="Гродненская"))
+    base = {"file": "x.pdf", "comp": "Кубок", "sex": "M", "wind": "", "round": "", "place": 1}
+    rows = [dict(base, code="hammer", header="Молот", last="Тихон", first="Иван", dob="1976-07-24",
+                 date=f"20{10 + i}-07-10", result=f"{70 + i}.00", value=70.0 + i) for i in range(12)]
+    rows += [dict(base, code="shot-put", header="Ядро", last="Малыш", first="Петя", dob="2015-01-01",
+                  date=f"2025-0{m}-10", result=f"9.{m}0", value=9 + m / 10) for m in range(1, 4)]
+    load(rows)
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Топ-10 результатов" in page and "81.00" in page.split("Топ-10")[1] and "70.00" not in page.split("Топ-10")[1]
+    page = client.get(reverse("athletes:detail", args=[kid.pk])).content.decode()
+    top = page.split("Топ-10 результатов")[1]
+    assert "Очков WA пока нет" in top and top.index("9.30") < top.index("9.10")
