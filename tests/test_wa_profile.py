@@ -75,14 +75,14 @@ def test_medals_only_podium():
             N(category="Чемпионат мира", place="1", date=date(2007, 8, 27), competition=""),
             N(category="Олимпийские игры", place="2", date=date(2016, 8, 19), competition=""),
             N(category="Финал World Athletics", place="1", date=date(2007, 9, 23), competition=""),
-            N(category="Первенство мира U20", place="3", date=date(1994, 7, 20), competition=""),
+            N(category="Чемпионат мира U20", place="3", date=date(1994, 7, 20), competition=""),
             N(category="Чемпионат Европы", place="2", date=date(2016, 7, 10), competition=""),
             N(category="Олимпийские игры", place="4", date=date(2000, 9, 24), competition=""),
             N(category="Чемпионат Европы", place="6", date=date(2018, 8, 7), competition="")]
     out = medals(rows)
     assert [(m["title"], m["count"], m["years"]) for m in out] == [
         ("Серебряный призёр Олимпийских игр", 1, "2016"), ("Чемпион мира", 2, "2003, 2007"),
-        ("Серебряный призёр чемпионата Европы", 1, "2016"), ("Бронзовый призёр первенства мира U20", 1, "1994")]
+        ("Серебряный призёр чемпионата Европы", 1, "2016"), ("Бронзовый призёр чемпионата мира U20", 1, "1994")]
 
 
 def test_national_titles(db, client):
