@@ -85,6 +85,9 @@ def test_new_tabs_content(admin_client, data):
     assert any(r["athlete"] == data[0] for r in audit)               # 10.50: разряд выше, чем пустой в карточке
     page = admin_client.get(reverse("analytics:index"), {"tab": "alltime", "sex": "M", "d": Discipline.objects.get(code="run-100").pk}).content.decode()
     assert "Бегун0" in page and "10.50" in page
+    from apps.analytics.mart import build as build_mart
+
+    build_mart()
     talents = s.talents.__wrapped__(2026)
     assert talents and talents[0]["growth"] > 0
 

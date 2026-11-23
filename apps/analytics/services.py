@@ -687,28 +687,10 @@ def all_time_wa(sex: str, n: int = 100) -> list[dict]:
 # --- 17–18. Юниоры во взрослых и таланты (по очкам WA сезонных лучших) ------------------------------------------------
 
 def _sb_points() -> list[tuple]:
-    """(спортсмен, сезон, возраст в сезоне, очки WA) по всем СБ; лучший вид сезона. В памяти процесса."""
-    import time
+    """(спортсмен, сезон, возраст в сезоне, лучшие очки WA сезона) из витрины AthleteSeason."""
+    from .models import AthleteSeason
 
-    from apps.athletes.models import SeasonBest
-
-    key = ("sbp", _version())
-    hit = _MEMO.get(key)
-    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
-        return hit[1]
-    best: dict[tuple, int] = {}
-    for sb in (SeasonBest.objects.exclude(value=None).select_related("athlete", "discipline").iterator(chunk_size=5000)):
-        if sb.hand_timed or sb.implement:
-            continue
-        pts = best_points(sb, sb.athlete)
-        if pts:
-            k = (sb.athlete_id, sb.season)
-            if pts > best.get(k, 0):
-                best[k] = pts
-    births = dict(Athlete.objects.filter(pk__in={a for a, _ in best}).values_list("pk", "birth_date"))
-    rows = [(a, s, s - births[a].year, p) for (a, s), p in best.items()]
-    _MEMO[key] = (time.monotonic(), rows)
-    return rows
+    return list(AthleteSeason.objects.exclude(best_wa=None).values_list("athlete_id", "season", "age", "best_wa"))
 
 
 @cached("juniors")

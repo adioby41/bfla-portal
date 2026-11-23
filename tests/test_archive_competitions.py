@@ -35,3 +35,7 @@ def test_build_groups_pdf_and_excel(db):
     build()
     c.refresh_from_db()
     assert c.level == "intl" and c.city == "Гомель"                 # ручная правка сохраняется
+
+
+def test_city_level_by_city_name():
+    assert level_of("Открытый чемпионат Бреста памяти героя Советского Союза П.М. Гаврилова") == ArchiveCompetition.Level.CITY

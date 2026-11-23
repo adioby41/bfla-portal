@@ -369,8 +369,8 @@ document.addEventListener("DOMContentLoaded", function () {
     <div class="an-tile"><b>{{ data.now.active }}</b>активных спортсменов{% if data.delta.active is not None %} <span class="muted small">{% if data.delta.active >= 0 %}+{% endif %}{{ data.delta.active }} к прошлому</span>{% endif %}</div>
     <div class="an-tile"><b>{{ data.now.index|default:"—" }}</b>индекс уровня (очки WA топ-10){% if data.delta.index is not None %} <span class="muted small">{% if data.delta.index >= 0 %}+{% endif %}{{ data.delta.index }}</span>{% endif %}</div>
     <div class="an-tile"><b>{{ data.now.pb|default:"—" }}%</b>улучшили личный рекорд{% if data.delta.pb is not None %} <span class="muted small">{% if data.delta.pb >= 0 %}+{% endif %}{{ data.delta.pb|floatformat:1 }}</span>{% endif %}</div>
-    <div class="an-tile"><b>{{ data.now.medals }}</b>финалов и медалей на ОИ, ЧМ, ЧЕ и др. (места 1–3)</div>
-    <div class="an-tile"><b>{{ data.now.records }}</b>рекордов РБ установлено</div>
+    <div class="an-tile"><b>{{ data.now.medals }}</b>медалей на ОИ, ЧМ, ЧЕ, кубках и Универсиадах</div>
+    <div class="an-tile"><b>{{ data.now.records }}</b>рекордов РБ и возрастных рекордов установлено</div>
   </div>
   <p class="muted small">Активный — есть хотя бы один результат в сезоне. Индекс — средние очки WA десяти лучших результатов сезона по каждому виду (виды, где выступили 10+ человек), усреднённые по видам. Ручное время и облегчённые снаряды не учитываются.</p>
 </section>
