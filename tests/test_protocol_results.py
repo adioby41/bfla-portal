@@ -209,3 +209,12 @@ def test_year_only_and_wrong_dob_found_by_birth_year(db):
                   rec(**base, last="Герман", first="Эльвира", dob="", yob=1997, result="7.80", value=7.8,
                       file="2023__2023 в России__x.pdf")])                                                  # Россия: нет
     assert a.protocol_results.count() == 2 and stats["найден по году рождения"] == 2
+
+
+def test_final_copy_of_heat_time_dropped(db):
+    a = mk(dob=date(2004, 5, 11))
+    h = dict(code="hurdles-60", dob="2004-05-11", date="2022-12-22", header="60 м с/б")
+    stats = load([rec(**h, round="", result="8.73", value=8.73), rec(**h, round="финал", result="8.96", value=8.96),
+                  rec(**h, round="забеги", result="8.96", value=8.96)])
+    assert stats["финал = забег: копия убрана"] == 1
+    assert sorted((r.round, r.result) for r in a.protocol_results.all()) == [("забеги", "8.96"), ("финал", "8.73")]

@@ -174,8 +174,32 @@ def _find(rec, index, by_year, stats) -> list:
     return []
 
 
+def fix_final_copies(records) -> int:
+    """В таблице финала бывает колонка с предварительным результатом, и в финал попадает время забега.
+    Если то же время есть и в «финале», и в «забегах» — это забег: копия из финала убирается, а строка итоговой
+    таблицы (без раунда) с другим временем становится финалом."""
+    groups: dict[tuple, list] = {}
+    for rec in records:
+        groups.setdefault((rec.get("file", ""), _norm(rec["last"]), _norm(rec["first"]), rec.get("dob") or rec.get("yob"),
+                           rec["code"]), []).append(rec)
+    drop = set()
+    for rows in groups.values():
+        heats = {r["result"] for r in rows if r.get("round") == "забеги"}
+        copies = [r for r in rows if r.get("round") == "финал" and r["result"] in heats]
+        if not copies:
+            continue
+        drop.update(id(r) for r in copies)
+        plain = [r for r in rows if not r.get("round") and r["result"] not in heats]
+        if not any(r.get("round") == "финал" and id(r) not in drop for r in rows) and len(plain) == 1:
+            plain[0]["round"] = "финал"
+    records[:] = [r for r in records if id(r) not in drop]
+    return len(drop)
+
+
 def load(records, *, dry_run: bool = False) -> Counter:
     stats = Counter()
+    records = list(records)
+    stats["финал = забег: копия убрана"] += fix_final_copies(records)
     records, dropped = collapse_repeats(records)
     stats["повтор старта в протоколе"] += dropped
     disciplines = {d.code: d for d in Discipline.objects.all()}
