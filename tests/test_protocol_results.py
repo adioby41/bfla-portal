@@ -318,5 +318,5 @@ def test_registry_active_filter_and_dots(db, client):
                                   value=11, date=timezone.localdate() - timedelta(days=30), competition="Кубок")
     page = client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
     assert "Действующий" in page and "Бывший" not in page and "act-dot sm on" in page
-    page = client.get(reverse("athletes:registry"), {"active": "0"}).content.decode()
-    assert "Бывший" in page and "Действующий Кирилл" not in page
+    page = client.get(reverse("athletes:registry")).content.decode()
+    assert "Бывший" in page and 'name="active"' in page                       # чекбокс снят — все

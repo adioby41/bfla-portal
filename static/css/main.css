@@ -633,3 +633,5 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; }
 .act-dot.on { background: #2E9E6B; box-shadow: 0 0 0 .08em rgba(46,158,107,.22); }
 .act-dot.sm { width: 9px; height: 9px; min-width: 9px; min-height: 9px; margin: 0 8px 0 0; top: -1px; }
 .btn .act-dot.sm { margin-right: 6px; }
+.check-active { display: inline-flex; align-items: center; gap: 6px; align-self: end; min-height: 44px; cursor: pointer; white-space: nowrap; }
+.check-active input { width: 18px; height: 18px; accent-color: #2E9E6B; margin: 0; }
