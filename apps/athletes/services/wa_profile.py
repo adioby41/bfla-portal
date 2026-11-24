@@ -95,7 +95,7 @@ def discipline_code(name: str, indoor: bool) -> tuple[str | None, str]:
                 code = f"run-{meters}"
         elif w:
             code = f"walk-{w.group(1)}km"
-    if code and short and code.startswith("run-") and code not in ("run-50", "run-60", "run-150"):
+    if code and short and (code.startswith("run-") and code not in ("run-50", "run-60", "run-150") or code.startswith("steeple-")):
         code += "-sh"
     if code == "combined-7" and "Short Track" in name:
         code = "combined-7-sh"

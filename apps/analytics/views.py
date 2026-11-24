@@ -19,6 +19,15 @@ TABS = [("pulse", "Пульс"), ("overview", "Обзор"), ("leaders", "Лид
         ("records", "Охота за рекордами"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
         ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("control", "Контроль"), ("quality", "Качество данных")]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
+# «Все времена»: стандартные виды кнопками (стадион, затем манеж); остальные — в списке «Другие виды»
+_STD = [("run-100", "100 м"), ("run-200", "200 м"), ("run-400", "400 м"), ("run-800", "800 м"), ("run-1500", "1500 м"),
+        ("run-5000", "5000 м"), ("run-10000", "10 000 м"), ("@h", ""), ("hurdles-400", "400 м с/б"),
+        ("steeple-3000", "3000 м с/п"), ("high-jump", "Высота"), ("pole-vault", "Шест"), ("long-jump", "Длина"),
+        ("triple-jump", "Тройной"), ("shot-put", "Ядро"), ("discus", "Диск"), ("hammer", "Молот"), ("javelin", "Копьё"),
+        ("@c", ""), ("walk-20km", "Ходьба 20 км"), ("walk-35km", "Ходьба 35 км"), ("half-marathon", "Полумарафон"),
+        ("marathon", "Марафон"), ("run-60", "60 м (манеж)"), ("hurdles-60", "60 м с/б (манеж)")]
+ALLTIME_M = [{"@h": ("hurdles-110", "110 м с/б"), "@c": ("combined-10", "Десятиборье")}.get(c, (c, l)) for c, l in _STD]
+ALLTIME_F = [{"@h": ("hurdles-100", "100 м с/б"), "@c": ("combined-7", "Семиборье")}.get(c, (c, l)) for c, l in _STD]
 DISCIPLINE_GROUPS = [("", "Все виды"), ("run", "Бег"), ("hurdles", "Барьеры"), ("steeple", "С/п"), ("walk", "Ходьба"),
                      ("jump_h", "Прыжки горизонт."), ("jump_v", "Прыжки вертик."), ("throw", "Метания")]
 
@@ -126,6 +135,9 @@ def analytics(request):
         cat = g.get("cat") if g.get("cat") in ("RB", "U23", "U20", "U18") else "RB"
         ctx.update(cat=cat, data=s.record_hunt(season, cat))
     elif tab == "alltime":
+        codes = ALLTIME_M if sex == "M" else ALLTIME_F
+        by_code = {x.code: x for x in Discipline.objects.filter(code__in=[c for c, _ in codes])}
+        ctx.update(hide_seasons=True, standard=[(by_code[c], label) for c, label in codes if c in by_code])
         if g.get("d"):
             ctx.update(data=s.all_time(discipline_id, sex), discipline=Discipline.objects.get(pk=discipline_id))
         else:

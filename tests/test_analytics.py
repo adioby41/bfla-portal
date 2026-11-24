@@ -152,3 +152,9 @@ def test_record_hunt_gap_text():
     assert s._gap_text(D("-18.13"), t) == {"gap_text": "лучше на 18.13", "gap_kind": "better"}
     assert s._gap_text(D("143"), t)["gap_text"] == "−2:23.00"
     assert s._gap_text(D("0.35"), m)["gap_text"] == "−0.35 м"
+
+
+def test_alltime_standard_event_buttons(admin_client, data):
+    page = admin_client.get(reverse("analytics:index"), {"tab": "alltime", "sex": "M"}).content.decode()
+    assert "Все виды по очкам WA" in page and "110 м с/б" in page and "Десятиборье" in page and "Другие виды" in page
+    assert ">2019<" not in page                       # годов нет

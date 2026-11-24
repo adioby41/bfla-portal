@@ -56,7 +56,8 @@ table.hunt .hunt-gap.better, table.hunt .hunt-gap.record { color: #2E9E6B; font-
   {% if tab == "alltime" %}
   <form method="get" class="an-filters">
     {% for k, v in query.items %}{% if k != "d" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-    <label class="lbl">Вид <select class="field" name="d" onchange="this.form.submit()"><option value="">Все виды по очкам WA</option>{% for x in disciplines %}<option value="{{ x.pk }}"{% if x.pk == d and discipline %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+    <div class="row-gap"><a class="btn small{% if not discipline %} dark{% endif %}" href="{% querystring d=None %}">Все виды по очкам WA</a>{% for x, label in standard %}<a class="btn small{% if discipline and x.pk == discipline.pk %} dark{% endif %}" href="{% querystring d=x.pk %}">{{ label }}</a>{% endfor %}</div>
+    <label class="lbl">Другие виды <select class="field" name="d" onchange="this.form.submit()"><option value="">—</option>{% for x in disciplines %}<option value="{{ x.pk }}"{% if x.pk == d and discipline %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
   </form>
   {% endif %}
   {% if tab == "competitions" %}
