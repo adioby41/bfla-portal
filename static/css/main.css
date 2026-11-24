@@ -634,4 +634,8 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; }
 .act-dot.sm { width: 9px; height: 9px; min-width: 9px; min-height: 9px; margin: 0 8px 0 0; top: -1px; }
 .btn .act-dot.sm { margin-right: 6px; }
 .check-active { display: inline-flex; align-items: center; gap: 6px; align-self: end; min-height: 44px; cursor: pointer; white-space: nowrap; }
-.check-active input { width: 18px; height: 18px; accent-color: #2E9E6B; margin: 0; }
+/* круглый зелёный чекбокс: пустой кружок — все, зелёный — только действующие */
+.check-active input { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; margin: 0; border-radius: 50%;
+  border: 2px solid #2E9E6B; background: #fff; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.check-active input:checked { background: #2E9E6B; box-shadow: 0 0 0 4px rgba(46,158,107,.22); }
+.check-active input:focus-visible { outline: 2px solid #3A3BA8; outline-offset: 2px; }
