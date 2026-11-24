@@ -173,10 +173,8 @@ def detail(request, pk):
     seasons = {}
     for r in results:
         seasons.setdefault(r.date.year, []).append(r)
-    teams = list(athlete.national_team.all())
     return render(request, "athletes/detail.html", {
         "early_schools": [h.school for h in athlete.school_history.filter(kind="early").select_related("school")],
-        "national_team": teams[0] if teams else None, "national_team_years": [t.year for t in reversed(teams)],
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa,
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
         "sb_chart": _sb_chart(athlete, sbs),
