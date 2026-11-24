@@ -21,7 +21,9 @@ AGE_FILTERS = {"U14": "U14", "U16": "U16", "U18": "U18", "U20": "U20", "U23": "U
 
 def registry(request):
     # В реестре только спортсмены Беларуси: иностранцы остаются в базе для заявок, но не показываются
-    qs = (Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).exclude(region__kind=Region.Kind.COUNTRY)
+    # регион «Беларусь» (сборники WA без области: Зверева, Девятовский) — свои, их показываем
+    qs = (Athlete.objects.exclude(status=Athlete.Status.ARCHIVED)
+          .exclude(Q(region__kind=Region.Kind.COUNTRY) & ~Q(region__name="Беларусь"))
           .select_related("region", "region2", "school"))
     q = request.GET.get("q", "").strip()
     sex = request.GET.get("sex", "")

@@ -320,3 +320,11 @@ def test_registry_active_filter_and_dots(db, client):
     assert "Действующий" in page and "Бывший" not in page and "act-dot sm on" in page
     page = client.get(reverse("athletes:registry")).content.decode()
     assert "Бывший" in page and 'name="active"' in page                       # чекбокс снят — все
+
+
+def test_registry_shows_region_belarus(db, client):
+    blr, _ = Region.objects.get_or_create(name="Беларусь", defaults={"kind": Region.Kind.COUNTRY})
+    Region.objects.filter(pk=blr.pk).update(kind=Region.Kind.COUNTRY)
+    a = mk(last="Зверева", dob=date(1960, 11, 16))
+    a.region = blr; a.save()
+    assert "Зверева" in client.get(reverse("athletes:registry"), {"q": "Зверева"}).content.decode()
