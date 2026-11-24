@@ -217,8 +217,8 @@ def leaders(season: int, discipline_id: int, sex: str, group: str = "", region_i
 # --- 3. Спортсмен: прогрессия, очки по видам, место среди ровесников, сравнение -----------------------------------
 
 def progression(athlete: Athlete, discipline_id: int) -> dict:
-    rows = list(athlete.protocol_results.filter(discipline_id=discipline_id).exclude(value=None)
-                .select_related("discipline").order_by("date"))
+    rows = [r for r in athlete.protocol_results.filter(discipline_id=discipline_id).exclude(value=None)
+            .select_related("discipline").order_by("date") if not is_hand_timed(r.discipline, r.result)]
     points, best = [], None
     for r in rows:
         lower, hand = r.discipline.lower_is_better, is_hand_timed(r.discipline, r.result)

@@ -100,12 +100,12 @@ def _analytics(results) -> dict:
         if r.place and r.round in ("", "финал"):
             y["wins"] += r.place == 1
             y["podiums"] += r.place in (2, 3)
-        if r.value is None:
+        if r.value is None or r.hand_timed:       # ручное время — только в списке результатов
             continue
         d = by_disc.setdefault(r.discipline.code, {"code": r.discipline.code, "name": r.discipline.name,
                                                    "lower": r.discipline.lower_is_better, "unit": r.discipline.unit,
                                                    "order": r.discipline.sort_order, "res": []})
-        regular = not (r.wind_assisted or r.hand_timed or r.implement)
+        regular = not (r.wind_assisted or r.implement)
         d["res"].append([r.date.isoformat(), float(r.value), int(regular)])
     disciplines = sorted((d for d in by_disc.values() if len(d["res"]) >= 3), key=lambda d: (-len(d["res"]), d["order"]))
     season_rows = [{"year": y["year"], "starts": len(y["starts"]), "wins": y["wins"], "podiums": y["podiums"]}

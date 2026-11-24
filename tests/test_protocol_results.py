@@ -219,3 +219,13 @@ def test_final_copy_of_heat_time_dropped(db):
                   rec(**h, round="забеги", result="8.96", value=8.96)])
     assert stats["финал = забег: копия убрана"] == 1
     assert sorted((r.round, r.result) for r in a.protocol_results.all()) == [("забеги", "8.96"), ("финал", "8.73")]
+
+
+def test_round_written_only_when_event_had_several_rounds():
+    from apps.athletes.services.protocol_results import blank_single_round
+
+    one = [{"file": "a", "code": "walk-3km", "sex": "M", "round": "забеги"}, {"file": "a", "code": "walk-3km", "sex": "M", "round": ""}]
+    two = [{"file": "a", "code": "run-100", "sex": "M", "round": "забеги"}, {"file": "a", "code": "run-100", "sex": "M", "round": "финал"}]
+    assert blank_single_round(one + two) == 1
+    assert [r["round"] for r in one] == ["", ""]
+    assert [r["round"] for r in two] == ["забеги", "финал"]

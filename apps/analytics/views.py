@@ -56,7 +56,7 @@ def analytics(request):
     elif tab == "overview":
         ctx["data"] = s.overview()
     elif tab == "leaders" and discipline_id:
-        hand = g.get("hand") == "1"
+        hand = False          # ручной хронометраж в лидеры не идёт
         implement = g.get("impl", "")
         ctx.update(hand=hand, impl=implement,
                    data=s.leaders(season, discipline_id, sex, group, region_id, hand=hand, implement=implement),

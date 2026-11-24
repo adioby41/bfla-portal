@@ -52,7 +52,7 @@ def best_points(best, athlete) -> int | None:
     return pts or None
 
 
-MAIN_GAP = 50       # виды, отстающие от лучшего не больше чем на столько очков, тоже основные
+MAIN_GAP = 100      # виды, отстающие от лучшего меньше чем на столько очков, тоже основные
 MAIN_MAX = 3
 
 
@@ -74,7 +74,7 @@ def main_disciplines(athlete, pbs=None) -> list:
         return []
     ranked = sorted(best.items(), key=lambda kv: -kv[1][0])
     top = ranked[0][1][0]
-    chosen = [(base, d) for base, (pts, d) in ranked if pts >= top - MAIN_GAP][:MAIN_MAX]
+    chosen = [(base, d) for base, (pts, d) in ranked if pts > top - MAIN_GAP][:MAIN_MAX]
     outdoor = {d.code: d for d in Discipline.objects.filter(code__in=[b for b, _ in chosen])}
     return [outdoor.get(base, d) for base, d in chosen]
 

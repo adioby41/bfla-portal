@@ -8,7 +8,8 @@ TOP = 10
 
 def top_results(athlete, results, main_codes=()) -> tuple[str, list]:
     """results — ProtocolResult с discipline. Возвращает (режим, строки): «points» с r.wa_points или «best»."""
-    rows = [r for r in results if r.value is not None]
+    # ручной хронометраж спринта — только в списке результатов, в топ не идёт
+    rows = [r for r in results if r.value is not None and not r.hand_timed]
     scored = []
     for r in rows:
         pts = best_points(r, athlete)

@@ -196,12 +196,27 @@ def fix_final_copies(records) -> int:
     return len(drop)
 
 
+def blank_single_round(records) -> int:
+    """Раунд пишется, только если в виде протокола было два-три раунда. Один раунд («забеги» без финала,
+    один «финал») — поле пустое."""
+    rounds: dict[tuple, set] = {}
+    for rec in records:
+        rounds.setdefault((rec.get("file", ""), rec["code"], rec.get("sex", "")), set()).add(rec.get("round", ""))
+    changed = 0
+    for rec in records:
+        if rec.get("round") and len(rounds[(rec.get("file", ""), rec["code"], rec.get("sex", ""))] - {""}) < 2:
+            rec["round"] = ""
+            changed += 1
+    return changed
+
+
 def load(records, *, dry_run: bool = False) -> Counter:
     stats = Counter()
     records = list(records)
     stats["финал = забег: копия убрана"] += fix_final_copies(records)
     records, dropped = collapse_repeats(records)
     stats["повтор старта в протоколе"] += dropped
+    stats["один раунд: раунд не пишется"] += blank_single_round(records)
     disciplines = {d.code: d for d in Discipline.objects.all()}
     index: dict[tuple, list[tuple[int, str, date]]] = {}
     by_year: dict[tuple, list[tuple[int, str, date]]] = {}

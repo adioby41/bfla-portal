@@ -64,7 +64,6 @@
     <label class="lbl">Снаряд, барьеры <select class="field" name="impl" onchange="this.form.submit()">{% for i, n in data.implements %}<option value="{{ i }}"{% if i == impl %} selected{% endif %}>{{ i|default:"взрослые" }} ({{ n }})</option>{% endfor %}</select></label>
     {% endif %}
   </form>
-  {% if tab == "leaders" %}<div class="row-gap"><a class="btn small{% if not hand %} dark{% endif %}" href="{% querystring hand=None %}">Только электронное время</a><a class="btn small{% if hand %} dark{% endif %}" href="{% querystring hand=1 %}">С ручным</a></div>{% endif %}
   {% endif %}
   {% if tab in "ranks coaches" %}
   <div class="row-gap">{% if tab == "ranks" %}<a class="btn small{% if by == 'region' %} dark{% endif %}" href="{% querystring by='region' %}">По областям</a>{% endif %}<a class="btn small{% if by == 'school' %} dark{% endif %}" href="{% querystring by='school' %}">По учреждениям</a><a class="btn small{% if by == 'coach' %} dark{% endif %}" href="{% querystring by='coach' %}">По тренерам</a></div>

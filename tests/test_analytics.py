@@ -63,7 +63,8 @@ def test_leaders_progression_dropout_and_standards(data):
     assert [b.result for b in top] == ["10.50", "10.70", "10.90"] and top[0].pct_nr == 97.0 and top[0].wa
     assert s.leaders(2026, d.pk, "M", hand=True)["top"][0].result == "10.2"
     prog = s.progression(data[0], d.pk)
-    assert [p["pb"] for p in prog["points"]] == [True, True, True, False, False]
+    # ручное время в графиках не показывается — только в списке результатов
+    assert [p["pb"] for p in prog["points"]] == [True, True, True, False] and not any(p["hand"] for p in prog["points"])
     drop = s.dropout(2026)
     assert drop["was"] == 4 and drop["gone"] == 1
     std = s.standards()
