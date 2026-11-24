@@ -30,6 +30,7 @@ def test_discipline_names():
     assert discipline_code("High Jump", False) == ("high-jump", "")
     assert discipline_code("400 Metres", True) == ("run-400-sh", "")
     assert discipline_code("Shot Put (5kg)", False) == ("shot-put", "ядро 5 кг")
+    assert discipline_code("Javelin Throw (old)", False) == ("javelin", "старое копьё")      # без очков WA, не в ЛР
     assert discipline_code("110 Metres Hurdles (99.0cm)", False)[0] == "hurdles-110"
     assert discipline_code("20 Kilometres Race Walk", False) == ("walk-20km", "")
     assert discipline_code("4x400 Metres Relay Short Track", True) == ("relay-4x400-sh", "")
@@ -172,3 +173,24 @@ def test_medal_year_from_competition_when_date_unknown():
 
     a = SimpleNamespace(place="1", category="Чемпионат мира", competition="Чемпионат мира 1991, Токио", date=None)
     assert medals([a])[0]["years"] == "1991"
+
+
+def test_old_javelin_no_points_and_not_over_new(db):
+    """Старое копьё: в результатах есть, в ЛР — только если нового копья нет, очков WA нет."""
+    from apps.athletes.models import PersonalBest, ProtocolResult
+    from apps.athletes.services.protocol_results import rebuild_bests
+    from apps.athletes.services.wa_points import best_points
+    from apps.competitions.models import Discipline
+    a = Athlete.objects.create(last_name="Шиколенко", first_name="Наталья", sex="F", birth_date=date(1964, 8, 1),
+                               region=Region.objects.get(name="Минская"))
+    jav = Discipline.objects.get(code="javelin")
+    ProtocolResult.objects.create(athlete=a, discipline=jav, result="71.40", value=71.4, date=date(1994, 6, 5),
+                                  competition="Sevilla", implement="старое копьё", source="WA")
+    rebuild_bests(athlete_ids=[a.pk])
+    pb = PersonalBest.objects.get(athlete=a, discipline=jav)
+    assert pb.implement == "старое копьё" and best_points(pb, a) is None
+    ProtocolResult.objects.create(athlete=a, discipline=jav, result="58.65", value=58.65, date=date(1999, 6, 6),
+                                  competition="Stuttgart", source="WA")
+    rebuild_bests(athlete_ids=[a.pk])
+    pb = PersonalBest.objects.get(athlete=a, discipline=jav)
+    assert pb.result == "58.65" and pb.implement == "" and best_points(pb, a)
