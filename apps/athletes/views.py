@@ -81,7 +81,7 @@ def _sb_chart(athlete, sbs) -> list[dict]:
     for main in mains:
         base = main.code.removesuffix("-sh")
         lines = []
-        for code, label in ((base, "стадион"), (base + "-sh", "зал")):
+        for code, label in ((base, "стадион"), (base + "-sh", "манеж")):
             points = sorted((s.season, float(s.value), s.result) for s in sbs
                             if s.discipline.code == code and s.value is not None and not s.hand_timed and not s.implement)
             if points:

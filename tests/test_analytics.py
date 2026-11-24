@@ -110,3 +110,13 @@ def test_data_mart_and_pulse(admin_client, data):
     assert "Пульс федерации" in page and "Матрица видов" in page
     r = s.reserve(2026, 2026)
     assert r["plus50"] >= 0 and "M" in r["funnel"]
+
+
+def test_pulse_records_skip_standards_and_count_performance_once(data):
+    d = Discipline.objects.get(code="run-100")
+    base = dict(sex="M", discipline=d, result="10.10", value="10.100", athletes="Бегун0 Иван", date=date(2026, 6, 1))
+    NationalRecord.objects.create(category="RB", source_name="100м", **base)
+    NationalRecord.objects.create(category="U23", source_name="100м", **base)            # тот же результат — один рекорд
+    NationalRecord.objects.create(category="U20", sex="M", source_name="2000м", result="5:04.00", value="304.000",
+                                  athletes="Исходный результат", date=date(2026, 3, 1))     # норматив, не рекорд
+    assert s.pulse(2026)["now"]["records"] == 1

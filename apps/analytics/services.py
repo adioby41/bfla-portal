@@ -756,6 +756,13 @@ def pulse(season: int, sex: str = "", discipline_id: int | None = None) -> dict:
 
     from .models import AthleteSeason, DisciplineSeason
 
+    def records_set(y):
+        # «Исходный результат» — норматив, пока рекорда нет (дата — день загрузки списка), это не рекорд.
+        # Один результат может быть сразу рекордом РБ и U23 — считается один раз.
+        rows = (NationalRecord.objects.filter(date__year=y).exclude(athletes__iexact="Исходный результат")
+                .values_list("sex", "discipline_id", "source_name", "result", "date", "athletes"))
+        return len({(sx, d or name.replace(" (ш/т)", ""), res, day, who) for sx, d, name, res, day, who in rows})
+
     def tiles(y):
         qs = AthleteSeason.objects.filter(season=y)
         if sex:
@@ -768,7 +775,7 @@ def pulse(season: int, sex: str = "", discipline_id: int | None = None) -> dict:
         medals = Achievement.objects.filter(date__year=y, place__in=["1", "2", "3"]).exclude(source="BLR")
         return {"active": active, "index": round(statistics.mean(idx)) if idx else None,
                 "pb": round(qs.filter(pb_improved=True).count() / active * 100, 1) if active else None,
-                "medals": medals.count(), "records": NationalRecord.objects.filter(date__year=y).count()}
+                "medals": medals.count(), "records": records_set(y)}
     now, before = tiles(season), tiles(season - 1)
     delta = {k: (now[k] - before[k]) if now[k] is not None and before[k] is not None else None for k in now}
     # кривая поколений: средние очки топ-10 и топ-50 по видам, по годам
