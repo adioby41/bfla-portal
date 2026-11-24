@@ -54,7 +54,6 @@ OTHER = {
 AGE_COMBINED = re.compile(r"^(Decathlon|Heptathlon|Octathlon|Pentathlon) (U20|U18|Boys|Girls)( Short Track)?$")
 ROUNDS = {"F": "финал", "SF": "полуфинал", "H": "забеги", "Q": "квалификация", "QF": "забеги"}
 FIELD_GROUPS = ("jump_h", "jump_v", "throw")      # в технических видах нет забегов: квалификация и финал
-OLD_JAVELIN = "старое копьё"
 THROW_RU = {"shot-put": "ядро", "discus": "диск", "javelin": "копьё", "hammer": "молот"}
 
 
@@ -105,7 +104,7 @@ def discipline_code(name: str, indoor: bool) -> tuple[str | None, str]:
         unit = {"kg": "кг", "g": "г", "cm": "см"}[m.group(2)]
         note = f"{THROW_RU.get(code, 'барьеры')} {value} {unit}".replace(",0 см", " см")
     if old and code == "javelin":
-        note = OLD_JAVELIN
+        code, note = "javelin-old", ""        # отдельный вид: свой ЛР, без очков WA
     return code, note
 
 
