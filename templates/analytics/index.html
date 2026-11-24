@@ -28,7 +28,7 @@
   <nav class="an-tabs">{% for code, label in tabs %}<a class="btn small{% if code == tab %} dark{% endif %}" href="?tab={{ code }}&season={{ season }}">{{ label }}</a>{% endfor %}</nav>
 </section>
 
-{% if tab not in "overview standards quality juniors" %}
+{% if tab not in "overview standards quality juniors athlete" %}
 <section class="card stack">
   <div class="an-filters">
     <div class="row-gap">{% for y in seasons %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>
