@@ -28,9 +28,10 @@ def test_points_only_where_table_fits(db):
     assert best_points(pb(youth, "run-100", "10.80", "10.80"), youth) == wa.points("M", "run-100", "10.80")   # бег: всегда
     assert best_points(pb(youth, "long-jump", "7.10", "7.10"), youth) > 0                                       # прыжки: всегда
     assert best_points(pb(adult, "hurdles-110", "14.20", "14.20"), adult) > 0
-    assert best_points(pb(youth, "hurdles-110", "14.20", "14.20"), youth) is None                               # юношеские барьеры
+    assert best_points(pb(youth, "hurdles-110", "14.20", "14.20", implement="барьеры U18"), youth) is None      # юношеские барьеры
+    assert best_points(pb(youth, "hammer", "60.00", "60.00"), youth) > 0          # юниор со взрослым снарядом (взрослая секция)
     assert best_points(pb(adult, "shot-put", "18.00", "18.00"), adult) > 0
-    assert best_points(pb(youth, "shot-put", "18.00", "18.00"), youth) is None                                  # 5 кг по возрасту
+    assert best_points(pb(youth, "shot-put", "18.00", "18.00", implement="ядро 5 кг (U18)"), youth) is None     # 5 кг
     assert best_points(pb(adult, "discus", "50.00", "50.00", implement="диск 1,75 кг (U20)"), adult) is None
     assert best_points(pb(youth, "steeple-2000", "6:00.00", "360"), youth) is None
     assert best_points(pb(adult, "run-200", "20.90", "20.90", wind=Decimal("2.5")), adult) is None             # попутный
