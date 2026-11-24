@@ -558,12 +558,28 @@ document.addEventListener("DOMContentLoaded", function () {
 
 {% if tab == "quality" %}
 <section class="card stack">
-  <h2>Качество данных</h2>
-  <p class="muted small">Результаты, которые стоит проверить по протоколу: сильно лучше обычных результатов спортсмена в этом виде или почти рекорд РБ у юного спортсмена. Показаны первые 300, свежие сверху.</p>
-  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Вид</th><th>Результат</th><th>Дата</th><th class="wrap">Соревнование</th><th>Почему</th><th class="wrap">Файл</th></tr>
-    {% for x in data %}<tr><td><a href="{% url 'athletes:detail' x.r.athlete.pk %}">{{ x.r.athlete.full_name }}</a> <span class="muted small">{{ x.r.athlete.birth_date.year }}</span></td><td>{{ x.r.discipline }}{% if x.r.implement %} <span class="muted small">{{ x.r.implement }}</span>{% endif %}</td><td class="mono"><b>{{ x.r.result }}</b></td><td class="mono">{{ x.r.date|date:"d.m.Y" }}</td><td class="wrap">{{ x.r.competition }}</td><td>{{ x.why }}</td><td class="wrap muted small">{{ x.r.source }}</td></tr>
-    {% empty %}<tr><td colspan="7" class="muted">Ничего подозрительного.</td></tr>{% endfor %}</table></div>
+  <h2>Аномалии результатов</h2>
+  <p class="muted small">Результаты, которые стоит проверить по протоколу: сильно лучше обычных результатов спортсмена в этом виде или почти рекорд РБ у юного спортсмена. Только спортсмены 16 лет и старше (U18, U20, U23, взрослые). Проверили и всё верно — нажмите «Всё верно», строка пропадёт.</p>
+  {% if data.mass %}
+  <h3>Массовые аномалии — вид протокола целиком ({{ data.mass|length }})</h3>
+  <p class="muted small">У 3 и больше спортсменов в одном виде одного протокола — скорее всего, вид или дистанция разобраны неверно.</p>
+  {% for g in data.mass %}<details class="anomaly-group"><summary><b>{{ g.discipline }}</b> · {{ g.label|truncatechars:70 }} · <span class="mono">{{ g.date|date:"d.m.Y" }}</span> · {{ g.competition|truncatechars:80 }} · <b>{{ g.rows|length }} спортсм.</b>
+      <form method="post" class="inline-ok">{% csrf_token %}<input type="hidden" name="anomaly_ok" value="{{ g.ids }}"><button class="btn small">Всё верно</button></form></summary>
+    <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Результат</th><th>Почему</th></tr>
+      {% for x in g.rows %}<tr><td><a href="{% url 'athletes:detail' x.r.athlete.pk %}">{{ x.r.athlete.full_name }}</a> <span class="muted small">{{ x.r.athlete.birth_date.year }}</span></td><td class="mono"><b>{{ x.r.result }}</b></td><td>{{ x.why }}</td></tr>{% endfor %}</table></div>
+    <p class="muted small">Файл: {{ g.source }}</p></details>{% endfor %}
+  {% endif %}
+  <h3>Точечные аномалии ({{ data.single_total }}{% if data.single_total > data.single|length %}, показаны {{ data.single|length }}{% endif %})</h3>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Вид</th><th>Результат</th><th>Дата</th><th class="wrap">Соревнование</th><th>Почему</th><th></th></tr>
+    {% for x in data.single %}<tr><td><a href="{% url 'athletes:detail' x.r.athlete.pk %}">{{ x.r.athlete.full_name }}</a> <span class="muted small">{{ x.r.athlete.birth_date.year }}</span></td><td>{{ x.r.discipline }}{% if x.r.implement %} <span class="muted small">{{ x.r.implement }}</span>{% endif %}</td><td class="mono"><b>{{ x.r.result }}</b></td><td class="mono">{{ x.r.date|date:"d.m.Y" }}</td><td class="wrap" title="{{ x.r.source }}">{{ x.r.competition|truncatechars:90 }}</td><td>{{ x.why }}</td>
+      <td><form method="post">{% csrf_token %}<input type="hidden" name="anomaly_ok" value="{{ x.r.pk }}"><button class="btn small">Всё верно</button></form></td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">Аномалий нет.</td></tr>{% endfor %}</table></div>
 </section>
+<style>
+.anomaly-group { border: 1px solid #E4E4EA; border-radius: 12px; padding: 10px 14px; margin: 8px 0; }
+.anomaly-group summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.anomaly-group .inline-ok { margin-left: auto; }
+</style>
 {% endif %}
 
 <script>

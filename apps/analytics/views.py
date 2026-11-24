@@ -3,7 +3,7 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 
 from apps.accounts.models import Region
 from apps.accounts.roles import is_federation_admin
@@ -17,7 +17,7 @@ TABS = [("pulse", "Пульс"), ("overview", "Обзор"), ("leaders", "Лид
         ("depth", "Глубина вида"), ("standards", "Нормативы отбора"), ("calendar", "Календарь формы"),
         ("stability", "Стабильность"), ("competitions", "Соревнования"), ("rank_audit", "Разряды к оформлению"),
         ("records", "Охота за рекордами"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
-        ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("control", "Контроль"), ("quality", "Качество данных")]
+        ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("control", "Контроль"), ("quality", "Аномалии результатов")]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 # «Все времена»: стандартные виды кнопками (стадион, затем манеж); остальные — в списке «Другие виды»
 _STD = [("run-100", "100 м"), ("run-200", "200 м"), ("run-400", "400 м"), ("run-800", "800 м"), ("run-1500", "1500 м"),
@@ -40,6 +40,10 @@ def _int(value):
 def analytics(request):
     if not is_federation_admin(request.user):
         raise PermissionDenied("Аналитика доступна администраторам федерации")
+    if request.method == "POST" and request.POST.get("anomaly_ok"):
+        ids = [int(x) for x in request.POST.get("anomaly_ok").split(",") if x.strip().isdecimal()]
+        s.mark_anomalies_ok(ids, request.user)
+        return redirect(request.get_full_path())
     g = request.GET
     tab = g.get("tab") if g.get("tab") in dict(TABS) else "pulse"
     seasons = s.seasons() or [2026]
@@ -148,5 +152,5 @@ def analytics(request):
         tg = g.get("tg") if g.get("tg") in dict(s.TALENT_GROUPS) else ""
         ctx.update(data=s.talents(season, group=tg), tg=tg, tgroups=s.TALENT_GROUPS)
     elif tab == "quality":
-        ctx["data"] = s.suspicious()
+        ctx.update(data=s.anomalies(), hide_seasons=True)
     return render(request, "analytics/index.html", ctx)

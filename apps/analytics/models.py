@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from apps.competitions.models import Discipline
@@ -76,3 +77,16 @@ class DisciplineSeason(models.Model):
         unique_together = [("discipline", "season", "sex")]
         verbose_name = "вид в сезоне"
         verbose_name_plural = "виды по сезонам"
+
+
+class AnomalyOk(models.Model):
+    """Результат из «Аномалий» проверен по протоколу: всё верно, на вкладке больше не показывается."""
+
+    result = models.OneToOneField("athletes.ProtocolResult", verbose_name="результат", on_delete=models.CASCADE,
+                                  related_name="anomaly_ok")
+    checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="проверил", null=True, blank=True, on_delete=models.SET_NULL)
+    checked_at = models.DateTimeField("когда", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "проверенная аномалия"
+        verbose_name_plural = "проверенные аномалии"

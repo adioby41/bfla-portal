@@ -172,3 +172,26 @@ def test_talents_percent_growth_on_national_events_only(data):
     assert [r["athlete"] for r in rows] == [data[1]]                        # 2009 г.р.; 1998 г.р. — старше U20
     assert rows[0]["prev"] == "11.10" and rows[0]["now"] == "10.70" and rows[0]["pct"] == 3.6
     assert s.talents.__wrapped__(2026, group="throw") == [] and s.talents.__wrapped__(2026, group="run")
+
+
+def test_anomalies_age_mass_and_ok(admin_client, data):
+    from apps.analytics.models import AnomalyOk
+    from apps.athletes.models import ProtocolResult
+    from django.core.cache import cache
+    adult = data[0]                                                  # 1998 г.р.
+    for i, v in enumerate([12.0, 12.1, 12.2]):
+        load([{"file": "y.pdf", "comp": "Турнир", "date": f"2026-0{i + 3}-01", "code": "run-200", "sex": "M", "round": "",
+               "header": "200 м", "last": "Бегун0", "first": "Иван", "dob": "1998-05-01", "result": f"{24 + v:.2f}",
+               "value": 24 + v, "wind": "", "place": 1}])
+    load([{"file": "z.pdf", "comp": "Турнир", "date": "2026-08-01", "code": "run-200", "sex": "M", "round": "",
+           "header": "200 м", "last": "Бегун0", "first": "Иван", "dob": "1998-05-01", "result": "21.00", "value": 21.0,
+           "wind": "", "place": 1}])                                       # сильно лучше обычных — аномалия
+    cache.clear()
+    d = s.anomalies()
+    bad = [x for x in d["single"] if x["r"].result == "21.00"]
+    assert bad and bad[0]["r"].athlete == adult and not d["mass"]
+    admin_client.post(reverse("analytics:index") + "?tab=quality", {"anomaly_ok": str(bad[0]["r"].pk)})
+    assert AnomalyOk.objects.filter(result=bad[0]["r"]).exists()
+    assert not [x for x in s.anomalies()["single"] if x["r"].result == "21.00"]
+    page = admin_client.get(reverse("analytics:index"), {"tab": "quality"}).content.decode()
+    assert "Аномалии результатов" in page

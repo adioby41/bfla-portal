@@ -609,6 +609,52 @@ def _suspicious_ids() -> list[tuple[int, str]]:
     return [(pk, why) for _, pk, why in out]
 
 
+ANOMALY_MIN_AGE = 16      # U18, U20, U23 и взрослые; у детей рост результатов скачками — это норма
+MASS_ANOMALY = 3          # столько спортсменов с аномалией в одном виде одного протокола — массовая (вид разобран неверно?)
+
+
+def anomalies(limit: int = 300) -> dict:
+    """Аномалии результатов для проверки по протоколу: точечные (один спортсмен) и массовые (вид протокола целиком).
+    Только 16 лет и старше; отмеченные «всё верно» (AnomalyOk) не показываются."""
+    from .models import AnomalyOk
+
+    data = cache.get("analytics:suspicious")
+    if data is None:
+        data = _suspicious_ids()
+        cache.set("analytics:suspicious", data, CACHE_SECONDS)
+    why = dict(data)
+    ok = set(AnomalyOk.objects.values_list("result_id", flat=True))
+    rows = ProtocolResult.objects.select_related("athlete", "discipline").in_bulk([pk for pk in why if pk not in ok])
+    rows = {pk: r for pk, r in rows.items() if r.date.year - r.athlete.birth_date.year >= ANOMALY_MIN_AGE}
+    groups = defaultdict(list)
+    for pk, r in rows.items():
+        # у WA/EA «файл» один на все старты — группа по соревнованию и дате
+        extra = (r.competition, r.date) if r.source in ("WA", "EA") else ("", None)
+        groups[(r.source, r.discipline_id, r.event_label) + extra].append({"r": r, "why": why[pk]})
+    mass, single = [], []
+    for (src, _, label, *_rest), items in groups.items():
+        items.sort(key=lambda x: x["r"].athlete.last_name)
+        if len(items) >= MASS_ANOMALY:
+            r0 = items[0]["r"]
+            mass.append({"source": src, "label": label, "discipline": r0.discipline, "date": r0.date,
+                         "competition": r0.competition, "rows": items, "ids": ",".join(str(x["r"].pk) for x in items)})
+        else:
+            single.extend(items)
+    mass.sort(key=lambda g: g["date"], reverse=True)
+    single.sort(key=lambda x: x["r"].date, reverse=True)
+    return {"mass": mass, "single": single[:limit], "single_total": len(single)}
+
+
+def mark_anomalies_ok(ids, user) -> int:
+    from .models import AnomalyOk
+
+    have = set(AnomalyOk.objects.filter(result_id__in=ids).values_list("result_id", flat=True))
+    new = [AnomalyOk(result_id=i, checked_by=user) for i in set(ids) - have
+           if ProtocolResult.objects.filter(pk=i).exists()]
+    AnomalyOk.objects.bulk_create(new)
+    return len(new)
+
+
 # --- 13. Соревнования (справочник архива) ----------------------------------------------------------------------------
 
 def competitions(season: int, level: str = "", indoor: str = "") -> dict:
