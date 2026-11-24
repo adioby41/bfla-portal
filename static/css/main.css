@@ -622,3 +622,7 @@ a, button, [role="button"], .btn, .chip, label, summary { touch-action: manipula
 .btn:active, .chip:active, .tabs a:active, .pager a.pg:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .btn:active, .chip:active, .tabs a:active, .pager a.pg:active { transform: none; } }
 .table-scroll { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+
+/* отступы основной части: .wrap задаёт padding 0 и перебивает main — последний блок прилипал к подвалу */
+main.wrap { padding-top: 24px; padding-bottom: 56px; }
+@media (max-width: 720px) { main.wrap { padding-top: 16px; padding-bottom: 40px; } }
