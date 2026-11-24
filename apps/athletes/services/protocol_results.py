@@ -96,6 +96,17 @@ ADULT_SECTION = re.compile(r"мужчин|женщин|\bmen\b|\bwomen\b", re.I)
 ADULT_COMPETITION = re.compile(r"(чемпионат|кубок)\w*\s+(республики\s+беларусь|рб|беларуси)", re.I)
 
 
+WALK_METRES = re.compile(r"(\d{1,2})\s?000\s*(м\b|м\.|метр|m\b)|(\d{1,2}),000\s*metres", re.I)
+
+
+def walk_code(code: str, header: str) -> str:
+    """Ходьба: в заголовке метры («10000 м», «3000м с/х») — стадион (walk-10000), километры — шоссе (walk-10km)."""
+    m = re.fullmatch(r"walk-(\d+)km", code or "")
+    if not m or int(m.group(1)) * 1000 not in (2000, 3000, 5000, 10000, 20000):
+        return code
+    return f"walk-{int(m.group(1)) * 1000}" if WALK_METRES.search(header or "") else code
+
+
 def adult_section(header: str, competition: str = "") -> bool:
     """Секция протокола взрослая: «Мужчины»/«Женщины» или чемпионат/кубок РБ — без пометок юниоров, юношей и годов рождения.
     Тогда снаряд и барьеры взрослые, даже если спортсмен по возрасту юниор: вес определяет соревнование."""
@@ -237,6 +248,7 @@ def load(records, *, dry_run: bool = False) -> Counter:
     for rec in records:                       # в технических видах нет забегов: квалификация и финал
         if rec.get("round") == "забеги" and rec["code"].removesuffix("-sh") in FIELD_CODES:
             rec["round"] = "квалификация"
+        rec["code"] = walk_code(rec["code"], rec.get("header", ""))
     disciplines = {d.code: d for d in Discipline.objects.all()}
     index: dict[tuple, list[tuple[int, str, date]]] = {}
     by_year: dict[tuple, list[tuple[int, str, date]]] = {}

@@ -296,3 +296,13 @@ def test_current_coach_on_profile(db, client):
     a.current_coaches.add(new)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Действующий тренер" in page and "Все тренеры" in page
+
+
+def test_walk_track_vs_road():
+    from apps.athletes.services.protocol_results import walk_code
+    assert walk_code("walk-10km", "Спортивная ходьба 10 км. Женщины") == "walk-10km"          # шоссе
+    assert walk_code("walk-10km", "Спортивная ходьба 10000 м. Мужчины") == "walk-10000"       # стадион
+    assert walk_code("walk-3km", "3000м с/х Заход 1") == "walk-3000"
+    assert walk_code("walk-5km", "5 000 метров спортивная ходьба") == "walk-5000"
+    assert walk_code("walk-35km", "35 000 м") == "walk-35km"
+    assert walk_code("run-100", "100 м") == "run-100"

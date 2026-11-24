@@ -30,6 +30,9 @@ def test_discipline_names():
     assert discipline_code("High Jump", False) == ("high-jump", "")
     assert discipline_code("400 Metres", True) == ("run-400-sh", "")
     assert discipline_code("3000 Metres Steeplechase", True) == ("steeple-3000-sh", "")     # с/п в манеже — свой вид
+    assert discipline_code("10,000 Metres Race Walk", False) == ("walk-10000", "")           # стадион
+    assert discipline_code("10 Kilometres Race Walk", False) == ("walk-10km", "")            # шоссе
+    assert discipline_code("3000 Metres Race Walk Short Track", False) == ("walk-3000-sh", "")
     assert discipline_code("Shot Put (5kg)", False) == ("shot-put", "ядро 5 кг")
     assert discipline_code("Javelin Throw (old)", False) == ("javelin-old", "")       # отдельный вид, без очков WA
     assert discipline_code("110 Metres Hurdles (99.0cm)", False)[0] == "hurdles-110"

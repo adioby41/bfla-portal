@@ -37,7 +37,9 @@ def parse_discipline(name: str, sex: str = "M") -> tuple[str | None, str, bool]:
         code = f"steeple-{m.group(1)}"
     elif (m := re.fullmatch(r"спортивная ходьба (\d+)(км|м)", base)):
         meters = int(m.group(1)) * (1000 if m.group(2) == "км" else 1)
-        code = f"walk-{meters}-sh" if short else f"walk-{meters // 1000}km" if meters % 1000 == 0 else None
+        # «км» — шоссе (walk-10km), «м» — стадион (walk-10000), «(ш/т)» — манеж (walk-10000-sh)
+        code = (f"walk-{meters}-sh" if short else f"walk-{meters}" if m.group(2) == "м"
+                else f"walk-{meters // 1000}km" if meters % 1000 == 0 else None)
     elif (m := re.fullmatch(r"(\d+)-борье", base)):
         code = f"combined-{m.group(1)}" + ("-sh" if short else "")
     elif (m := re.fullmatch(r"эстафета (\d)х(\d+)м", base)):

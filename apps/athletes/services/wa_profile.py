@@ -46,7 +46,7 @@ OTHER = {
     "4x100 Metres Relay Mixed": "relay-mixed-4x100", "4x400 Metres Relay Mixed": "relay-mixed-4x400",
     "4x400 Metres Relay Mixed Short Track": "relay-mixed-4x400-sh",
     "Half Marathon": "half-marathon", "Marathon": "marathon", "Half Marathon Race Walk": "walk-half-marathon",
-    "Mile": "run-mile", "Mile Short Track": "run-mile-sh", "20,000 Metres Race Walk": "walk-20km",
+    "Mile": "run-mile", "Mile Short Track": "run-mile-sh", "20,000 Metres Race Walk": "walk-20000",
     "15 Kilometers Race Walk": "walk-15km", "15 Kilometres Race Walk": "walk-15km",
     "5 Kilometres Road": "road-5km", "10 Kilometres Road": "road-10km", "15 Kilometres Road": "road-15km",
     "20 Kilometres Road": "road-20km", "25 Kilometres Road": "road-25km",
@@ -90,7 +90,8 @@ def discipline_code(name: str, indoor: bool) -> tuple[str | None, str]:
             elif kind == "Steeplechase":
                 code = f"steeple-{meters}"
             elif kind == "Race Walk":
-                code = {3000: "walk-3km", 5000: "walk-5km", 10000: "walk-10km"}.get(meters)
+                # метры — стадион (в манеже «-sh»), километры — шоссе
+                code = f"walk-{meters}" + ("-sh" if short else "") if meters in (2000, 3000, 5000, 10000, 20000) else None
             else:
                 code = f"run-{meters}"
         elif w:
