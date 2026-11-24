@@ -229,3 +229,9 @@ def test_round_written_only_when_event_had_several_rounds():
     assert blank_single_round(one + two) == 1
     assert [r["round"] for r in one] == ["", ""]
     assert [r["round"] for r in two] == ["забеги", "финал"]
+
+
+def test_field_events_have_qualification_not_heats(db):
+    from apps.athletes.services.protocol_results import FIELD_CODES
+
+    assert "javelin" in FIELD_CODES and "run-100" not in FIELD_CODES

@@ -23,6 +23,7 @@ EXCLUDE = re.compile(r"master|ветеран|топаем", re.I)
 TEST_FILES = re.compile(r"школиад|300\s*талант|спартакиада\s*уор|связк|многобор|combined", re.I)
 TEST_HEADERS = re.compile(r"связк|бросок|подтяг|с\s*места|тест|многобор|челноч|наклон|пресс", re.I)
 BAD_TIME = re.compile(r"^(?:\d+:)?\d+:[6-9]\d")      # «2:91.64», «14:91.43» — опечатка в протоколе
+FIELD_CODES = {"high-jump", "pole-vault", "long-jump", "triple-jump", "shot-put", "discus", "javelin", "hammer"}
 BAD_SHARE = 0.05          # если в виде протокола столько результатов «лучше рекорда» — вид разобран неверно
 
 
@@ -217,6 +218,9 @@ def load(records, *, dry_run: bool = False) -> Counter:
     records, dropped = collapse_repeats(records)
     stats["повтор старта в протоколе"] += dropped
     stats["один раунд: раунд не пишется"] += blank_single_round(records)
+    for rec in records:                       # в технических видах нет забегов: квалификация и финал
+        if rec.get("round") == "забеги" and rec["code"].removesuffix("-sh") in FIELD_CODES:
+            rec["round"] = "квалификация"
     disciplines = {d.code: d for d in Discipline.objects.all()}
     index: dict[tuple, list[tuple[int, str, date]]] = {}
     by_year: dict[tuple, list[tuple[int, str, date]]] = {}

@@ -29,6 +29,7 @@ def rebuild_national_titles() -> int:
     best = {}
     rows = (ProtocolResult.objects.filter(place__in=[1, 2, 3], round__in=["", "финал"], implement="")
             .exclude(value=None).filter(competition__iregex=r"чемпионат")
+            .exclude(event_label__startswith="[многоб.]")          # вид внутри многоборья — не отдельный титул
             .select_related("discipline").order_by("date"))
     for r in rows.iterator(chunk_size=5000):
         cat = category(r.competition, r.date, r.discipline)

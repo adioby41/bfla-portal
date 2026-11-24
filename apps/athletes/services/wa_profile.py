@@ -52,7 +52,8 @@ OTHER = {
     "20 Kilometres Road": "road-20km", "25 Kilometres Road": "road-25km",
 }
 AGE_COMBINED = re.compile(r"^(Decathlon|Heptathlon|Octathlon|Pentathlon) (U20|U18|Boys|Girls)( Short Track)?$")
-ROUNDS = {"F": "финал", "SF": "полуфинал", "H": "забеги", "Q": "забеги", "QF": "забеги"}
+ROUNDS = {"F": "финал", "SF": "полуфинал", "H": "забеги", "Q": "квалификация", "QF": "забеги"}
+FIELD_GROUPS = ("jump_h", "jump_v", "throw")      # в технических видах нет забегов: квалификация и финал
 THROW_RU = {"shot-put": "ядро", "discus": "диск", "javelin": "копьё", "hammer": "молот"}
 
 
@@ -197,7 +198,8 @@ def import_profile(athlete: Athlete, data: dict) -> Report:
         ProtocolResult.objects.create(
             athlete=athlete, discipline=discipline, result=mark, value=value, wind=wind, date=day,
             competition=(r.get("competition") or r.get("venue") or "")[:250], event_label=f"WA: {name}"[:150],
-            round=ROUNDS.get(r.get("race") or "", ""), place=int(place.group(1)) if place and kind == "старт" else None,
+            round=("квалификация" if discipline.group in FIELD_GROUPS and ROUNDS.get(r.get("race") or "") == "забеги"
+                   else ROUNDS.get(r.get("race") or "", "")), place=int(place.group(1)) if place and kind == "старт" else None,
             implement=note, source=SOURCE)
         report.stats["добавлено результатов WA"] += 1
 
