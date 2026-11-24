@@ -31,6 +31,9 @@
 {% if tab not in "overview standards quality juniors athlete" %}
 <section class="card stack">
   <div class="an-filters">
+    {% if tab == "ranks" %}<div class="row-gap"><a class="btn small{% if rview != 'years' %} dark{% endif %}" href="{% querystring view=None rname=None %}">Один сезон</a><a class="btn small{% if rview == 'years' %} dark{% endif %}" href="{% querystring view='years' by=None %}">По годам</a></div>
+    {% if rview == "years" %}<form method="get" class="an-filters"><input type="hidden" name="tab" value="ranks"><input type="hidden" name="view" value="years">
+      <label class="lbl">Область <select class="field" name="rname" onchange="this.form.submit()"><option value="">Вся Беларусь</option>{% for r in regions %}<option value="{{ r.name }}"{% if r.name == rname %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></label></form>{% endif %}{% endif %}
     {% if tab == "regions" %}<div class="row-gap"><a class="btn small{% if rview != 'years' %} dark{% endif %}" href="{% querystring view=None %}">Год по регионам</a><a class="btn small{% if rview == 'years' %} dark{% endif %}" href="{% querystring view='years' %}">Регионы по годам</a></div>{% endif %}
     {% if not hide_seasons %}<div class="row-gap">{% for y in seasons %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>{% endif %}
     {% if rview == "years" %}<div class="row-gap">{% for code, label in metrics %}<a class="btn small{% if code == metric %} dark{% endif %}" href="{% querystring m=code %}">{{ label }}</a>{% endfor %}</div>{% endif %}
@@ -67,7 +70,7 @@
     {% endif %}
   </form>
   {% endif %}
-  {% if tab in "ranks coaches" %}
+  {% if tab in "ranks coaches" and rview != "years" %}
   <div class="row-gap">{% if tab == "ranks" %}<a class="btn small{% if by == 'region' %} dark{% endif %}" href="{% querystring by='region' %}">По областям</a>{% endif %}<a class="btn small{% if by == 'school' %} dark{% endif %}" href="{% querystring by='school' %}">По учреждениям</a><a class="btn small{% if by == 'coach' %} dark{% endif %}" href="{% querystring by='coach' %}">По тренерам</a></div>
   {% endif %}
   {% if tab == "age" %}
@@ -223,7 +226,30 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 {% endif %}
 
-{% if tab == "ranks" %}
+{% if tab == "ranks" and rview == "years" %}
+<section class="card stack">
+  <h2>Разряды по годам · {{ rname|default:"вся Беларусь" }}</h2>
+  <p class="muted small">Сколько спортсменов имели этот высший разряд в сезоне (по всем видам, пороги ЕСК; ручное время и детские снаряды без веса не считаются). Область — по текущей карточке спортсмена. С 2009 года — с этого года есть протоколы. Нажмите на линию в легенде, чтобы скрыть её.</p>
+  <div class="an-chart tall"><canvas id="ch-ranks-years"></canvas></div>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Год</th>{% for r in years_data.ranks %}<th>{{ r }}</th>{% endfor %}<th>КМС и выше</th><th>МС и выше</th><th>Всего</th></tr>
+    {% for row in years_data.rows reversed %}<tr><td class="mono">{{ row.year }}</td>{% for n in row.counts %}<td class="mono">{{ n|default:"" }}</td>{% endfor %}<td class="mono"><b>{{ row.high }}</b></td><td class="mono">{{ row.ms }}</td><td class="mono">{{ row.total }}</td></tr>{% endfor %}</table></div>
+</section>
+{{ years_data|json_script:"d-ranks-years" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var d = JSON.parse(document.getElementById("d-ranks-years").textContent);
+  var el = document.getElementById("ch-ranks-years"); if (!el || !window.Chart) return;
+  var years = d.rows.map(function (r) { return r.year; });
+  var sets = [{label: "МС и выше", data: d.rows.map(function (r) { return r.ms; }), color: "#232357", width: 3},
+              {label: "КМС и выше", data: d.rows.map(function (r) { return r.high; }), color: "#3A3BA8", width: 3}];
+  var COLORS = ["#EDC168", "#EC602F", "#2E9E6B", "#B8763E", "#8E5BD9", "#5AA9E6", "#7A7A85"];
+  d.ranks.slice(3).forEach(function (rk, i) { sets.push({label: rk, data: d.rows.map(function (r) { return r.counts[i + 3]; }), color: COLORS[i % COLORS.length], width: 1.5, hidden: i > 2}); });
+  new Chart(el, {type: "line", data: {labels: years, datasets: sets.map(function (x) {
+      return {label: x.label, data: x.data, borderColor: x.color, backgroundColor: x.color, borderWidth: x.width, hidden: x.hidden, tension: 0.2, pointRadius: 3}; })},
+    options: {maintainAspectRatio: false, interaction: {mode: "index", intersect: false}, plugins: {legend: {position: "bottom"}}, scales: {y: {beginAtZero: true}}}});
+});
+</script>
+{% elif tab == "ranks" %}
 <section class="card stack">
   <h2>Разряды · {{ season }}</h2>
   <p class="muted small">Высший разряд спортсмена в сезоне по всем видам (пороги ЕСК; ручное время и детские снаряды без веса не считаются).</p>

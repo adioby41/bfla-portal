@@ -381,6 +381,22 @@ def ranks_summary(season: int, by: str = "region") -> dict:
             "totals": [sum(r["counts"][i] for r in rows_out) for i in range(len(RANK_ORDER))]}
 
 
+@cached("ranks_years")
+def ranks_by_year(region: str | None = None) -> dict:
+    """Разряды по годам (с 2009): сколько спортсменов области (или всей страны) имели высший разряд сезона."""
+    years = sorted(y for y in seasons() if y >= REGIONS_FROM)
+    rows = []
+    for y in years:
+        data = ranks_summary(y, "region")
+        if region:
+            row = next((r for r in data["rows"] if r["name"] == region), None)
+            counts = row["counts"] if row else [0] * len(RANK_ORDER)
+        else:
+            counts = data["totals"]
+        rows.append({"year": y, "counts": counts, "high": sum(counts[:3]), "ms": sum(counts[:2]), "total": sum(counts)})
+    return {"ranks": RANK_ORDER, "rows": rows}
+
+
 # --- 6. Возраст и отсев ----------------------------------------------------------------------------------------------
 
 def age_pyramid(season: int, region_id: int | None = None) -> dict:

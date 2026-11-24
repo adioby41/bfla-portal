@@ -131,3 +131,14 @@ def test_regions_by_year(admin_client, data):
     assert brest["athletes"] == [2, 2] and len(brest["top"]) == 2
     page = admin_client.get(reverse("analytics:index"), {"tab": "regions", "view": "years", "m": "athletes"}).content.decode()
     assert "Регионы по годам" in page and "Брестская" in page and "2009" not in page.split("Регионы по годам")[1][:200]
+
+
+def test_ranks_by_year_with_region(admin_client, data):
+    from apps.athletes.services.protocol_results import rebuild_bests
+    rebuild_bests(athlete_ids=[a.pk for a in data])
+    allr = s.ranks_by_year.__wrapped__()
+    brest = s.ranks_by_year.__wrapped__("Брестская")
+    assert [r["year"] for r in allr["rows"]] == [2025, 2026]
+    assert all(b["total"] <= a["total"] for a, b in zip(allr["rows"], brest["rows"]))
+    page = admin_client.get(reverse("analytics:index"), {"tab": "ranks", "view": "years", "rname": "Брестская"}).content.decode()
+    assert "Разряды по годам · Брестская" in page and "Вся Беларусь" in page

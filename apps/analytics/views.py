@@ -97,7 +97,11 @@ def analytics(request):
             ctx["data"] = s.regions(season, rsex)
     elif tab == "ranks":
         by = g.get("by") if g.get("by") in ("region", "school", "coach") else "region"
-        ctx.update(by=by, data=s.ranks_summary(season, by))
+        if g.get("view") == "years":
+            rname = g.get("rname") if Region.objects.filter(name=g.get("rname")).exists() else ""
+            ctx.update(by="region", rview="years", rname=rname, hide_seasons=True, years_data=s.ranks_by_year(rname or None))
+        else:
+            ctx.update(by=by, rview="season", data=s.ranks_summary(season, by))
     elif tab == "age":
         ctx.update(pyramid=s.age_pyramid(season, region_id), drop=s.dropout(season) if season - 1 in seasons else None)
     elif tab == "coaches":
