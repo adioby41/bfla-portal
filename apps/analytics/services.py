@@ -652,6 +652,26 @@ def rank_audit(season: int, minimum: str = "КМС") -> list[dict]:
 
 # --- 15. Охота за рекордами ------------------------------------------------------------------------------------------
 
+def _is_standard(record) -> bool:
+    """«Исходный результат» в списке рекордов — норматив, пока рекорда нет."""
+    return (record.athletes or "").strip().lower() == "исходный результат"
+
+
+def _gap_text(gap, discipline) -> dict:
+    """Сколько не хватает до рекорда — по-человечески: «рекорд», «лучше на 18.13», «−1:13.40», «−0.35 м»."""
+    g = float(gap)
+    if abs(g) < 0.005:
+        return {"gap_text": "рекорд", "gap_kind": "record"}
+    a = abs(g)
+    if discipline.unit == "time":
+        text = f"{int(a // 60)}:{a % 60:05.2f}" if a >= 60 else f"{a:.2f}"
+    elif discipline.unit == "points":
+        text = f"{a:.0f}"
+    else:
+        text = f"{a:.2f} м"
+    return {"gap_text": ("лучше на " if g < 0 else "−") + text, "gap_kind": "better" if g < 0 else "short"}
+
+
 @cached("record_hunt")
 def record_hunt(season: int, category: str = "RB", per_record: int = 5) -> list[dict]:
     """Кто из выступавших в этом и прошлом сезоне ближе всего к рекорду РБ (или возрастному рекорду)."""
@@ -679,9 +699,10 @@ def record_hunt(season: int, category: str = "RB", per_record: int = 5) -> list[
         cands = sorted(cands, key=lambda b: b.value if lower else -b.value)[:per_record]
         if not cands:
             continue
-        out.append({"record": r, "lower": lower, "rows": [
+        out.append({"record": r, "lower": lower, "standard": _is_standard(r), "rows": [
             {"b": b, "pct": round(float(r.value / b.value * 100) if lower else float(b.value / r.value * 100), 1),
-             "gap": (b.value - r.value) if lower else (r.value - b.value)} for b in cands]})
+             "gap": (b.value - r.value) if lower else (r.value - b.value),
+             **_gap_text((b.value - r.value) if lower else (r.value - b.value), r.discipline)} for b in cands]})
     out.sort(key=lambda x: -x["rows"][0]["pct"])
     return out
 

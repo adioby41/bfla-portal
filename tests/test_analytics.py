@@ -142,3 +142,13 @@ def test_ranks_by_year_with_region(admin_client, data):
     assert all(b["total"] <= a["total"] for a, b in zip(allr["rows"], brest["rows"]))
     page = admin_client.get(reverse("analytics:index"), {"tab": "ranks", "view": "years", "rname": "Брестская"}).content.decode()
     assert "Разряды по годам · Брестская" in page and "Вся Беларусь" in page
+
+
+def test_record_hunt_gap_text():
+    from types import SimpleNamespace as N
+    from decimal import Decimal as D
+    t = N(unit="time"); m = N(unit="distance")
+    assert s._gap_text(D("0"), t)["gap_text"] == "рекорд"
+    assert s._gap_text(D("-18.13"), t) == {"gap_text": "лучше на 18.13", "gap_kind": "better"}
+    assert s._gap_text(D("143"), t)["gap_text"] == "−2:23.00"
+    assert s._gap_text(D("0.35"), m)["gap_text"] == "−0.35 м"
