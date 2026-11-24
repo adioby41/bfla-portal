@@ -13,7 +13,7 @@ from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
 from apps.entries.services.validation import category_birth_years
 
-from .models import Athlete, Coach, ProtocolResult
+from .models import Athlete, AthleteSchool, Coach, ProtocolResult, SportsSchool
 
 
 AGE_FILTERS = {"U14": "U14", "U16": "U16", "U18": "U18", "U20": "U20", "U23": "U23", "SEN": "Взрослые"}
@@ -173,7 +173,10 @@ def detail(request, pk):
     seasons = {}
     for r in results:
         seasons.setdefault(r.date.year, []).append(r)
+    teams = list(athlete.national_team.all())
     return render(request, "athletes/detail.html", {
+        "early_schools": [h.school for h in athlete.school_history.filter(kind="early").select_related("school")],
+        "national_team": teams[0] if teams else None, "national_team_years": [t.year for t in reversed(teams)],
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa,
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
         "sb_chart": _sb_chart(athlete, sbs),
@@ -187,6 +190,39 @@ def coach(request, pk):
     coach = get_object_or_404(Coach.objects.select_related("school__region"), pk=pk)
     athletes = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
     return render(request, "athletes/coach.html", {"coach": coach, "athletes": athletes})
+
+
+def schools(request):
+    """Спортивные учреждения: по областям, с числом действующих и бывших воспитанников."""
+    from django.db.models import Count
+
+    qs = (SportsSchool.objects.select_related("region")
+          .annotate(n=Count("history__athlete", distinct=True)).order_by("region__name", "name"))
+    region = request.GET.get("region", "")
+    if int_param(region):
+        qs = qs.filter(region_id=int_param(region))
+    return render(request, "athletes/schools.html", {
+        "schools": qs, "region": region, "regions": Region.objects.filter(sportsschool__isnull=False).distinct()})
+
+
+def school(request, pk):
+    """Страница учреждения: кто выступает за него сейчас и кто в нём занимался."""
+    from datetime import timedelta
+
+    from django.db.models import Exists, OuterRef
+
+    s = get_object_or_404(SportsSchool.objects.select_related("region"), pk=pk)
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), date__gte=timezone.localdate() - timedelta(days=730))
+    base = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=Exists(recent)).filter(current=True)
+               .order_by("last_name", "first_name"))
+    now_ids = {a.pk for a in now}
+    hist = {h.athlete_id: h for h in AthleteSchool.objects.filter(school=s).order_by("kind")}
+    past = [a for a in base.filter(Q(pk__in=hist) | Q(school=s) | Q(school2=s)).annotate(current=Exists(recent))
+            .order_by("last_name", "first_name") if a.pk not in now_ids]
+    for a in past:
+        a.hist = hist.get(a.pk)
+    return render(request, "athletes/school.html", {"school": s, "now": now, "past": past})
 
 
 def coaches(request):

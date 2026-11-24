@@ -38,6 +38,7 @@ class SportsSchool(models.Model):
         related_name="schools",
     )
     address = models.CharField("адрес", max_length=255, blank=True)
+    description = models.TextField("о школе", blank=True)
 
     class Meta:
         ordering = ["region", "name"]
@@ -636,3 +637,37 @@ class NewAthleteRequest(models.Model):
 
     def __str__(self):
         return f"{self.last_name} {self.first_name} ({self.birth_date:%d.%m.%Y})"
+
+
+class AthleteSchool(models.Model):
+    """Учреждение в биографии спортсмена: где зачислен (по годам) и где начинал. Источник — составы НК."""
+
+    class Kind(models.TextChoices):
+        CURRENT = "current", "зачислен"
+        EARLY = "early", "начальная подготовка"
+
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE, related_name="school_history")
+    school = models.ForeignKey(SportsSchool, on_delete=models.CASCADE, related_name="history")
+    kind = models.CharField("роль", max_length=10, choices=Kind.choices)
+    first_year = models.PositiveSmallIntegerField("с года", null=True, blank=True)
+    last_year = models.PositiveSmallIntegerField("по год", null=True, blank=True)
+    source = models.CharField("источник", max_length=100, blank=True)
+
+    class Meta:
+        unique_together = [("athlete", "school", "kind")]
+        verbose_name = "учреждение в биографии"
+        verbose_name_plural = "учреждения в биографии"
+
+
+class NationalTeamEntry(models.Model):
+    """Включение в состав национальной или сборной команды на год (приказ Минспорта)."""
+
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE, related_name="national_team")
+    year = models.PositiveSmallIntegerField("год")
+    section = models.CharField("состав", max_length=100)
+
+    class Meta:
+        ordering = ["-year"]
+        unique_together = [("athlete", "year")]
+        verbose_name = "состав национальной команды"
+        verbose_name_plural = "составы национальной команды"

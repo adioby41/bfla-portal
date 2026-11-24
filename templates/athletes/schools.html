@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Школы · Портал БФЛА{% endblock %}
+{% block nav_schools %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Школы</h1>
+  <p class="muted">Спортивные учреждения: ДЮСШ, СДЮШОР, центры и училища олимпийского резерва. Воспитанники — по составам национальной и сборной команд.</p>
+  <form method="get" class="filters">
+    <label class="lbl">Регион
+      <select class="field" name="region" onchange="this.form.submit()"><option value="">Все</option>{% for r in regions %}<option value="{{ r.pk }}" {% if region == r.pk|stringformat:"d" %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+    </label>
+  </form>
+</section>
+<section class="card">
+  <div class="table-scroll"><table class="list">
+    <tr><th>Учреждение</th><th>Регион</th><th>Воспитанников</th></tr>
+    {% for s in schools %}<tr><td><a href="{% url 'athletes:school' s.pk %}">{{ s.name }}</a></td><td>{{ s.region }}</td><td class="mono">{{ s.n|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="3">Учреждений нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

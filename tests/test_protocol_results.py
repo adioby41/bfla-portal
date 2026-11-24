@@ -328,3 +328,22 @@ def test_registry_shows_region_belarus(db, client):
     a = mk(last="Зверева", dob=date(1960, 11, 16))
     a.region = blr; a.save()
     assert "Зверева" in client.get(reverse("athletes:registry"), {"q": "Зверева"}).content.decode()
+
+
+def test_school_page_now_and_past(db, client):
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.athletes.models import AthleteSchool, SportsSchool
+    from apps.competitions.models import Discipline
+    reg = Region.objects.first()
+    sch = SportsSchool.objects.create(name="ГУ «СДЮШОР № 3 г. Слонима»", region=reg)
+    now = mk(last="Действующая", dob=date(2005, 1, 1)); now.school = sch; now.save()
+    ProtocolResult.objects.create(athlete=now, discipline=Discipline.objects.get(code="run-100"), result="12.00",
+                                  value=12, date=timezone.localdate() - timedelta(days=10), competition="Кубок")
+    left = mk(last="Ушедшая", dob=date(1999, 1, 1))
+    AthleteSchool.objects.create(athlete=left, school=sch, kind="early", last_year=2023)
+    page = client.get(reverse("athletes:school", args=[sch.pk])).content.decode()
+    assert page.index("Действующая") < page.index("Занимались здесь") < page.index("Ушедшая")
+    assert "здесь</span>" in page
+    assert "заниматься: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
+    assert sch.name in client.get(reverse("athletes:schools")).content.decode()

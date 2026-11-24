@@ -43,6 +43,7 @@
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Соревнования</a>
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
+          <a href="{% url 'athletes:schools' %}" class="{% block nav_schools %}{% endblock %}">Школы</a>
           <a href="{% url 'athletes:records' %}" class="{% block nav_records %}{% endblock %}">Рекорды</a>
           {% for c in online_now %}<a href="{% url 'lynx:online' c.pk %}" class="nav-live" title="{{ c.name }}"><span class="tab-live-dot"></span>Онлайн{% if online_now|length > 1 %}: {{ c.city }}{% endif %}</a>{% endfor %}
           {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
