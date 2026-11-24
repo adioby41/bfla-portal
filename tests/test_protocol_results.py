@@ -303,6 +303,7 @@ def test_walk_track_vs_road():
     assert walk_code("walk-10km", "Спортивная ходьба 10 км. Женщины") == "walk-10km"          # шоссе
     assert walk_code("walk-10km", "Спортивная ходьба 10000 м. Мужчины") == "walk-10000"       # стадион
     assert walk_code("walk-3km", "3000м с/х Заход 1") == "walk-3000"
+    assert walk_code("walk-5km", "Ходьба 5000 м. Женщины", indoor=True) == "walk-5000-sh"   # манеж
     assert walk_code("walk-5km", "5 000 метров спортивная ходьба") == "walk-5000"
     assert walk_code("walk-35km", "35 000 м") == "walk-35km"
     assert walk_code("run-100", "100 м") == "run-100"
