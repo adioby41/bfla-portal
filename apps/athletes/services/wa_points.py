@@ -77,7 +77,7 @@ def main_disciplines(athlete, pbs=None) -> list:
 
 
 def update_main_disciplines(athletes) -> dict:
-    """Проставить основные виды по очкам WA. Многоборца без очков за многоборье не трогаем."""
+    """Проставить основные виды по очкам WA."""
     from collections import Counter
 
     stats = Counter()
@@ -86,9 +86,6 @@ def update_main_disciplines(athletes) -> dict:
         new = main_disciplines(athlete)
         if not new:
             stats["нет очков WA: без изменений"] += 1
-            continue
-        if any(d.group == "combined" for d in current) and not any(d.group == "combined" for d in new):
-            stats["многоборец без очков за многоборье: без изменений"] += 1
             continue
         if {d.pk for d in new} == {d.pk for d in current}:
             stats["уже так"] += 1
