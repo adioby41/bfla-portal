@@ -91,9 +91,25 @@ HURDLES_YOUTH = {("hurdles-60", "M"): 20, ("hurdles-110", "M"): 20, ("hurdles-40
 GROUP_RANK = {"U14": 0.1, "U16": 0.2, "U18": 0.3, "U20": 0.35}
 
 
-def implement_note(code: str, sex: str, birth: date, day: date, weight: str = "") -> str:
-    """Пометка невзрослого снаряда или барьеров с возрастной группой. Пусто — взрослые."""
-    group = age_group(birth, day)
+YOUTH_SECTION = re.compile(r"юниор|юнош|девуш|подрост|мальч|девоч|\bU\s?\d\d|\d{4}\s*(-|–|и|,)\s*\d{4}|\d{4}\s*г\.?\s*р|и\s+моложе|младш|старш", re.I)
+ADULT_SECTION = re.compile(r"мужчин|женщин|\bmen\b|\bwomen\b", re.I)
+ADULT_COMPETITION = re.compile(r"(чемпионат|кубок)\w*\s+(республики\s+беларусь|рб|беларуси)", re.I)
+
+
+def adult_section(header: str, competition: str = "") -> bool:
+    """Секция протокола взрослая: «Мужчины»/«Женщины» или чемпионат/кубок РБ — без пометок юниоров, юношей и годов рождения.
+    Тогда снаряд и барьеры взрослые, даже если спортсмен по возрасту юниор: вес определяет соревнование."""
+    if YOUTH_SECTION.search(header or ""):
+        return False
+    if ADULT_SECTION.search(header or ""):
+        return True
+    return bool(ADULT_COMPETITION.search(competition or "")) and not re.search(r"первенств|юниор|юнош|U\d\d", competition or "", re.I)
+
+
+def implement_note(code: str, sex: str, birth: date, day: date, weight: str = "", adult: bool = False) -> str:
+    """Пометка невзрослого снаряда или барьеров с возрастной группой. Пусто — взрослые.
+    Вес из протокола главнее всего; без веса во взрослой секции (adult) — взрослый снаряд, иначе — по возрасту."""
+    group = "" if adult and not weight else age_group(birth, day)
     code = code.removesuffix("-sh")
     if code.startswith("hurdles"):
         limit = HURDLES_YOUTH.get((code, sex))
@@ -302,7 +318,8 @@ def load(records, *, dry_run: bool = False) -> Counter:
         new.append(ProtocolResult(
             athlete_id=pk, discipline=discipline, result=rec["result"][:20], value=value, wind=wind, date=day,
             competition=(rec.get("comp") or rec.get("file", ""))[:250], event_label=rec.get("header", "")[:150],
-            round=key[4], implement=implement_note(rec["code"], sex, birth, day, rec.get("weight", "")),
+            round=key[4], implement=implement_note(rec["code"], sex, birth, day, rec.get("weight", ""),
+                                                adult=adult_section(rec.get("header", ""), rec.get("comp", ""))),
             place=rec.get("place") if rec.get("place") and rec["place"] < 1000 else None,
             source=rec.get("file", "")[:200]))
         stats["добавлено"] += 1

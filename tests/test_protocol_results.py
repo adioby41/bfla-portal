@@ -73,6 +73,21 @@ def test_implement_note_from_protocol_or_age():
     assert note("hurdles-400", "M", date(2008, 1, 1), day) == ""
     assert note("hurdles-110", "M", date(1999, 1, 1), day) == ""
     assert note("run-100", "M", date(2012, 1, 1), day) == ""
+    # взрослая секция без веса — взрослый снаряд даже у юниора; вес из протокола всё равно главнее
+    assert note("hammer", "M", date(2008, 1, 1), day, adult=True) == ""
+    assert note("hammer", "M", date(2008, 1, 1), day, "6 кг", adult=True) == "молот 6 кг (U20)"
+    assert note("hurdles-110", "M", date(2008, 1, 1), day, adult=True) == ""
+
+
+def test_adult_section():
+    from apps.athletes.services.protocol_results import adult_section
+    assert adult_section("Метание молота. Мужчины | Рек.РБ 86,73 (2005 год)")
+    assert adult_section("Молот", "Открытый чемпионат Республики Беларусь по легкой атлетике")
+    assert adult_section("Молот", "Открытый Кубок Республики Беларусь по легкой атлетике")
+    assert not adult_section("Метание молота. Юниоры")
+    assert not adult_section("Метание молота. Юноши | 1 группа (1998-1999г.р.)")
+    assert not adult_section("Молот", "Открытое первенство Республики Беларусь (юниоры, юниорки)")
+    assert not adult_section("Молот", "Открытый Кубок и открытое первенство Республики Беларусь по длинным метаниям")
 
 
 def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):

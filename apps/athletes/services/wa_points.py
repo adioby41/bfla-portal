@@ -14,7 +14,6 @@ import re
 
 from apps.scoring.services import wa
 
-from .protocol_results import implement_note
 
 STEEPLE_ADULT_AGE = {"M": 18, "F": 18}   # юноши бегут 2000 м с/п с другой высотой и числом ям; с U20 — как взрослые
 
@@ -39,8 +38,6 @@ def best_points(best, athlete) -> int | None:
     if group in ("hurdles", "throw"):
         if best.implement:
             return None
-        if implement_note(code, sex, athlete.birth_date, best.date):
-            return None                       # по возрасту на дату результата — юношеские барьеры или снаряд
     if group == "steeple" and best.date.year - athlete.birth_date.year < STEEPLE_ADULT_AGE.get(sex, 18):
         return None
     if group == "relay":
