@@ -10,8 +10,6 @@
       <select class="field" name="sex"><option value="">Все</option><option value="M" {% if sex == "M" %}selected{% endif %}>Мужчины</option><option value="F" {% if sex == "F" %}selected{% endif %}>Женщины</option></select>
     </label>
     {% if age %}<input type="hidden" name="age" value="{{ age }}">{% endif %}
-    <label class="lbl">Год рождения с <input class="field mono" name="from" value="{{ year_from }}" style="width:90px"></label>
-    <label class="lbl">по <input class="field mono" name="to" value="{{ year_to }}" style="width:90px"></label>
     <label class="lbl">Регион
       <select class="field" name="region"><option value="">Все</option>{% for r in regions %}<option value="{{ r.pk }}" {% if region == r.pk|stringformat:"d" %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
     </label>
