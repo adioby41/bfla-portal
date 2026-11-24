@@ -135,6 +135,9 @@ class Athlete(models.Model):
     coaches_text = models.CharField("тренеры (как в заявке)", max_length=255, blank=True)
     # Прежние фамилии (брак, развод, опечатки в протоколах): по ним тоже находится спортсмен. Через запятую
     wa_url = models.URLField("профиль World Athletics", max_length=300, blank=True)
+    # Закончил(а) выступать за Беларусь: завершил карьеру или перешёл в другую страну (тогда — в пометке)
+    left_on = models.DateField("закончил(а) выступать за Беларусь", null=True, blank=True)
+    left_note = models.CharField("пометка", max_length=100, blank=True, help_text="например: выступает за Польшу")
     former_names = models.CharField("прежние фамилии", max_length=255, blank=True)
 
     rank = models.CharField("разряд / звание", max_length=5, choices=SportsRank.choices, blank=True)
@@ -169,6 +172,8 @@ class Athlete(models.Model):
 
         from django.utils import timezone
 
+        if self.left_on:
+            return False
         return self.protocol_results.filter(date__gte=timezone.localdate() - timedelta(days=730)).exists()
 
     @property

@@ -59,7 +59,7 @@ def registry(request):
     from django.db.models import Exists, OuterRef
 
     recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), date__gte=timezone.localdate() - timedelta(days=730))
-    qs = qs.annotate(current=Exists(recent))
+    qs = qs.annotate(current=Exists(recent.filter(athlete__left_on__isnull=True)))
     active = request.GET.get("active", "")
     if active == "1":
         qs = qs.filter(current=True)
@@ -210,7 +210,8 @@ def school(request, pk):
     from django.db.models import Exists, OuterRef
 
     s = get_object_or_404(SportsSchool.objects.select_related("region"), pk=pk)
-    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), date__gte=timezone.localdate() - timedelta(days=730))
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), athlete__left_on__isnull=True,
+                                           date__gte=timezone.localdate() - timedelta(days=730))
     base = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
     now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=Exists(recent)).filter(current=True)
                .order_by("last_name", "first_name"))

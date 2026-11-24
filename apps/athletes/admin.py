@@ -101,6 +101,7 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
                            ("sex", "birth_date"), "status"]}),
         ("Принадлежность", {"fields": [("region", "region2"), ("region2_until", "region2_contract"), "citizenship"]}),
         ("Учреждение и тренеры", {"fields": [("school", "school2"), "coaches", "current_coaches", "coaches_text"]}),
+        ("Закончил(а) выступать за Беларусь", {"fields": [("left_on", "left_note")]}),
         ("Спорт", {"fields": [("rank", "rank_date"), "main_disciplines", "photo"]}),
         ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
     ]

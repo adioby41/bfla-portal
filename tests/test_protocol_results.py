@@ -347,3 +347,17 @@ def test_school_page_now_and_past(db, client):
     assert "здесь</span>" in page
     assert "заниматься: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
     assert sch.name in client.get(reverse("athletes:schools")).content.decode()
+
+
+def test_left_belarus_is_not_current(db, client):
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.competitions.models import Discipline
+    a = mk(last="Ушла", dob=date(1996, 11, 19))
+    ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="11.50",
+                                  value=11.5, date=timezone.localdate() - timedelta(days=30), competition="Кубок")
+    a.left_on = date(2023, 8, 5); a.left_note = "выступает за Польшу"; a.save()
+    assert not a.is_current
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "выступать за Беларусь 05.08.2023" in page and "выступает за Польшу" in page
+    assert "Ушла" not in client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
