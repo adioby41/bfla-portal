@@ -5,7 +5,7 @@
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'athletes:registry' %}">← Спортсмены</a></div>
-    <h1>{{ athlete.full_name }}</h1>
+    <h1>{{ athlete.full_name }}{% include "athletes/includes/active_dot.html" %}</h1>
     {% if athlete.former_names %}<div class="muted">ранее: {{ athlete.former_names }}</div>{% endif %}
     {% if athlete.last_name_lat %}<div class="muted">{{ athlete.last_name_lat|upper }} {{ athlete.first_name_lat }}{% if athlete.wa_url %} · <a href="{{ athlete.wa_url }}" target="_blank" rel="noopener">профиль World Athletics</a>{% endif %}</div>{% elif athlete.wa_url %}<div class="muted"><a href="{{ athlete.wa_url }}" target="_blank" rel="noopener">профиль World Athletics</a></div>{% endif %}
     <div class="comp-meta">{{ athlete.birth_date.year }} г.р.{% if athlete.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ athlete.age_category }}</span>{% endif %} · {{ athlete.affiliation }}{% if athlete.rank %} · {{ athlete.get_rank_display }}{% endif %}</div>

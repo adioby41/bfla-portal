@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -653,6 +654,47 @@ def mark_anomalies_ok(ids, user) -> int:
            if ProtocolResult.objects.filter(pk=i).exists()]
     AnomalyOk.objects.bulk_create(new)
     return len(new)
+
+
+CHAMP_PLACES = (1, 2, 3, 8)
+WA_CHAMP = re.compile(r"^Belarus (Indoor )?Championships", re.I)
+WA_NOT_SENIOR = re.compile(r"U\d\d|junior|youth|university|race walking|relay|combined", re.I)
+
+
+@cached("championships")
+def championships(discipline_id: int, sex: str, indoor: bool) -> dict:
+    """Чемпионаты Беларуси по годам: результат 1, 2, 3 и 8 места в финале (или в виде без забегов).
+    Протоколы — с 2010 года; раньше — финалы «Belarus Championships» из WA (обычно только призёры)."""
+    from apps.athletes.services.national_titles import category
+
+    d = Discipline.objects.get(pk=discipline_id)
+    want = "Чемпионат Беларуси в помещении" if indoor else "Чемпионат Беларуси"
+    qs = (ProtocolResult.objects.filter(discipline=d, athlete__sex=sex, round__in=["", "финал"], implement="")
+          .exclude(value=None).exclude(event_label__startswith="[многоб.]").select_related("athlete"))
+    finals = defaultdict(list)                  # (файл, год) -> результаты финала
+    for r in qs.iterator(chunk_size=5000):
+        if r.source in ("WA", "EA"):
+            m = WA_CHAMP.search(r.competition or "")
+            if not m or WA_NOT_SENIOR.search(r.competition) or bool(m.group(1) or "(i)" in r.competition) != indoor:
+                continue
+        elif category(r.competition, r.date, d) != want:
+            continue
+        finals[(r.source, r.competition if r.source in ("WA", "EA") else "", r.date.year)].append(r)
+    by_year = defaultdict(dict)
+    for rows in finals.values():
+        if all(r.place is None for r in rows):  # в протоколе финала мест нет — по результату
+            for i, r in enumerate(sorted(rows, key=lambda r: r.value if d.lower_is_better else -r.value), 1):
+                r.place = i
+        for r in rows:
+            if r.place not in CHAMP_PLACES:
+                continue
+            cell = by_year[r.date.year].get(r.place)
+            if cell is None or _better(d.lower_is_better, r.value, cell.value):
+                by_year[r.date.year][r.place] = r
+    years = sorted(by_year)
+    rows = [{"year": y, "cells": [by_year[y].get(p) for p in CHAMP_PLACES]} for y in years]
+    series = {p: [float(by_year[y][p].value) if p in by_year[y] else None for y in years] for p in CHAMP_PLACES}
+    return {"discipline": d, "rows": rows, "years": years, "series": series, "lower": d.lower_is_better}
 
 
 # --- 13. Соревнования (справочник архива) ----------------------------------------------------------------------------

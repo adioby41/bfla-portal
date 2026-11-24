@@ -16,7 +16,7 @@ TABS = [("pulse", "Пульс"), ("overview", "Обзор"), ("leaders", "Лид
         ("ranks", "Разряды"), ("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"),
         ("depth", "Глубина вида"), ("standards", "Нормативы отбора"), ("calendar", "Календарь формы"),
         ("stability", "Стабильность"), ("competitions", "Соревнования"), ("rank_audit", "Разряды к оформлению"),
-        ("records", "Охота за рекордами"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
+        ("records", "Охота за рекордами"), ("champs", "Чемпионаты"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
         ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("control", "Контроль"), ("quality", "Аномалии результатов")]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 # «Все времена»: стандартные виды кнопками (стадион, затем манеж); остальные — в списке «Другие виды»
@@ -138,6 +138,14 @@ def analytics(request):
     elif tab == "records":
         cat = g.get("cat") if g.get("cat") in ("RB", "U23", "U20", "U18") else "RB"
         ctx.update(cat=cat, data=s.record_hunt(seasons[0], cat), season=seasons[0], hide_seasons=True)
+    elif tab == "champs":
+        codes = ALLTIME_M if sex == "M" else ALLTIME_F
+        by_code = {x.code: x for x in Discipline.objects.filter(code__in=[c for c, _ in codes])}
+        standard = [(by_code[c], label) for c, label in codes if c in by_code]
+        indoor = g.get("indoor") == "1"
+        dsel = Discipline.objects.filter(pk=discipline_id).first() if g.get("d") else standard[0][0]
+        ctx.update(hide_seasons=True, standard=standard, indoor=indoor, champ_d=dsel,
+                   data=s.championships(dsel.pk, sex, indoor) if dsel else None)
     elif tab == "alltime":
         codes = ALLTIME_M if sex == "M" else ALLTIME_F
         by_code = {x.code: x for x in Discipline.objects.filter(code__in=[c for c, _ in codes])}

@@ -159,6 +159,15 @@ class Athlete(models.Model):
         return f"{self.last_name} {self.first_name}".strip()
 
     @property
+    def is_current(self) -> bool:
+        """Действующий спортсмен: есть результат за последние 2 года (протоколы, WA/EA)."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        return self.protocol_results.filter(date__gte=timezone.localdate() - timedelta(days=730)).exists()
+
+    @property
     def is_guest(self) -> bool:
         return self.status == self.Status.GUEST
 

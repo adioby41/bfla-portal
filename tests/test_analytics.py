@@ -50,7 +50,7 @@ def test_only_federation_admin(client, django_user_model, data):
 
 @pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "age", "coaches", "depth",
                                  "standards", "calendar", "stability", "quality", "competitions",
-                                 "rank_audit", "records", "alltime", "juniors", "talents", "pulse",
+                                 "rank_audit", "records", "alltime", "juniors", "talents", "champs", "pulse",
                                  "reserve", "control"])
 def test_all_tabs_render(admin_client, data, tab):
     response = admin_client.get(reverse("analytics:index"), {"tab": tab, "season": 2026, "a": data[0].pk, "b": data[2].pk})
@@ -195,3 +195,18 @@ def test_anomalies_age_mass_and_ok(admin_client, data):
     assert not [x for x in s.anomalies()["single"] if x["r"].result == "21.00"]
     page = admin_client.get(reverse("analytics:index"), {"tab": "quality"}).content.decode()
     assert "Аномалии результатов" in page
+
+
+def test_championships_places_by_year(admin_client, data):
+    rows = []
+    for place, (last, v) in enumerate([("Бегун0", 10.4), ("Бегун1", 10.5), ("Бегун2", 10.6)], 1):
+        rows.append({"file": "ch.pdf", "comp": "Открытый чемпионат Республики Беларусь", "date": "2025-07-20", "code": "run-100",
+                     "sex": "M", "round": "финал", "header": "100 м. Мужчины", "last": last, "first": "Иван",
+                     "dob": {"Бегун0": "1998-05-01", "Бегун1": "2009-05-01", "Бегун2": "2000-05-01"}[last],
+                     "result": f"{v:.2f}", "value": v, "wind": "", "place": place})
+    load(rows)
+    d = Discipline.objects.get(code="run-100")
+    ch = s.championships.__wrapped__(d.pk, "M", False)
+    assert ch["years"] == [2025] and [c.result if c else None for c in ch["rows"][0]["cells"]] == ["10.40", "10.50", "10.60", None]
+    page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
+    assert "Чемпионаты Беларуси" in page and "10.40" in page

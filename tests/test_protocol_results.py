@@ -271,3 +271,16 @@ def test_rebuild_bests_drops_best_whose_result_was_deleted(db):
     assert not PersonalBest.objects.filter(athlete=a, discipline__code="run-100").exists()
     assert not SeasonBest.objects.filter(athlete=a, season=2010).exists()
     assert stats["ЛР: пересчитано (прежнего результата нет)"] == 1 and stats["ЛР: снято (результата больше нет)"] == 1
+
+
+def test_active_dot_on_profile(db, client):
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.athletes.models import ProtocolResult
+    from apps.competitions.models import Discipline
+    a = mk(dob=date(2000, 1, 1))
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert 'class="act-dot"' in page and "act-dot on" not in page                  # не выступал — серый
+    ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="11.00",
+                                  value=11, date=timezone.localdate() - timedelta(days=100), competition="Кубок")
+    assert a.is_current and "act-dot on" in client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
