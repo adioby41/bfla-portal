@@ -61,7 +61,7 @@ def analytics(request):
     elif tab == "reserve":
         ctx["data"] = s.reserve(season, seasons[0])
     elif tab == "control":
-        ctx["data"] = s.control(season)
+        ctx.update(data=s.control(seasons[0]), season=seasons[0], hide_seasons=True)
     elif tab == "overview":
         ctx["data"] = s.overview()
     elif tab == "leaders" and discipline_id:
@@ -133,7 +133,7 @@ def analytics(request):
         ctx.update(minimum=minimum, rank_choices=s.RANK_ORDER[:6], data=s.rank_audit(season, minimum))
     elif tab == "records":
         cat = g.get("cat") if g.get("cat") in ("RB", "U23", "U20", "U18") else "RB"
-        ctx.update(cat=cat, data=s.record_hunt(season, cat))
+        ctx.update(cat=cat, data=s.record_hunt(seasons[0], cat), season=seasons[0], hide_seasons=True)
     elif tab == "alltime":
         codes = ALLTIME_M if sex == "M" else ALLTIME_F
         by_code = {x.code: x for x in Discipline.objects.filter(code__in=[c for c, _ in codes])}
@@ -145,7 +145,8 @@ def analytics(request):
     elif tab == "juniors":
         ctx["data"] = s.juniors_to_seniors(seasons[0])
     elif tab == "talents":
-        ctx["data"] = s.talents(season)
+        tg = g.get("tg") if g.get("tg") in dict(s.TALENT_GROUPS) else ""
+        ctx.update(data=s.talents(season, group=tg), tg=tg, tgroups=s.TALENT_GROUPS)
     elif tab == "quality":
         ctx["data"] = s.suspicious()
     return render(request, "analytics/index.html", ctx)

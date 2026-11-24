@@ -89,8 +89,8 @@ def test_new_tabs_content(admin_client, data):
     from apps.analytics.mart import build as build_mart
 
     build_mart()
-    talents = s.talents.__wrapped__(2026)
-    assert talents and talents[0]["growth"] > 0
+    talents = s.talents.__wrapped__(2026)                 # только республиканские старты (уровень архива)
+    assert all(t["pct"] > 0 for t in talents)
 
 
 def test_data_mart_and_pulse(admin_client, data):
@@ -109,7 +109,7 @@ def test_data_mart_and_pulse(admin_client, data):
     page = admin_client.get(reverse("analytics:index"), {"tab": "pulse", "season": 2026}).content.decode()
     assert "Пульс федерации" in page and "Матрица видов" in page
     r = s.reserve(2026, 2026)
-    assert r["plus50"] >= 0 and "M" in r["funnel"]
+    assert r["plus5"] >= 0 and "M" in r["funnel"]
 
 
 def test_pulse_records_skip_standards_and_count_performance_once(data):
@@ -158,3 +158,17 @@ def test_alltime_standard_event_buttons(admin_client, data):
     page = admin_client.get(reverse("analytics:index"), {"tab": "alltime", "sex": "M"}).content.decode()
     assert "Все виды по очкам WA" in page and "110 м с/б" in page and "Десятиборье" in page and "Другие виды" in page
     assert ">2019<" not in page                       # годов нет
+
+
+def test_talents_percent_growth_on_national_events_only(data):
+    from apps.athletes.models import ArchiveCompetition
+    assert s.talents.__wrapped__(2026) == []                               # протокол не республиканский — не считается
+    ArchiveCompetition.objects.create(name="Чемпионат", start_date=date(2025, 6, 1), end_date=date(2026, 7, 1),
+                                      level="national", sources="x.pdf")
+    load([{"file": "x.pdf", "comp": "Чемпионат", "date": "2025-08-01", "code": "run-100", "sex": "M", "round": "",
+           "header": "100 м", "last": "Бегун1", "first": "Иван", "dob": "2009-05-01", "result": "11.30", "value": 11.3,
+           "wind": "", "place": 2}])                                       # прошлый сезон — минимум 2 старта
+    rows = s.talents.__wrapped__(2026)
+    assert [r["athlete"] for r in rows] == [data[1]]                        # 2009 г.р.; 1998 г.р. — старше U20
+    assert rows[0]["prev"] == "11.10" and rows[0]["now"] == "10.70" and rows[0]["pct"] == 3.6
+    assert s.talents.__wrapped__(2026, group="throw") == [] and s.talents.__wrapped__(2026, group="run")

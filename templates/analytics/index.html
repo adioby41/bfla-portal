@@ -67,6 +67,9 @@ table.hunt .hunt-gap.better, table.hunt .hunt-gap.record { color: #2E9E6B; font-
   {% if tab == "rank_audit" %}
   <div class="row-gap">{% for r in rank_choices %}<a class="btn small{% if r == minimum %} dark{% endif %}" href="{% querystring min=r %}">{{ r }} и выше</a>{% endfor %}</div>
   {% endif %}
+  {% if tab == "talents" %}
+  <div class="row-gap"><a class="btn small{% if not tg %} dark{% endif %}" href="{% querystring tg=None %}">Все виды</a>{% for code, label in tgroups %}<a class="btn small{% if code == tg %} dark{% endif %}" href="{% querystring tg=code %}">{{ label }}</a>{% endfor %}</div>
+  {% endif %}
   {% if tab == "records" %}
   <div class="row-gap"><a class="btn small{% if cat == 'RB' %} dark{% endif %}" href="{% querystring cat='RB' %}">Рекорды РБ</a><a class="btn small{% if cat == 'U23' %} dark{% endif %}" href="{% querystring cat='U23' %}">U23</a><a class="btn small{% if cat == 'U20' %} dark{% endif %}" href="{% querystring cat='U20' %}">U20</a><a class="btn small{% if cat == 'U18' %} dark{% endif %}" href="{% querystring cat='U18' %}">U18</a></div>
   {% endif %}
@@ -371,7 +374,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% if tab == "records" %}
 <section class="card stack">
   <h2>Охота за рекордами · {% if cat == "RB" %}рекорды РБ{% else %}рекорды {{ cat }}{% endif %}</h2>
-  <p class="muted small">Лучшие результаты {{ season|add:"-1" }}–{{ season }} годов в сравнении с рекордом: % от рекорда и сколько не хватает. {% if cat != "RB" %}Только спортсмены этого возраста в {{ season }} году.{% endif %} Облегчённые снаряды и ручное время не учитываются.</p>
+  <p class="muted small">Лучшие результаты текущего сезона ({{ season }}) в сравнении с рекордом: % от рекорда и сколько не хватает. {% if cat != "RB" %}Только спортсмены этого возраста в {{ season }} году.{% endif %} Облегчённые снаряды и ручное время не учитываются.</p>
   <div class="an-grid">{% for x in data %}<div class="an-tile">
     <div class="hunt-title">{{ x.record.source_name|capfirst }} <span class="muted small">{% if x.record.sex == "M" %}мужчины{% elif x.record.sex == "F" %}женщины{% else %}микст{% endif %}{% if x.record.short_track %} · манеж{% endif %}</span></div>
     <div class="small">{% if x.standard %}Рекорда пока нет, норматив <span class="mono">{{ x.record.result }}</span>{% else %}Рекорд <span class="mono">{{ x.record.result }}</span> · {{ x.record.athletes|truncatechars:40 }}{% if x.record.date %}, {{ x.record.date.year }}{% endif %}{% endif %}</div>
@@ -411,10 +414,10 @@ document.addEventListener("DOMContentLoaded", function () {
 {% if tab == "talents" %}
 <section class="card stack">
   <h2>Таланты · {{ season }}</h2>
-  <p class="muted small">Спортсмены до 20 лет с самым большим ростом очков WA от {{ season|add:"-1" }} к {{ season }} году (лучший вид сезона). «Среди ровесников» — место по очкам среди всех того же возраста в {{ season }} году.</p>
-  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>{{ season|add:"-1" }}</th><th>{{ season }}</th><th>Рост</th><th>Среди ровесников</th></tr>
-    {% for r in data %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.athlete.region }}</td><td class="mono">{{ r.prev }}</td><td class="mono"><b>{{ r.now }}</b></td><td class="mono"><b>+{{ r.growth }}</b></td><td class="mono">{{ r.peer_rank }} из {{ r.peers }}</td></tr>
-    {% empty %}<tr><td colspan="7" class="muted">Нет данных за два сезона подряд.</td></tr>{% endfor %}</table></div>
+  <p class="muted small">Спортсмены U20 и младше (до 19 лет в сезоне) с самым большим ростом лучшего результата сезона в процентах: {{ season|add:"-1" }} → {{ season }}, в одном виде и с тем же снарядом или барьерами. Учитываются только республиканские и международные соревнования, без ручного времени и попутного ветра; прошлый сезон — минимум 2 старта в виде. Прирост в метаниях у детей обычно в разы больше, чем в беге, поэтому сравнивайте внутри группы видов. «Среди ровесников» — место результата в этом виде среди спортсменов того же года рождения в {{ season }} году (тоже на республиканских стартах).</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>Вид</th><th>{{ season|add:"-1" }}</th><th>{{ season }}</th><th>Рост</th><th>Среди ровесников</th></tr>
+    {% for r in data %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.region }}</td><td>{{ r.discipline }}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono" title="{{ r.prev_comp }}">{{ r.prev }}</td><td class="mono" title="{{ r.now_comp }}"><b>{{ r.now }}</b></td><td class="mono"><b>+{{ r.pct }}%</b></td><td class="mono">{{ r.peer_rank }} из {{ r.peers }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">Нет данных за два сезона подряд.</td></tr>{% endfor %}</table></div>
 </section>
 {% endif %}
 
@@ -475,11 +478,11 @@ document.addEventListener("DOMContentLoaded", function () {
 </section>
 <section class="card stack">
   <h2>Прорыв сезона · {{ season }}</h2>
-  <div class="an-tiles"><div class="an-tile"><b>{{ data.plus50 }}</b>прибавили 50+ очков WA</div><div class="an-tile"><b>{{ data.plus100 }}</b>прибавили 100+ очков WA</div></div>
-  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>Вид</th><th>Очки WA</th><th>Прирост</th></tr>
-    {% for r in data.breakthrough %}<tr><td><a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.person.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.person.region }}</td><td>{{ r.best_discipline.name }}</td><td class="mono">{{ r.best_wa }}</td><td class="mono"><b>+{{ r.wa_change }}</b></td></tr>
-    {% empty %}<tr><td colspan="6" class="muted">Нет данных.</td></tr>{% endfor %}</table></div>
-  <p class="muted small">14–22 года, лучшие очки WA сезона против прошлого сезона. Таланты с местом среди ровесников — на вкладке «Таланты».</p>
+  <div class="an-tiles"><div class="an-tile"><b>{{ data.plus5 }}</b>улучшили результат на 5%+</div><div class="an-tile"><b>{{ data.plus10 }}</b>улучшили на 10%+</div></div>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>Вид</th><th>{{ season|add:"-1" }}</th><th>{{ season }}</th><th>Рост</th></tr>
+    {% for r in data.breakthrough %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.region }}</td><td>{{ r.discipline }}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.prev }}</td><td class="mono"><b>{{ r.now }}</b></td><td class="mono"><b>+{{ r.pct }}%</b></td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">Нет данных.</td></tr>{% endfor %}</table></div>
+  <p class="muted small">14–22 года: рост лучшего результата сезона в процентах к прошлому в том же виде и с тем же снарядом, только республиканские и международные старты, прошлый сезон — минимум 2 старта. Таланты U20 с местом среди ровесников — на вкладке «Таланты».</p>
 </section>
 {{ data.dropout|json_script:"dropout-data" }}
 <script>

@@ -674,9 +674,9 @@ def _gap_text(gap, discipline) -> dict:
 
 @cached("record_hunt")
 def record_hunt(season: int, category: str = "RB", per_record: int = 5) -> list[dict]:
-    """Кто из выступавших в этом и прошлом сезоне ближе всего к рекорду РБ (или возрастному рекорду)."""
+    """Кто в текущем сезоне ближе всего к рекорду РБ (или возрастному рекорду)."""
     age_limit = {"U23": 22, "U20": 19, "U18": 17}.get(category)
-    rows = [b for y in (season, season - 1) for b in _all_bests(y) if not b.implement and not b.hand]
+    rows = [b for b in _all_bests(season) if not b.implement and not b.hand]      # только текущий сезон
     best: dict[tuple, Best] = {}
     for b in rows:
         if age_limit is not None and season - b.athlete.birth_date.year > age_limit:
@@ -778,29 +778,60 @@ def juniors_to_seniors(last_season: int) -> dict:
     return {"tiers": out, "lost": [{"athlete": athletes[a], "youth": youth[a]} for a in lost], "n": len(eligible)}
 
 
+TALENT_LEVELS = ("national", "intl")
+TALENT_GROUPS = [("run", "Бег"), ("hurdles", "Барьеры и с/п"), ("jump", "Прыжки"), ("throw", "Метания"), ("walk", "Ходьба"),
+                 ("combined", "Многоборья")]
+GROUP_OF = {"steeple": "hurdles", "jump_h": "jump", "jump_v": "jump"}      # республиканские и международные старты (уровень из «Соревнований архива»)
+
+
 @cached("talents")
-def talents(season: int, max_age: int = 20, n: int = 50) -> list[dict]:
-    """Самый быстрый рост очков WA за сезон у молодых (до max_age лет) и место среди ровесников."""
-    now, prev, by_age = {}, {}, defaultdict(list)
-    for a, s, age, p in _sb_points():
-        if s == season and age <= max_age:
-            now[a] = (age, p)
-            by_age[age].append(p)
-        elif s == season - 1:
-            prev[a] = p
-    rows = []
-    for a, (age, p) in now.items():
-        if a not in prev:
+def talents(season: int, max_age: int = 19, n: int | None = 50, group: str = "", min_age: int = 0) -> list[dict]:
+    """Самый большой рост лучшего результата сезона в процентах к прошлому сезону — U20 и младше (до max_age лет в сезоне).
+    Только республиканские и международные соревнования; тот же вид и тот же снаряд/барьеры (иначе сравнивать нельзя);
+    без ручного времени, попутного ветра и аннулированных результатов. «Среди ровесников» — место результата в виде
+    (с тем же снарядом) среди спортсменов того же года рождения в этом сезоне."""
+    from apps.athletes.models import ArchiveCompetition
+    from apps.athletes.models import is_hand_timed
+
+    files = set()
+    for srcs in ArchiveCompetition.objects.filter(level__in=TALENT_LEVELS).values_list("sources", flat=True):
+        files.update(f.strip() for f in srcs.split("\n") if f.strip())
+    qs = (ProtocolResult.objects.filter(date__year__in=(season, season - 1), source__in=files)
+          .exclude(value=None).exclude(wind__gt=2).select_related("discipline", "athlete")
+          .filter(athlete__birth_date__year__gte=season - max_age, athlete__birth_date__year__lte=season - min_age))
+    best, starts = {}, Counter()                # (спортсмен, вид, снаряд, сезон) -> результат / число стартов
+    for r in qs.iterator(chunk_size=5000):
+        d = r.discipline
+        if d.group == "relay" or is_hand_timed(d, r.result) or (group and GROUP_OF.get(d.group, d.group) != group):
             continue
-        peers = sorted(by_age[age], reverse=True)
-        rows.append({"a": a, "age": age, "now": p, "prev": prev[a], "growth": p - prev[a],
-                     "peer_rank": peers.index(p) + 1, "peers": len(peers)})
-    rows.sort(key=lambda r: -r["growth"])
-    rows = rows[:n]
-    athletes = Athlete.objects.select_related("region").in_bulk([r["a"] for r in rows])
-    for r in rows:
-        r["athlete"] = athletes[r["a"]]
-    return rows
+        k = (r.athlete_id, d.pk, r.implement, r.date.year)
+        starts[k] += 1
+        if k not in best or _better(d.lower_is_better, r.value, best[k].value):
+            best[k] = r
+    peers = defaultdict(list)                   # (вид, снаряд, пол, год рождения) -> результаты сезона
+    for (a, d, impl, y), r in best.items():
+        if y == season:
+            peers[(d, impl, r.athlete.sex, r.athlete.birth_date.year)].append(r.value)
+    rows = {}
+    for (a, d, impl, y), r in best.items():
+        if y != season or (a, d, impl, season - 1) not in best or starts[(a, d, impl, season - 1)] < 2:
+            continue                            # прошлый сезон из одного старта — случайный, не сравниваем
+        old = best[(a, d, impl, season - 1)]
+        lower = r.discipline.lower_is_better
+        pct = float((old.value - r.value) / old.value * 100) if lower else float((r.value - old.value) / old.value * 100)
+        if pct <= 0 or (a in rows and rows[a]["pct"] >= pct):
+            continue
+        group = sorted(peers[(d, impl, r.athlete.sex, r.athlete.birth_date.year)], reverse=not lower)
+        rows[a] = {"athlete": r.athlete, "age": season - r.athlete.birth_date.year, "discipline": r.discipline.name,
+                   "implement": impl, "prev": old.result, "now": r.result, "pct": round(pct, 1),
+                   "prev_comp": old.competition, "now_comp": r.competition,
+                   "peer_rank": group.index(r.value) + 1, "peers": len(group)}
+    out = sorted(rows.values(), key=lambda x: -x["pct"])[:n]
+    ids = [x["athlete"].pk for x in out]
+    regions = dict(Athlete.objects.filter(pk__in=ids).values_list("pk", "region__name"))
+    for x in out:
+        x["region"] = regions.get(x["athlete"].pk, "")
+    return out
 
 
 # --- 19. Пульс федерации (витрина) -----------------------------------------------------------------------------------
@@ -882,14 +913,11 @@ def reserve(season: int, last_season: int) -> dict:
     gone = Counter(AthleteSeason.objects.filter(last=True, season__lte=last_season - 2, age__gte=10, age__lte=40)
                    .values_list("age", flat=True))
     peak = gone.most_common(1)[0][0] if gone else None
-    br = AthleteSeason.objects.filter(season=season, age__gte=14, age__lte=22).exclude(wa_change=None)
-    top = list(br.filter(wa_change__gte=50).order_by("-wa_change").select_related("best_discipline")[:50])
-    people = Athlete.objects.select_related("region").in_bulk([r.athlete_id for r in top])
-    for r in top:
-        r.person = people[r.athlete_id]
+    # прорыв: рост результата в процентах (как «Таланты», 14–22 года), не очки WA — иначе выпадают метания со снарядами
+    grow = talents.__wrapped__(season, max_age=22, min_age=14, n=None)
     return {"funnel": funnel, "dropout": sorted(gone.items()), "peak": peak,
-            "plus50": br.filter(wa_change__gte=50).count(), "plus100": br.filter(wa_change__gte=100).count(),
-            "breakthrough": top}
+            "plus5": sum(r["pct"] >= 5 for r in grow), "plus10": sum(r["pct"] >= 10 for r in grow),
+            "breakthrough": grow[:50]}
 
 
 # --- 21. Операционный контроль ---------------------------------------------------------------------------------------
