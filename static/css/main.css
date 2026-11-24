@@ -626,3 +626,10 @@ a, button, [role="button"], .btn, .chip, label, summary { touch-action: manipula
 /* отступы основной части: .wrap задаёт padding 0 и перебивает main — последний блок прилипал к подвалу */
 main.wrap { padding-top: 24px; padding-bottom: 56px; }
 @media (max-width: 720px) { main.wrap { padding-top: 16px; padding-bottom: 40px; } }
+
+/* Кружок «действующий» (есть результат за 2 года): по центру строчных букв заголовка */
+.act-dot { display: inline-block; width: .32em; height: .32em; min-width: 10px; min-height: 10px; border-radius: 50%;
+  background: #B9B9C3; vertical-align: middle; position: relative; top: -.06em; margin-left: .3em; box-shadow: 0 0 0 .08em rgba(0,0,0,.05); }
+.act-dot.on { background: #2E9E6B; box-shadow: 0 0 0 .08em rgba(46,158,107,.22); }
+.act-dot.sm { width: 9px; height: 9px; min-width: 9px; min-height: 9px; margin: 0 8px 0 0; top: -1px; }
+.btn .act-dot.sm { margin-right: 6px; }

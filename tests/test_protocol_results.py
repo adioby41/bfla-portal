@@ -307,3 +307,16 @@ def test_walk_track_vs_road():
     assert walk_code("walk-5km", "5 000 метров спортивная ходьба") == "walk-5000"
     assert walk_code("walk-35km", "35 000 м") == "walk-35km"
     assert walk_code("run-100", "100 м") == "run-100"
+
+
+def test_registry_active_filter_and_dots(db, client):
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.competitions.models import Discipline
+    a, b = mk(last="Действующий", dob=date(2000, 1, 1)), mk(last="Бывший", dob=date(1990, 1, 1))
+    ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="11.00",
+                                  value=11, date=timezone.localdate() - timedelta(days=30), competition="Кубок")
+    page = client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
+    assert "Действующий" in page and "Бывший" not in page and "act-dot sm on" in page
+    page = client.get(reverse("athletes:registry"), {"active": "0"}).content.decode()
+    assert "Бывший" in page and "Действующий Кирилл" not in page

@@ -13,7 +13,7 @@ from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
 from apps.entries.services.validation import category_birth_years
 
-from .models import Athlete, Coach
+from .models import Athlete, Coach, ProtocolResult
 
 
 AGE_FILTERS = {"U14": "U14", "U16": "U16", "U18": "U18", "U20": "U20", "U23": "U23", "SEN": "Взрослые"}
@@ -51,9 +51,29 @@ def registry(request):
             qs = qs.filter(birth_date__year__gte=oldest)
         if youngest:
             qs = qs.filter(birth_date__year__lte=youngest)
+    # действующий — есть результат за последние 2 года (зелёный кружок)
+    from datetime import timedelta
+
+    from django.db.models import Exists, OuterRef
+
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), date__gte=timezone.localdate() - timedelta(days=730))
+    qs = qs.annotate(current=Exists(recent))
+    active = request.GET.get("active", "")
+    if active == "1":
+        qs = qs.filter(current=True)
+    elif active == "0":
+        qs = qs.filter(current=False)
     page = paginate(request, qs, 50)
     params = request.GET.copy()
     params.pop("page", None)
+    act = params.copy()
+    act.pop("active", None)
+    active_links = []
+    for code, label in [("", "Все"), ("1", "Действующие"), ("0", "Не выступают 2 года")]:
+        link = act.copy()
+        if code:
+            link["active"] = code
+        active_links.append((code, label, "?" + link.urlencode() if link else "?"))
     # Плашки групп, как в рекордах: остальные фильтры сохраняются, повторный клик снимает группу
     base = params.copy()
     base.pop("age", None)
@@ -64,7 +84,7 @@ def registry(request):
             link["age"] = code
         age_links.append((code, label, "?" + link.urlencode() if link else "?"))
     return render(request, "athletes/registry.html", {
-        "age_links": age_links,
+        "age_links": age_links, "active_links": active_links, "active": active,
         "page": page, "q": q, "sex": sex, "region": region, "year_from": year_from, "age": age,
         "age_filters": AGE_FILTERS,
         "year_to": year_to, "regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),
