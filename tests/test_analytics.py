@@ -120,3 +120,14 @@ def test_pulse_records_skip_standards_and_count_performance_once(data):
     NationalRecord.objects.create(category="U20", sex="M", source_name="2000м", result="5:04.00", value="304.000",
                                   athletes="Исходный результат", date=date(2026, 3, 1))     # норматив, не рекорд
     assert s.pulse(2026)["now"]["records"] == 1
+
+
+def test_regions_by_year(admin_client, data):
+    from apps.athletes.services.protocol_results import rebuild_bests
+    rebuild_bests(athlete_ids=[a.pk for a in data])
+    yd = s.regions_by_year.__wrapped__()
+    assert yd["years"] == [2025, 2026]
+    brest = next(r for r in yd["rows"] if r["region"] == "Брестская")
+    assert brest["athletes"] == [2, 2] and len(brest["top"]) == 2
+    page = admin_client.get(reverse("analytics:index"), {"tab": "regions", "view": "years", "m": "athletes"}).content.decode()
+    assert "Регионы по годам" in page and "Брестская" in page and "2009" not in page.split("Регионы по годам")[1][:200]

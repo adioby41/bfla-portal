@@ -84,8 +84,17 @@ def analytics(request):
                            prog=s.progression(athlete, d_id) if d_id else None,
                            prog_other=s.progression(other, d_id) if other and d_id else None)
     elif tab == "regions":
-        ctx["data"] = s.regions(season, g.get("sex") if g.get("sex") in ("M", "F") else None)
-        ctx["any_sex"] = g.get("sex") not in ("M", "F")
+        rsex = g.get("sex") if g.get("sex") in ("M", "F") else None
+        ctx["any_sex"] = rsex is None
+        ctx["rview"] = "years" if g.get("view") == "years" else "season"
+        if ctx["rview"] == "years":
+            metric = g.get("m") if g.get("m") in dict(s.REGION_METRICS) else "top"
+            yd = s.regions_by_year(rsex)
+            yd = {"years": yd["years"], "rows": [{"region": r["region"], "values": r[metric]} for r in yd["rows"]]}
+            ctx.update(years_data=yd, metric=metric, metrics=s.REGION_METRICS,
+                       metric_label=dict(s.REGION_METRICS)[metric], hide_seasons=True)
+        else:
+            ctx["data"] = s.regions(season, rsex)
     elif tab == "ranks":
         by = g.get("by") if g.get("by") in ("region", "school", "coach") else "region"
         ctx.update(by=by, data=s.ranks_summary(season, by))

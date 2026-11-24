@@ -335,6 +335,26 @@ def regions(season: int, sex: str | None = None) -> list[dict]:
     return sorted(out, key=lambda r: (-r["top"], -r["high"]))
 
 
+REGION_METRICS = [("top", "В топ-20"), ("high", "КМС и выше"), ("ms", "МС и выше"), ("wa10", "Очки WA, 10 лучших"),
+                  ("athletes", "Спортсменов")]
+REGIONS_FROM = 2009        # с этого года есть протоколы; раньше только результаты сильнейших из WA
+
+
+@cached("regions_years")
+def regions_by_year(sex: str | None = None) -> dict:
+    """Регионы по годам: те же показатели, что и во вкладке «Регионы», за каждый сезон с 2009 года."""
+    years = sorted(y for y in seasons() if y >= REGIONS_FROM)
+    table = defaultdict(dict)
+    for y in years:
+        for r in regions(y, sex):
+            table[r["region"]][y] = r
+    rows = [{"region": name, **{m: [by_year.get(y, {}).get(m, 0) for y in years] for m, _ in REGION_METRICS}}
+            for name, by_year in table.items() if name != "—"]
+    last = len(years) - 1
+    rows.sort(key=lambda r: (-r["top"][last] if years else 0, r["region"]))
+    return {"years": years, "rows": rows}
+
+
 @cached("ranks")
 def ranks_summary(season: int, by: str = "region") -> dict:
     """Сколько спортсменов выполнили разряды: по областям, учреждениям или тренерам."""

@@ -31,7 +31,9 @@
 {% if tab not in "overview standards quality juniors athlete" %}
 <section class="card stack">
   <div class="an-filters">
-    <div class="row-gap">{% for y in seasons %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>
+    {% if tab == "regions" %}<div class="row-gap"><a class="btn small{% if rview != 'years' %} dark{% endif %}" href="{% querystring view=None %}">Год по регионам</a><a class="btn small{% if rview == 'years' %} dark{% endif %}" href="{% querystring view='years' %}">Регионы по годам</a></div>{% endif %}
+    {% if not hide_seasons %}<div class="row-gap">{% for y in seasons %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>{% endif %}
+    {% if rview == "years" %}<div class="row-gap">{% for code, label in metrics %}<a class="btn small{% if code == metric %} dark{% endif %}" href="{% querystring m=code %}">{{ label }}</a>{% endfor %}</div>{% endif %}
     {% if tab in "leaders depth stability regions alltime pulse" %}
     <div class="row-gap">{% if tab == "regions" or tab == "pulse" %}<a class="btn small{% if any_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% endif %}{% for code, label in sexes %}<a class="btn small{% if code == sex and not any_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
     {% endif %}
@@ -181,7 +183,28 @@ document.addEventListener("DOMContentLoaded", function () {
 {% endif %}
 {% endif %}
 
-{% if tab == "regions" %}
+{% if tab == "regions" and rview == "years" %}
+<section class="card stack">
+  <h2>Регионы по годам · {{ metric_label }}{% if not any_sex %} · {% if sex == "M" %}мужчины{% else %}женщины{% endif %}{% endif %}</h2>
+  <p class="muted small">Те же показатели, что и за один год, за каждый сезон с {{ years_data.years.0 }} года. Принадлежность — по текущей карточке спортсмена. До 2009 года протоколов нет, поэтому годы раньше не показаны. Нажмите на регион в легенде, чтобы скрыть или показать его линию.</p>
+  <div class="an-chart tall"><canvas id="ch-regions-years"></canvas></div>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Регион</th>{% for y in years_data.years %}<th class="mono">{{ y }}</th>{% endfor %}</tr>
+    {% for r in years_data.rows %}<tr><td>{{ r.region }}</td>{% for v in r.values %}<td class="mono">{{ v|default:"" }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+</section>
+{{ years_data|json_script:"d-regions-years" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var d = JSON.parse(document.getElementById("d-regions-years").textContent), m = "{{ metric }}";
+  var el = document.getElementById("ch-regions-years"); if (!el || !window.Chart) return;
+  new Chart(el, {type: "line", data: {labels: d.years, datasets: d.rows.map(function (r, i) {
+      var COLORS = ["#232357", "#3A3BA8", "#EDC168", "#EC602F", "#2E9E6B", "#B8763E", "#8E5BD9", "#D93025", "#5AA9E6", "#7A7A85"];
+      var c = COLORS[i % COLORS.length];
+      return {label: r.region, data: r.values, borderColor: c, backgroundColor: c, tension: 0.2, pointRadius: 3}; })},
+    options: {maintainAspectRatio: false, interaction: {mode: "index", intersect: false},
+      plugins: {legend: {position: "bottom"}}, scales: {y: {beginAtZero: m !== "wa10"}}}});
+});
+</script>
+{% elif tab == "regions" %}
 <section class="card stack">
   <h2>Регионы · {{ season }}</h2>
   <p class="muted small">Сила, а не количество: спортсменов в топ-20 страны хотя бы в одном виде (в своей группе и со своим снарядом), с КМС и выше, средние очки WA десяти лучших.</p>
