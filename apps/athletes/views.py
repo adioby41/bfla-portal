@@ -185,9 +185,19 @@ def detail(request, pk):
 
 
 def coach(request, pk):
+    from datetime import timedelta
+    from django.db.models import Exists, OuterRef
+
     coach = get_object_or_404(Coach.objects.select_related("school__region"), pk=pk)
-    athletes = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
-    return render(request, "athletes/coach.html", {"coach": coach, "athletes": athletes})
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), athlete__left_on__isnull=True,
+                                           date__gte=timezone.localdate() - timedelta(days=730))
+    base = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    now = list(base.annotate(current=Exists(recent)).filter(current=True)
+               .order_by("last_name", "first_name"))
+    now_ids = {a.pk for a in now}
+    past = [a for a in base.annotate(current=Exists(recent)).order_by("last_name", "first_name")
+            if a.pk not in now_ids]
+    return render(request, "athletes/coach.html", {"coach": coach, "now": now, "past": past})
 
 
 def schools(request):
