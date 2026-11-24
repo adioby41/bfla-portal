@@ -284,3 +284,15 @@ def test_active_dot_on_profile(db, client):
     ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="11.00",
                                   value=11, date=timezone.localdate() - timedelta(days=100), competition="Кубок")
     assert a.is_current and "act-dot on" in client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+
+
+def test_current_coach_on_profile(db, client):
+    from apps.athletes.models import Coach
+    a = mk(dob=date(1997, 1, 9))
+    old, new = Coach.objects.create(last_name="Мясников", first_name="Виктор"), Coach.objects.create(last_name="Веренич", first_name="Елена")
+    a.coaches.add(old, new)
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Тренеры:" in page and "Действующий тренер" not in page
+    a.current_coaches.add(new)
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Действующий тренер" in page and "Все тренеры" in page

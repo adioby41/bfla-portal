@@ -11,7 +11,8 @@
     <div class="comp-meta">{{ athlete.birth_date.year }} г.р.{% if athlete.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ athlete.age_category }}</span>{% endif %} · {{ athlete.affiliation }}{% if athlete.rank %} · {{ athlete.get_rank_display }}{% endif %}</div>
     {% if athlete.school %}<div>Учреждение: {{ athlete.school }}{% if athlete.school2 %}, {{ athlete.school2 }}{% endif %}</div>{% endif %}
     {% if athlete.coaches.all %}
-      <div>Тренеры: {% for c in athlete.coaches.all %}<a href="{% url 'athletes:coach' c.pk %}">{{ c }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+      {% with cur=athlete.current_coaches.all %}{% if cur %}<div>Действующий тренер: {% for c in cur %}<a href="{% url 'athletes:coach' c.pk %}"><b>{{ c }}</b></a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+      <div>{% if cur %}Все тренеры{% else %}Тренеры{% endif %}: {% for c in athlete.coaches.all %}<a href="{% url 'athletes:coach' c.pk %}">{{ c }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endwith %}
     {% elif athlete.coaches_text %}<div>Тренеры: {{ athlete.coaches_text }}</div>{% endif %}
     {% if athlete.main_disciplines.all %}<div class="row-gap">{% for d in athlete.main_disciplines.all %}<span class="badge">{{ d }}</span>{% endfor %}</div>{% endif %}
   </div>

@@ -127,6 +127,9 @@ class Athlete(models.Model):
         related_name="athletes_second",
     )
     coaches = models.ManyToManyField(Coach, verbose_name="тренеры", blank=True, related_name="athletes")
+    # С кем спортсмен тренируется сейчас (подмножество «тренеров»; остальные — тренеры в прошлом)
+    current_coaches = models.ManyToManyField(Coach, verbose_name="действующие тренеры", blank=True,
+                                             related_name="current_athletes")
     # Тренеры строкой, как в заявке. Из неё заполняется справочник тренеров.
     coaches_text = models.CharField("тренеры (как в заявке)", max_length=255, blank=True)
     # Прежние фамилии (брак, развод, опечатки в протоколах): по ним тоже находится спортсмен. Через запятую

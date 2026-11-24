@@ -93,14 +93,14 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
     list_display_links = ["id", "last_name"]
     list_filter = [LicenseFilter, AntidopingFilter, "sex", "status", "rank", "region", "school"]
     search_fields = ["last_name", "first_name", "last_name_lat", "id"]
-    autocomplete_fields = ["citizenship", "region", "region2", "school", "school2", "coaches",
+    autocomplete_fields = ["citizenship", "region", "region2", "school", "school2", "coaches", "current_coaches",
                            "main_disciplines"]
     inlines = [AthleteDocumentInline, PersonalBestInline, SeasonBestInline]
     fieldsets = [
         (None, {"fields": [("last_name", "first_name", "middle_name"), ("last_name_lat", "first_name_lat"),
                            ("sex", "birth_date"), "status"]}),
         ("Принадлежность", {"fields": [("region", "region2"), ("region2_until", "region2_contract"), "citizenship"]}),
-        ("Учреждение и тренеры", {"fields": [("school", "school2"), "coaches", "coaches_text"]}),
+        ("Учреждение и тренеры", {"fields": [("school", "school2"), "coaches", "current_coaches", "coaches_text"]}),
         ("Спорт", {"fields": [("rank", "rank_date"), "main_disciplines", "photo"]}),
         ("Только для администратора", {"fields": ["id_document"], "classes": ["collapse"]}),
     ]
