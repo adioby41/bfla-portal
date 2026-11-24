@@ -1,6 +1,7 @@
-"""Разряды: пороги из судейского xlsm, совпадение с эталонами Чемпионата РБ 2026."""
+"""Разряды: старая ЕСК (судейский xlsm) до 02.10.2026 и ЕСК в редакции постановления № 37 с 02.10.2026."""
 
 import json
+from datetime import date
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -13,60 +14,67 @@ from tests.test_start_lists import comp  # noqa: F401
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-ORDER = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн"]
+ORDER = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"]
+OLD = date(2026, 7, 20)   # Чемпионат РБ 2026 — старая ЕСК
+NEW = date(2026, 10, 2)   # с публикации постановления № 37 — новая ЕСК
 
 
-def _at_least(new: str, old: str) -> bool:
-    """Нормы проекта ЕСК легче прежних: разряд за тот же результат не может стать ниже."""
-    position = {rank: i for i, rank in enumerate(ORDER)}
-    return position.get(new, 99) <= position.get(old, 99)
+def test_esk_2026_track_values_from_document():
+    """Сверка с таблицей раздела «Легкая атлетика» п. 2.1 (стр. 61–71), не с таблицей для глухих."""
+    assert ranks.thresholds("100", "M", "SEN", NEW) == [
+        ["МСМК", 10.24], ["МС", 10.74], ["КМС", 10.94], ["1", 11.44], ["2", 12.04], ["3", 12.94],
+        ["1юн", 13.64], ["2юн", 14.44], ["3юн", 15.44]]
+    assert ranks.rank_for("100", "M", "SEN", D("10.94"), NEW) == "КМС"
+    assert ranks.rank_for("100", "M", "SEN", D("12.24"), NEW) == "3"      # у глухих это был бы КМС
+    assert ranks.rank_for("100", "F", "SEN", D("12.54"), NEW) == "КМС"
+    assert ranks.rank_for("400", "M", "SEN", D("49.74"), NEW) == "КМС"
+    assert ranks.rank_for("800", "F", "SEN", D("135.34"), NEW) == "КМС"   # 2.15,34
+    assert ranks.rank_for("1500шт", "M", "SEN", D("241.34"), NEW) == "КМС"
+    assert ranks.rank_for("3000сп", "M", "SEN", D("565.34"), NEW) == "КМС"
+    assert ranks.rank_for("5000сх", "F", "SEN", D("1470"), NEW) == "КМС"   # 24.30,0
+    assert ranks.rank_for("10000схшт", "M", "SEN", D("2490"), NEW) == "МС"  # ходьба 10 000 м ш/т — 41.30,0
+    assert ranks.rank_for("60", "M", "SEN", D("6.84"), NEW) == "МС"
+    assert ranks.rank_for("60шт", "M", "SEN", D("7.04"), NEW) == "КМС"  # норм для помещения нет — стадион
 
 
-def test_100m_men_thresholds_from_esk_draft():
-    """МСМК и МС по проекту ЕСК 2026 (10,24 и 10,74), КМС, I-III и юношеские по таблице проекта."""
-    assert ranks.thresholds("100", "M", "SEN") == [
-        ["МСМК", 10.24], ["МС", 10.74], ["КМС", 12.24], ["1", 12.84], ["2", 13.24], ["3", 13.84],
-        ["1юн", 15.14], ["2юн", 15.64]]
-    assert ranks.rank_for("100", "M", "SEN", D("10.24")) == "МСМК"
-    assert ranks.rank_for("100", "M", "SEN", D("10.25")) == "МС"
-    assert ranks.rank_for("100", "M", "SEN", D("12.24")) == "КМС"
-    assert ranks.rank_for("100", "M", "SEN", D("13.84")) == "3"
-    assert ranks.rank_for("100", "M", "SEN", D("20.00")) == ""
-    assert ranks.rank_for("100", "M", "SEN", None) == ""
-    assert ranks.rank_for("100", "F", "SEN", D("14.04")) == "КМС"
-    assert ranks.rank_for("100", "F", "U16", D("18.24")) == "1юн"   # юношеские: у девушек своя колонка
+def test_esk_2026_field_and_age_dependent():
+    assert ranks.rank_for("длина", "M", "SEN", D("7.10"), NEW) == "КМС"
+    assert ranks.rank_for("высота", "F", "SEN", D("1.70"), NEW) == "КМС"
+    assert ranks.rank_for("ядро", "M", "SEN", D("15.00"), NEW) == "КМС"    # 7,26 кг
+    assert ranks.rank_for("ядро", "M", "U20", D("17.00"), NEW) == "КМС"    # 6 кг
+    assert ranks.rank_for("ядро", "M", "U18", D("18.00"), NEW) == "КМС"    # 5 кг
+    assert ranks.rank_for("ядро", "M", "U16", D("17.00"), NEW) == "1"      # 4 кг: КМС нет
+    assert ranks.rank_for("ядро", "M", "U14", D("13.00"), NEW) == "1юн"    # 3 кг
+    assert ranks.rank_for("копье", "F", "U14", D("42.00"), NEW) == "1"     # 400 г
+    assert ranks.rank_for("110сб", "M", "U18", D("14.44"), NEW) == "КМС"   # 0,914 м
+    assert ranks.rank_for("100сб", "F", "SEN", D("15.14"), NEW) == "КМС"
+    assert ranks.rank_for("10борье", "M", "U20", D("6500"), NEW) == "КМС"
+    assert ranks.rank_for("7борье", "F", "U16", D("4800"), NEW) == "КМС"
+    assert ranks.rank_for("ядро", "M", "SEN", D("20.30"), NEW) == "МСМК"
 
 
-def test_new_events_from_draft():
-    assert ranks.rank_for("60", "M", "SEN", D("6.84")) == "МС"        # 60 м есть только в проекте ЕСК
-    assert ranks.rank_for("60", "F", "SEN", D("7.24")) == "МСМК"
-    assert ranks.rank_for("60сб", "M", "SEN", D("8.14")) == "МС"
-    assert ranks.rank_for("200шт", "M", "SEN", D("21.94")) == "МС"    # шорт-трек отдельно
-    assert ranks.rank_for("20000сх", "M", "SEN", D("4950")) == "МСМК"  # 1:22.30
-    assert ranks.rank_for("10000сх", "M", "SEN", D("2490")) == "МС"    # у 10 км МСМК нет
-    assert ranks.rank_for("10борье", "M", "SEN", D("8100")) == "МСМК"
-    assert ranks.rank_for("5борье", "F", "SEN", D("3850")) == "МС"      # в проекте только шорт-трек
-
-
-def test_field_thresholds_use_greater_or_equal_and_cm_to_m():
-    assert ranks.rank_for("длина", "M", "SEN", D("7.60")) == "МС"
-    assert ranks.rank_for("длина", "M", "SEN", D("7.59")) == "КМС"
-    assert ranks.rank_for("длина", "M", "SEN", D("6.20")) == "КМС"  # КМС по проекту ЕСК: 6,20
-    assert ranks.rank_for("длина", "M", "SEN", D("5.60")) == "1"    # I разряд: 5,60
-    assert ranks.rank_for("высота", "M", "SEN", D("2.14")) == "МС"  # в старой таблице 212 см
-    assert ranks.rank_for("ядро", "M", "SEN", D("17.50")) == "МС"
-    assert ranks.rank_for("ядро", "M", "SEN", D("20.30")) == "МСМК"
+def test_old_esk_before_2026_10_02():
+    assert ranks.thresholds("100", "M", "SEN", OLD)[:3] == [["МСМК", 10.25], ["МС", 10.75], ["КМС", 10.95]]
+    assert ranks.rank_for("100", "M", "SEN", D("10.25"), OLD) == "МСМК"
+    assert ranks.rank_for("100", "M", "SEN", D("10.25"), NEW) == "МС"
+    assert ranks.rank_for("60", "M", "SEN", D("6.84"), OLD) == "МС"     # 60 м в старой таблице нет — из новой
+    assert ranks.rank_for("100", "M", "SEN", D("10.25")) == "МС"         # без даты — действующая ЕСК
 
 
 def test_thresholds_are_monotonic():
     higher = {"высота", "шест", "длина", "тройной", "ядро", "диск", "копье", "молот"}
-    for sheet, by_sex in ranks._table().items():
-        for sex, events in by_sex.items():
-            for key, rows in events.items():
-                values = [v for _, v in rows]
-                better_first = higher if key in higher or "борье" in key else None
-                ordered = values == sorted(values, reverse=bool(better_first))
-                assert ordered, (sheet, sex, key, rows)
+    for path in (ranks.DATA, ranks.DATA_2026):
+        for sheet, by_sex in ranks._load(path).items():
+            for sex, events in by_sex.items():
+                for key, rows in events.items():
+                    values = [v for _, v in rows]
+                    better_first = key in higher or "борье" in key
+                    assert values == sorted(values, reverse=better_first), (path.name, sheet, sex, key, rows)
+
+
+def _at_least(new: str, old: str) -> bool:
+    position = {rank: i for i, rank in enumerate(ORDER)}
+    return position.get(new, 99) <= position.get(old, 99)
 
 
 def test_event_keys():
@@ -83,8 +91,8 @@ def test_event_keys():
 
 
 def test_age_sheets_differ_for_throws():
-    adult = ranks.thresholds("ядро", "M", "SEN")
-    junior = ranks.thresholds("ядро", "M", "U20")
+    adult = ranks.thresholds("ядро", "M", "SEN", NEW)
+    junior = ranks.thresholds("ядро", "M", "U20", NEW)
     assert adult != junior
     assert ranks.thresholds("100", "M", "U18") == ranks.thresholds("100", "M", "SEN")  # бег общий
 
@@ -92,13 +100,13 @@ def test_age_sheets_differ_for_throws():
 def test_ranks_match_expected_100m_final():
     final = json.loads((FIXTURES / "expected_100m_men_2026.json").read_text(encoding="utf-8"))["final"]
     for row in final:
-        assert _at_least(ranks.rank_for("100", "M", "SEN", D(str(row["result"]))), row["rank"]), row["name"]
+        assert _at_least(ranks.rank_for("100", "M", "SEN", D(str(row["result"])), OLD), row["rank"]), row["name"]
 
 
 def test_ranks_match_expected_long_jump():
     top = json.loads((FIXTURES / "expected_long_jump_men_2026.json").read_text(encoding="utf-8"))["scored_top8"]
     for row in top:
-        assert _at_least(ranks.rank_for("длина", "M", "SEN", D(str(row["result"]))), row["rank"]), row["name"]
+        assert _at_least(ranks.rank_for("длина", "M", "SEN", D(str(row["result"])), OLD), row["rank"]), row["name"]
 
 
 def test_rank_filled_on_entry(admin_client, comp):

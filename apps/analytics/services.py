@@ -136,7 +136,7 @@ def enrich(rows: list[Best], season: int) -> list[Best]:
         b.wa = best_points(b, b.athlete)
         key = ranks.event_key(d.code.removesuffix("-sh"), d.group, d.distance_m, d.short_track)
         # разряд: не за ручное время и не за детский снаряд без веса (у порогов для метаний свой вес по возрасту)
-        b.rank = "" if b.hand or "детский снаряд" in b.implement else ranks.rank_for(key, b.athlete.sex, b.group, b.value)
+        b.rank = "" if b.hand or "детский снаряд" in b.implement else ranks.rank_for(key, b.athlete.sex, b.group, b.value, b.date)
         nr = records.get((d.code.removesuffix("-sh"), b.athlete.sex))
         if nr and b.value and not b.implement:
             b.pct_nr = round(float(nr / b.value * 100) if d.lower_is_better else float(b.value / nr * 100), 1)

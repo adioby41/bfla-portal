@@ -4,8 +4,8 @@
 Листы «разряды общие» (бег, ходьба, прыжки), «разряды взрослые / юниоры / юноши / мл юноши»
 (барьеры и метания). Блок мужчин с первой строки, блок женщин со строки 17.
 
-Затем МСМК и МС подменяются нормами из проекта ЕСК 2026 (docs/sources/esk_2026_draft_mcmk_ms.json,
-собирается tools/parse_esk_draft.py): они же дают виды, которых нет в xlsm (60 м, шорт-трек, марафон, многоборья).
+Это старая ЕСК (до 02.10.2026). Новая — tools/build_ranks_2026.py. Видов, которых нет в xlsm
+(60 м, шорт-трек и т. п.), разряд берётся из новой таблицы.
 
 Устройство листа: на каждый вид две колонки (значение, разряд).
 Бег и ходьба: разряд стоит на строку выше своего значения (МСМК у 10.25, а не у 9).
@@ -149,8 +149,9 @@ def main():
         men_header = 0
         women_header = next(i for i in range(14, len(rows)) if rows[i][0] not in (None, "Женщины"))
         data[key] = {"M": read_block(rows, men_header), "F": read_block(rows, women_header)}
-    merge_draft(data)
-    merge_kms(data)
+    # Проекты ЕСК больше не подмешиваются: до 02.10.2026 действует старая ЕСК (этот xlsm),
+    # с 02.10.2026 — ranks_2026.json (tools/build_ranks_2026.py). Таблица КМС из «проекта» оказалась
+    # таблицей для спорта глухих.
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     print("ok", {k: {s: len(v) for s, v in d.items()} for k, d in data.items()})

@@ -205,7 +205,8 @@ def _assign_ranks(event, items: list[HeatEntry]) -> None:
         if item.status or not is_belarusian(item.athlete) or (illegal_wind and rules.wind_not_for_records(item.wind)):
             item.rank = ""
         else:
-            item.rank = ranks.rank_for(key, event.sex, event.age_group.category, item.result_value)
+            item.rank = ranks.rank_for(key, event.sex, event.age_group.category, item.result_value,
+                                         event.competition.start_date)
 
 
 def _rank_group(group: str, items: list[HeatEntry]) -> None:
