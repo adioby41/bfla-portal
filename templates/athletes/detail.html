@@ -131,6 +131,7 @@
 .medal-count { position: absolute; top: -3px; right: -3px; background: #D9CCF2; color: #232357; font: 600 18px "IBM Plex Mono", monospace;
   padding: 4px 8px; border-radius: 0 12px 0 8px; }
 .athlete-tabs { margin: 4px 0 16px; }
+.sb-chart .btn-link { margin-top: 6px; background: none; border: 0; padding: 4px 0; color: #3A3BA8; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
 .tab-pane { gap: 20px; }
 .tab-pane[hidden] { display: none !important; }
 .limits-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 12px 16px; background: #E9E4F7; border-radius: 12px; }
@@ -155,16 +156,67 @@
     if (unit === "time" && v >= 60) { var m = Math.floor(v / 60), s = (v - m * 60).toFixed(2); return m + ":" + (s < 10 ? "0" : "") + s; }
     return v.toFixed(2);
   }
-  // График СБ по годам: основные виды, стадион и зал отдельно; у бега ось перевёрнута — выше значит быстрее
+  // График СБ по годам: основные виды, стадион и зал отдельно; у бега ось перевёрнута — выше значит быстрее.
+  // По умолчанию ось — вокруг личного рекорда (детские сезоны не сжимают взрослые), «Вся карьера» показывает всё.
+  // Над точками подписан результат, спад к прошлому сезону — красный пунктир.
   function sbCharts() {
     var el = document.getElementById("sb-chart-data"); if (!el) return;
-    var colors = ["#232357", "#EC602F"];
+    var colors = ["#232357", "#3A3BA8"], DROP = "#D93025";
+    var labels = {id: "sbLabels", afterDatasetsDraw: function (ch) {
+      var ctx = ch.ctx; ctx.save(); ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+      ch.data.datasets.forEach(function (d, i) {
+        ch.getDatasetMeta(i).data.forEach(function (p, k) {
+          var raw = d.data[k]; if (raw.x < ch.scales.x.min || raw.x > ch.scales.x.max) return;
+          ctx.fillStyle = raw.drop ? DROP : "#232357"; ctx.fillText(raw.r, p.x, p.y - 9);
+        });
+      });
+      ctx.restore();
+    }};
     JSON.parse(el.textContent).forEach(function (c, i) {
-      new Chart(document.getElementById("sbc-" + (i + 1)), {type: "line",
-        data: {datasets: c.lines.map(function (l, j) { return {label: l.label, data: l.points, borderColor: colors[j], backgroundColor: colors[j], tension: 0.2, pointRadius: 4}; })},
-        options: {maintainAspectRatio: false, parsing: {xAxisKey: "x", yAxisKey: "y"},
-          scales: {x: {type: "linear", ticks: {stepSize: 1, callback: function (v) { return v; }}}, y: {reverse: c.lower}},
-          plugins: {legend: {display: c.lines.length > 1}, tooltip: {callbacks: {label: function (t) { return t.dataset.label + " " + t.raw.x + ": " + t.raw.r; }}}}}});
+      var all = [];
+      c.lines.forEach(function (l) {
+        l.points.forEach(function (p, k) {
+          var prev = l.points[k - 1];
+          p.delta = prev ? p.y - prev.y : null;
+          p.drop = prev ? (c.lower ? p.y > prev.y : p.y < prev.y) : false;
+          all.push(p);
+        });
+      });
+      var best = c.lower ? Math.min.apply(null, all.map(function (p) { return p.y; })) : Math.max.apply(null, all.map(function (p) { return p.y; }));
+      var band = c.lower ? best * 1.10 : best * 0.90;
+      var near = all.filter(function (p) { return c.lower ? p.y <= band : p.y >= band; });
+      var x0 = Math.min.apply(null, near.map(function (p) { return p.x; }));
+      var xs = all.map(function (p) { return p.x; }), xMin = Math.min.apply(null, xs), xMax = Math.max.apply(null, xs);
+      function yRange(pts) {
+        var v = pts.map(function (p) { return p.y; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+        var pad = Math.max((hi - lo) * 0.2, Math.abs(best) * 0.01);
+        return {min: lo - pad, max: hi + pad};
+      }
+      var focus = yRange(all.filter(function (p) { return p.x >= x0; })), full = yRange(all);
+      var canvas = document.getElementById("sbc-" + (i + 1));
+      var chart = new Chart(canvas, {type: "line", plugins: [labels],
+        data: {datasets: c.lines.map(function (l, j) { return {label: l.label, data: l.points, borderColor: colors[j], backgroundColor: colors[j], tension: 0, pointRadius: 4,
+          pointBackgroundColor: function (ctx) { return ctx.raw && ctx.raw.drop ? DROP : colors[j]; },
+          segment: {borderColor: function (s) { return s.p1.raw && s.p1.raw.drop ? DROP : colors[j]; }, borderDash: function (s) { return s.p1.raw && s.p1.raw.drop ? [6, 4] : undefined; }}}; })},
+        options: {maintainAspectRatio: false, parsing: {xAxisKey: "x", yAxisKey: "y"}, layout: {padding: {top: 18}},
+          scales: {x: {type: "linear", min: x0 - 0.3, max: xMax + 0.3, ticks: {stepSize: 1, callback: function (v) { return Number.isInteger(v) ? v : ""; }}},
+                   y: {reverse: c.lower, min: focus.min, max: focus.max, ticks: {callback: function (v) { return fmt(v, c.unit); }}}},
+          plugins: {legend: {display: c.lines.length > 1}, tooltip: {callbacks: {label: function (t) {
+            var d = t.raw.delta, s = t.dataset.label + " " + t.raw.x + ": " + t.raw.r;
+            if (d !== null) { var better = c.lower ? d < 0 : d > 0; s += "  (" + (better ? "лучше" : d === 0 ? "так же" : "хуже") + " на " + fmt(Math.abs(d), c.unit === "points" ? "points" : "") + ")"; }
+            return s; }}}}}});
+      if (x0 > xMin) {
+        var btn = document.createElement("button"); btn.type = "button"; btn.className = "btn-link small"; btn.textContent = "Вся карьера (с " + xMin + ")";
+        var whole = false;
+        btn.addEventListener("click", function () {
+          whole = !whole;
+          chart.options.scales.x.min = (whole ? xMin : x0) - 0.3;
+          var r = whole ? full : focus; chart.options.scales.y.min = r.min; chart.options.scales.y.max = r.max;
+          btn.textContent = whole ? "Лучшие годы (с " + x0 + ")" : "Вся карьера (с " + xMin + ")";
+          chart.update();
+        });
+        canvas.parentNode.parentNode.appendChild(btn);
+      }
     });
   }
   // Результаты по уровням (как в профиле WA): 8 порогов от «обычного» уровня до лучшего результата

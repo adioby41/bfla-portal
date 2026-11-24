@@ -364,15 +364,24 @@ def rebuild_bests(athlete_ids=None) -> Counter:
         if hand_ids:
             model.objects.filter(pk__in=hand_ids).delete()
             stats[f"{label}: снято с ручным временем"] += len(hand_ids)
-        athletes = {k[0] for k in groups}
+        athletes = {k[0] for k in groups} | set(athlete_ids or ())
         existing = {tuple(getattr(b, f) for f in key_fields): b
                     for b in model.objects.filter(athlete_id__in=athletes)}
+        # ЛР/СБ, посчитанный из протоколов (source пустой), без результата под ним — результат удалён или аннулирован
+        stale = [b.pk for key, b in existing.items() if not b.source and key not in groups]
+        if stale:
+            model.objects.filter(pk__in=stale).delete()
+            stats[f"{label}: снято (результата больше нет)"] += len(stale)
         create, update = [], []
         for key, results in groups.items():
             lower = results[0].discipline.lower_is_better
             best = _pick(results, lower)
             old = existing.get(key)
-            if old is None:
+            if old is not None and not old.source and all(r.value != old.value for r in results):
+                _fill(old, best)            # прежний лучший результат удалён: берём лучший из оставшихся
+                update.append(old)
+                stats[f"{label}: пересчитано (прежнего результата нет)"] += 1
+            elif old is None:
                 new = model(athlete_id=key[0], discipline_id=key[1])
                 if model is SeasonBest:
                     new.season = key[2]

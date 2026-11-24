@@ -17,6 +17,14 @@ TITLES = {  # только ОИ, ЧМ, ЧЕ и чемпионаты Белару
     "Чемпионат Беларуси в помещении": ("Чемпион Беларуси в помещении", "чемпионата Беларуси в помещении"),
 }
 ORDER = list(TITLES)
+# уровень старта: внутри уровня сначала все золотые, затем серебро и бронза (чемпион Европы U20 раньше серебра ЧЕ)
+LEVELS = ("Олимпийские игры", "Чемпионат мира", "Чемпионат Европы", "Чемпионат Беларуси")
+
+
+def level(category: str) -> int:
+    return next((i for i, p in enumerate(LEVELS) if category.startswith(p)), len(LEVELS))
+
+
 MEDAL = {1: ("gold", "Золотой"), 2: ("silver", "Серебряный"), 3: ("bronze", "Бронзовый")}
 
 
@@ -50,5 +58,5 @@ def medals(achievements, female: bool = False) -> list[dict]:
             title = f"{adj} призёр {of}"
         out.append({"title": title, "medal": MEDAL[place][0], "place": place, "count": g["count"],
                     "years": ", ".join(str(y) for y in sorted(g["years"])),
-                    "rank": (ORDER.index(category), place)})
+                    "rank": (level(category), place, ORDER.index(category))})
     return sorted(out, key=lambda x: x["rank"])

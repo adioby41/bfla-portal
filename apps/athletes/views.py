@@ -87,7 +87,7 @@ def _sb_chart(athlete, sbs) -> list[dict]:
             if points:
                 lines.append({"label": label, "points": [{"x": y, "y": v, "r": r} for y, v, r in points]})
         if lines and sum(len(l["points"]) for l in lines) >= 2:
-            out.append({"name": main.name, "lower": main.lower_is_better, "lines": lines})
+            out.append({"name": main.name, "lower": main.lower_is_better, "unit": main.unit, "lines": lines})
     return out
 
 

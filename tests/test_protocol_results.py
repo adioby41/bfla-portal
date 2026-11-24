@@ -89,7 +89,7 @@ def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):
           rec(code="run-100", dob="2007-03-01", date="2026-06-02", result="11.05", value=11.05, wind="+1.0")])
     shot = Discipline.objects.get(code="shot-put")
     PersonalBest.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="10.99",
-                                date=date(2025, 7, 1))                                 # прежний ЛР лучше: остаётся
+                                date=date(2025, 7, 1), source="https://worldathletics.org/")   # внешний ЛР лучше: остаётся
     stats = rebuild_bests()
     pb = PersonalBest.objects.get(athlete=a, discipline=shot)
     assert pb.result == "13.80" and pb.implement == "ядро 6 кг (U20)"
@@ -235,3 +235,24 @@ def test_field_events_have_qualification_not_heats(db):
     from apps.athletes.services.protocol_results import FIELD_CODES
 
     assert "javelin" in FIELD_CODES and "run-100" not in FIELD_CODES
+
+
+def test_rebuild_bests_drops_best_whose_result_was_deleted(db):
+    """Результат удалён или аннулирован — ЛР/СБ из протоколов, построенный на нём, пересчитывается или снимается."""
+    from apps.athletes.models import PersonalBest, ProtocolResult, SeasonBest
+    from apps.athletes.services.protocol_results import rebuild_bests
+
+    a = mk(dob=date(1976, 7, 12))
+    sp = dict(code="shot-put", header="Толкание ядра. Мужчины", dob="1976-07-12")
+    load([rec(**sp, date="2010-07-14", result="22.09", value=22.09),
+          rec(**sp, date="2003-08-23", result="21.69", value=21.69),
+          rec(code="run-100", header="100 м. Мужчины", dob="1976-07-12", date="2012-06-01", result="10.90", value=10.9, wind="+1.0")])
+    rebuild_bests()
+    assert PersonalBest.objects.get(athlete=a, discipline__code="shot-put").result == "22.09"
+    ProtocolResult.objects.filter(athlete=a, date=date(2010, 7, 14)).update(result="DQ", value=None)   # аннулирован
+    ProtocolResult.objects.filter(athlete=a, discipline__code="run-100").delete()                       # удалён
+    stats = rebuild_bests(athlete_ids=[a.pk])
+    assert PersonalBest.objects.get(athlete=a, discipline__code="shot-put").result == "21.69"
+    assert not PersonalBest.objects.filter(athlete=a, discipline__code="run-100").exists()
+    assert not SeasonBest.objects.filter(athlete=a, season=2010).exists()
+    assert stats["ЛР: пересчитано (прежнего результата нет)"] == 1 and stats["ЛР: снято (результата больше нет)"] == 1
