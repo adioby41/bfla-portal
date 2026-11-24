@@ -32,6 +32,11 @@ def medals(achievements, female: bool = False) -> list[dict]:
         g["count"] += int(times.group(1)) if times and not a.date else 1
         if a.date:
             g["years"].add(a.date.year)
+        elif not times:
+            # дата неизвестна, но год есть в названии («Чемпионат мира 1991, Токио»)
+            year = re.search(r"\b(19[5-9]\d|20\d\d)\b", a.competition or "")
+            if year:
+                g["years"].add(int(year.group(1)))
     out = []
     for (category, place), g in groups.items():
         champion, of = TITLES[category]

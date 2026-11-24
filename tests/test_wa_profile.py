@@ -149,3 +149,12 @@ def test_pb_sorted_by_wa_points(db, client):
     pb = page.split("Личные рекорды (PB)")[1].split("</table>")[0]
     order = [pb.index(x) for x in ("Метание молота", "Толкание ядра", "Метание диска", "Метание копья")]
     assert order == sorted(order)
+
+
+def test_medal_year_from_competition_when_date_unknown():
+    from types import SimpleNamespace
+
+    from apps.athletes.services.medals import medals
+
+    a = SimpleNamespace(place="1", category="Чемпионат мира", competition="Чемпионат мира 1991, Токио", date=None)
+    assert medals([a])[0]["years"] == "1991"
