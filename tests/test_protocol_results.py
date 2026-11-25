@@ -65,14 +65,18 @@ def test_implement_note_from_protocol_or_age():
     assert note("discus", "M", date(2007, 1, 1), day) == "диск 1,75 кг (U20)"
     assert note("shot-put", "F", date(2007, 1, 1), day) == ""                          # юниорки: ядро 4 кг
     assert note("shot-put", "F", date(2009, 1, 1), day, "7,26 кг") == "ядро 3 кг (U18)"  # невозможный вес
-    assert note("javelin", "F", date(2012, 1, 1), day) == "копьё, детский снаряд (U16)"
+    assert note("javelin", "F", date(2012, 1, 1), day) == "копьё 500 г (U16)"
     assert note("hammer", "M", date(2013, 1, 1), day, "3 кг") == "молот 3 кг (U14)"
-    assert note("hurdles-60", "M", date(2008, 1, 1), day) == "барьеры U20"
+    assert note("hurdles-60", "M", date(2008, 1, 1), day) == "барьеры 99,1 см (U20)"
     assert note("hurdles-60", "F", date(2008, 1, 1), day) == ""                        # юниорки: взрослые барьеры
-    assert note("hurdles-60-sh", "F", date(2010, 1, 1), day) == "барьеры U18"
+    assert note("hurdles-60-sh", "F", date(2010, 1, 1), day) == "барьеры 76,2 см (U18)"
     assert note("hurdles-400", "M", date(2008, 1, 1), day) == ""
     assert note("hurdles-110", "M", date(1999, 1, 1), day) == ""
     assert note("run-100", "M", date(2012, 1, 1), day) == ""
+    assert note("shot-put", "F", date(2013, 1, 1), day) == "ядро 2 кг (U14)"          # U14/U16: частый вес Беларуси
+    assert note("shot-put", "M", date(2011, 1, 1), day) == "ядро 4 кг (U16)"
+    assert note("steeple-2000", "M", date(2009, 1, 1), day) == "барьеры 83,8 см (U18)"
+    assert note("steeple-2000", "F", date(2009, 1, 1), day) == ""
     # взрослая секция без веса — взрослый снаряд даже у юниора; вес из протокола всё равно главнее
     assert note("hammer", "M", date(2008, 1, 1), day, adult=True) == ""
     assert note("hammer", "M", date(2008, 1, 1), day, "6 кг", adult=True) == "молот 6 кг (U20)"

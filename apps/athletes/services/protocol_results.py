@@ -59,11 +59,15 @@ def beyond_record(bounds: dict, code: str, sex: str, lower: bool, value: Decimal
 THROW_NAMES = {"shot-put": "ядро", "discus": "диск", "javelin": "копьё", "hammer": "молот"}
 ADULT_KG = {("shot-put", "M"): 7.26, ("shot-put", "F"): 4, ("discus", "M"): 2, ("discus", "F"): 1,
             ("javelin", "M"): 0.8, ("javelin", "F"): 0.6, ("hammer", "M"): 7.26, ("hammer", "F"): 4}
-# Нормы WA для юниоров (U20) и юношей (U18); у младших нормы разные, вес не угадываем
-AGE_KG = {("shot-put", "M"): {"U18": 5, "U20": 6}, ("discus", "M"): {"U18": 1.5, "U20": 1.75},
-          ("javelin", "M"): {"U18": 0.7, "U20": 0.8}, ("hammer", "M"): {"U18": 5, "U20": 6},
-          ("shot-put", "F"): {"U18": 3, "U20": 4}, ("discus", "F"): {"U18": 1, "U20": 1},
-          ("javelin", "F"): {"U18": 0.5, "U20": 0.6}, ("hammer", "F"): {"U18": 3, "U20": 4}}
+# U20 и U18 — правила WA (TR 32); U16 и U14 в правилах WA нет — самый частый вес в протоколах Беларуси
+AGE_KG = {("shot-put", "M"): {"U14": 3, "U16": 4, "U18": 5, "U20": 6},
+          ("discus", "M"): {"U14": 1, "U16": 1.5, "U18": 1.5, "U20": 1.75},
+          ("javelin", "M"): {"U14": 0.5, "U16": 0.6, "U18": 0.7, "U20": 0.8},
+          ("hammer", "M"): {"U14": 3, "U16": 4, "U18": 5, "U20": 6},
+          ("shot-put", "F"): {"U14": 2, "U16": 3, "U18": 3, "U20": 4},
+          ("discus", "F"): {"U14": 0.75, "U16": 0.75, "U18": 1, "U20": 1},
+          ("javelin", "F"): {"U14": 0.4, "U16": 0.5, "U18": 0.5, "U20": 0.6},
+          ("hammer", "F"): {"U14": 2, "U16": 3, "U18": 3, "U20": 4}}
 
 
 def _kg_text(kg: float) -> str:
@@ -88,7 +92,17 @@ def age_group(birth: date, day: date) -> str:
 HURDLES_YOUTH = {("hurdles-60", "M"): 20, ("hurdles-110", "M"): 20, ("hurdles-400", "M"): 18,
                  ("hurdles-100", "M"): 20, ("hurdles-300", "M"): 18,
                  ("hurdles-60", "F"): 18, ("hurdles-100", "F"): 18}
+# Высота барьеров по правилам WA (TR 22, TR 23 — препятствия), см; для U16 и U14 норм WA нет — только группа
+HURDLE_CM = {("hurdles-60", "M"): {"U18": 91.4, "U20": 99.1}, ("hurdles-110", "M"): {"U18": 91.4, "U20": 99.1},
+             ("hurdles-400", "M"): {"U18": 83.8}, ("hurdles-300", "M"): {"U18": 83.8},
+             ("hurdles-60", "F"): {"U18": 76.2}, ("hurdles-100", "F"): {"U18": 76.2},
+             ("steeple-2000", "M"): {"U18": 83.8}, ("steeple-3000", "M"): {"U18": 83.8}}
 GROUP_RANK = {"U14": 0.1, "U16": 0.2, "U18": 0.3, "U20": 0.35}
+
+
+def hurdles_text(code: str, sex: str, group: str) -> str:
+    cm = HURDLE_CM.get((code, sex), {}).get(group)
+    return f"барьеры {cm:g} см ({group})".replace(".", ",") if cm else f"барьеры {group}"
 
 
 YOUTH_SECTION = re.compile(r"юниор|юнош|девуш|подрост|мальч|девоч|\bU\s?\d\d|\d{4}\s*(-|–|и|,)\s*\d{4}|\d{4}\s*г\.?\s*р|и\s+моложе|младш|старш", re.I)
@@ -130,7 +144,10 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
     code = code.removesuffix("-sh")
     if code.startswith("hurdles"):
         limit = HURDLES_YOUTH.get((code, sex))
-        return f"барьеры {group}" if limit and group and day.year - birth.year < limit else ""
+        return hurdles_text(code, sex, group) if limit and group and day.year - birth.year < limit else ""
+    if code.startswith("steeple"):
+        # у юношей до 18 лет препятствия ниже (0,838 м), у женщин высота одна для всех
+        return hurdles_text(code, sex, group) if sex == "M" and group and day.year - birth.year < 18 else ""
     if code not in THROW_NAMES or (code, sex) not in ADULT_KG:
         return ""
     adult, name = ADULT_KG[(code, sex)], THROW_NAMES[code]
@@ -140,10 +157,8 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
         return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}{tail}"
     if not group:                                 # веса в протоколе нет (или он невозможен): по возрасту
         return ""
-    if group in ("U18", "U20"):
-        kg = AGE_KG[(code, sex)][group]
-        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group})"
-    return f"{name}, детский снаряд ({group})"
+    kg = AGE_KG[(code, sex)][group]
+    return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group})"
 
 
 def implement_rank(note: str) -> float:
