@@ -86,3 +86,23 @@ def test_sb_chart_for_main_discipline(db, client):
                                   date=date(y, 6, 1))
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert 'id="sb-chart-data"' in page and '"lower": true' in page and "sbc-1" in page
+
+
+def test_main_disciplines_follow_what_athlete_does(db):
+    """Метатель с юношескими снарядами (очков WA нет) и двумя прыжками в длину: основные — копьё и ядро."""
+    from apps.athletes.models import ProtocolResult
+    from apps.athletes.services.wa_points import main_disciplines
+
+    a = mk(date(2010, 1, 1))
+    lj = pb(a, "long-jump", "5.31", "5.31")
+    def res(code, value, day, implement=""):
+        ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code=code), result=value,
+                                      value=Decimal(value), date=day, competition="Старт", implement=implement)
+    for i in range(8):
+        res("javelin", f"5{i}.00", date(2026, 3 + i, 1), "копьё 700 г (U18)")
+    for i in range(5):
+        res("shot-put", f"1{i}.00", date(2026, 3 + i, 2), "ядро 5 кг (U18)")
+    res("long-jump", "5.31", date(2026, 1, 8))
+    res("long-jump", "5.18", date(2026, 1, 20))
+    assert [d.code for d in main_disciplines(a)] == ["javelin", "shot-put"]
+    assert lj  # ЛР в длину остаётся, просто вид не основной

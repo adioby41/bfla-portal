@@ -54,8 +54,9 @@ MAIN_MAX = 3
 
 
 def main_disciplines(athlete, pbs=None) -> list:
-    """Основные виды по лучшим очкам WA: лучший вид и близкие к нему (до 3). Зал и стадион — один вид, показывается
-    стадионный. Пустой список — очков нет (основной вид не меняется)."""
+    """Основные виды (до 3): самые частые виды за последние 2 года выступлений, при равенстве — по очкам WA.
+    Без результатов в протоколах — по очкам WA (лучший и близкие к нему). Зал и стадион — один вид, показывается
+    стадионный. Пустой список — данных нет (основной вид не меняется)."""
     from apps.competitions.models import Discipline
 
     pbs = list(pbs if pbs is not None else athlete.personalbests.select_related("discipline"))
@@ -67,13 +68,48 @@ def main_disciplines(athlete, pbs=None) -> list:
         base = pb.discipline.code.removesuffix("-sh")
         if base not in best or pts > best[base][0]:
             best[base] = (pts, pb.discipline)
-    if not best:
+    starts = recent_starts(athlete)
+    if starts:
+        # что спортсмен реально делает: самые частые виды за последние 2 года; очки WA — только при равном
+        # числе стартов (у детских снарядов очков нет, а случайный прыжок в длину с очками не должен быть основным)
+        most = max(starts.values())
+        core = [b for b, n in starts.items() if n >= max(ACTIVE_MIN, ACTIVE_SHARE * most)] or [
+            b for b, n in starts.items() if n == most]
+        core.sort(key=lambda b: (-starts[b], -best.get(b, (0, None))[0]))
+        names = {d.code: d for d in Discipline.objects.filter(code__in=core)}
+        chosen = [(b, best[b][1] if b in best else names.get(b)) for b in core]
+        chosen = [(b, d) for b, d in chosen if d is not None]
+    else:
+        ranked = sorted(best.items(), key=lambda kv: -kv[1][0])
+        chosen = []
+        if ranked:
+            top = ranked[0][1][0]
+            chosen = [(base, d) for base, (pts, d) in ranked if pts > top - MAIN_GAP]
+    chosen = chosen[:MAIN_MAX]
+    if not chosen:
         return []
-    ranked = sorted(best.items(), key=lambda kv: -kv[1][0])
-    top = ranked[0][1][0]
-    chosen = [(base, d) for base, (pts, d) in ranked if pts > top - MAIN_GAP][:MAIN_MAX]
     outdoor = {d.code: d for d in Discipline.objects.filter(code__in=[b for b, _ in chosen])}
     return [outdoor.get(base, d) for base, d in chosen]
+
+
+ACTIVE_MIN = 2            # стартов в виде, чтобы он был основным
+ACTIVE_SHARE = 0.4        # и не меньше этой доли от самого частого вида
+ACTIVE_YEARS = 2
+
+
+def recent_starts(athlete) -> dict[str, int]:
+    """Число дней со стартами по видам (зал и стадион вместе, без эстафет) за последние 2 года выступлений."""
+    from datetime import timedelta
+
+    rows = list(athlete.protocol_results.exclude(discipline__group="relay").values_list("discipline__code", "date"))
+    if not rows:
+        return {}
+    since = max(d for _, d in rows) - timedelta(days=365 * ACTIVE_YEARS)
+    days: dict[str, set] = {}
+    for code, d in rows:
+        if d >= since:
+            days.setdefault(code.removesuffix("-sh"), set()).add(d)      # забег и финал в один день — один старт
+    return {b: len(v) for b, v in days.items()}
 
 
 def update_main_disciplines(athletes) -> dict:
