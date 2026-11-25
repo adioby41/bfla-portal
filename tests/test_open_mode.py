@@ -611,14 +611,24 @@ def test_summary_lists_everyone_and_marks_qualifiers(open_comp, client):
     open_start.import_rows(open_comp, open_start.read_table(text="\n".join(rows)))
     _login(client, open_comp, _operator(open_comp))
     times = {1: "11.00", 2: "10.50", 3: "10.90", 4: "10.60", 5: "10.95", 6: "", 7: "10.70", 8: "", 9: "10.80"}
-    for heat in run.heats.all():
-        data = {}
-        for item in heat.entries.select_related("athlete"):
-            n = int(item.athlete.last_name.removeprefix("Бегун"))
-            data[f"time-{item.pk}"] = times.get(n, "")
-            if n == 10:
-                data[f"status-{item.pk}"] = "DNS"
-        client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data)
+
+    def save(heats, blank=()):
+        for heat in heats:
+            data = {}
+            for item in heat.entries.select_related("athlete"):
+                n = int(item.athlete.last_name.removeprefix("Бегун"))
+                data[f"time-{item.pk}"] = "" if n in blank else times.get(n, "")
+                if n in (6, 8, 10):
+                    data[f"status-{item.pk}"] = {10: "DNS"}.get(n, "DNF")
+            client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data)
+
+    first, second = run.heats.order_by("number")
+    save([first])                                          # пробежал только первый забег: q по времени ещё рано
+    quals = {r["name"]: r["qual"] for r in board.event_view(run)["rounds"][0]["summary"] if r["qual"]}
+    assert "q" not in quals.values() and set(quals.values()) <= {"Q"}
+    save([second], blank=(9,))                             # во втором у одного нет результата — забег не окончен
+    assert "q" not in {r["qual"] for r in board.event_view(run)["rounds"][0]["summary"]}
+    save([second])
     view = board.event_view(run)
     summary = view["rounds"][0]["summary"]
     assert len(summary) == 10 and [r["overall"] for r in summary][-3:] == [None, None, None]   # все, без обрезки

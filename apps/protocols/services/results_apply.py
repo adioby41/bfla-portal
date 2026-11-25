@@ -234,7 +234,7 @@ def recompute_event(event) -> None:
     for heat in heats:
         for item in heat.entries.all():
             fill_entry(group, item, event.discipline.distance_m, event.competition.is_indoor)
-            item.record = item.record or _beats_record(event, item, national)
+            item.record = item.record_manual or _beats_record(event, item, national)
     rounds: dict[int, list] = {}
     for heat in heats:
         rounds.setdefault(heat.round, []).append(heat)
@@ -357,10 +357,10 @@ def read_post(event, post, conflicts: list | None = None, keep_thousandths: bool
             item.wind = None if event.competition.is_indoor else parse_wind(post.get(f"wind-h{item.heat_id}", ""))
             item.manual = bool(post.get(f"hand-h{item.heat_id}"))
         if f"rec-{key}" in post:
-            item.record = True
+            item.record = item.record_manual = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
         item.save(update_fields=["status", "status_note", "note", "attempts", "jump_off", "result_value", "reaction",
-                                 "wind", "record", "void_reason", "manual", "thousandths", "updated_at"])
+                                 "wind", "record", "record_manual", "void_reason", "manual", "thousandths", "updated_at"])
     return heights
 
 

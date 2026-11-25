@@ -222,3 +222,24 @@ def test_settings_image_blocks_describe_sizes(admin_client, comp):
     for text in ("1200 × 675 px", "650 × 215 px", "55 × 18 мм", "2200 × 280 px", "до 22 мм"):
         assert text in page
     assert page.count('type="file"') >= 5 and 'class="imgfield"' in page      # три блока картинок и два файла документов
+
+
+def test_record_mark_is_removed_when_result_is_corrected(admin_client, comp):
+    """Опечатка оператора (рекорд), потом исправление: отметка NR снимается; ручная отметка секретаря остаётся."""
+    from apps.athletes.models import NationalRecord
+    from apps.athletes.services.records import CATEGORY_FOR_AGE
+    from apps.protocols.services.results_apply import recompute_event
+
+    run60, items = _enter_times(admin_client, comp)
+    NationalRecord.objects.create(category=CATEGORY_FOR_AGE[run60.age_group.category], sex=run60.sex,
+                                  discipline=run60.discipline, source_name="60 м", result="7.05", value=D("7.05"))
+    recompute_event(run60)
+    first, second = (HeatEntry.objects.get(pk=i.pk) for i in items[:2])
+    assert first.record and not second.record                     # 7.00 лучше рекорда 7.05
+    first.result_value = D("7.60")
+    first.save()
+    second.record_manual = True
+    second.save()
+    recompute_event(run60)
+    first.refresh_from_db(); second.refresh_from_db()
+    assert not first.record and second.record

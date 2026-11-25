@@ -329,7 +329,7 @@ def qualifiers(event, round_no: int) -> dict[int, str]:
 
 def projected_qualifiers(event, round_no: int, heats) -> dict[int, str]:
     """Бег: кто по правилу вида выходит в следующий круг, пока он не сформирован (результаты ещё идут или
-    не утверждены). Q — по месту в забеге, q — по времени (qА, qБ для финалов А и Б). Равенство на границе
+    не утверждены). Q — по месту в законченном забеге, q — по времени после всех забегов (qА, qБ). Равенство на границе
     не разбираем: окончательно решает секретарь, формируя следующий круг."""
     if event.discipline.group in TECH:
         return {}
@@ -337,16 +337,20 @@ def projected_qualifiers(event, round_no: int, heats) -> dict[int, str]:
     if not tiers:
         return {}
     items = [i for h in heats for i in h.entries.all() if i.result_value is not None and not i.status]
+    # Q — когда в забеге у всех есть результат или статус; q по времени — только когда пробежали все забеги круга
+    done = {h.pk for h in heats if all(i.result_value is not None or i.status for i in h.entries.all())}
     out: dict[int, str] = {}
     for tier in tiers:
         time_label = {"finalA": "qА", "finalB": "qБ"}.get(tier["dest"], "q")
         if tier["place"]:
             for heat in heats:
+                if heat.pk not in done:
+                    continue
                 ranked = sorted((i for i in heat.entries.all() if i in items and i.entry_row_id not in out
                                  and i.place is not None), key=lambda i: i.place)
                 for item in ranked[:tier["place"]]:
                     out[item.entry_row_id] = "Q"
-        if tier["time"]:
+        if tier["time"] and len(done) == len(heats):
             rest = sorted((i for i in items if i.entry_row_id not in out), key=lambda i: i.result_value)
             for item in rest[:tier["time"]]:
                 out[item.entry_row_id] = time_label

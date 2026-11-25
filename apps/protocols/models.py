@@ -86,6 +86,8 @@ class HeatEntry(models.Model):
     rank = models.CharField("разряд", max_length=5, blank=True)
     note = models.CharField("примечание", max_length=120, blank=True)
     record = models.BooleanField("рекорд РБ (+12 очков)", default=False)
+    # рекорд отмечен секретарём вручную; остальные отметки пересчитываются по результату и снимаются при исправлении
+    record_manual = models.BooleanField("рекорд отмечен вручную", default=False)
     void_reason = models.CharField("очки сняты, причина", max_length=120, blank=True)
     # Когда запись меняли последний раз: по нему онлайн показывает вид без заявок «Идёт», пока операторы вводят
     updated_at = models.DateTimeField("изменено", auto_now=True, null=True)
