@@ -32,12 +32,8 @@ def _tables() -> dict:
     return out
 
 
-# ходьба на стадионе (метры) — таблицы WA 3000mW…20,000mW; они же пока и для шоссе (км)
-ALIASES = {"walk-3000": "walk-3km", "walk-5000": "walk-5km", "walk-10000": "walk-10km", "walk-20000": "walk-20km"}
-
-
 def has_table(sex: str, code: str) -> bool:
-    return (sex, ALIASES.get(code, code)) in _tables()
+    return (sex, code) in _tables()
 
 
 def to_number(value) -> float:
@@ -52,7 +48,7 @@ def to_number(value) -> float:
 
 def points(sex: str, code: str, mark, manual: bool = False) -> int:
     """Очки WA за результат (секунды или метры). 0, если таблицы нет или результата нет."""
-    table = _tables().get((sex, ALIASES.get(code, code)))
+    table = _tables().get((sex, code))
     if table is None or mark in (None, "", 0):
         return 0
     marks, pts = table

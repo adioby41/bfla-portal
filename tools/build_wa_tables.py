@@ -28,8 +28,11 @@ COLUMNS = {
     "HT": "hammer", "JT": "javelin",
     # многоборья: у мужчин семиборье в помещении и десятиборье, у женщин пятиборье в помещении и семиборье
     "Hept.sh": "combined-7-sh", "Dec.": "combined-10", "Pent.sh": "combined-5", "Hept.": "combined-7",
-    "3000mW": "walk-3km", "5000mW": "walk-5km", "10,000mW": "walk-10km", "20,000mW": "walk-20km",
-    "35,000mW": "walk-35km", "50,000mW": "walk-50km",
+    # ходьба: стадион (метры) и шоссе (км) — разные таблицы и разные виды портала
+    "3000mW": "walk-3000", "5000mW": "walk-5000", "10,000mW": "walk-10000", "20,000mW": "walk-20000",
+    "road:3kmW": "walk-3km", "road:5kmW": "walk-5km", "road:10kmW": "walk-10km", "road:15kmW": "walk-15km",
+    "road:20kmW": "walk-20km", "road:HMW": "walk-half-marathon", "road:35kmW": "walk-35km",
+    "road:MarW": "walk-marathon", "road:50kmW": "walk-50km",
     "4x100m": "relay-4x100", "4x400m": "relay-4x400", "4x200msh": "relay-4x200-sh", "4x400msh": "relay-4x400-sh",
     "4x400mix": "relay-mixed-4x400", "4x400mixsh": "relay-mixed-4x400-sh",
     # бег по шоссе: страницы «ROAD RUNNING» (там свой столбец Mile — это не миля на стадионе)
@@ -67,7 +70,7 @@ def build(path: Path) -> dict:
         m = re.match(r"^(MEN|WOMEN)[’'`]S .* / ", line)
         if m:
             sex = "M" if m.group(1) == "MEN" else "F"
-            road = "ROAD RUNNING" in line
+            road = "ROAD" in line          # бег и ходьба по шоссе: свои таблицы (и своя миля)
             cols = []
             continue
         if "Points" in line and sex:
