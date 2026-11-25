@@ -135,6 +135,25 @@ def _analytics(results) -> dict:
     return {"disciplines": disciplines, "seasons": season_rows}
 
 
+def implement_bests(results, pbs) -> list:
+    """Лучшие результаты на невзрослых снарядах и барьерах (ядро 5 кг, молот 6 кг...): по одному на вид и снаряд.
+    Снаряд, который уже стоит в ЛР этого вида, не повторяется. Ручное время и попутный ветер не берутся."""
+    in_pb = {(p.discipline_id, p.implement) for p in pbs}
+    best = {}
+    for r in results:
+        if not r.implement or r.value is None or r.hand_timed or r.wind_assisted:
+            continue
+        key = (r.discipline_id, r.implement)
+        if key in in_pb:
+            continue
+        cur = best.get(key)
+        if cur is None or (r.value < cur.value if r.discipline.lower_is_better else r.value > cur.value):
+            best[key] = r
+    from .services.protocol_results import implement_rank
+
+    return sorted(best.values(), key=lambda r: (r.discipline.sort_order, -implement_rank(r.implement)))
+
+
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
@@ -175,7 +194,7 @@ def detail(request, pk):
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
         "early_schools": [h.school for h in athlete.school_history.filter(kind="early").select_related("school")],
-        "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa,
+        "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa, "pb_implements": implement_bests(results, pbs),
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
         "sb_chart": _sb_chart(athlete, sbs),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),

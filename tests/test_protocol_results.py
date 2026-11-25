@@ -364,3 +364,20 @@ def test_left_belarus_is_not_current(db, client):
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "выступать за Беларусь 05.08.2023" in page and "выступает за Польшу" in page
     assert "Ушла" not in client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
+
+
+def test_profile_shows_bests_on_youth_implements(db, client):
+    from decimal import Decimal
+
+    from apps.athletes.services.protocol_results import rebuild_bests
+    from apps.competitions.models import Discipline
+
+    a = mk("Дубик", "Антон", date(1993, 3, 3))
+    shot = Discipline.objects.get(code="shot-put")
+    for res, day, impl in (("11.38", date(2012, 5, 16), ""), ("14.56", date(2010, 5, 5), "ядро 5 кг (U18)"),
+                           ("14.00", date(2010, 6, 5), "ядро 5 кг (U18)"), ("16.10", date(2009, 6, 5), "ядро 3 кг (U16)")):
+        ProtocolResult.objects.create(athlete=a, discipline=shot, result=res, value=Decimal(res), date=day,
+                                      competition="Старт", implement=impl)
+    rebuild_bests([a.pk])
+    rows = client.get(reverse("athletes:detail", args=[a.pk])).context["pb_implements"]
+    assert [(r.implement, r.result) for r in rows] == [("ядро 5 кг (U18)", "14.56"), ("ядро 3 кг (U16)", "16.10")]
