@@ -30,3 +30,12 @@ def test_combined_events_tables():
     assert wa.points("M", "combined-10", 9745) == 1399                       # между строками: меньшие очки
     assert wa.points("F", "combined-7", 7635) == 1400 and wa.points("F", "combined-5", 5589) == 1400
     assert wa.points("M", "combined-10", 8310) > wa.points("M", "combined-10", 8000) > 0
+
+
+def test_road_running_points():
+    from apps.scoring.services import wa
+    assert wa.points("F", "marathon", 2 * 3600 + 23 * 60 + 52) == 1175
+    assert wa.points("F", "half-marathon", 3600 + 10 * 60 + 57) == 1110
+    assert wa.points("F", "road-10km", 36 * 60 + 3) == 935
+    # миля на шоссе не перезаписала стадионную
+    assert wa.points("M", "run-mile", 3 * 60 + 43.13) > 0

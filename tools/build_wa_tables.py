@@ -32,6 +32,9 @@ COLUMNS = {
     "35,000mW": "walk-35km", "50,000mW": "walk-50km",
     "4x100m": "relay-4x100", "4x400m": "relay-4x400", "4x200msh": "relay-4x200-sh", "4x400msh": "relay-4x400-sh",
     "4x400mix": "relay-mixed-4x400", "4x400mixsh": "relay-mixed-4x400-sh",
+    # бег по шоссе: страницы «ROAD RUNNING» (там свой столбец Mile — это не миля на стадионе)
+    "road:5km": "road-5km", "road:10km": "road-10km", "road:15km": "road-15km", "road:20km": "road-20km",
+    "road:25km": "road-25km", "road:HM": "half-marathon", "road:Marathon": "marathon",
 }
 FIELD = {"high-jump", "pole-vault", "long-jump", "triple-jump", "shot-put", "discus", "hammer", "javelin"}
 MARK = re.compile(r"^\d+(?::\d{1,2}){0,2}[.,]?\d*$")
@@ -58,12 +61,13 @@ def to_number(text: str) -> float:
 
 def build(path: Path) -> dict:
     tables: dict[str, dict[str, dict[int, float]]] = {"M": {}, "F": {}, "X": {}}
-    sex, cols, left = None, [], True
+    sex, cols, left, road = None, [], True, False
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         m = re.match(r"^(MEN|WOMEN)[’'`]S .* / ", line)
         if m:
             sex = "M" if m.group(1) == "MEN" else "F"
+            road = "ROAD RUNNING" in line
             cols = []
             continue
         if "Points" in line and sex:
@@ -79,7 +83,7 @@ def build(path: Path) -> dict:
         if not pts_s.isdigit() or not all(v == "-" or MARK.match(v) for v in vals):
             continue
         for col, v in zip(cols, vals):
-            code = COLUMNS.get(col.replace(" ", ""))
+            code = COLUMNS.get(("road:" if road else "") + col.replace(" ", ""))
             if v == "-" or not code:
                 continue
             target = "X" if "mixed" in code else sex
