@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Школы · Портал БФЛА{% endblock %}
+{% block title %}СУСУ · Портал БФЛА{% endblock %}
 {% block nav_schools %}active{% endblock %}
 {% block content %}
 <section class="card stack">
-  <h1>Школы</h1>
-  <p class="muted">Спортивные учреждения: ДЮСШ, СДЮШОР, центры и училища олимпийского резерва. Воспитанники — по составам национальной и сборной команд.</p>
+  <h1>СУСУ</h1>
+  <p class="muted">Специализированные учебно-спортивные учреждения: ДЮСШ, СДЮШОР, центры и училища олимпийского резерва. Воспитанники — по составам национальной и сборной команд.</p>
   <form method="get" class="filters">
     <label class="lbl">Регион
       <select class="field" name="region" onchange="this.form.submit()"><option value="">Все</option>{% for r in regions %}<option value="{{ r.pk }}" {% if region == r.pk|stringformat:"d" %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>

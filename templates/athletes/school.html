@@ -4,7 +4,7 @@
 {% block content %}
 <section class="card comp">
   <div class="comp-info">
-    <div class="muted"><a href="{% url 'athletes:schools' %}">← Школы</a></div>
+    <div class="muted"><a href="{% url 'athletes:schools' %}">← СУСУ</a></div>
     <h1 class="school-title">{{ school.name }}</h1>
     <div class="comp-meta">{{ school.region }}{% if school.kind %} · {{ school.kind }}{% endif %}{% if school.address %} · {{ school.address }}{% endif %}</div>
     {% if school.description %}<div class="stack">{{ school.description|linebreaks }}</div>{% endif %}
