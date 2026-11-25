@@ -75,6 +75,9 @@ def test_implement_note_from_protocol_or_age():
     assert note("run-100", "M", date(2012, 1, 1), day) == ""
     assert note("shot-put", "F", date(2013, 1, 1), day) == "ядро 2 кг (U14)"          # U14/U16: частый вес Беларуси
     assert note("shot-put", "M", date(2011, 1, 1), day) == "ядро 4 кг (U16)"
+    assert note("discus", "M", date(2011, 1, 1), day) == "диск 1 кг (U16)"
+    assert note("javelin", "M", date(2011, 1, 1), day) == "копьё 700 г (U16)"
+    assert note("hammer", "F", date(2011, 1, 1), day) == "молот 3 кг (U16)"
     assert note("steeple-2000", "M", date(2009, 1, 1), day) == "барьеры 83,8 см (U18)"
     assert note("steeple-2000", "F", date(2009, 1, 1), day) == ""
     # взрослая секция без веса — взрослый снаряд даже у юниора; вес из протокола всё равно главнее
