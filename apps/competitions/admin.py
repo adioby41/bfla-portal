@@ -45,13 +45,13 @@ class CompetitionEventInline(admin.TabularInline):
 @admin.register(Competition)
 class CompetitionAdmin(admin.ModelAdmin):
     list_display = ["name", "level", "season", "city", "start_date", "entries_deadline", "published"]
-    list_filter = ["level", "season", "published"]
+    list_filter = ["level", "season", "published", "is_test"]
     search_fields = ["name", "city"]
     date_hierarchy = "start_date"
     inlines = [AgeGroupInline, CompetitionEventInline]
     fieldsets = [
         (None, {"fields": ["name", ("level", "season"), ("city", "venue", "arena"), ("start_date", "end_date"),
-                           ("entries_open_at", "entries_deadline"), ("published", "entries_public")]}),
+                           ("entries_open_at", "entries_deadline"), ("published", "entries_public", "is_test")]}),
         ("По положению", {"fields": ["team_scoring", ("scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank"), ("bib_from", "bib_to"), ("team_limit", "max_team_disciplines", "max_team_relays"),
                                      ("license_blocks", "antidoping_blocks", "school_required"), "affiliation_mode"]}),
         ("Документы и контакты", {"fields": ["image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group", "contacts"]}),

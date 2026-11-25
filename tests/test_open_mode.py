@@ -427,6 +427,19 @@ def test_guest_skip_leaves_queue(open_comp, admin_client):
     assert guest.is_guest and guest not in guest_service.queue()
 
 
+def test_test_competition_stays_out_of_athlete_database(open_comp, admin_client):
+    open_comp.is_test = True
+    open_comp.save()
+    guest = _guest(open_comp)
+    assert guest not in guest_service.queue()
+    brest = Region.objects.get(name="Брестская")
+    real = Athlete.objects.create(last_name="Сидоров", first_name="Олег", sex="M", birth_date=date(2004, 3, 3),
+                                  region=brest)
+    guest_service.link(guest, real)
+    assert not list(admin_client.get(reverse("athletes:detail", args=[real.pk])).context["starts"])
+    assert "Тестовое" in admin_client.get(reverse("competitions:detail", args=[open_comp.pk])).content.decode()
+
+
 def test_header_online_button(open_comp, client):
     assert "nav-live" not in client.get("/").content.decode()         # старт не опубликован
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))  # без заявок старт публикуется сам

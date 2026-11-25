@@ -210,3 +210,18 @@ def test_championships_places_by_year(admin_client, data):
     assert ch["years"] == [2025] and [c.result if c else None for c in ch["rows"][0]["cells"]] == ["10.40", "10.50", "10.60", None]
     page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
     assert "Чемпионаты Беларуси" in page and "10.40" in page
+
+
+def test_jump_over_others_growing_junior_not_anomaly():
+    from datetime import date
+    from apps.analytics.services import jump_over_others
+    # pk, -, -, -, value, date — прыжок с шестом, растущий юниор
+    rows = [(1, 0, 0, "", 3.60, date(2025, 6, 1)), (2, 0, 0, "", 3.80, date(2025, 8, 1)),
+            (3, 0, 0, "", 4.30, date(2026, 5, 19)), (4, 0, 0, "", 4.40, date(2026, 5, 25)),
+            (5, 0, 0, "", 4.50, date(2026, 6, 23))]
+    diff, best = jump_over_others(rows[4], rows, lower=False)
+    assert best == 4.40 and diff < 10
+    spike = rows[:4] + [(6, 0, 0, "", 5.20, date(2026, 6, 23))]
+    diff, _ = jump_over_others(spike[4], spike, lower=False)
+    assert diff > 10
+    assert jump_over_others(rows[0], rows[:1] + [(7, 0, 0, "", 3.0, date(2020, 1, 1))], lower=False) == (None, None)

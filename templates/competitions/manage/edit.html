@@ -49,6 +49,7 @@
         {% for e in form.secretaries.errors %}<span class="issue error">{{ e }}</span>{% endfor %}
       </div>
       {% include "competitions/manage/_field.html" with field=form.published %}
+      {% include "competitions/manage/_field.html" with field=form.is_test %}
       {% include "competitions/manage/_field.html" with field=form.entries_mode %}
       {% include "competitions/manage/_field.html" with field=form.entries_public %}
       {% include "competitions/manage/_field.html" with field=form.foreign_entries %}

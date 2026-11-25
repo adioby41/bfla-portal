@@ -110,6 +110,10 @@ class Competition(models.Model):
     entries_open_at = models.DateTimeField("приём заявок с", null=True, blank=True)
     entries_deadline = models.DateTimeField("приём заявок до")
     published = models.BooleanField("опубликовано", default=True)
+    is_test = models.BooleanField(
+        "тестовое", default=False,
+        help_text="Для проверки онлайна и Lynx: старты не попадают в карточки спортсменов, "
+                  "участники без карточки не попадают в базу (очередь «Из онлайна»)")
     # Без заявок: участников вносит секретарь (Excel, вручную или из Lynx), результаты вводят операторы по PIN
     # и они сразу видны в онлайне как неофициальные
     entries_mode = models.CharField(

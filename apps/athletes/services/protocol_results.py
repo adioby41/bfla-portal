@@ -94,6 +94,7 @@ GROUP_RANK = {"U14": 0.1, "U16": 0.2, "U18": 0.3, "U20": 0.35}
 YOUTH_SECTION = re.compile(r"юниор|юнош|девуш|подрост|мальч|девоч|\bU\s?\d\d|\d{4}\s*(-|–|и|,)\s*\d{4}|\d{4}\s*г\.?\s*р|и\s+моложе|младш|старш", re.I)
 ADULT_SECTION = re.compile(r"мужчин|женщин|\bmen\b|\bwomen\b", re.I)
 ADULT_COMPETITION = re.compile(r"(чемпионат|кубок)\w*\s+(республики\s+беларусь|рб|беларуси)", re.I)
+YOUTH_COMPETITION = re.compile(r"юнош|девуш|юниор|подрост|мальч|девоч|\bU\s?\d\d|\d{4}\s*[-–]\s*\d{4}\s*г", re.I)
 
 
 WALK_METRES = re.compile(r"(\d{1,2})\s?000\s*(м\b|м\.|метр|m\b)|(\d{1,2}),000\s*metres", re.I)
@@ -117,7 +118,8 @@ def adult_section(header: str, competition: str = "") -> bool:
     if YOUTH_SECTION.search(header or ""):
         return False
     if ADULT_SECTION.search(header or ""):
-        return True
+        # «Мужчины» в юношеских соревнованиях (Олимпийские дни молодёжи) — это просто пол, снаряд по возрасту
+        return not (YOUTH_COMPETITION.search(competition or "") and not re.search(r"чемпионат|кубок", competition or "", re.I))
     return bool(ADULT_COMPETITION.search(competition or "")) and not re.search(r"первенств|юниор|юнош|U\d\d", competition or "", re.I)
 
 

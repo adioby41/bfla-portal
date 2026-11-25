@@ -88,6 +88,9 @@ def test_adult_section():
     assert not adult_section("Метание молота. Юноши | 1 группа (1998-1999г.р.)")
     assert not adult_section("Молот", "Открытое первенство Республики Беларусь (юниоры, юниорки)")
     assert not adult_section("Молот", "Открытый Кубок и открытое первенство Республики Беларусь по длинным метаниям")
+    assert not adult_section("Толкание ядра Мужчины",
+                             "Олимпийские дни молодежи Республики Беларусь среди юношей и девушек 1993-1994 г.р.")
+    assert adult_section("Толкание ядра. Мужчины", "Чемпионат и первенство Республики Беларусь (юниоры)")
 
 
 def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):

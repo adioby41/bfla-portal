@@ -34,7 +34,9 @@ def queue(competition_id: int | None = None):
              .exclude(entry_rows__event__discipline__group="relay"))     # команды эстафет без заявок
     if competition_id:
         query = query.filter(entry_rows__entry__competition_id=competition_id)
-    return query.annotate(n_starts=Count("entry_rows", distinct=True)).filter(n_starts__gt=0).order_by(
+    # старты тестовых соревнований не считаются: из них в базу никого не переносим
+    real = Q(entry_rows__entry__competition__is_test=False)
+    return query.annotate(n_starts=Count("entry_rows", filter=real, distinct=True)).filter(n_starts__gt=0).order_by(
         "last_name", "first_name")
 
 

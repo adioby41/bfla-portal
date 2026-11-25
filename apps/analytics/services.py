@@ -567,7 +567,20 @@ def stability(season: int, discipline_id: int, sex: str, group: str = "") -> lis
 
 # --- 12. Качество данных ---------------------------------------------------------------------------------------------
 
-JUMP_PCT = {"time": 8.0, "distance": 15.0, "points": 15.0}
+JUMP_PCT = {"time": 5.0, "distance": 10.0, "points": 10.0}
+JUMP_WINDOW_DAYS = 365
+
+
+def jump_over_others(r, items, lower: bool) -> tuple[float | None, float | None]:
+    """На сколько % результат лучше лучшего из остальных результатов спортсмена за ±год. Сравнение с медианой
+    карьеры давало ложные аномалии у растущих юниоров: 4.50 при 4.40 и 4.30 рядом — это норма.
+    Меньше двух других стартов рядом — судить не по чему (None)."""
+    others = [float(o[4]) for o in items if o[0] != r[0] and abs((o[5] - r[5]).days) <= JUMP_WINDOW_DAYS]
+    if len(others) < 2:
+        return None, None
+    v = float(r[4])
+    best = min(others) if lower else max(others)
+    return ((best - v) / best * 100 if lower else (v - best) / best * 100), best
 
 
 def suspicious(limit: int = 300) -> list[dict]:
@@ -593,12 +606,10 @@ def _suspicious_ids() -> list[tuple[int, str]]:
     for (a_id, d_id, impl), items in per.items():
         d = disciplines[d_id]
         if len(items) >= 3:
-            med = statistics.median(float(r[4]) for r in items)
             for r in items:
-                v = float(r[4])
-                diff = (med - v) / med * 100 if d.lower_is_better else (v - med) / med * 100
-                if diff > JUMP_PCT.get(d.unit, 15.0):
-                    out.append((r[5], r[0], f"лучше своих обычных на {diff:.0f}%"))
+                diff, best = jump_over_others(r, items, d.lower_is_better)
+                if diff is not None and diff > JUMP_PCT.get(d.unit, 10.0):
+                    out.append((r[5], r[0], f"лучше остальных за год ({best:g}) на {diff:.0f}%"))
         nr = records.get((d.code.removesuffix("-sh"), items[0][6]))
         if nr and not impl:
             for r in items:
