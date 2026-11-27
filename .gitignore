@@ -9,3 +9,9 @@ staticfiles/
 db.sqlite3
 lynx_logs/
 VERSION
+
+# Служебные файлы инструментов, не часть проекта
+graphify-out/
+.vscode/
+.claude/settings.json
+.claude/settings.local.json
