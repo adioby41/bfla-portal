@@ -136,7 +136,8 @@ def test_top_results(db, client):
                   date=f"2025-0{m}-10", result=f"9.{m}0", value=9 + m / 10) for m in range(1, 4)]
     load(rows)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Топ-10 результатов" in page and "81.00" in page.split("Топ-10")[1] and "70.00" not in page.split("Топ-10")[1]
+    top = page.split("Топ-10")[1].split("</table>")[0]
+    assert "Топ-10 результатов" in page and "81.00" in top and "70.00" not in top
     page = client.get(reverse("athletes:detail", args=[kid.pk])).content.decode()
     top = page.split("Топ-10 результатов")[1]
     assert "Очков WA пока нет" in top and top.index("9.30") < top.index("9.10")
@@ -200,3 +201,23 @@ def test_old_javelin_separate_personal_best_without_points(db):
     pb_old, pb_new = PersonalBest.objects.get(athlete=a, discipline=old), PersonalBest.objects.get(athlete=a, discipline=new)
     assert pb_old.result == "71.40" and best_points(pb_old, a) is None
     assert pb_new.result == "58.65" and best_points(pb_new, a)
+
+
+def test_achievements_tab_and_season_results(db, client):
+    from datetime import date
+    from decimal import Decimal
+
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete, ProtocolResult
+    from apps.competitions.models import Discipline
+
+    a = Athlete.objects.create(last_name="Тестов", first_name="Тест", sex="M", birth_date=date(2000, 1, 1),
+                               region=Region.objects.get(name="Брестская"))
+    for day, res in ((date(2026, 2, 1), "5.70"), (date(2026, 7, 22), "5.60"), (date(2025, 6, 1), "5.50")):
+        ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="pole-vault"), result=res,
+                                      value=Decimal(res), date=day, competition="Старт")
+    page = client.get(reverse("athletes:detail", args=[a.pk]))
+    assert 'data-tab="achievements"' not in page.content.decode()          # медалей нет — вкладки нет
+    data = page.context["analytics"]["by_season"]
+    assert data[0]["code"] == "pole-vault" and [r[0] for r in data[0]["res"]] == ["2025-06-01", "2026-02-01", "2026-07-22"]
+    assert 'id="ss-chart"' in page.content.decode()

@@ -129,10 +129,17 @@ def _analytics(results) -> dict:
                                                    "order": r.discipline.sort_order, "res": []})
         regular = not (r.wind_assisted or r.implement)
         d["res"].append([r.date.isoformat(), float(r.value), int(regular)])
+        # для графика сезона: результат как в протоколе, соревнование, раунд и снаряд — в подсказке
+        d.setdefault("full", []).append([r.date.isoformat(), float(r.value), int(regular), r.result, r.competition[:90],
+                                         r.round, r.implement])
     disciplines = sorted((d for d in by_disc.values() if len(d["res"]) >= 3), key=lambda d: (-len(d["res"]), d["order"]))
     season_rows = [{"year": y["year"], "starts": len(y["starts"]), "wins": y["wins"], "podiums": y["podiums"]}
                    for y in sorted(seasons.values(), key=lambda y: y["year"])]
-    return {"disciplines": disciplines, "seasons": season_rows}
+    by_season = [{"code": d["code"], "name": d["name"], "lower": d["lower"], "unit": d["unit"], "res": sorted(d["full"])}
+                 for d in sorted(by_disc.values(), key=lambda d: (-len(d["res"]), d["order"]))]
+    for d in by_disc.values():
+        d.pop("full", None)
+    return {"disciplines": disciplines, "seasons": season_rows, "by_season": by_season}
 
 
 def implement_bests(results, pbs) -> list:

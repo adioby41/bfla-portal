@@ -24,10 +24,10 @@
 <div class="row-gap athlete-tabs" role="tablist">
   <button type="button" class="btn dark" data-tab="profile">Профиль</button>
   <button type="button" class="btn" data-tab="analytics">Аналитика</button>
+  {% if medals %}<button type="button" class="btn" data-tab="achievements">Достижения</button>{% endif %}
 </div>
-<div class="tab-pane stack" data-pane="profile">
-
 {% if medals %}
+<div class="tab-pane stack" data-pane="achievements" hidden>
 <section class="card stack">
   <h2>Достижения</h2>
   <div class="medals">{% for m in medals %}<div class="medal-card" title="{{ m.years }}">
@@ -36,7 +36,10 @@
     <span class="medal-count">{{ m.count }}×</span>
   </div>{% endfor %}</div>
 </section>
+</div>
 {% endif %}
+<div class="tab-pane stack" data-pane="profile">
+
 
 <section class="card stack">
   <h2>Личные рекорды (PB)</h2>
@@ -91,6 +94,17 @@
 </div>
 
 <div class="tab-pane stack" data-pane="analytics" hidden>
+{% if analytics.by_season %}
+<section class="card stack">
+  <h2>Результаты сезона</h2>
+  <div class="limits-bar">
+    <label>Сезон <select id="ss-year"></select></label>
+    <label>Вид <select id="ss-disc"></select></label>
+  </div>
+  <div style="position:relative;height:280px"><canvas id="ss-chart"></canvas></div>
+  <p class="muted small">Все результаты вида за сезон по датам. Пустая точка — попутный ветер больше +2,0 или облегчённый снаряд.</p>
+</section>
+{% endif %}
 {% if sb_chart %}
 <section class="card stack">
   <h2>Прогрессия SB</h2>
@@ -128,7 +142,7 @@
   </table></div>
 </section>
 {% endif %}
-{% if not sb_chart and not analytics.disciplines and not top %}<section class="card"><p class="muted">Для аналитики пока мало результатов.</p></section>{% endif %}
+{% if not sb_chart and not analytics.disciplines and not top and not analytics.by_season %}<section class="card"><p class="muted">Для аналитики пока мало результатов.</p></section>{% endif %}
 </div>
 {{ analytics|json_script:"analytics-data" }}
 <style>
@@ -276,10 +290,45 @@
         {label: "2–3 места", data: s.map(function (r) { return r.podiums; }), backgroundColor: "#B8763E"}]},
       options: {maintainAspectRatio: false, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}});
   }
+  // Результаты сезона: выбор года и вида, точки по датам; у бега ось перевёрнута — выше значит лучше
+  function seasonResults(data) {
+    var ys = document.getElementById("ss-year"), ds = document.getElementById("ss-disc"); if (!ys) return;
+    var all = data.by_season, years = {};
+    all.forEach(function (d) { d.res.forEach(function (r) { years[r[0].slice(0, 4)] = 1; }); });
+    Object.keys(years).sort().reverse().forEach(function (y) { ys.add(new Option(y, y)); });
+    var rows = [];
+    var chart = new Chart(document.getElementById("ss-chart"), {type: "line", data: {labels: [], datasets: [{data: [], borderColor: "#3A3BA8",
+        backgroundColor: "#3A3BA8", tension: 0, pointRadius: 5, pointHoverRadius: 7}]},
+      options: {maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {
+        title: function (t) { return rows[t[0].dataIndex][0].split("-").reverse().join("."); },
+        label: function (t) { var r = rows[t.dataIndex]; return [r[3] + (r[5] ? " (" + r[5] + ")" : "") + (r[6] ? " · " + r[6] : ""), r[4]]; }}}},
+        scales: {y: {ticks: {}}}}});
+    function fillDiscs() {
+      var y = ys.value, keep = ds.value; ds.innerHTML = "";
+      all.forEach(function (d, i) {
+        var n = d.res.filter(function (r) { return r[0].slice(0, 4) === y; }).length;
+        if (n) ds.add(new Option(d.name + " (" + n + ")", i));
+      });
+      if (keep && [].some.call(ds.options, function (o) { return o.value === keep; })) ds.value = keep;
+    }
+    function draw() {
+      var d = all[+ds.value]; if (!d) return;
+      rows = d.res.filter(function (r) { return r[0].slice(0, 4) === ys.value; });
+      chart.data.labels = rows.map(function (r) { return r[0].slice(8, 10) + "." + r[0].slice(5, 7); });
+      chart.data.datasets[0].data = rows.map(function (r) { return r[1]; });
+      chart.data.datasets[0].pointBackgroundColor = rows.map(function (r) { return r[2] ? "#3A3BA8" : "#fff"; });
+      chart.options.scales.y.reverse = d.lower;
+      chart.options.scales.y.ticks.callback = function (v) { return fmt(v, d.unit); };
+      chart.update();
+    }
+    ys.addEventListener("change", function () { fillDiscs(); draw(); });
+    ds.addEventListener("change", draw);
+    fillDiscs(); draw();
+  }
   function build() {
     if (built) return; built = true;
     var data = JSON.parse(document.getElementById("analytics-data").textContent);
-    sbCharts(); limits(data); seasons(data);
+    seasonResults(data); sbCharts(); limits(data); seasons(data);
   }
   function show(tab) {
     document.querySelectorAll(".athlete-tabs button").forEach(function (b) { b.classList.toggle("dark", b.dataset.tab === tab); });
@@ -288,9 +337,10 @@
   }
   document.querySelector(".athlete-tabs").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    show(b.dataset.tab); history.replaceState(null, "", b.dataset.tab === "analytics" ? "#analytics" : location.pathname + location.search);
+    show(b.dataset.tab); history.replaceState(null, "", b.dataset.tab === "profile" ? location.pathname + location.search : "#" + b.dataset.tab);
   });
-  if (location.hash === "#analytics") show("analytics");
+  var hash = location.hash.slice(1);
+  if ((hash === "analytics" || hash === "achievements") && document.querySelector('.athlete-tabs [data-tab="' + hash + '"]')) show(hash);
 })();
 </script>
 <script>
