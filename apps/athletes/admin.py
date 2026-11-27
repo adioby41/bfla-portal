@@ -98,7 +98,7 @@ class AthleteAdmin(AthleteImport, admin.ModelAdmin):
     inlines = [AthleteDocumentInline, PersonalBestInline, SeasonBestInline]
     fieldsets = [
         (None, {"fields": [("last_name", "first_name", "middle_name"), ("last_name_lat", "first_name_lat"),
-                           ("sex", "birth_date"), "status"]}),
+                           ("sex", "birth_date"), "status", "former_names"]}),
         ("Принадлежность", {"fields": [("region", "region2"), ("region2_until", "region2_contract"), "citizenship"]}),
         ("Учреждение и тренеры", {"fields": [("school", "school2"), "coaches", "current_coaches", "coaches_text"]}),
         ("Закончил(а) выступать за Беларусь", {"fields": [("left_on", "left_note")]}),
