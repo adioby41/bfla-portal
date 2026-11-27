@@ -258,7 +258,7 @@ table.list.centered td .row-gap { align-items: center; }
 .dl-icon.pdf.bib { background: #EEF2FD; }
 
 /* Картинки соревнования: превью слева, описание и выбор файла справа */
-.imgfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+.imgfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 14px; }
 .imgfield { border: 1px solid #E3E3EA; border-radius: 14px; padding: 14px; background: #FAFAFC; display: grid; gap: 10px; align-content: start; }
 .imgfield-body { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: start; }
 .imgfield-preview { height: 100px; border-radius: 10px; background: repeating-conic-gradient(#EDEDF2 0 25%, #fff 0 50%) 0 0 / 14px 14px;
