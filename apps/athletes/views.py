@@ -94,8 +94,14 @@ def registry(request):
     })
 
 
-def _sb_chart(athlete, sbs) -> list[dict]:
-    """СБ по годам для основных видов: стадион и зал (шорт-трек) отдельными линиями. Только электронное время."""
+def _wind(w) -> str:
+    return "" if w is None else f"{w:+.1f}"
+
+
+def _sb_chart(athlete, sbs, results=()) -> list[dict]:
+    """СБ по годам для основных видов: стадион и зал (шорт-трек) отдельными линиями. Только электронное время.
+    В точке для подсказки: дата, соревнование, ветер и место (место берётся из результата протокола)."""
+    places = {(r.discipline_id, r.date, r.result): r.place for r in results if r.place}
     mains = list(athlete.main_disciplines.all())
     if not mains:
         return []
@@ -104,10 +110,13 @@ def _sb_chart(athlete, sbs) -> list[dict]:
         base = main.code.removesuffix("-sh")
         lines = []
         for code, label in ((base, "стадион"), (base + "-sh", "манеж")):
-            points = sorted((s.season, float(s.value), s.result) for s in sbs
-                            if s.discipline.code == code and s.value is not None and not s.hand_timed and not s.implement)
+            points = sorted((s for s in sbs if s.discipline.code == code and s.value is not None
+                             and not s.hand_timed and not s.implement), key=lambda s: s.season)
             if points:
-                lines.append({"label": label, "points": [{"x": y, "y": v, "r": r} for y, v, r in points]})
+                lines.append({"label": label, "points": [
+                    {"x": s.season, "y": float(s.value), "r": s.result, "d": s.date.isoformat() if s.date else "",
+                     "c": s.competition[:90], "w": _wind(s.wind), "p": places.get((s.discipline_id, s.date, s.result))}
+                    for s in points]})
         if lines and sum(len(l["points"]) for l in lines) >= 2:
             out.append({"name": main.name, "lower": main.lower_is_better, "unit": main.unit, "lines": lines})
     return out
@@ -129,9 +138,9 @@ def _analytics(results) -> dict:
                                                    "order": r.discipline.sort_order, "res": []})
         regular = not (r.wind_assisted or r.implement)
         d["res"].append([r.date.isoformat(), float(r.value), int(regular)])
-        # для графика сезона: результат как в протоколе, соревнование, раунд и снаряд — в подсказке
+        # для графика сезона: результат как в протоколе, соревнование, раунд, снаряд, ветер и место — в подсказке
         d.setdefault("full", []).append([r.date.isoformat(), float(r.value), int(regular), r.result, r.competition[:90],
-                                         r.round, r.implement])
+                                         r.round, r.implement, _wind(r.wind), r.place or 0])
     disciplines = sorted((d for d in by_disc.values() if len(d["res"]) >= 3), key=lambda d: (-len(d["res"]), d["order"]))
     season_rows = [{"year": y["year"], "starts": len(y["starts"]), "wins": y["wins"], "podiums": y["podiums"]}
                    for y in sorted(seasons.values(), key=lambda y: y["year"])]
@@ -209,7 +218,7 @@ def detail(request, pk):
         "early_schools": [h.school for h in athlete.school_history.filter(kind="early").select_related("school")],
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa, "pb_implements": implement_bests(results, pbs),
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
-        "sb_chart": _sb_chart(athlete, sbs),
+        "sb_chart": _sb_chart(athlete, sbs, results),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
         "sb_years": sorted({s.season for s in sbs}, reverse=True), "top": top, "top_mode": top_mode,
         "analytics": _analytics(results),
