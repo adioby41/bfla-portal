@@ -1,6 +1,43 @@
 // Ввод результатов оператором: сохранение при уходе из поля, ввод не теряется, пока сохраняется соседнее поле.
 (function () {
-  // Enter на телефоне («Готово», «Далее»): уходим из поля — срабатывает сохранение
+  // Следующее после el поле по порядку на странице (селектор), пропуская закрытые
+  function nextField(el, selector) {
+    var all = document.querySelectorAll(selector);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] !== el && !all[i].disabled && (el.compareDocumentPosition(all[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) return all[i];
+    }
+    return null;
+  }
+  function focusEnd(el) {
+    el.focus();
+    try { var n = el.value.length; el.setSelectionRange(n, n); } catch (err) { /* type=number */ }
+  }
+
+  // После сохранения карточка приходит с сервера заново: куда поставить фокус.
+  // focusId — конкретное поле (бег: следующая дорожка), focusNow — поле спортсмена «Сейчас» (техника)
+  var focusId = null, focusNow = false, focusTimer = null;
+  function want(id, now) {
+    focusId = id; focusNow = now;
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(function () { focusId = null; focusNow = false; }, 15000);
+  }
+
+  // Отправить поле сейчас. Браузер шлёт change только на то, что напечатали руками: значение, перенесённое
+  // в пришедшую заново карточку (см. ниже), иначе так и не ушло бы на сервер. Следом браузер может прислать
+  // свой change на то же значение — его пропускаем, чтобы не сохранять дважды
+  function send(el) {
+    el.dataset.sent = el.value;
+    if (window.htmx) htmx.trigger(el, "change");
+  }
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!e.isTrusted || !t.dataset || t.dataset.sent === undefined) return;
+    var dup = t.dataset.sent === t.value;
+    delete t.dataset.sent;
+    if (dup) e.stopImmediatePropagation();
+  }, true);
+
+  // Enter (и «Готово»/«Далее» на телефоне): сохраняем и переходим к следующему спортсмену
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter") return;
     var el = e.target;
@@ -10,7 +47,65 @@
       if (add) add.click();
       return;
     }
-    if (el.tagName === "INPUT" && el.closest(".op-card")) { e.preventDefault(); el.blur(); }
+    if (el.tagName !== "INPUT" || !el.closest(".op-card")) return;
+    e.preventDefault();
+    var changed = el.value !== el.defaultValue, next = null;
+    if (el.classList.contains("op-time-in") || el.closest(".op-wind")) {
+      // бег: следующее поле времени ниже (ветер забега — к первой дорожке этого забега)
+      next = nextField(el, ".op-time-in");
+      if (changed) send(el);
+      if (!next) { el.blur(); return; }
+      if (changed) want(next.id, false);   // карточка забега придёт заново — вернём фокус сюда
+      focusEnd(next);
+      return;
+    }
+    if (el.classList.contains("op-now-wind")) {
+      // ветер попытки — к результату той же попытки
+      var mark = el.closest(".op-card").querySelector(".op-now-mark");
+      if (changed) send(el);
+      if (!mark) { el.blur(); return; }
+      if (changed) want(mark.id, false);
+      focusEnd(mark);
+      return;
+    }
+    if (el.classList.contains("op-now-mark")) {
+      if (changed) {
+        // попытка уйдёт на сервер, очередь пересчитается — фокус к новому «Сейчас»
+        want(null, true);
+        send(el);
+        el.blur();
+      } else {
+        // нечего сохранять: просто к следующему спортсмену
+        next = nextField(el, ".op-now-mark");
+        if (next) focusEnd(next); else el.blur();
+      }
+      return;
+    }
+    el.blur();
+  });
+
+  // после «settle»: раньше новое поле ещё не принимает фокус
+  document.body.addEventListener("htmx:afterSettle", function (e) {
+    if (!focusId && !focusNow) return;
+    // фоновое обновление экрана (GET) не считаем: ждём ответ на само сохранение
+    var cfg = e.detail.requestConfig;
+    if (cfg && cfg.verb && cfg.verb.toLowerCase() !== "post") return;
+    var el = null;
+    if (focusNow) {
+      el = document.querySelector("#op-body .op-card.q-now .op-now-mark") || document.querySelector("#op-body .op-now-mark");
+    } else {
+      el = document.getElementById(focusId);
+    }
+    focusId = null; focusNow = false; clearTimeout(focusTimer);
+    if (!el || el.disabled) return;
+    var active = document.activeElement;
+    if (active === el) return;
+    // оператор уже сам ушёл в другое поле — не перехватываем
+    if (active && active !== document.body && active.tagName === "INPUT") return;
+    focusEnd(el);
+  });
+  ["htmx:responseError", "htmx:sendError"].forEach(function (name) {
+    document.body.addEventListener(name, function () { focusNow = false; });
   });
 
   // Выбрали статус (DNS, DNF, DQ, NM) или клетку высоты: снимаем фокус со списка. Иначе после сохранения
