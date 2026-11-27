@@ -196,8 +196,14 @@ def detail(request, pk):
     from .services.top_results import top_results
 
     top_mode, top = top_results(athlete, results, [d.code for d in athlete.main_disciplines.all()])
+    # многоборье одной строкой: сумма, виды раскрываются под ней
+    from apps.competitions.models import Discipline
+
+    from .services.combined_rows import group_combined
+
+    names = dict(Discipline.objects.filter(group="combined").values_list("code", "name"))
     seasons = {}
-    for r in results:
+    for r in group_combined(results, athlete.sex, names):
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
         "early_schools": [h.school for h in athlete.school_history.filter(kind="early").select_related("school")],
