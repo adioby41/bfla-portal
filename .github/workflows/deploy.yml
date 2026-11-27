@@ -27,32 +27,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
       - name: SSH-ключ
         env:
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}
           PORT: ${{ secrets.DEPLOY_PORT }}
           KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          if [ -z "$KEY" ] || [ -z "$HOST" ]; then
-            echo "::error::Нет секретов DEPLOY_SSH_KEY / DEPLOY_HOST (Settings → Secrets and variables → Actions)"; exit 1
-          fi
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          if [ -n "$KNOWN" ]; then
-            printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-          else
-            ssh-keyscan -p "${PORT:-22}" "$HOST" > ~/.ssh/known_hosts 2>/dev/null
-          fi
-          cat > ~/.ssh/config <<CFG
-          Host prod
-            HostName $HOST
-            Port ${PORT:-22}
-            User root
-            IdentityFile ~/.ssh/deploy
-            IdentitiesOnly yes
-            ServerAliveInterval 30
-          CFG
+        run: bash .github/scripts/ssh-setup.sh
 
       - name: Обновить сайт
         run: |

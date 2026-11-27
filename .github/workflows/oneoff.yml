@@ -44,8 +44,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Скрипт из ветки ${{ inputs.ref }}
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          path: src
 
       - name: Проверить скрипт
         env:
@@ -57,6 +60,7 @@ jobs:
             *) echo "::error::Можно запускать только tools/oneoff/*.py"; exit 1 ;;
           esac
           case "$SCRIPT" in *..*) echo "::error::Недопустимый путь"; exit 1 ;; esac
+          cd src
           [ -f "$SCRIPT" ] || { echo "::error::Нет файла $SCRIPT в ${{ inputs.ref }}"; exit 1; }
           if ! grep -qE '^DRY *= *(True|False)\b' "$SCRIPT"; then
             echo "::error::В скрипте нет строки 'DRY = True' верхнего уровня"; exit 1
@@ -64,7 +68,7 @@ jobs:
           if [ "$APPLY" = "true" ]; then VAL=False; else VAL=True; fi
           sed -E "s/^DRY *= *(True|False)\b/DRY = $VAL/" "$SCRIPT" > /tmp/script.py
           grep -nE '^DRY *=' /tmp/script.py
-          echo "NAME=$(basename "$SCRIPT" .py | tr -c 'A-Za-z0-9_-' '-')" >> "$GITHUB_ENV"
+          echo "NAME=$(basename "$SCRIPT" .py | tr -cd 'A-Za-z0-9_-')" >> "$GITHUB_ENV"
           echo "Коммит скрипта: $(git log -1 --format='%h %s')"
 
       - name: SSH-ключ
@@ -73,26 +77,7 @@ jobs:
           HOST: ${{ secrets.DEPLOY_HOST }}
           PORT: ${{ secrets.DEPLOY_PORT }}
           KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          if [ -z "$KEY" ] || [ -z "$HOST" ]; then
-            echo "::error::Нет секретов DEPLOY_SSH_KEY / DEPLOY_HOST"; exit 1
-          fi
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          if [ -n "$KNOWN" ]; then
-            printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-          else
-            ssh-keyscan -p "${PORT:-22}" "$HOST" > ~/.ssh/known_hosts 2>/dev/null
-          fi
-          cat > ~/.ssh/config <<CFG
-          Host prod
-            HostName $HOST
-            Port ${PORT:-22}
-            User root
-            IdentityFile ~/.ssh/deploy
-            IdentitiesOnly yes
-            ServerAliveInterval 30
-          CFG
+        run: bash .github/scripts/ssh-setup.sh
 
       - name: Бэкап базы
         if: inputs.apply
