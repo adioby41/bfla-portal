@@ -77,7 +77,7 @@
   {% if result_seasons %}<div class="row-gap season-pills" data-target="res-table">{% for year, rows in result_seasons %}<button type="button" class="btn small{% if forloop.first %} dark{% endif %}" data-year="{{ year }}">{{ year }} ({{ rows|length }})</button>{% endfor %}</div>{% endif %}
   <div class="table-scroll"><table class="list results-table" id="res-table">
     <tr><th>Дата</th><th class="comp-name">Соревнование</th><th>Вид</th><th>Раунд</th><th>Место</th><th>Результат</th><th>Ветер</th></tr>
-    {% for year, rows in result_seasons %}{% for r in rows %}<tr data-year="{{ year }}"><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{{ r.competition }}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% for m in r.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endfor %}{% endfor %}
+    {% for year, rows in result_seasons %}{% for r in rows %}{% if r.is_combined %}<tr data-year="{{ year }}" class="combined-row"><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{{ r.competition }}</td><td>{% if r.parts %}<button type="button" class="combined-toggle" data-key="{{ r.key }}" aria-expanded="false" title="Показать виды">▸ {{ r.name }}</button>{% else %}{{ r.name }}{% endif %}</td><td></td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{% if r.total %}{{ r.result }}{% for m in r.total.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% else %}<span class="muted" title="Суммы в протоколе не нашлось">—</span>{% endif %}</td><td></td></tr>{% with key=r.key %}{% for r in r.parts %}{% with part_of=key %}<tr data-year="{{ year }}"{% if part_of %} class="combined-part" data-part="{{ part_of }}" hidden{% endif %}><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{% if not part_of %}{{ r.competition }}{% endif %}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% for m in r.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endwith %}{% endfor %}{% endwith %}{% else %}<tr data-year="{{ year }}"{% if part_of %} class="combined-part" data-part="{{ part_of }}" hidden{% endif %}><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{% if not part_of %}{{ r.competition }}{% endif %}</td><td title="{{ r.event_label }}">{{ r.discipline }}</td><td>{{ r.round }}</td><td class="mono">{{ r.place|default:"" }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% for m in r.records %} <span class="rec-tag">{{ m }}</span>{% endfor %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td></tr>{% endif %}{% endfor %}{% endfor %}
   </table></div>
   <p class="muted small">h — ручной хронометраж, * — попутный ветер больше +2,0 м/с. Из протоколов соревнований. Если нашли ошибку, напишите в федерацию.</p>
 </section>
@@ -167,6 +167,10 @@
 @media (max-width: 700px) { .limits-wrap { grid-template-columns: 1fr; } }
 .sb-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
 .results-table td, .results-table th { white-space: nowrap; }
+.combined-toggle { all: unset; cursor: pointer; color: #3A3BA8; }
+.combined-toggle:focus-visible { outline: 2px solid #3A3BA8; outline-offset: 2px; }
+tr.combined-part td { background: #F4F4F4; }
+tr.combined-part td:nth-child(3) { padding-left: 24px; }
 .rec-tag { display: inline-block; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px;
   border-radius: 999px; background: var(--navy, #232357); color: #fff; vertical-align: middle; }
 .results-table td.comp-name, .results-table th.comp-name { white-space: normal; width: 100%; min-width: 220px; }
@@ -349,8 +353,17 @@ document.querySelectorAll(".season-pills").forEach(function (bar) {
   var table = document.getElementById(bar.dataset.target);
   function show(year) {
     bar.querySelectorAll("button").forEach(function (b) { b.classList.toggle("dark", b.dataset.year === year); });
-    table.querySelectorAll("tr[data-year]").forEach(function (tr) { tr.hidden = tr.dataset.year !== year; });
+    table.querySelectorAll("tr[data-year]").forEach(function (tr) { tr.hidden = tr.dataset.year !== year || tr.classList.contains("combined-part"); });
+    table.querySelectorAll(".combined-toggle").forEach(function (b) { b.setAttribute("aria-expanded", "false"); b.textContent = b.textContent.replace("▾", "▸"); });
   }
+  // многоборье: виды раскрываются под строкой суммы
+  table.addEventListener("click", function (e) {
+    var b = e.target.closest(".combined-toggle"); if (!b) return;
+    var open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.textContent = b.textContent.replace(open ? "▸" : "▾", open ? "▾" : "▸");
+    table.querySelectorAll('tr[data-part="' + b.dataset.key + '"]').forEach(function (tr) { tr.hidden = !open; });
+  });
   bar.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.year); });
   show(bar.querySelector("button").dataset.year);
 });
