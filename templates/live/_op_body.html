@@ -3,10 +3,10 @@
 {% if not heats %}
 <section class="card">Участников в этом виде пока нет. Их добавляет секретарь (или они придут из Lynx).</section>
 {% elif is_track %}
-  <p class="muted small op-hint">Время можно вводить через точку или запятую: 7,45 · 1,45,30 (станет 1:45.30). Сохраняется само, когда переходите к следующему полю.</p>
+  <p class="muted small op-hint">Время можно вводить через точку или запятую: 7,45 · 1,45,30 (станет 1:45.30). Сохраняется само, когда переходите к следующему полю; Enter — к следующей дорожке.</p>
   {% for heat in heats %}{% include "live/_op_heat.html" %}{% endfor %}
 {% elif is_horizontal %}
-  <p class="muted small op-hint">Для каждого спортсмена показана попытка, которую он делает сейчас: число (7,45), <b>X</b> заступ, <b>–</b> пропуск. Сохраняется само при переходе к следующему полю. Остальные попытки — в «Все попытки».</p>
+  <p class="muted small op-hint">Для каждого спортсмена показана попытка, которую он делает сейчас: число (7,45), <b>X</b> заступ, <b>–</b> пропуск. Сохраняется само при переходе к следующему полю; Enter сохраняет и переводит к тому, кто «Сейчас». Остальные попытки — в «Все попытки».</p>
 {% if queue %}<div class="card op-queue-bar">{% for item in queue %}<a href="#op-item-{{ item.pk }}" class="op-queue {{ item.queue_code }}">{{ item.queue_label }}: <b>{{ item.athlete.full_name }}</b>{% if item.entry_row.bib %} <span class="mono">№{{ item.entry_row.bib }}</span>{% endif %}</a>{% endfor %}</div>{% endif %}
   <div id="op-final-bar">{% include "live/_op_final_bar.html" %}</div>
   {% for item in ordered %}{% include "live/_op_field_item.html" %}{% endfor %}

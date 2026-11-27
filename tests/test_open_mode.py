@@ -1010,3 +1010,18 @@ def test_guests_bulk_link_exact_and_skip_all_by_competition(open_comp, admin_cli
     linked, problems = guests.link_all([guest])
     assert linked == 1 and not problems
     assert EntryRow.objects.filter(athlete=other).exists()
+
+
+def test_operator_enter_moves_to_next_athlete_hooks(open_comp, client):
+    """Enter в вводе оператора (static/js/operator.js) ищет поле следующего спортсмена по этим классам:
+    бег — .op-time-in по порядку, техника — .op-now-mark в карточке «Сейчас» (.q-now)."""
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    _login(client, open_comp, _operator(open_comp))
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    page = client.get(reverse("live:op_event", args=[open_comp.pk, run.pk])).content.decode()
+    assert "js/operator.js" in page and page.count('class="field mono op-time-in"') == 3
+    item = HeatEntry.objects.get(heat__event=lj)
+    page = client.post(reverse("live:op_save_item", args=[open_comp.pk, lj.pk, item.pk]),
+                       {f"m-{item.pk}-1": "7,10", f"status-{item.pk}": ""}).content.decode()
+    # после сохранения попытки весь вид приходит заново, «Сейчас» с полем следующей попытки
+    assert "op-card q-now" in page and f'id="m-{item.pk}-2"' in page and "op-now-mark" in page
