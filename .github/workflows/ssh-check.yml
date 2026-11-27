@@ -1,0 +1,26 @@
+name: Проверка SSH (временно)
+on:
+  push:
+    branches: [claude/project-thread-rcav3r]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Подключиться и только прочитать состояние
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          echo "known_hosts строк: $(wc -l < ~/.ssh/known_hosts)"
+          ssh-keygen -y -f ~/.ssh/deploy > /dev/null && echo "ключ читается"
+          ssh-keygen -lf ~/.ssh/deploy | awk '{print "отпечаток ключа:", $2}'
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o ConnectTimeout=20 -p "$PORT" root@"$HOST" \
+            'cd /opt/bfla-portal && git log -1 --oneline && docker compose -f docker-compose.prod.yml ps --format "{{.Service}} {{.State}}"'
