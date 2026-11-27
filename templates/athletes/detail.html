@@ -96,14 +96,14 @@
     <label>Сезон <select id="ss-year"></select></label>
     <label>Вид <select id="ss-disc"></select></label>
   </div>
-  <div style="position:relative;height:280px"><canvas id="ss-chart"></canvas></div>
+  <div class="chart-box" style="height:280px"><canvas id="ss-chart"></canvas></div>
   <p class="muted small">Все результаты вида за сезон по датам. Пустая точка — попутный ветер больше +2,0 или облегчённый снаряд.</p>
 </section>
 {% endif %}
 {% if sb_chart %}
 <section class="card stack">
   <h2>Прогрессия SB</h2>
-  <div class="sb-charts">{% for c in sb_chart %}<div class="sb-chart"><div class="muted small">{{ c.name }}</div><div style="position:relative;height:220px"><canvas id="sbc-{{ forloop.counter }}"></canvas></div></div>{% endfor %}</div>
+  <div class="sb-charts">{% for c in sb_chart %}<div class="sb-chart"><div class="muted small">{{ c.name }}</div><div class="chart-box" style="height:220px"><canvas id="sbc-{{ forloop.counter }}"></canvas></div></div>{% endfor %}</div>
   {{ sb_chart|json_script:"sb-chart-data" }}
 </section>
 {% endif %}
@@ -116,14 +116,14 @@
     <label>По <input type="date" id="lim-to"></label>
     <label class="row-gap"><input type="checkbox" id="lim-regular" checked> только зачётные</label>
   </div>
-  <div class="limits-wrap"><div style="position:relative;height:280px"><canvas id="lim-chart"></canvas></div><ul class="limits-legend mono" id="lim-legend"></ul></div>
+  <div class="limits-wrap"><div class="chart-box" style="height:280px"><canvas id="lim-chart"></canvas></div><ul class="limits-legend mono" id="lim-legend"></ul></div>
   <p class="muted small">Сколько раз результат был не хуже порога. Зачётные — без попутного ветра больше +2,0 и облегчённых снарядов. Ручной хронометраж спринта здесь не учитывается.</p>
 </section>
 {% endif %}
 {% if analytics.seasons %}
 <section class="card stack">
   <h2>Старты по сезонам</h2>
-  <div style="position:relative;height:240px"><canvas id="season-chart"></canvas></div>
+  <div class="chart-box" style="height:240px"><canvas id="season-chart"></canvas></div>
   <p class="muted small">Старт — день соревнования. Победы и призовые места — в финалах и видах без забегов.</p>
 </section>
 {% endif %}
@@ -149,16 +149,48 @@
 .medal-icon.gold { stroke: #D4A82C; } .medal-icon.silver { stroke: #A9A9B3; } .medal-icon.bronze { stroke: #B8763E; }
 .medal-count { position: absolute; top: -3px; right: -3px; background: #D9CCF2; color: #232357; font: 600 18px "IBM Plex Mono", monospace;
   padding: 4px 8px; border-radius: 0 12px 0 8px; }
+.chart-box { position: relative; }
+.chart-tip { position: absolute; z-index: 5; min-width: 180px; max-width: 280px; padding: 12px 14px; background: #fff; color: #232357;
+  border-radius: 14px; box-shadow: 0 12px 32px rgba(35,35,87,.18), 0 2px 6px rgba(35,35,87,.08); border: 1px solid #ECECF3;
+  pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s, left .12s, top .12s; font-size: 13px; line-height: 1.35; }
+.chart-tip.on { opacity: 1; transform: none; }
+.chart-tip::after { content: ""; position: absolute; left: var(--arrow, 50%); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: #fff;
+  border-right: 1px solid #ECECF3; border-bottom: 1px solid #ECECF3; transform: rotate(45deg); }
+.chart-tip.below::after { bottom: auto; top: -7px; transform: rotate(225deg); }
+.tip-head { color: #6B6B85; font-size: 12px; font-weight: 500; margin-bottom: 2px; }
+.tip-value { display: flex; align-items: center; gap: 8px; font: 600 22px/1.2 "IBM Plex Mono", monospace; margin-bottom: 6px; }
+.tip-unit { font: 500 13px "Golos Text", sans-serif; color: #6B6B85; }
+.tip-chip { font: 600 11px "IBM Plex Mono", monospace; padding: 3px 7px; border-radius: 999px; background: #F0EFF6; color: #6B6B85; }
+.tip-chip.up { background: #E3F4EB; color: #1E8E5A; } .tip-chip.down { background: #FCE8E6; color: #D93025; }
+.tip-chip.gold { background: #FBF1D9; color: #8A6A16; font-family: "Golos Text", sans-serif; }
+.tip-row { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
+.tip-row span { color: #6B6B85; display: flex; align-items: center; gap: 6px; } .tip-row b { font: 600 13px "IBM Plex Mono", monospace; }
+.tip-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.tip-note { margin-top: 4px; font-size: 12px; color: #B05A1E; }
+.tip-comp { margin-top: 8px; padding-top: 8px; border-top: 1px solid #ECECF3; font-size: 12px; color: #232357; }
 .athlete-tabs { margin: 4px 0 16px; }
 .sb-chart .btn-link { margin-top: 6px; background: none; border: 0; padding: 4px 0; color: #3A3BA8; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
 .tab-pane { gap: 20px; }
 .tab-pane[hidden] { display: none !important; }
 .limits-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 12px 16px; background: #E9E4F7; border-radius: 12px; }
-.limits-bar label { display: flex; gap: 8px; align-items: center; }
+.limits-bar label { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 500; color: #4A4A6A; }
+.limits-bar select, .limits-bar input[type=date] { -webkit-appearance: none; appearance: none; font: 500 15px "Golos Text", sans-serif; color: #232357;
+  height: 40px; padding: 0 14px; background-color: #fff; border: 1px solid transparent; border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(35,35,87,.08); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.limits-bar select { padding-right: 38px; max-width: 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%233A3BA8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; }
+.limits-bar input[type=date] { font-family: "IBM Plex Mono", monospace; font-size: 14px; }
+.limits-bar input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .6; }
+.limits-bar select:hover, .limits-bar input[type=date]:hover { border-color: #C9C3E6; }
+.limits-bar select:focus-visible, .limits-bar input[type=date]:focus-visible { outline: none; border-color: #3A3BA8; box-shadow: 0 0 0 3px rgba(58,59,168,.18); }
+.limits-bar input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #232357; cursor: pointer; }
+@media (max-width: 560px) { .limits-bar label { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr); } .limits-bar label:has(input[type=checkbox]) { grid-template-columns: 18px 1fr; } .limits-bar select, .limits-bar input[type=date] { width: 100%; min-width: 0; } }
 .limits-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 16px; align-items: start; }
 .limits-legend { list-style: none; margin: 0; padding: 12px; background: #F4F4F4; border-radius: 12px; font-size: 14px; }
-.limits-legend li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
-.limits-legend i { width: 22px; height: 12px; border-radius: 3px; display: inline-block; }
+.limits-legend li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.limits-legend li b { margin-left: auto; font-weight: 600; color: #232357; }
+.limits-legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
 @media (max-width: 700px) { .limits-wrap { grid-template-columns: 1fr; } }
 .sb-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
 .results-table td, .results-table th { white-space: nowrap; }
@@ -174,23 +206,90 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
 <script>
 (function () {
   var built = false;
+  var NAVY = "#232357", INK = "#3A3BA8", MUTED = "#6B6B85", GRID = "#ECECF3", DROP = "#D93025", UP = "#1E8E5A";
+  var MONO = "'IBM Plex Mono', ui-monospace, monospace";
+  if (window.Chart) {
+    Chart.defaults.font.family = "'Golos Text', system-ui, sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = MUTED;
+    Chart.defaults.borderColor = GRID;
+    Chart.defaults.animation.duration = 450;
+    Chart.defaults.plugins.legend.labels.usePointStyle = true;
+    Chart.defaults.plugins.legend.labels.pointStyle = "circle";
+    Chart.defaults.plugins.legend.labels.boxWidth = 8;
+    Chart.defaults.plugins.legend.labels.boxHeight = 8;
+    Chart.defaults.plugins.legend.labels.padding = 16;
+  }
   function fmt(v, unit) {
     if (unit === "points") return String(Math.round(v));
     if (unit === "time" && v >= 60) { var m = Math.floor(v / 60), s = (v - m * 60).toFixed(2); return m + ":" + (s < 10 ? "0" : "") + s; }
     return v.toFixed(2);
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function ruDate(iso) { return iso ? iso.split("-").reverse().join(".") : ""; }
+  // Оси в стиле сайта: только горизонтальная сетка, без рамки, цифры моноширинным шрифтом
+  function axes(y) {
+    return {
+      x: {grid: {display: false}, border: {color: "#D5D5E2"}, ticks: {color: MUTED, padding: 6}},
+      y: Object.assign({grid: {color: GRID, drawTicks: false}, border: {display: false},
+                        ticks: {color: MUTED, padding: 10, font: {family: MONO, size: 11}}}, y || {})
+    };
+  }
+  // Подсказка — HTML-карточка над точкой: белая, с тенью, не вылезает за край графика.
+  // content(tooltip) возвращает разметку карточки или "" (тогда карточку прячем).
+  function cardTooltip(content) {
+    return {enabled: false, external: function (ctx) {
+      var ch = ctx.chart, t = ctx.tooltip, box = ch.canvas.parentNode, tip = box.querySelector(".chart-tip");
+      if (!tip) { tip = document.createElement("div"); tip.className = "chart-tip"; tip.setAttribute("role", "status"); box.appendChild(tip); }
+      var html = t.opacity && t.dataPoints && t.dataPoints.length ? content(t) : "";
+      if (!html) { tip.classList.remove("on"); return; }
+      tip.innerHTML = html;
+      var p = t.dataPoints[0].element, w = tip.offsetWidth, h = tip.offsetHeight, W = box.clientWidth;
+      var px = t.caretX, py = t.caretY, gap = 18;
+      var left = Math.max(4, Math.min(W - w - 4, px - w / 2));
+      var top = py - h - gap, below = top < 0;
+      if (below) top = py + gap;
+      tip.style.left = left + "px"; tip.style.top = top + "px";
+      tip.style.setProperty("--arrow", Math.max(14, Math.min(w - 14, px - left)) + "px");
+      tip.classList.toggle("below", below);
+      tip.classList.add("on");
+    }};
+  }
+  function tipRows(rows) {
+    return rows.filter(function (r) { return r[1]; }).map(function (r) {
+      return '<div class="tip-row"><span>' + esc(r[0]) + "</span><b>" + esc(r[1]) + "</b></div>"; }).join("");
+  }
+  function place(p) { return p ? p + "-е" : ""; }
+  // Вертикальная направляющая под наведённой точкой
+  var guide = {id: "guide", beforeDatasetsDraw: function (ch) {
+    var a = ch.getActiveElements(); if (!a.length) return;
+    var x = a[0].element.x, ctx = ch.ctx, area = ch.chartArea;
+    ctx.save(); ctx.strokeStyle = "rgba(35,35,87,.25)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke(); ctx.restore();
+  }};
+  // Мягкая заливка под линией, к низу графика (у бега ось перевёрнута — заливка всё равно вниз)
+  function areaFill(color) {
+    return function (c) {
+      var area = c.chart.chartArea; if (!area) return "transparent";
+      var g = c.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+      g.addColorStop(0, color + "33"); g.addColorStop(1, color + "00"); return g;
+    };
   }
   // График СБ по годам: основные виды, стадион и зал отдельно; у бега ось перевёрнута — выше значит быстрее.
   // По умолчанию ось — вокруг личного рекорда (детские сезоны не сжимают взрослые), «Вся карьера» показывает всё.
   // Над точками подписан результат, спад к прошлому сезону — красный пунктир.
   function sbCharts() {
     var el = document.getElementById("sb-chart-data"); if (!el) return;
-    var colors = ["#232357", "#3A3BA8"], DROP = "#D93025";
+    var colors = [NAVY, "#9C8FD6"];
     var labels = {id: "sbLabels", afterDatasetsDraw: function (ch) {
-      var ctx = ch.ctx; ctx.save(); ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+      var ctx = ch.ctx; ctx.save(); ctx.font = "600 11px " + MONO; ctx.textAlign = "center";
+      ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = "#fff";
       ch.data.datasets.forEach(function (d, i) {
+        if (!ch.isDatasetVisible(i)) return;
         ch.getDatasetMeta(i).data.forEach(function (p, k) {
-          var raw = d.data[k]; if (raw.x < ch.scales.x.min || raw.x > ch.scales.x.max) return;
-          ctx.fillStyle = raw.drop ? DROP : "#232357"; ctx.fillText(raw.r, p.x, p.y - 9);
+          var raw = d.data[k];
+          ctx.strokeText(raw.r, p.x, p.y - 11);
+          ctx.fillStyle = raw.drop ? DROP : NAVY; ctx.fillText(raw.r, p.x, p.y - 11);
         });
       });
       ctx.restore();
@@ -201,6 +300,7 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
         l.points.forEach(function (p, k) {
           var prev = l.points[k - 1];
           p.delta = prev ? p.y - prev.y : null;
+          p.prevX = prev ? prev.x : null;
           p.drop = prev ? (c.lower ? p.y > prev.y : p.y < prev.y) : false;
           all.push(p);
         });
@@ -210,31 +310,43 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
       var near = all.filter(function (p) { return c.lower ? p.y <= band : p.y >= band; });
       var x0 = Math.min.apply(null, near.map(function (p) { return p.x; }));
       var xs = all.map(function (p) { return p.x; }), xMin = Math.min.apply(null, xs), xMax = Math.max.apply(null, xs);
-      function yRange(pts) {
-        var v = pts.map(function (p) { return p.y; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
-        var pad = Math.max((hi - lo) * 0.2, Math.abs(best) * 0.01);
-        return {min: lo - pad, max: hi + pad};
-      }
-      var focus = yRange(all.filter(function (p) { return p.x >= x0; })), full = yRange(all);
+      var whole = false;
+      // в «лучших годах» ранние сезоны не рисуем совсем, чтобы линия не уходила за левый край
+      function lineData(l) { return whole ? l.points : l.points.filter(function (p) { return p.x >= x0; }); }
+      function years() { var out = []; for (var y = whole ? xMin : x0; y <= xMax; y++) out.push(y); return out; }
       var canvas = document.getElementById("sbc-" + (i + 1));
-      var chart = new Chart(canvas, {type: "line", plugins: [labels],
-        data: {datasets: c.lines.map(function (l, j) { return {label: l.label, data: l.points, borderColor: colors[j], backgroundColor: colors[j], tension: 0, pointRadius: 4,
+      var many = c.lines.length > 1;
+      var chart = new Chart(canvas, {type: "line", plugins: [guide, labels],
+        data: {datasets: c.lines.map(function (l, j) { return {label: l.label, data: lineData(l), borderColor: colors[j], borderWidth: 2.5,
+          backgroundColor: areaFill(colors[j]), fill: j === 0 && !many ? "start" : false, tension: 0.3, cubicInterpolationMode: "monotone",
+          pointRadius: 4.5, pointHoverRadius: 7, pointBorderWidth: 2, pointHoverBorderWidth: 3, pointBorderColor: "#fff",
           pointBackgroundColor: function (ctx) { return ctx.raw && ctx.raw.drop ? DROP : colors[j]; },
           segment: {borderColor: function (s) { return s.p1.raw && s.p1.raw.drop ? DROP : colors[j]; }, borderDash: function (s) { return s.p1.raw && s.p1.raw.drop ? [6, 4] : undefined; }}}; })},
-        options: {maintainAspectRatio: false, parsing: {xAxisKey: "x", yAxisKey: "y"}, layout: {padding: {top: 18}},
-          scales: {x: {type: "linear", min: x0 - 0.3, max: xMax + 0.3, ticks: {stepSize: 1, callback: function (v) { return Number.isInteger(v) ? v : ""; }}},
-                   y: {reverse: c.lower, min: focus.min, max: focus.max, ticks: {callback: function (v) { return fmt(v, c.unit); }}}},
-          plugins: {legend: {display: c.lines.length > 1}, tooltip: {callbacks: {label: function (t) {
-            var d = t.raw.delta, s = t.dataset.label + " " + t.raw.x + ": " + t.raw.r;
-            if (d !== null) { var better = c.lower ? d < 0 : d > 0; s += "  (" + (better ? "лучше" : d === 0 ? "так же" : "хуже") + " на " + fmt(Math.abs(d), c.unit === "points" ? "points" : "") + ")"; }
-            return s; }}}}}});
+        options: {maintainAspectRatio: false, parsing: {xAxisKey: "x", yAxisKey: "y"}, layout: {padding: {top: 20, left: 4, right: 12}},
+          interaction: {mode: "nearest", intersect: false},
+          scales: Object.assign(axes({reverse: c.lower, grace: "8%", ticks: {color: MUTED, padding: 10, font: {family: MONO, size: 11}, maxTicksLimit: 6,
+                                       callback: function (v) { return fmt(v, c.unit); }}}), {
+            x: {type: "linear", min: x0 - 0.5, max: xMax + 0.5, grid: {display: false}, border: {color: "#D5D5E2"},
+                afterBuildTicks: function (s) { s.ticks = years().map(function (y) { return {value: y}; }); },
+                ticks: {color: MUTED, autoSkip: true, maxRotation: 0, callback: function (v) { return String(v); }}}}),
+          plugins: {legend: {display: many, position: "bottom"}, tooltip: cardTooltip(function (t) {
+            var r = t.dataPoints[0].raw, d = r.delta, chip = "";
+            if (d !== null) {
+              var better = c.lower ? d < 0 : d > 0, same = Math.abs(d) < 1e-9;
+              chip = '<span class="tip-chip ' + (same ? "" : better ? "up" : "down") + '">' + (same ? "=" : better ? "▲ " : "▼ ") +
+                (same ? "" : fmt(Math.abs(d), c.unit === "points" ? "points" : "")) + " к " + r.prevX + "</span>";
+            }
+            return '<div class="tip-head">Сезон ' + r.x + (many ? " · " + esc(t.dataPoints[0].dataset.label) : "") + "</div>" +
+              '<div class="tip-value">' + esc(r.r) + chip + "</div>" +
+              tipRows([["Дата", ruDate(r.d)], ["Ветер", r.w], ["Место", place(r.p)]]) +
+              (r.c ? '<div class="tip-comp">' + esc(r.c) + "</div>" : "");
+          })}}});
       if (x0 > xMin) {
         var btn = document.createElement("button"); btn.type = "button"; btn.className = "btn-link small"; btn.textContent = "Вся карьера (с " + xMin + ")";
-        var whole = false;
         btn.addEventListener("click", function () {
           whole = !whole;
-          chart.options.scales.x.min = (whole ? xMin : x0) - 0.3;
-          var r = whole ? full : focus; chart.options.scales.y.min = r.min; chart.options.scales.y.max = r.max;
+          chart.options.scales.x.min = (whole ? xMin : x0) - 0.5;
+          chart.data.datasets.forEach(function (ds, j) { ds.data = lineData(c.lines[j]); });
           btn.textContent = whole ? "Лучшие годы (с " + x0 + ")" : "Вся карьера (с " + xMin + ")";
           chart.update();
         });
@@ -246,13 +358,21 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
   function limits(data) {
     var sel = document.getElementById("lim-disc"); if (!sel) return;
     var from = document.getElementById("lim-from"), to = document.getElementById("lim-to"), reg = document.getElementById("lim-regular");
-    var chart = new Chart(document.getElementById("lim-chart"), {type: "bar", data: {labels: [], datasets: [{data: [], backgroundColor: []}]},
-      options: {maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}});
+    var lower = false;
+    var chart = new Chart(document.getElementById("lim-chart"), {type: "bar", data: {labels: [], datasets: [{data: [], backgroundColor: [],
+        borderRadius: 8, borderSkipped: "bottom", maxBarThickness: 56, hoverBackgroundColor: INK}]},
+      options: {maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: cardTooltip(function (t) {
+          var p = t.dataPoints[0], n = p.raw;
+          return '<div class="tip-head">' + (lower ? "Не медленнее " : "Не меньше ") + esc(p.label) + "</div>" +
+            '<div class="tip-value">' + n + '<span class="tip-unit"> ' + "раз" + "</span></div>";
+        })},
+        scales: axes({beginAtZero: true, ticks: {color: MUTED, padding: 10, precision: 0, font: {family: MONO, size: 11}}})}});
+    chart.options.scales.x.ticks.font = {family: MONO, size: 11};
     var STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
-    var PALETTE = ["#9C8FD6", "#B3A4D9", "#C9B8DA", "#EDDDF0", "#F0C98A", "#E7A866", "#DD8A4A", "#D06C35"];
+    var PALETTE = ["#C9C3E6", "#B5ACE0", "#A194D8", "#8C7DCF", "#7666C4", "#5F51B6", "#4A3FA3", "#232357"];
     function setRange(d) { from.value = d.res.reduce(function (a, r) { return r[0] < a ? r[0] : a; }, "9999"); to.value = d.res.reduce(function (a, r) { return r[0] > a ? r[0] : a; }, ""); }
     function draw() {
-      var d = data.disciplines[+sel.value], lower = d.lower;
+      var d = data.disciplines[+sel.value]; lower = d.lower;
       var vals = d.res.filter(function (r) { return (!reg.checked || r[2]) && (!from.value || r[0] >= from.value) && (!to.value || r[0] <= to.value); })
         .map(function (r) { return r[1]; }).sort(function (a, b) { return lower ? a - b : b - a; });
       var legend = document.getElementById("lim-legend"); legend.innerHTML = "";
@@ -272,7 +392,7 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
       chart.update();
       th.slice().reverse().forEach(function (t, k) {
         var i = th.length - 1 - k, li = document.createElement("li");
-        li.innerHTML = '<i style="background:' + chart.data.datasets[0].backgroundColor[i] + '"></i>' + (lower ? "≤ " : "≥ ") + fmt(t, d.unit) + " : " + counts[i];
+        li.innerHTML = '<i style="background:' + chart.data.datasets[0].backgroundColor[i] + '"></i><span>' + (lower ? "≤ " : "≥ ") + fmt(t, d.unit) + "</span><b>" + counts[i] + "</b>";
         legend.appendChild(li);
       });
     }
@@ -282,26 +402,42 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
   }
   function seasons(data) {
     var el = document.getElementById("season-chart"); if (!el) return;
-    var s = data.seasons;
+    var s = data.seasons, bar = {borderRadius: 6, borderSkipped: "bottom", maxBarThickness: 26, categoryPercentage: 0.7, barPercentage: 0.9};
     new Chart(el, {type: "bar", data: {labels: s.map(function (r) { return r.year; }), datasets: [
-        {label: "Старты", data: s.map(function (r) { return r.starts; }), backgroundColor: "#C9C3E6"},
-        {label: "Победы", data: s.map(function (r) { return r.wins; }), backgroundColor: "#D4A82C"},
-        {label: "2–3 места", data: s.map(function (r) { return r.podiums; }), backgroundColor: "#B8763E"}]},
-      options: {maintainAspectRatio: false, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}});
+        Object.assign({label: "Старты", data: s.map(function (r) { return r.starts; }), backgroundColor: "#C9C3E6"}, bar),
+        Object.assign({label: "Победы", data: s.map(function (r) { return r.wins; }), backgroundColor: "#EDC168"}, bar),
+        Object.assign({label: "2–3 места", data: s.map(function (r) { return r.podiums; }), backgroundColor: "#B8763E"}, bar)]},
+      options: {maintainAspectRatio: false, interaction: {mode: "index", intersect: false},
+        plugins: {legend: {position: "bottom"}, tooltip: cardTooltip(function (t) {
+          return '<div class="tip-head">Сезон ' + esc(t.dataPoints[0].label) + "</div>" + t.dataPoints.map(function (p) {
+            return '<div class="tip-row"><span><i class="tip-dot" style="background:' + p.dataset.backgroundColor + '"></i>' + esc(p.dataset.label) + "</span><b>" + p.raw + "</b></div>"; }).join("");
+        })},
+        scales: axes({beginAtZero: true, ticks: {color: MUTED, padding: 10, precision: 0, font: {family: MONO, size: 11}}})}});
   }
   // Результаты сезона: выбор года и вида, точки по датам; у бега ось перевёрнута — выше значит лучше
   function seasonResults(data) {
     var ys = document.getElementById("ss-year"), ds = document.getElementById("ss-disc"); if (!ys) return;
-    var all = data.by_season, years = {};
+    var all = data.by_season, years = {}, unit = "", lower = false;
     all.forEach(function (d) { d.res.forEach(function (r) { years[r[0].slice(0, 4)] = 1; }); });
     Object.keys(years).sort().reverse().forEach(function (y) { ys.add(new Option(y, y)); });
     var rows = [];
-    var chart = new Chart(document.getElementById("ss-chart"), {type: "line", data: {labels: [], datasets: [{data: [], borderColor: "#3A3BA8",
-        backgroundColor: "#3A3BA8", tension: 0, pointRadius: 5, pointHoverRadius: 7}]},
-      options: {maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {
-        title: function (t) { return rows[t[0].dataIndex][0].split("-").reverse().join("."); },
-        label: function (t) { var r = rows[t.dataIndex]; return [r[3] + (r[5] ? " (" + r[5] + ")" : "") + (r[6] ? " · " + r[6] : ""), r[4]]; }}}},
-        scales: {y: {ticks: {}}}}});
+    // строка: [дата, значение, зачётный, результат, соревнование, раунд, снаряд, ветер, место]
+    var chart = new Chart(document.getElementById("ss-chart"), {type: "line", plugins: [guide], data: {labels: [], datasets: [{data: [], borderColor: INK, borderWidth: 2.5,
+        backgroundColor: areaFill(INK), fill: "start", tension: 0.3, cubicInterpolationMode: "monotone",
+        pointRadius: 5, pointHoverRadius: 8, pointBorderWidth: 2, pointHoverBorderWidth: 3}]},
+      options: {maintainAspectRatio: false, layout: {padding: {top: 8, right: 8}}, interaction: {mode: "nearest", intersect: false, axis: "x"},
+        plugins: {legend: {display: false}, tooltip: cardTooltip(function (t) {
+          var r = rows[t.dataPoints[0].dataIndex], note = "";
+          if (!r[2]) note = r[6] ? "Облегчённый снаряд" : "Попутный ветер больше +2,0";
+          return '<div class="tip-head">' + ruDate(r[0]) + (r[5] ? " · " + esc(r[5]) : "") + "</div>" +
+            '<div class="tip-value">' + esc(r[3]) + (r[8] === 1 ? '<span class="tip-chip gold">1-е место</span>' : "") + "</div>" +
+            tipRows([["Ветер", r[7]], ["Место", r[8] > 1 ? place(r[8]) : ""], ["Снаряд", r[6]]]) +
+            (note ? '<div class="tip-note">' + note + " — не в зачёт</div>" : "") +
+            (r[4] ? '<div class="tip-comp">' + esc(r[4]) + "</div>" : "");
+        })},
+        scales: axes({grace: "10%", ticks: {color: MUTED, padding: 10, maxTicksLimit: 7, font: {family: MONO, size: 11}, callback: function (v) { return fmt(v, unit); }}})}});
+    chart.options.scales.x.offset = true;
+    chart.options.scales.x.ticks.font = {family: MONO, size: 11};
     function fillDiscs() {
       var y = ys.value, keep = ds.value; ds.innerHTML = "";
       all.forEach(function (d, i) {
@@ -312,12 +448,16 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
     }
     function draw() {
       var d = all[+ds.value]; if (!d) return;
+      unit = d.unit; lower = d.lower;
       rows = d.res.filter(function (r) { return r[0].slice(0, 4) === ys.value; });
+      var set = chart.data.datasets[0];
       chart.data.labels = rows.map(function (r) { return r[0].slice(8, 10) + "." + r[0].slice(5, 7); });
-      chart.data.datasets[0].data = rows.map(function (r) { return r[1]; });
-      chart.data.datasets[0].pointBackgroundColor = rows.map(function (r) { return r[2] ? "#3A3BA8" : "#fff"; });
-      chart.options.scales.y.reverse = d.lower;
-      chart.options.scales.y.ticks.callback = function (v) { return fmt(v, d.unit); };
+      set.data = rows.map(function (r) { return r[1]; });
+      // пустая точка — попутный ветер больше +2,0 или облегчённый снаряд
+      set.pointBackgroundColor = rows.map(function (r) { return r[2] ? INK : "#fff"; });
+      set.pointBorderColor = rows.map(function (r) { return r[2] ? "#fff" : INK; });
+      set.fill = "start";
+      chart.options.scales.y.reverse = lower;
       chart.update();
     }
     ys.addEventListener("change", function () { fillDiscs(); draw(); });

@@ -221,3 +221,4 @@ def test_achievements_tab_and_season_results(db, client):
     data = page.context["analytics"]["by_season"]
     assert data[0]["code"] == "pole-vault" and [r[0] for r in data[0]["res"]] == ["2025-06-01", "2026-02-01", "2026-07-22"]
     assert 'id="ss-chart"' in page.content.decode()
+    assert data[0]["res"][0][7:] == ["", 0]          # ветра и места нет — пустые поля для подсказки
