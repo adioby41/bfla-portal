@@ -25,22 +25,21 @@
 
     cat ~/.ssh/github_actions
 
-Показать «отпечаток» сервера (нужен, чтобы GitHub не подключился к подменённому серверу):
-
-    ssh-keyscan -p 22022 127.0.0.1 2>/dev/null | sed 's/127\.0\.0\.1/93.125.82.105/'
+Ключ самого сервера (чтобы GitHub не подключился к подменённому) уже лежит в `.github/known_hosts`.
+Если сервер переустановят и ключ сменится, обновить этот файл выводом
+`ssh-keyscan -p 22022 -t ed25519 127.0.0.1 | sed 's/127\.0\.0\.1/93.125.82.105/'`.
 
 Ключ никому не пересылать, в чат не вставлять.
 
 ### 2. В GitHub: секреты
 
-Репозиторий → Settings → Secrets and variables → Actions → New repository secret. Создать четыре:
+Репозиторий → Settings → Secrets and variables → Actions → New repository secret. Создать три:
 
 | Имя | Значение |
 |---|---|
 | `DEPLOY_SSH_KEY` | вывод `cat ~/.ssh/github_actions` |
 | `DEPLOY_HOST` | `93.125.82.105` |
 | `DEPLOY_PORT` | `22022` |
-| `DEPLOY_KNOWN_HOSTS` | вывод команды `ssh-keyscan ...` (все строки) |
 
 После этого файл `~/.ssh/github_actions` на сервере можно удалить (`rm ~/.ssh/github_actions`),
 публичная часть в `authorized_keys` остаётся.

@@ -4,7 +4,7 @@ name: Выкладка на сервер
 #  - автоматически, когда в main что-то слито и тесты (workflow «Tests») прошли;
 #  - вручную кнопкой Run workflow (Actions → «Выкладка на сервер»).
 # Секреты репозитория: DEPLOY_SSH_KEY (приватный ключ), DEPLOY_HOST, DEPLOY_PORT,
-# DEPLOY_KNOWN_HOSTS (строка ключа сервера, необязательно, см. docs/deploy-github.md).
+# ключ сервера в .github/known_hosts (см. docs/deploy-github.md).
 
 on:
   workflow_run:

@@ -20,11 +20,11 @@ if ! ssh-keygen -y -f ~/.ssh/deploy > ~/.ssh/deploy.pub 2>/dev/null; then
 fi
 echo "Ключ: $(ssh-keygen -lf ~/.ssh/deploy.pub | awk '{print $2, $3}')"
 
-# known_hosts: каждая запись начинается с [хост]:порт или с хоста
+# known_hosts: ключ сервера лежит в репозитории (.github/known_hosts, он не секретный).
+# Секрет DEPLOY_KNOWN_HOSTS добавляется к нему, если задан и похож на запись known_hosts.
+cp "$(dirname "$0")/../known_hosts" ~/.ssh/known_hosts
 if [ -n "${KNOWN:-}" ]; then
-  printf '%s\n' "$KNOWN" | tr -d '\r' | sed -E 's/[[:space:]]+(\[[0-9.]+\]:[0-9]+ )/\n\1/g' | sed '/^[[:space:]]*$/d' > ~/.ssh/known_hosts
-else
-  ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts 2>/dev/null
+  printf '%s\n' "$KNOWN" | tr -d '\r' | sed -E 's/[[:space:]]+(\[[0-9.]+\]:[0-9]+ )/\n\1/g' | grep -E ' (ssh-|ecdsa-)' >> ~/.ssh/known_hosts || true
 fi
 echo "Ключей сервера в known_hosts: $(ssh-keygen -lf ~/.ssh/known_hosts 2>/dev/null | wc -l)"
 
