@@ -1,0 +1,101 @@
+name: Разовый скрипт на сервере
+
+# Запуск разового Django-скрипта из tools/oneoff/ на боевой базе.
+# Actions → «Разовый скрипт на сервере» → Run workflow, или:
+#   gh workflow run oneoff.yml -f script=tools/oneoff/x.py -f ref=<ветка> -f apply=false
+#
+# Скрипт обязан содержать строку верхнего уровня `DRY = True` (или False).
+# Workflow сам выставляет её по флажку apply:
+#   apply=false (по умолчанию) — пробный прогон, скрипт должен откатить транзакцию;
+#   apply=true — сначала бэкап базы в /var/backups/bfla/before-<имя>-<дата>.sql.gz,
+#                затем запись и сброс кэша redis.
+# Скрипт берётся из указанной ветки (ref) этого репозитория. Вывод — в лог запуска.
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Путь к скрипту, например tools/oneoff/merge_dubli_vysokaya.py"
+        required: true
+        type: string
+      ref:
+        description: "Ветка или коммит, откуда взять скрипт"
+        required: true
+        default: main
+        type: string
+      apply:
+        description: "Записать в базу (без флажка — пробный прогон)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+run-name: "${{ inputs.apply && 'ЗАПИСЬ' || 'Пробный прогон' }}: ${{ inputs.script }} (${{ inputs.ref }})"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скрипт из ветки ${{ inputs.ref }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: src
+
+      - name: Проверить скрипт
+        env:
+          SCRIPT: ${{ inputs.script }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          case "$SCRIPT" in
+            tools/oneoff/*.py) ;;
+            *) echo "::error::Можно запускать только tools/oneoff/*.py"; exit 1 ;;
+          esac
+          case "$SCRIPT" in *..*) echo "::error::Недопустимый путь"; exit 1 ;; esac
+          cd src
+          [ -f "$SCRIPT" ] || { echo "::error::Нет файла $SCRIPT в ${{ inputs.ref }}"; exit 1; }
+          if ! grep -qE '^DRY *= *(True|False)\b' "$SCRIPT"; then
+            echo "::error::В скрипте нет строки 'DRY = True' верхнего уровня"; exit 1
+          fi
+          if [ "$APPLY" = "true" ]; then VAL=False; else VAL=True; fi
+          sed -E "s/^DRY *= *(True|False)\b/DRY = $VAL/" "$SCRIPT" > /tmp/script.py
+          grep -nE '^DRY *=' /tmp/script.py
+          echo "NAME=$(basename "$SCRIPT" .py | tr -cd 'A-Za-z0-9_-')" >> "$GITHUB_ENV"
+          echo "Коммит скрипта: $(git log -1 --format='%h %s')"
+
+      - name: SSH-ключ
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash .github/scripts/ssh-setup.sh
+
+      - name: Бэкап базы
+        if: inputs.apply
+        run: |
+          ssh prod "set -e
+            cd /opt/bfla-portal
+            mkdir -p /var/backups/bfla
+            F=/var/backups/bfla/before-$NAME-\$(date +%F-%H%M).sql.gz
+            docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"' < /dev/null | gzip > \$F
+            # Пустой или битый дамп — останавливаемся
+            [ \$(stat -c %s \$F) -gt 100000 ] || { echo 'Бэкап подозрительно маленький'; exit 1; }
+            gunzip -t \$F
+            ls -la \$F"
+
+      - name: Запуск скрипта
+        run: |
+          ssh prod 'cd /opt/bfla-portal && docker compose -f docker-compose.prod.yml exec -T web python manage.py shell' < /tmp/script.py
+
+      - name: Сбросить кэш
+        if: inputs.apply
+        run: ssh prod 'cd /opt/bfla-portal && docker compose -f docker-compose.prod.yml exec -T redis redis-cli FLUSHALL'
