@@ -16,6 +16,11 @@ jobs:
           HOST: ${{ secrets.DEPLOY_HOST }}
           PORT: ${{ secrets.DEPLOY_PORT }}
           KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: bash .github/scripts/ssh-setup.sh
+        run: |
+          # Отпечаток сервера не секрет: показываем, что пришло в DEPLOY_KNOWN_HOSTS и что отдаёт сервер
+          echo "длина DEPLOY_KNOWN_HOSTS: ${#KNOWN}"
+          printf '%s' "$KNOWN" | head -c 60 | od -c | head -4 | sed 's/^/known: /'
+          ssh-keyscan -p "$PORT" -t ed25519 "$HOST" 2>/dev/null | sed 's/^/keyscan: /'
+          bash .github/scripts/ssh-setup.sh
       - name: Подключиться и только прочитать состояние
         run: ssh prod 'cd /opt/bfla-portal && git log -1 --oneline && docker compose -f docker-compose.prod.yml ps --format "{{.Service}} {{.State}}"'
