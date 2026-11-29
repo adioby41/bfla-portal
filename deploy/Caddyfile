@@ -68,3 +68,6 @@
 		file_server
 	}
 }
+game.dziamidzik.online {
+	reverse_proxy 172.18.0.1:3010
+}
