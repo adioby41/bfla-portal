@@ -9,22 +9,22 @@
     <div class="comp-meta">{{ school.region }}{% if school.kind %} · {{ school.kind }}{% endif %}{% if school.address %} · {{ school.address }}{% endif %}</div>
     {% if school.description %}<div class="stack">{{ school.description|linebreaks }}</div>{% endif %}
   </div>
-  <div class="comp-side"><span class="badge">Выступают: <span class="mono">{{ now|length }}</span></span> <span class="badge">Занимались: <span class="mono">{{ past|length }}</span></span></div>
+  <div class="comp-side"><span class="badge">Спортсмены: <span class="mono">{{ now|length }}</span></span> <span class="badge">Ранее: <span class="mono">{{ past|length }}</span></span></div>
 </section>
 <section class="card stack">
-  <h2>Выступают сейчас</h2>
+  <h2>Спортсмены</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Год рождения</th><th>Регион</th></tr>
     {% for a in now %}<tr><td><span class="act-dot sm on"></span><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{{ a.affiliation }}</td></tr>
-    {% empty %}<tr><td colspan="3" class="muted">Действующих спортсменов нет.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="3" class="muted">Сейчас спортсменов нет.</td></tr>{% endfor %}
   </table></div>
 </section>
 <section class="card stack">
-  <h2>Занимались здесь</h2>
-  <p class="muted small">Перешли в другое учреждение (центр, училище, РЦОП) или закончили выступать.</p>
+  <h2>Ранее в учреждении</h2>
+  <p class="muted small">Сейчас в другом учреждении (центр, училище, РЦОП) или без результатов за последние 2 года.</p>
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Год рождения</th><th>Сейчас</th></tr>
-    {% for a in past %}<tr><td><span class="act-dot sm{% if a.current %} on{% endif %}"></span><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a>{% if a.hist.kind == "early" %} <span class="muted small">· начинал{% if a.sex == "F" %}а{% endif %} здесь</span>{% endif %}</td><td class="mono">{{ a.birth_date.year }}</td><td>{% if a.school %}{{ a.school }}{% elif not a.current %}<span class="muted">не выступает</span>{% endif %}</td></tr>
+    {% for a in past %}<tr><td><span class="act-dot sm{% if a.current %} on{% endif %}"></span><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a>{% if a.hist.kind == "early" %} <span class="muted small">· первое учреждение</span>{% endif %}</td><td class="mono">{{ a.birth_date.year }}</td><td>{% if a.school %}{{ a.school }}{% elif not a.current %}<span class="muted">нет результатов 2 года</span>{% endif %}</td></tr>
     {% empty %}<tr><td colspan="3" class="muted">Пока никого.</td></tr>{% endfor %}
   </table></div>
 </section>
