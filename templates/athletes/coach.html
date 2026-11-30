@@ -12,7 +12,7 @@
   <div class="comp-side"><span class="badge">Тренирует: <span class="mono">{{ now|length }}</span></span> <span class="badge">Тренировал: <span class="mono">{{ past|length }}</span></span></div>
 </section>
 <section class="card stack">
-  <h2>Тренирует сейчас</h2>
+  <h2>Тренируются сейчас</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Год рождения</th><th>Регион</th><th>Учреждение</th></tr>
     {% for a in now %}<tr><td><span class="act-dot sm on"></span><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}{% if a.age_category %} <span class="age-tag" title="Возрастная группа в этом году">{{ a.age_category }}</span>{% endif %}</td><td>{{ a.affiliation }}</td><td>{{ a.school|default:"" }}</td></tr>
