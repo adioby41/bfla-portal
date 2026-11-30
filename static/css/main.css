@@ -53,6 +53,9 @@ main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: f
 .site-footer { background: var(--navy); color: #b9bdc4; font-size: 13px; }
 .site-footer .wrap { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .site-footer a { color: #d6d9de; }
+.site-footer .footer-left { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.site-footer a.report-bug { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: #EDC168; color: #232357; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.site-footer a.report-bug:hover { background: #f3d08a; }
 .site-footer .site-version { font-size: 12px; opacity: .8; }
 .site-footer .footer-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .site-footer .dev-logo { display: block; height: 40px; width: auto; opacity: .9; }
