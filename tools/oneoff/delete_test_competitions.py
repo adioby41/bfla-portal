@@ -16,7 +16,7 @@ from apps.competitions.models import Competition
 DRY = True
 
 # id соревнований, подтверждённых к удалению
-DELETE_IDS = []
+DELETE_IDS = [10, 13, 11]
 
 TEST_RE = re.compile(r"тест|test|проверк|пробн|демо|demo|черновик", re.I)
 
