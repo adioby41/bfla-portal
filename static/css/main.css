@@ -59,6 +59,11 @@ main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: f
 .site-footer .site-version { font-size: 12px; opacity: .8; }
 .site-footer .footer-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .site-footer .dev-logo { display: block; height: 40px; width: auto; opacity: .9; }
+@media (max-width: 900px) {
+  .site-footer .wrap { flex-wrap: nowrap; padding-top: 16px; padding-bottom: 16px; }
+  .site-footer .footer-left { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .site-footer .footer-right { flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+}
 
 @media (max-width: 640px) {
   .wrap { padding: 0 16px; }
