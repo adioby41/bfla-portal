@@ -37,7 +37,7 @@
   {% if app.status == 'pending' or app.status == 'accepted' %}
   <form method="post" action="{% url 'entries:foreign_decide' app.pk %}" class="row-gap">{% csrf_token %}
     {% if app.status == 'pending' %}<button class="btn primary small" name="action" value="accept">Принять</button>{% endif %}
-    <input class="field" name="reason" maxlength="255" placeholder="Причина отклонения (уйдёт спортсмену)">
+    <input class="field" name="reason" maxlength="255" placeholder="Причина отклонения (уйдёт спортсмену)" aria-label="Причина отклонения">
     <button class="btn small" name="action" value="reject"{% if app.status == 'accepted' %} onclick="return confirm('Снять принятого спортсмена со всех видов?')"{% endif %}>{% if app.status == 'accepted' %}Снять со старта{% else %}Отклонить{% endif %}</button>
   </form>
   {% endif %}

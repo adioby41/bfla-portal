@@ -77,7 +77,7 @@
     <div class="row-gap" style="flex-wrap:wrap; align-items:center">
       <div id="hj-chips" class="row-gap" style="flex-wrap:wrap"></div>
       <span class="row-gap" style="align-items:center">
-        <input id="hj-new" class="field mono" placeholder="195" style="width:90px" inputmode="decimal" title="Новая высота: 195 → 1.95, можно с точкой 1.95 или 1,95">
+        <input id="hj-new" class="field mono" placeholder="195" aria-label="Новая высота" style="width:90px" inputmode="decimal" title="Новая высота: 195 → 1.95, можно с точкой 1.95 или 1,95">
         <button class="btn small" type="button" id="hj-add" title="Добавить высоту">+</button>
       </span>
     </div>
@@ -168,7 +168,7 @@
           <td><input class="field mono" name="react-{{ item.pk }}" value="{{ item.reaction|default_if_none:'' }}" style="width:70px" aria-label="Реакция">{% if item.false_start %} <b style="color:#c62828">фальстарт</b>{% endif %}</td>
         {% endif %}
         <td><input class="field" name="void-{{ item.pk }}" value="{{ item.void_reason }}" style="width:130px" placeholder="причина" aria-label="Снять очки"></td>
-        <td><select class="field" name="status-{{ item.pk }}"><option value="">—</option>{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></td>
+        <td><select class="field" name="status-{{ item.pk }}" aria-label="Статус"><option value="">—</option>{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></td>
         {% if not is_field %}<td><input class="field" name="snote-{{ item.pk }}" value="{{ item.status_note }}" style="width:90px" placeholder="TR 16.8" aria-label="Пункт правил"></td>{% endif %}
         <td class="mono"><b>{{ item.result }}</b></td>
         <td class="mono">{{ item.rank }}</td>

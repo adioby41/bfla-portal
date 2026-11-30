@@ -31,7 +31,7 @@
   <div class="row-gap">
     {% for g in groups %}
       <form method="post" action="{% url 'competitions:manage_delete_group' competition.pk g.pk %}" class="inline">
-        {% csrf_token %}<span class="limit">{{ g }} <button class="x" style="width:24px;height:24px;font-size:14px" title="Удалить группу" onclick="return confirm('Удалить группу?')">×</button></span>
+        {% csrf_token %}<span class="limit">{{ g }} <button class="x" style="width:32px;height:32px;font-size:16px" title="Удалить группу" onclick="return confirm('Удалить группу?')">×</button></span>
       </form>
     {% empty %}<span class="muted">Групп пока нет. Добавьте хотя бы одну, потом программу.</span>{% endfor %}
   </div>

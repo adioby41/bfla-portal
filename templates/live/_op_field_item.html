@@ -12,8 +12,8 @@
   {% elif item.current and not locked %}
     <div class="op-now">
       <span class="op-now-label">Попытка {{ item.current }}</span>
-      {% if wind %}<input class="field mono op-now-wind" id="w-{{ item.pk }}-{{ item.current }}" name="w-{{ item.pk }}-{{ item.current }}" value="{{ item.current_slot.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ item.current }}">{% endif %}
-      <input class="field mono op-now-mark" id="m-{{ item.pk }}-{{ item.current }}" name="m-{{ item.pk }}-{{ item.current }}" value="{{ item.current_slot.m|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="7,45" hx-post="{{ save_url }}" hx-trigger="change"{% if wind %} hx-include="#w-{{ item.pk }}-{{ item.current }}"{% endif %}>
+      {% if wind %}<input class="field mono op-now-wind" id="w-{{ item.pk }}-{{ item.current }}" name="w-{{ item.pk }}-{{ item.current }}" aria-label="Ветер, попытка {{ item.current }}" value="{{ item.current_slot.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ item.current }}">{% endif %}
+      <input class="field mono op-now-mark" id="m-{{ item.pk }}-{{ item.current }}" name="m-{{ item.pk }}-{{ item.current }}" aria-label="Результат, попытка {{ item.current }}" value="{{ item.current_slot.m|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="7,45" hx-post="{{ save_url }}" hx-trigger="change"{% if wind %} hx-include="#w-{{ item.pk }}-{{ item.current }}"{% endif %}>
       <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-vals='{"m-{{ item.pk }}-{{ item.current }}": "X"}'>X</button>
       <button type="button" class="btn op-key" hx-post="{{ save_url }}" hx-vals='{"m-{{ item.pk }}-{{ item.current }}": "-"}'>–</button>
     </div>
@@ -24,8 +24,8 @@
     <summary>Все попытки: {% for n, a in item.slots %}{% if a.m %}<span class="mono">{{ a.m }}</span>{% if not forloop.last %} · {% endif %}{% endif %}{% empty %}пока нет{% endfor %}</summary>
     <div class="op-attempts">
       {% for n, a in item.slots %}{% if n != item.current or locked or item.status %}<label class="op-att"><span class="muted small">{{ n }}</span>
-        <input class="field mono" id="m-{{ item.pk }}-{{ n }}" name="m-{{ item.pk }}-{{ n }}" value="{{ a.m|default:'' }}" inputmode="decimal" autocomplete="off" hx-post="{{ save_url }}" hx-trigger="change"{% if wind %} hx-include="#w-{{ item.pk }}-{{ n }}"{% endif %} {% if locked %}disabled{% endif %}>
-        {% if wind %}<input class="field mono op-att-wind" id="w-{{ item.pk }}-{{ n }}" name="w-{{ item.pk }}-{{ n }}" value="{{ a.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ n }}" {% if locked %}disabled{% endif %}>{% endif %}
+        <input class="field mono" id="m-{{ item.pk }}-{{ n }}" name="m-{{ item.pk }}-{{ n }}" aria-label="Результат, попытка {{ n }}" value="{{ a.m|default:'' }}" inputmode="decimal" autocomplete="off" hx-post="{{ save_url }}" hx-trigger="change"{% if wind %} hx-include="#w-{{ item.pk }}-{{ n }}"{% endif %} {% if locked %}disabled{% endif %}>
+        {% if wind %}<input class="field mono op-att-wind" id="w-{{ item.pk }}-{{ n }}" name="w-{{ item.pk }}-{{ n }}" aria-label="Ветер, попытка {{ n }}" value="{{ a.w|default:'' }}" inputmode="decimal" autocomplete="off" placeholder="ветер" hx-post="{{ save_url }}" hx-trigger="change" hx-include="#m-{{ item.pk }}-{{ n }}" {% if locked %}disabled{% endif %}>{% endif %}
       </label>{% endif %}{% endfor %}
     </div>
     <label class="op-status-row"><span class="muted small">Статус</span>{% include "live/_op_status.html" %}</label>

@@ -190,6 +190,14 @@ class Competition(models.Model):
         verbose_name = "соревнование"
         verbose_name_plural = "соревнования"
 
+
+    @property
+    def cover_url(self) -> str:
+        """Обложка для календаря и шапки: WebP 640 px вместо загруженного оригинала."""
+        from apps.competitions.services.images import cover_url
+
+        return cover_url(self.image)
+
     def __str__(self):
         return self.name
 

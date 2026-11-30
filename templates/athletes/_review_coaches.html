@@ -7,8 +7,8 @@
       <tr><th>Объединить</th><th>Оставить</th><th>Тренер</th><th>Место работы</th><th>Учеников</th></tr>
       {% for c in g.coaches %}
       <tr>
-        <td><input type="checkbox" name="coach" value="{{ c.pk }}" checked></td>
-        <td><input type="radio" name="keep" value="{{ c.pk }}" {% if c.pk == g.keep.pk %}checked{% endif %}></td>
+        <td><input type="checkbox" name="coach" value="{{ c.pk }}" checked aria-label="Объединять: {{ c }}"></td>
+        <td><input type="radio" name="keep" value="{{ c.pk }}" aria-label="Оставить запись: {{ c }}" {% if c.pk == g.keep.pk %}checked{% endif %}></td>
         <td><a href="{% url 'athletes:coach' c.pk %}" target="_blank">{{ c.last_name }} {{ c.first_name }} {{ c.middle_name }}</a> <span class="muted small">({{ c }})</span></td>
         <td>{{ c.school|default:"" }}</td><td class="mono">{{ c.n_athletes }}</td>
       </tr>
@@ -16,9 +16,9 @@
     </table></div>
     <div class="row-gap">
       <span class="muted small">ФИО после объединения (если нужно изменить):</span>
-      <input class="field" name="last" placeholder="Фамилия" value="{{ g.keep.last_name }}" style="width:150px">
-      <input class="field" name="first" placeholder="Имя" value="{{ g.keep.first_name }}" style="width:130px">
-      <input class="field" name="middle" placeholder="Отчество" value="{{ g.keep.middle_name }}" style="width:150px">
+      <input class="field" name="last" placeholder="Фамилия" aria-label="Фамилия после объединения" value="{{ g.keep.last_name }}" style="width:150px">
+      <input class="field" name="first" placeholder="Имя" aria-label="Имя после объединения" value="{{ g.keep.first_name }}" style="width:130px">
+      <input class="field" name="middle" placeholder="Отчество" aria-label="Отчество после объединения" value="{{ g.keep.middle_name }}" style="width:150px">
       <button class="btn primary small" onclick="return confirm('Объединить отмеченных тренеров? Остальные записи будут удалены, их ученики перейдут к оставленному.')">Объединить</button>
     </div>
   </form>

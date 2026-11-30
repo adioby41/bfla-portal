@@ -14,7 +14,7 @@
   <form method="post" action="{% url 'athletes:review_document_decide' item.pk %}" class="row-gap">
     {% csrf_token %}
     <label class="lbl">Действует до <input class="field mono" type="date" name="valid_until" value="{{ item.default_until|date:'Y-m-d' }}"></label>
-    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" style="min-width:260px">
+    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" aria-label="Ответ представителю" style="min-width:260px">
     <button class="btn primary small" name="action" value="accept">Принять</button>
     <button class="btn small" name="action" value="reject">Отклонить</button>
   </form>
