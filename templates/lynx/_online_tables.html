@@ -1,12 +1,12 @@
-{% for b in runs %}
+{% load img_tags %}{% for b in runs %}
 <section class="card stack">
   <h2>{% if b.run.event %}{{ b.run.event.short_label }}{% else %}{{ b.run.event_name|default:"Вид" }} {{ b.run.event_no }}{% endif %} · забег {{ b.run.heat }}
     {% if b.run.approved_at %}<span class="badge ok">принято секретарём</span>{% else %}<span class="badge warn">неофициально</span>{% endif %}</h2>
   {% if b.run.wind %}<div class="muted small">{{ b.run.wind }}</div>{% endif %}
   {% if b.run.photo %}
-  <div class="photofinish"><img src="{{ b.run.photo.url }}" alt="Фотофиниш" loading="lazy">
+  <div class="photofinish"><img src="{{ b.run.photo.url }}" alt="Фотофиниш" loading="lazy" {% img_size b.run.photo %}>
     <ol class="top3">{% for r in b.top3 %}<li><b>{{ r.name }}</b> <span class="mono">{{ r.time }}</span></li>{% endfor %}</ol>
-    {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры">{% endif %}
+    {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры" loading="lazy" {% img_size competition.partners_image %}>{% endif %}
   </div>{% endif %}
   <div class="table-scroll"><table class="list">
     <tr><th>Место</th><th>Дорожка</th><th>№</th><th>Спортсмен</th><th>Команда</th><th>Результат</th><th>Реакция</th></tr>

@@ -57,8 +57,8 @@
         <td><input type="checkbox" name="ev_{{ e.pk }}" value="1" id="ev_{{ e.pk }}"></td>
         <td><label for="ev_{{ e.pk }}">{{ e.discipline.name }}</label></td>
         <td>{{ e.age_group }}</td>
-        <td><input class="field mono" name="pb_{{ e.pk }}" maxlength="20" size="8" placeholder="{{ e.discipline.result_hint }}"></td>
-        <td><input class="field mono" name="sb_{{ e.pk }}" maxlength="20" size="8"></td>
+        <td><input class="field mono" name="pb_{{ e.pk }}" maxlength="20" size="8" aria-label="PB: {{ e.discipline.name }}" placeholder="{{ e.discipline.result_hint }}"></td>
+        <td><input class="field mono" name="sb_{{ e.pk }}" maxlength="20" size="8" aria-label="SB: {{ e.discipline.name }}"></td>
       </tr>
       {% endfor %}
       </tbody>

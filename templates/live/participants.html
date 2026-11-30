@@ -23,7 +23,7 @@
       <a class="small" href="{% url 'live:participants_template' competition.pk %}">Шаблон Excel с видами программы</a></div>
   </form>
   <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="import">
-    <textarea class="field mono" name="text" rows="6" placeholder="Скопируйте строки из Excel или Google Таблиц вместе с заголовками и вставьте сюда"></textarea>
+    <textarea class="field mono" name="text" rows="6" aria-label="Строки участников из таблицы" placeholder="Скопируйте строки из Excel или Google Таблиц вместе с заголовками и вставьте сюда"></textarea>
     <div><button class="btn small">Добавить из вставленного</button></div>
   </form>
 </section>

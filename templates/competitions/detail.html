@@ -6,7 +6,7 @@
 {% block nav_events %}active{% endblock %}
 {% block content %}
 <section class="card comp-row">
-  <div class="comp-row-img">{% include "competitions/_cover.html" with c=competition %}</div>
+  <div class="comp-row-img">{% include "competitions/_cover.html" with c=competition eager=True %}</div>
   <div class="comp-info">
     <div class="muted">{{ competition.get_level_display }} · {{ competition.get_season_display }}</div>
     <h1>{{ competition.name }}</h1>

@@ -3,7 +3,7 @@
   <div class="row-gap"><b>Высоты</b>{% if now_height %}<span class="muted">сейчас прыгают на <b class="mono">{{ now_height }}</b></span>{% endif %}</div>
   <div class="row-gap op-chips">
     {% for h in heights %}<span class="hj-chip{% if h == now_height %} on{% endif %}"><span class="mono">{{ h }}</span>{% if not locked %}<button type="button" class="hj-x" title="Убрать высоту {{ h }}" hx-post="{{ heights_url }}" hx-vals='{"remove": "{{ h }}", "round": "{{ round_no }}"}' hx-target="#op-body" hx-swap="innerHTML">×</button>{% endif %}</span>{% empty %}<span class="muted">Высот пока нет.</span>{% endfor %}
-    {% if not locked %}<input class="field mono op-new-height" id="op-new-height" name="add" inputmode="decimal" autocomplete="off" placeholder="195">
+    {% if not locked %}<input class="field mono op-new-height" id="op-new-height" name="add" inputmode="decimal" autocomplete="off" placeholder="195" aria-label="Новая высота">
     <button type="button" class="btn op-key" id="op-add-height" hx-post="{{ heights_url }}" hx-include="#op-new-height" hx-vals='{"round": "{{ round_no }}"}' hx-target="#op-body" hx-swap="innerHTML">+</button>{% endif %}
   </div>
 </section>

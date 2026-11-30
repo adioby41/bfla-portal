@@ -10,7 +10,7 @@
   {% if item.done_cells %}<div class="mono small op-hj-history">{% for h, c in item.done_cells %}{{ h }} <b>{{ c }}</b>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
   {% if not item.started and not item.status and not locked %}
     <div class="row-gap op-start-h"><span class="muted small">Начальная высота</span>
-      <input class="field mono op-new-height" id="sh-{{ item.pk }}" name="start_height" value="{{ item.start_height }}" inputmode="decimal" autocomplete="off" placeholder="160">
+      <input class="field mono op-new-height" id="sh-{{ item.pk }}" name="start_height" aria-label="Начальная высота" value="{{ item.start_height }}" inputmode="decimal" autocomplete="off" placeholder="160">
       <button type="button" class="btn small" hx-post="{{ save_url }}" hx-include="#sh-{{ item.pk }}">Задать</button>
     </div>
   {% endif %}

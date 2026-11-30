@@ -20,6 +20,8 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Golos
 a { color: var(--link); }
 @media (hover: hover) and (pointer: fine) { a:hover { color: var(--navy); } }
 h1, h2, h3, .brand { font-family: 'Unbounded', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; }
+/* длинные названия переносятся ровно, без одного слова на последней строке */
+h1, h2, h3 { text-wrap: balance; }
 h1 { font-size: clamp(20px, 2.3vw, 28px); line-height: 1.2; font-weight: 800; margin: 0; }
 h2 { font-size: clamp(15px, 1.5vw, 18px); font-weight: 700; margin: 0; }
 .mono { font-family: 'IBM Plex Mono', monospace; }

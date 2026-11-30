@@ -116,6 +116,30 @@
 
     // --- фильтры расписания ---
     var state = { day: root.dataset.day || "", sex: "", kind: "", mine: false, q: "" };
+    var defaultDay = state.day;
+    // Фильтры живут в адресе (?day=&sex=&kind=&mine=1&q=): ссылкой можно поделиться, перезагрузка их не сбрасывает
+    var params = new URLSearchParams(location.search);
+    ["day", "sex", "kind"].forEach(function (key) {
+      var value = params.get(key);
+      if (value && document.querySelector('[data-filter="' + key + '"][data-value="' + CSS.escape(value) + '"]')) state[key] = value;
+    });
+    state.mine = params.get("mine") === "1";
+    state.q = params.get("q") || "";
+    function paintChips() {
+      document.querySelectorAll("[data-filter]").forEach(function (b) {
+        var key = b.dataset.filter;
+        b.classList.toggle("on", key === "mine" ? state.mine : state[key] === b.dataset.value);
+      });
+    }
+    function saveToUrl() {
+      var p = new URLSearchParams(location.search);
+      [["day", state.day !== defaultDay ? state.day : ""], ["sex", state.sex], ["kind", state.kind],
+       ["mine", state.mine ? "1" : ""], ["q", state.q.trim()]].forEach(function (kv) {
+        if (kv[1]) p.set(kv[0], kv[1]); else p.delete(kv[0]);
+      });
+      var qs = p.toString();
+      history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    }
     function applyFilters() {
       var rows = document.querySelectorAll(".ol-row");
       if (!rows.length) return;
@@ -165,10 +189,15 @@
           });
         }
         applyFilters();
+        saveToUrl();
       });
     });
     var search = document.getElementById("online-search");
-    if (search) search.addEventListener("input", function () { state.q = search.value; applyFilters(); });
+    if (search) {
+      search.value = state.q;
+      search.addEventListener("input", function () { state.q = search.value; applyFilters(); saveToUrl(); });
+    }
+    paintChips();
 
     document.body.addEventListener("htmx:afterSwap", function () { paintFavs(); applyFilters(); });
     paintFavs();
