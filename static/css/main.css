@@ -1,5 +1,6 @@
 /* Базовые стили по макетам docs/mockups (стиль kazan.run) */
 :root {
+  color-scheme: light;
   --navy: #232357;
   --navy-stripe: #2C2D6B;
   --gold: #EDC168;
@@ -669,3 +670,20 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; }
 /* Пояснение под неактивной кнопкой: почему недоступно и когда станет доступно */
 .why-off { font-size: 12px; color: var(--muted); max-width: 320px; text-align: right; }
 @media (max-width: 960px) { .why-off { text-align: left; } }
+
+/* Телефон: основной текст 16 px и межстрочный 1,5 — как у полей ввода, читается без приближения */
+@media (max-width: 720px) { body { font-size: 16px; line-height: 1.5; } }
+
+/* Список спортсменов на телефоне: строка таблицы превращается в карточку без прокрутки вбок.
+   Фамилия на всю ширину, ниже год, группа и регион, ещё ниже учреждение */
+@media (max-width: 720px) {
+  table.registry-table, table.registry-table tbody { display: block; }
+  table.registry-table tr.head { display: none; }
+  table.registry-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 2px; border-top: 1px solid #EFEFF2; }
+  table.registry-table tr:first-child + tr { border-top: 0; }
+  table.registry-table td { display: block; padding: 0; border: 0; }
+  table.registry-table td:nth-child(1) { flex: 1 1 100%; font-weight: 600; }
+  table.registry-table td:nth-child(3) { color: var(--muted); }
+  table.registry-table td:nth-child(4) { flex: 1 1 100%; color: var(--muted); font-size: 14px; }
+  table.registry-table td:empty { display: none; }
+}

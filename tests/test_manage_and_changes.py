@@ -115,8 +115,10 @@ def test_competition_image_in_calendar_and_header(client, users, settings, tmp_p
     client.post(reverse("competitions:manage_edit", args=[comp.pk]), data)
     comp.refresh_from_db()
     assert comp.image.name.startswith("competitions/images/cover")
-    assert comp.image.url in client.get(reverse("competitions:home")).content.decode()
-    assert comp.image.url in client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
+    # в календаре и шапке уменьшенная WebP-копия обложки
+    assert comp.cover_url.endswith(".webp")
+    assert comp.cover_url in client.get(reverse("competitions:home")).content.decode()
+    assert comp.cover_url in client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
     # у соревнования без картинки в календаре и в шапке заглушка с логотипом
     plain = Competition.objects.create(name="Без картинки", city="Гомель", start_date=date(2027, 3, 1),
                                        end_date=date(2027, 3, 1), entries_deadline="2027-02-25T18:00+03:00")
