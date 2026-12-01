@@ -313,10 +313,10 @@ def test_current_coach_on_profile(db, client):
     old, new = Coach.objects.create(last_name="Мясников", first_name="Виктор"), Coach.objects.create(last_name="Веренич", first_name="Елена")
     a.coaches.add(old, new)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Тренеры:" in page and "Действующий тренер" not in page
+    assert "Тренеры:" in page and "Тренер: " not in page
     a.current_coaches.add(new)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Действующий тренер" in page and "Все тренеры" in page
+    assert "Тренер: " in page and "Все тренеры" in page
 
 
 def test_walk_track_vs_road():
@@ -364,7 +364,7 @@ def test_school_page_now_and_past(db, client):
     left = mk(last="Ушедшая", dob=date(1999, 1, 1))
     AthleteSchool.objects.create(athlete=left, school=sch, kind="early", last_year=2023)
     page = client.get(reverse("athletes:school", args=[sch.pk])).content.decode()
-    assert page.index("Действующая") < page.index("Занимались здесь") < page.index("Ушедшая")
+    assert page.index("Действующая") < page.index("Ранее в учреждении") < page.index("Ушедшая")
     assert "здесь</span>" in page
     assert "заниматься: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
     assert sch.name in client.get(reverse("athletes:schools")).content.decode()

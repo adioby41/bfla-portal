@@ -21,10 +21,10 @@
 </section>
 <section class="card stack">
   <h2>Ранее в группе</h2>
-  <p class="muted small">Перешли к другому тренеру или закончили выступать.</p>
+  <p class="muted small">Сейчас у другого тренера или без результатов за последние 2 года.</p>
   <div class="table-scroll"><table class="list">
     <tr><th>Спортсмен</th><th>Год рождения</th><th>Сейчас</th></tr>
-    {% for a in past %}<tr><td><span class="act-dot sm{% if a.current %} on{% endif %}"></span><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{% if a.school %}{{ a.school }}{% elif not a.current %}<span class="muted">не выступает</span>{% endif %}</td></tr>
+    {% for a in past %}<tr><td><span class="act-dot sm{% if a.current %} on{% endif %}"></span><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{% if a.school %}{{ a.school }}{% elif not a.current %}<span class="muted">нет результатов 2 года</span>{% endif %}</td></tr>
     {% empty %}<tr><td colspan="3" class="muted">Пока никого.</td></tr>{% endfor %}
   </table></div>
 </section>
