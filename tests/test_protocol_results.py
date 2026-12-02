@@ -366,7 +366,7 @@ def test_school_page_now_and_past(db, client):
     page = client.get(reverse("athletes:school", args=[sch.pk])).content.decode()
     assert page.index("Действующая") < page.index("Ранее в учреждении") < page.index("Ушедшая")
     assert "первое учреждение</span>" in page
-    assert "заниматься: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
+    assert "Начало занятий: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
     assert sch.name in client.get(reverse("athletes:schools")).content.decode()
 
 
