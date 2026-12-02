@@ -1,8 +1,26 @@
+# Общие заголовки безопасности для соседних сайтов на этом сервере (голосование, «Жизнь»):
+# только HTTPS, тип файла не угадывается, страницу нельзя встроить в чужую рамку, версия сервера не видна.
+(site_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
 # SITE_ADDRESS в .env: домен (test.example.by) даёт HTTPS автоматически, ":80" работает по IP без HTTPS.
 {$SITE_ADDRESS::80} {
 	encode gzip
 	# Браузер ходит на портал только по HTTPS (на ":80" по IP заголовок браузеры игнорируют)
 	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	# Загрузки на портале: самые большие — пачка снимков фотофиниша. Больше 200 МБ за запрос не принимаем,
+	# иначе одним запросом можно забить диск сервера.
+	request_body {
+		max_size 200MB
+	}
 	# Картинки соревнований, положения и фото отдаёт Caddy напрямую.
 	# Сертификаты, договоры и присланные документы идут в Django: там проверяются права.
 	# Итоговый отчёт Минского полумарафона 2026: статическая страница, содержимое зашифровано паролем (StatiCrypt).
@@ -53,6 +71,7 @@
 {$LIFE_ADDRESS:life.dziamidzik.online} {
 	encode gzip
 	header X-Robots-Tag "noindex, nofollow"
+	import site_headers
 	reverse_proxy life:8090
 }
 
@@ -60,6 +79,7 @@
 # VOTE_ADDRESS в .env меняет адрес; по умолчанию vote.bfla.eu.
 {$VOTE_ADDRESS:vote.bfla.eu} {
 	encode gzip
+	import site_headers
 	handle /api/* {
 		reverse_proxy vote-api:8091
 	}

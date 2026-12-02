@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Region
 from apps.accounts.roles import is_federation_admin, is_organizer, user_organization
+from apps.accounts.uploads import UploadError, check_document
 from apps.entries.services.checks import organization_athletes
 
 from .models import DocumentSubmission
@@ -34,6 +35,10 @@ def _check_file(f):
         raise forms.ValidationError("Нужен файл PDF или фото (JPG, PNG).")
     if f.size > MAX_FILE_MB * 1024 * 1024:
         raise forms.ValidationError(f"Файл больше {MAX_FILE_MB} МБ.")
+    try:
+        check_document(f, MAX_FILE_MB * 1024 * 1024)
+    except UploadError as exc:
+        raise forms.ValidationError(str(exc)) from exc
     return f
 
 

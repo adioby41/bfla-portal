@@ -18,6 +18,7 @@ import hmac
 import json
 import os
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -43,6 +44,23 @@ PUBLIC_FILES = {
     "/favicon.ico": "image/png",
     "/manifest.webmanifest": "application/manifest+json",
 }
+
+
+# Неудачные входы по адресам: больше LOGIN_TRIES за LOGIN_WINDOW секунд — пауза
+LOGIN_TRIES = 10
+LOGIN_WINDOW = 15 * 60
+_fails = {}
+_fails_lock = threading.Lock()
+
+
+def login_blocked(ip, now=None, add=False):
+    now = now or time.time()
+    with _fails_lock:
+        recent = [t for t in _fails.get(ip, []) if now - t < LOGIN_WINDOW]
+        if add:
+            recent.append(now)
+        _fails[ip] = recent
+        return len(recent) >= LOGIN_TRIES
 
 
 def token():
@@ -178,7 +196,11 @@ class Handler(BaseHTTPRequestHandler):
         n = min(int(self.headers.get("Content-Length") or 0), 4096)
         form = parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
         given = (form.get("password") or [""])[0]
+        ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+        if login_blocked(ip):
+            return self._login_page(429, "Слишком много попыток, подождите 15 минут")
         if not hmac.compare_digest(given.encode(), PASSWORD.encode()):
+            login_blocked(ip, add=True)
             time.sleep(1.5)  # медленные попытки подбора
             return self._login_page(401, "Неверный пароль")
         cookie = f"{COOKIE}={token()}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax"

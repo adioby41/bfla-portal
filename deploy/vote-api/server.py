@@ -505,6 +505,9 @@ class Handler(BaseHTTPRequestHandler):
                 ok = user == "admin" and hmac.compare_digest(pw, ADMIN_PASSWORD)
             except ValueError:
                 ok = False
+            # Подбор пароля через заголовок Authorization ограничен так же, как через форму входа
+            if not ok and limited("admin:" + self.client_ip(), 10, 600):
+                return self.send(429, admin_login_html("Слишком много попыток, подождите 10 минут"), "text/html; charset=utf-8")
         if not ok:
             for part in (self.headers.get("Cookie") or "").split(";"):
                 k, _, v = part.strip().partition("=")
