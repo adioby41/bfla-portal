@@ -88,7 +88,7 @@
       </div>
       <div class="footer-right">
         {% if site_version and is_federation_admin %}<div class="site-version" title="Дата последнего обновления портала">Версия <span class="mono">{{ site_version.commit }}</span> · обновлено <span class="mono">{{ site_version.updated_at|date:"d.m.Y H:i" }}</span></div>{% endif %}
-        <img class="dev-logo" src="{% static 'img/developed-by-dziamidzik.webp' %}" alt="developed by Dziamidzik" width="83" height="40" loading="lazy">
+        <a class="dev-logo-link" href="https://www.instagram.com/dziamidzikdzmitry/" target="_blank" rel="noopener" title="Instagram Dziamidzik"><img class="dev-logo" src="{% static 'img/developed-by-dziamidzik.webp' %}" alt="developed by Dziamidzik" width="83" height="40" loading="lazy"></a>
       </div>
     </div>
   </footer>
