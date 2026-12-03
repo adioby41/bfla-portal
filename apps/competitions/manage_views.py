@@ -65,7 +65,7 @@ class CompetitionForm(forms.ModelForm):
         fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
                   "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
-                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group", "secretaries"]
+                  "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "records_file", "meet_records", "photo_report_url", "lynx_live", "lynx_group", "secretaries"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),

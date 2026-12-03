@@ -361,9 +361,11 @@ def _official_flags(bench, item: HeatEntry) -> list[str]:
     flags = []
     if item.record:
         flags.append("NR")
+    if item.meet_record:
+        flags.append("MR")
     if item.result_value is not None and not item.status:
         more = bench.flags(item.athlete_id, item.result_value, item.wind)
-        flags += [f for f in more if f != "NR"]
+        flags += [f for f in more if f not in ("NR", "MR")]
     return flags
 
 

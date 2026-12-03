@@ -5,7 +5,7 @@ from django.urls import path, reverse
 
 from .services import import_apply, import_excel
 
-from .models import AgeGroup, Competition, CompetitionEvent, Discipline, Venue
+from .models import AgeGroup, Competition, CompetitionEvent, Discipline, MeetRecordSet, Venue
 
 
 @admin.register(Venue)
@@ -54,7 +54,7 @@ class CompetitionAdmin(admin.ModelAdmin):
                            ("entries_open_at", "entries_deadline"), ("published", "entries_public", "is_test")]}),
         ("По положению", {"fields": ["team_scoring", ("scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank"), ("bib_from", "bib_to"), ("team_limit", "max_team_disciplines", "max_team_relays"),
                                      ("license_blocks", "antidoping_blocks", "school_required"), "affiliation_mode"]}),
-        ("Документы и контакты", {"fields": ["image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "photo_report_url", "lynx_live", "lynx_group", "contacts"]}),
+        ("Документы и контакты", {"fields": ["image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "records_file", "meet_records", "photo_report_url", "lynx_live", "lynx_group", "contacts"]}),
     ]
     change_list_template = "admin/competitions/competition/change_list.html"
     change_form_template = "admin/competitions/competition/change_form.html"
@@ -127,3 +127,22 @@ class CompetitionAdmin(admin.ModelAdmin):
             "hint": "Этап 2. Лист «Группы» (группа и годы рождения) и лист «Программа» (дата, время, вид, пол, группа, "
                     "свой лимит и норматив, если есть). Вид выбирается из списка дисциплин.",
         })
+
+
+class MeetRecordInline(admin.TabularInline):
+    from apps.protocols.models import MeetRecord
+
+    model = MeetRecord
+    extra = 0
+    fields = ["sex", "age_category", "discipline", "result", "athlete_name", "city", "year", "competition"]
+    readonly_fields = ["competition"]
+    autocomplete_fields = ["discipline"]
+
+
+@admin.register(MeetRecordSet)
+class MeetRecordSetAdmin(admin.ModelAdmin):
+    """Таблица рекордов турнира. Строки без соревнования из таблицы организаторов; строки с соревнованием
+    поставлены на портале и пересчитываются вместе с результатами."""
+
+    list_display = ["name", "hand_timing_addition"]
+    inlines = [MeetRecordInline]

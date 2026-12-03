@@ -88,6 +88,7 @@ class HeatEntry(models.Model):
     record = models.BooleanField("рекорд РБ (+12 очков)", default=False)
     # рекорд отмечен секретарём вручную; остальные отметки пересчитываются по результату и снимаются при исправлении
     record_manual = models.BooleanField("рекорд отмечен вручную", default=False)
+    meet_record = models.BooleanField("рекорд турнира", default=False)
     void_reason = models.CharField("очки сняты, причина", max_length=120, blank=True)
     # Когда запись меняли последний раз: по нему онлайн показывает вид без заявок «Идёт», пока операторы вводят
     updated_at = models.DateTimeField("изменено", auto_now=True, null=True)
@@ -150,3 +151,42 @@ class ProtocolIssue(models.Model):
         ordering = ["-issued_at"]
         verbose_name = "выпуск протокола"
         verbose_name_plural = "выпуски протоколов"
+
+
+class MeetRecord(models.Model):
+    """Рекорд турнира. Строки без соревнования внесены из таблицы рекордов; строки с соревнованием поставлены на
+    портале (пересчитываются вместе с результатами вида). Действующий рекорд: лучшая строка вида."""
+
+    record_set = models.ForeignKey("competitions.MeetRecordSet", verbose_name="турнир", on_delete=models.CASCADE,
+                                   related_name="records")
+    sex = models.CharField("пол", max_length=1, choices=[("M", "Юноши"), ("F", "Девушки")])
+    age_category = models.CharField("группа", max_length=3, blank=True,
+                                    help_text="U18 старшая, U16 младшая; пусто: для всех групп (эстафета)")
+    discipline = models.ForeignKey("competitions.Discipline", verbose_name="вид", on_delete=models.PROTECT,
+                                   related_name="+")
+    result = models.CharField("результат", max_length=20)
+    value = models.DecimalField("значение", max_digits=10, decimal_places=3, null=True, blank=True, editable=False)
+    athlete_name = models.CharField("спортсмен / команда", max_length=200, blank=True)
+    city = models.CharField("город", max_length=100, blank=True)
+    year = models.PositiveSmallIntegerField("год")
+    competition = models.ForeignKey("competitions.Competition", verbose_name="установлен на соревновании",
+                                    on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    heat_entry = models.ForeignKey(HeatEntry, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+
+    class Meta:
+        ordering = ["record_set", "sex", "age_category", "discipline__sort_order", "-year"]
+        verbose_name = "рекорд турнира"
+        verbose_name_plural = "рекорды турнира"
+
+    def __str__(self):
+        return f"{self.discipline} {self.result} {self.athlete_name} ({self.year})"
+
+    def save(self, *args, **kwargs):
+        # значение для сравнения всегда из результата: правка результата в админке не расходится с числом
+        from apps.entries.services.validation import parse_result
+
+        try:
+            self.value = parse_result(self.result, self.discipline.unit)
+        except ValueError:
+            self.value = None
+        super().save(*args, **kwargs)

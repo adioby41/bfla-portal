@@ -82,7 +82,7 @@
   <h2>Старты</h2>
   <div class="table-scroll"><table class="list">
     <tr><th>Дата</th><th>Соревнование</th><th>Вид</th><th>Заявочный</th></tr>
-    {% for r in starts %}<tr><td class="mono">{{ r.entry.competition.start_date|date:"d.m.Y" }}</td><td><a href="{% url 'competitions:detail' r.entry.competition.pk %}">{{ r.entry.competition.name }}</a></td><td>{{ r.event.short_label }}</td><td class="mono">{{ r.seed_result }}</td></tr>
+    {% for r in starts %}<tr><td class="mono">{{ r.entry.competition.start_date|date:"d.m.Y" }}</td><td><a href="{% url 'competitions:detail' r.entry.competition.pk %}">{{ r.entry.competition.name }}</a></td><td>{{ r.event.short_label }}{% if r.meet_record %} <span class="mono">{{ r.meet_record }}</span> <span class="rec-tag" title="Рекорд турнира">MR</span>{% endif %}</td><td class="mono">{{ r.seed_result }}</td></tr>
     {% empty %}<tr><td colspan="4" class="muted">Заявок пока нет.</td></tr>{% endfor %}
   </table></div>
 </section>
