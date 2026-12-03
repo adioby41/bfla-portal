@@ -1,5 +1,6 @@
 """Мелкие правила для всех запросов."""
 
+from django.conf import settings
 from django.http import HttpResponseBadRequest
 from django.utils.cache import patch_vary_headers
 
@@ -69,6 +70,10 @@ class SecurityHeadersMiddleware:
                 host = request.get_host()
             except Exception:  # noqa: BLE001 — чужой Host: ответ уже 400, адрес для WebSocket не нужен
                 host = ""
-            response["Content-Security-Policy"] = content_security_policy(host, request.is_secure())
+            # DJANGO_CSP_REPORT_ONLY=1 в .env: браузер только пишет нарушения в консоль и ничего не блокирует.
+            # Быстрый выключатель, если на соревновании что-то перестанет грузиться (правка .env и перезапуск web).
+            header = ("Content-Security-Policy-Report-Only" if settings.CSP_REPORT_ONLY
+                      else "Content-Security-Policy")
+            response[header] = content_security_policy(host, request.is_secure())
         response.setdefault("Permissions-Policy", self.PERMISSIONS)
         return response

@@ -15,9 +15,14 @@ MESSAGE = "Слишком много неудачных попыток вход�
 
 
 def client_ip(request) -> str:
-    """Адрес посетителя. Caddy перед сайтом сам пишет X-Forwarded-For и не пропускает присланный клиентом."""
+    """Адрес посетителя. Цепочка: Caddy -> nginx (deploy/nginx/portal.conf) -> Django.
+
+    Caddy записывает в X-Forwarded-For адрес, с которого к нему пришли, nginx пересылает заголовок как есть.
+    Берём последнее значение: это адрес, который добавил сам Caddy. Первое значение мог прислать посетитель
+    (если прокси когда-нибудь начнёт дописывать к присланному заголовку), подделать последнее нельзя."""
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    return forwarded.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")
+    last = forwarded.rsplit(",", 1)[-1].strip()
+    return last or request.META.get("REMOTE_ADDR", "")
 
 
 def _keys(ip: str, username: str) -> tuple[str, str]:

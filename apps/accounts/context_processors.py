@@ -17,7 +17,26 @@ def roles(request):
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,
             "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION,
-            "metrika_id": settings.YANDEX_METRIKA_ID if settings.YANDEX_METRIKA_ID.isdigit() else ""}
+            "metrika_id": settings.YANDEX_METRIKA_ID if settings.YANDEX_METRIKA_ID.isdigit() else "",
+            "metrika_webvisor": webvisor_allowed(request)}
+
+
+# Страницы, где Вебвизор Метрики не пишет ничего: формы входа, анкеты иностранцев, пульт судей.
+# Вебвизор записывает ввод в поля и содержимое страницы, а это уходит в Яндекс.
+NO_WEBVISOR_PREFIXES = ("/login/", "/logout/", "/op/", "/foreign/", "/my/")
+NO_WEBVISOR_URL_NAMES = {"login", "foreign_apply", "op_login"}
+
+
+def webvisor_allowed(request) -> bool:
+    """Вебвизор только для гостя на публичной странице. После входа (кабинет, заявки, документы) выключен."""
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated:
+        return False
+    path = request.path
+    if path.startswith(NO_WEBVISOR_PREFIXES) or path.startswith("/" + settings.ADMIN_URL):
+        return False
+    match = getattr(request, "resolver_match", None)
+    return not (match and match.url_name in NO_WEBVISOR_URL_NAMES)
 
 
 def online_now() -> list:

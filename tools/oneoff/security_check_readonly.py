@@ -18,6 +18,14 @@ for name in ("DEBUG", "SESSION_COOKIE_SECURE", "CSRF_COOKIE_SECURE", "ALLOWED_HO
 print("SECRET_KEY задан и не учебный:", settings.SECRET_KEY not in ("", "dev-insecure-key", "change-me"),
       "длина", len(settings.SECRET_KEY))
 print("EMAIL_HOST задан:", bool(settings.EMAIL_HOST))
+import os  # noqa: E402
+
+admin_env = os.environ.get("DJANGO_ADMIN_URL", "")
+# Сам адрес не печатаем: лог запуска видят все, у кого есть доступ к репозиторию
+print("DJANGO_ADMIN_URL в окружении:", "не задан" if not admin_env else
+      ("задан, но стандартный admin/" if admin_env.strip("/") == "admin" else "задан, нестандартный"))
+print("ADMIN_URL в настройках (код с #78):", "есть" if hasattr(settings, "ADMIN_URL") else "нет, код без #78")
+print("CSP_REPORT_ONLY:", getattr(settings, "CSP_REPORT_ONLY", "нет в коде"))
 
 print("== Пакеты в контейнере")
 for pkg in ("Django", "channels", "channels-redis", "daphne", "Twisted", "whitenoise", "Pillow", "weasyprint",
@@ -74,7 +82,7 @@ for url in ("http://portal.bfla.eu/", "https://portal.bfla.eu/", "https://portal
             "https://portal.bfla.eu/admin/", "https://portal.bfla.eu/admin/login/",
             "https://portal.bfla.eu/media/documents/x.pdf", "https://portal.bfla.eu/.env",
             "https://portal.bfla.eu/.git/config", "https://portal.bfla.eu/static/../config/settings.py",
-            "https://portal.bfla.eu/nonexistent-page-404/",
+            "https://portal.bfla.eu/nonexistent-page-404/", "https://portal.bfla.eu/robots.txt",
             "http://vote.bfla.eu/", "https://vote.bfla.eu/", "https://vote.bfla.eu/api/admin",
             "https://life.dziamidzik.online/"):
     probe(url)

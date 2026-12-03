@@ -44,6 +44,8 @@ X_FRAME_OPTIONS = "DENY"
 # Адрес админки. На сервере задайте в .env свой, неочевидный (например DJANGO_ADMIN_URL=upr-7f3k2/),
 # тогда /admin/ отвечает 404 и боты, перебирающие пароли, её не находят.
 ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
+# CSP только наблюдает (Report-Only), а не блокирует: выключатель на случай поломки страниц
+CSP_REPORT_ONLY = env_bool("DJANGO_CSP_REPORT_ONLY", False)
 
 INSTALLED_APPS = [
     "daphne",

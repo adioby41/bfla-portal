@@ -16,6 +16,7 @@ urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html", authentication_form=LoginForm),
          name="login"),
+    path("robots.txt", help_views.robots_txt, name="robots"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("help/<slug:slug>/", help_views.guide, name="help"),
     path("help/<slug:slug>.docx", help_views.guide_docx, name="help_docx"),

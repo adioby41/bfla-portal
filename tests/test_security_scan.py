@@ -16,7 +16,7 @@ from tests.test_start_lists import comp  # noqa: F401
 PUBLIC_GET = {
     "competitions:home", "competitions:detail", "athletes:registry", "athletes:detail", "athletes:schools",
     "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "lynx:online",
-    "lynx:online_event", "login", "help", "help_docx", "live:op_login", "entries:foreign_apply",
+    "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
     "competitions:callroom_pdf", "media",
 }
 # Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*)

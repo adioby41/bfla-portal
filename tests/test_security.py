@@ -58,8 +58,11 @@ def test_admin_login_also_throttled(client, db):
 
 
 def test_client_ip_from_proxy_header(rf):
-    request = rf.get("/", HTTP_X_FORWARDED_FOR="5.6.7.8, 10.0.0.1", REMOTE_ADDR="172.18.0.5")
+    # Caddy ставит один адрес; если впереди окажется присланное посетителем значение, его не берём
+    request = rf.get("/", HTTP_X_FORWARDED_FOR="5.6.7.8", REMOTE_ADDR="172.18.0.5")
     assert throttle.client_ip(request) == "5.6.7.8"
+    spoofed = rf.get("/", HTTP_X_FORWARDED_FOR="1.1.1.1, 5.6.7.8", REMOTE_ADDR="172.18.0.5")
+    assert throttle.client_ip(spoofed) == "5.6.7.8"
     assert throttle.client_ip(rf.get("/", REMOTE_ADDR="9.9.9.9")) == "9.9.9.9"
 
 
@@ -166,3 +169,28 @@ def test_user_input_escaped_on_public_pages(client, db):
     for url in (reverse("athletes:detail", args=[athlete.pk]), reverse("athletes:registry") + "?q=%3Cscript%3E"):
         html = client.get(url).content.decode()
         assert "<script>alert(1)" not in html and "<img src=x" not in html, url
+
+
+# --- Вебвизор Метрики, robots.txt, CSP-выключатель ---------------------------------------
+
+def test_webvisor_only_for_guests_on_public_pages(db, client, django_user_model, settings):
+    settings.YANDEX_METRIKA_ID = "12345678"
+    assert "webvisor: true" in client.get("/").content.decode()
+    assert "webvisor: false" in client.get(reverse("login")).content.decode()
+    user = django_user_model.objects.create_user("rep", password="long-pass-123")
+    client.force_login(user)
+    assert "webvisor: false" in client.get("/").content.decode()
+
+
+def test_robots_txt_hides_service_pages_not_public_ones(db, client):
+    r = client.get("/robots.txt")
+    body = r.content.decode()
+    assert r.status_code == 200 and r["Content-Type"].startswith("text/plain")
+    assert "Disallow: /login/" in body and "Disallow: /manage/" in body
+    assert "Disallow: /athletes/" not in body and "Disallow: /competitions/" not in body
+
+
+def test_csp_report_only_switch(db, client, settings):
+    settings.CSP_REPORT_ONLY = True
+    r = client.get(reverse("login"))
+    assert "Content-Security-Policy" not in r and "frame-ancestors" in r["Content-Security-Policy-Report-Only"]
