@@ -1,20 +1,15 @@
-# Только чтение: есть ли на портале Кулаковский 2026 (Могилёв) и Беленький 2026 (Витебск), и как их грузили раньше.
-from django.db.models import Count, Min, Max
-from apps.athletes.models import ArchiveCompetition, ProtocolResult
-from apps.competitions.models import Competition
+# Только чтение: коды видов и пример записей прошлогодних Кулаковского и Беленького.
+from django.db.models import Count
+from apps.athletes.models import ProtocolResult
+from apps.competitions.models import Discipline
 
 DRY = True
 
-for pat in ("Кулаковск", "Беленьк", "Вилькицк"):
-    print("=== ", pat)
-    for c in Competition.objects.filter(name__icontains=pat):
-        print("COMP", c.pk, c.name, c.start_date, c.end_date, c.city)
-    for a in ArchiveCompetition.objects.filter(name__icontains=pat).order_by("start_date"):
-        print("ARCH", a.pk, a.start_date, a.end_date, a.level, a.indoor, a.city, a.results, a.athletes, "|", a.name, "|", a.sources.replace("\n", " ; "))
-    for row in (ProtocolResult.objects.filter(competition__icontains=pat, date__year__gte=2025)
-                .values("source", "competition").annotate(n=Count("id"), d1=Min("date"), d2=Max("date"))):
-        print("PR", row)
-print("TOTAL PR", ProtocolResult.objects.count(), "last", ProtocolResult.objects.order_by("-created_at").values_list("created_at", "source")[:5])
-print("SOURCES 2025-26")
-for row in (ProtocolResult.objects.filter(date__gte="2025-10-01").values("source").annotate(n=Count("id"), d=Min("date")).order_by("d")):
-    print("  ", row["d"], row["n"], row["source"])
+print("CODES", " ".join(Discipline.objects.order_by("code").values_list("code", flat=True)))
+srcs = ["2025__ноябрь__кулаковского_ходьба.pdf", "2025__ноябрь__кулаковского_юниоры, юниорки.pdf",
+        "2025__ноябрь__кулаковского_юноши, девушки.pdf", "2025__ноябрь__Беленького 09-10.pdf", "2025__ноябрь__Беленького 11-12.pdf"]
+for row in (ProtocolResult.objects.filter(source__in=srcs).values("source", "discipline__code", "event_label", "round", "implement")
+            .annotate(n=Count("id")).order_by("source", "discipline__code")):
+    print("EV", row)
+for r in ProtocolResult.objects.filter(source__in=srcs).order_by("?")[:25]:
+    print("ROW", r.athlete_id, r.discipline.code, r.result, r.value, r.date, r.round, r.place, r.implement, "|", r.event_label)
