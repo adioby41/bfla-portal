@@ -7,6 +7,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 
 from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
@@ -89,6 +90,66 @@ def entered_by_event(competition: Competition) -> list[dict]:
     return list(groups.values())
 
 
+RESULTS_CACHE_SECONDS = 60
+
+
+def _results_html(competition) -> str:
+    """Вкладка «Результаты» (страница опрашивает её раз в 10 с). Готовый HTML лежит в кэше: зрители не пересчитывают
+    протоколы на каждый запрос. Ключ меняется при любой правке результатов или утверждении вида, поэтому новые данные
+    видны сразу; срок жизни нужен на случай массовых правок без updated_at (QuerySet.update).
+    Пока один запрос пересчитывает новую версию, остальные получают предыдущую: сотня зрителей не считает её одновременно."""
+    from django.core.cache import cache
+    from django.db.models import Max
+
+    from apps.protocols.models import HeatEntry
+
+    events = competition.events.select_related("discipline", "age_group")
+    official = events.filter(results_official_at__isnull=False)
+    stamp = official.aggregate(n=Count("pk"), last=Max("results_official_at"))
+    items = HeatEntry.objects.filter(heat__event__competition=competition).aggregate(n=Count("pk"), last=Max("updated_at"))
+    key = "results-tab:{}:{}:{}:{}:{}".format(
+        competition.pk, stamp["n"], stamp["last"] and stamp["last"].timestamp(),
+        items["n"], items["last"] and items["last"].timestamp())
+    html = cache.get(key)
+    if html is not None:
+        return html
+    last_key, lock_key = f"results-tab:{competition.pk}:last", f"results-tab:{competition.pk}:lock"
+    if not cache.add(lock_key, 1, 30):
+        html = cache.get(last_key)
+        if html is not None:
+            return html
+    try:
+        html = _render_results(competition, official)
+    finally:
+        cache.delete(lock_key)
+    cache.set(key, html, RESULTS_CACHE_SECONDS)
+    cache.set(last_key, html, RESULTS_CACHE_SECONDS)
+    return html
+
+
+def _render_results(competition, official) -> str:
+    from django.template.loader import render_to_string
+
+    from apps.scoring.services import standings as team_standings
+    from apps.scoring.services import wa_top as wa_top_service
+
+    results_blocks = []
+    for event in official.order_by("start_at", "pk"):
+        rows = [i for i in team_standings._final_items(event) if i.result]
+        for item in rows:
+            if item.entry_row.athlete_id == item.athlete_id:
+                item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку
+            item.aff = item.entry_row.affiliation(competition)
+        rows.sort(key=lambda i: (i.place is None, i.place or 0))
+        if rows:
+            results_blocks.append({"event": event, "rows": rows})
+    return render_to_string("competitions/_results.html", {
+        "results_blocks": results_blocks,
+        "wa_top": wa_top_service.top10(competition, official_only=True),
+        "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
+    })
+
+
 def detail(request, pk):
     competition = get_object_or_404(Competition.objects.prefetch_related("age_groups"), pk=pk, published=True)
     tab = request.GET.get("tab", "info")
@@ -151,19 +212,9 @@ def detail(request, pk):
                        .values_list("athlete_id", "athlete__sex"))  # без order_by distinct считал бы строки заявок
         stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
                  "women": sum(1 for _, s in athletes if s == "F")}
-    wa_top, results_blocks = None, []
+    results_html = ""
     if tab == "results":
-        from apps.scoring.services import standings as team_standings
-        from apps.scoring.services import wa_top as wa_top_service
-
-        wa_top = wa_top_service.top10(competition, official_only=True)
-        for event in events.filter(results_official_at__isnull=False).order_by("start_at", "pk"):
-            rows = [i for i in team_standings._final_items(event) if i.result]
-            for item in rows:
-                item.aff = item.entry_row.affiliation(competition)
-            rows.sort(key=lambda i: (i.place is None, i.place or 0))
-            if rows:
-                results_blocks.append({"event": event, "rows": rows})
+        results_html = mark_safe(_results_html(competition))  # HTML собран своим шаблоном с автоэкранированием
     start_days = {}
     if tab == "start" and competition.start_published_at:
         from apps.protocols.views import public_start_days
@@ -174,8 +225,7 @@ def detail(request, pk):
         "team_table": team_table,
         "stats": stats,
         "meet_table": meet_table,
-        "wa_top": wa_top,
-        "results_blocks": results_blocks,
+        "results_html": results_html,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
         "competition": competition,
         "tab": tab,
@@ -189,7 +239,7 @@ def detail(request, pk):
         "is_organizer": can_manage(request.user, competition),
     }
     if tab == "results" and request.headers.get("HX-Request"):
-        return render(request, "competitions/_results.html", context)
+        return HttpResponse(results_html)
     return render(request, "competitions/detail.html", context)
 
 
