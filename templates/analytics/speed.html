@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Скорость сайта · Портал БФЛА{% endblock %}
+{% block nav_analytics %}active{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">
+<style>
+.sp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 12px; }
+.sp-tile { border: 1px solid #E3E3EA; border-radius: 16px; padding: 12px 16px; background: #FAFAFC; }
+.sp-tile b { display: block; font-family: "IBM Plex Mono", monospace; font-size: 24px; color: var(--navy, #232357); }
+.sp-tile b.sp-small { font-size: 17px; line-height: 1.6; }
+.sp-tile small { color: #6B6B78; }
+.sp-chart { position: relative; height: 280px; }
+.sp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sp-table td, .sp-table th { white-space: nowrap; }
+.sp-table td.num, .sp-table th.num { text-align: right; font-family: "IBM Plex Mono", monospace; }
+.sp-last { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.sp-last span { font: 12px/1 "IBM Plex Mono", monospace; padding: 3px 5px; border-radius: 6px; background: #E7F4EC; color: #1d6b3a; }
+.sp-last span.warn { background: #FFF4D6; color: #7a5300; }
+.sp-last span.bad { background: #FDECEA; color: #8f1c13; }
+.sp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #C9C9D3; }
+.sp-dot.ok { background: #2E9E6B; } .sp-dot.warn { background: #EDC168; } .sp-dot.bad { background: #EC602F; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <h1>Скорость сайта</h1>
+    <a class="btn small" href="{% url 'analytics:index' %}">← Аналитика</a>
+  </div>
+  <p class="muted small">Сколько сервер готовит каждую страницу для настоящих посетителей: от прихода запроса в Django до готового ответа. Сеть, картинки и отрисовка в браузере сюда не входят, обычно это ещё 0,2–1 с. Ответы 429 от ограничителя нагрузки до Django не доходят и здесь не считаются. Страница сама сайт не нагружает и обновляется раз в 30 секунд.</p>
+  <p class="muted small" id="sp-browser"></p>
+</section>
+<div id="sp-body" hx-get="{{ request.get_full_path }}" hx-trigger="every 30s" hx-swap="innerHTML" class="stack">
+  {% include "analytics/_speed_body.html" %}
+</div>
+<script>
+(function () {
+  // Как быстро эта страница открылась у вас целиком: без запросов к серверу, из данных браузера
+  var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+  function show() {
+    if (!nav || !nav.loadEventEnd) return;
+    document.getElementById("sp-browser").textContent = "У вас эта страница открылась целиком за " +
+      (nav.loadEventEnd / 1000).toFixed(2).replace(".", ",") + " с, из них ответ сервера " +
+      ((nav.responseEnd - nav.requestStart) / 1000).toFixed(2).replace(".", ",") + " с.";
+  }
+  window.addEventListener("load", function () { setTimeout(show, 0); });
+
+  var chart;
+  function draw() {
+    var el = document.getElementById("sp-data");
+    var canvas = document.getElementById("sp-chart");
+    if (!el || !canvas || !window.Chart) return;
+    var d = JSON.parse(el.textContent);
+    if (chart) chart.destroy();
+    chart = new Chart(canvas, {
+      data: {
+        labels: d.labels,
+        datasets: [
+          { type: "line", label: "95% быстрее, мс", data: d.p95, borderColor: "#EC602F", backgroundColor: "#EC602F", spanGaps: true, pointRadius: 0, tension: .25, yAxisID: "ms" },
+          { type: "line", label: "Медиана, мс", data: d.p50, borderColor: "#3A3BA8", backgroundColor: "#3A3BA8", spanGaps: true, pointRadius: 0, tension: .25, yAxisID: "ms" },
+          { type: "bar", label: "Запросов", data: d.n, backgroundColor: "rgba(35,35,87,.12)", yAxisID: "n" }
+        ]
+      },
+      options: {
+        maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        scales: {
+          ms: { position: "left", beginAtZero: true, title: { display: true, text: "мс" } },
+          n: { position: "right", beginAtZero: true, grid: { display: false }, title: { display: true, text: "запросов" } },
+          x: { ticks: { maxTicksLimit: 12, autoSkip: true } }
+        }
+      }
+    });
+  }
+  document.addEventListener("DOMContentLoaded", draw);
+  document.body.addEventListener("htmx:afterSwap", function (e) { if (e.target.id === "sp-body") draw(); });
+})();
+</script>
+{% endblock %}
