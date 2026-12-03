@@ -71,6 +71,24 @@ class Discipline(models.Model):
         return {"time": "7.25 или 1:58.40", "distance": "6.80", "points": "5600"}[self.unit]
 
 
+class MeetRecordSet(models.Model):
+    """Таблица рекордов турнира, который проводится каждый год (турнир памяти Карбышева). Соревнования турнира
+    ссылаются на неё: результат лучше рекорда отмечается как рекорд турнира и сам становится рекордом."""
+
+    name = models.CharField("турнир", max_length=250)
+    hand_timing_addition = models.DecimalField(
+        "добавка к ручному времени, с", max_digits=4, decimal_places=2, default=0,
+        help_text="По регламенту: в беге, где ручной хронометраж, рекорд фиксируется с добавлением 0,40 с")
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "рекорды турнира"
+        verbose_name_plural = "рекорды турниров"
+
+    def __str__(self):
+        return self.name
+
+
 class Competition(models.Model):
     class Level(models.TextChoices):
         CHAMPIONSHIP = "championship", "Чемпионат"
@@ -183,7 +201,13 @@ class Competition(models.Model):
     rules_file = models.FileField("регламент", upload_to="competitions/", blank=True, validators=[document_extensions])
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True,
                                      validators=[document_extensions])
-    contacts = models.TextField("контакты организатора", blank=True)
+    contacts = models.TextField("описание и контакты", blank=True,
+                                help_text="Показывается на вкладке «Информация». Пустая строка начинает новый абзац")
+    meet_records = models.ForeignKey(MeetRecordSet, verbose_name="рекорды турнира", on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="competitions",
+                                     help_text="Результат лучше рекорда турнира отмечается MR и сам становится рекордом")
+    records_file = models.FileField("рекорды турнира (файл)", upload_to="competitions/", blank=True,
+                                    validators=[document_extensions])
 
     class Meta:
         ordering = ["start_date", "name"]

@@ -365,8 +365,8 @@ def test_school_page_now_and_past(db, client):
     AthleteSchool.objects.create(athlete=left, school=sch, kind="early", last_year=2023)
     page = client.get(reverse("athletes:school", args=[sch.pk])).content.decode()
     assert page.index("Действующая") < page.index("Ранее в учреждении") < page.index("Ушедшая")
-    assert "здесь</span>" in page
-    assert "заниматься: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
+    assert "первое учреждение</span>" in page
+    assert "Начало занятий: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
     assert sch.name in client.get(reverse("athletes:schools")).content.decode()
 
 
@@ -380,7 +380,7 @@ def test_left_belarus_is_not_current(db, client):
     a.left_on = date(2023, 8, 5); a.left_note = "выступает за Польшу"; a.save()
     assert not a.is_current
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "выступать за Беларусь 05.08.2023" in page and "выступает за Польшу" in page
+    assert "Выступления за Беларусь до 05.08.2023" in page and "выступает за Польшу" in page
     assert "Ушла" not in client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
 
 

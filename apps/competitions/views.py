@@ -142,8 +142,11 @@ def detail(request, pk):
 
         totals, items = team_standings.standings(competition, official_only=True)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
-    stats = None
+    stats, meet_table = None, []
     if tab == "info":
+        from apps.protocols.services import meet_records
+
+        meet_table = meet_records.table(competition.meet_records)
         athletes = set(EntryRow.entered(competition).exclude(event__discipline__group="relay").order_by()
                        .values_list("athlete_id", "athlete__sex"))  # без order_by distinct считал бы строки заявок
         stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
@@ -170,6 +173,7 @@ def detail(request, pk):
         "start_days": start_days,
         "team_table": team_table,
         "stats": stats,
+        "meet_table": meet_table,
         "wa_top": wa_top,
         "results_blocks": results_blocks,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),

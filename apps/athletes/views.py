@@ -170,6 +170,22 @@ def implement_bests(results, pbs) -> list:
     return sorted(best.values(), key=lambda r: (r.discipline.sort_order, -implement_rank(r.implement)))
 
 
+def _mark_meet_records(starts) -> None:
+    """Старт с рекордом турнира: r.meet_record — результат (эстафета отмечается у всех этапов команды)."""
+    from apps.protocols.models import HeatEntry
+
+    found = {}
+    if starts:
+        rows = (HeatEntry.objects.filter(meet_record=True, entry_row__entry_id__in={r.entry_id for r in starts})
+                .values_list("entry_row_id", "entry_row__entry_id", "entry_row__event_id", "entry_row__relay_leg",
+                             "result"))
+        for row_id, entry_id, event_id, leg, result in rows:
+            # эстафета: одна запись на команду, привязана к первому этапу
+            found[("relay", entry_id, event_id) if leg is not None else row_id] = result.replace("*", "").strip()
+    for r in starts:
+        r.meet_record = found.get(("relay", r.entry_id, r.event_id) if r.relay_leg is not None else r.pk, "")
+
+
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
@@ -196,6 +212,8 @@ def detail(request, pk):
         .select_related("event__discipline", "event__age_group", "entry__competition")
         .order_by("-entry__competition__start_date")
     )
+    starts = list(starts)
+    _mark_meet_records(starts)
     # Результаты из архивных протоколов по сезонам: свежий сезон раскрыт
     from .services.record_marks import mark_records
 
