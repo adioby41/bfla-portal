@@ -24,4 +24,10 @@ if ! $COMPOSE exec -T caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - depl
     echo "ВНИМАНИЕ: новый Caddyfile с ошибкой, caddy оставлен на старой версии" >&2
   fi
 fi
+# Лимиты nginx (deploy/nginx): применяем без перезапуска, только если конфиг проходит проверку
+if $COMPOSE exec -T limiter nginx -t >/dev/null 2>&1; then
+  $COMPOSE exec -T limiter nginx -s reload
+else
+  echo "ВНИМАНИЕ: конфиг nginx с ошибкой, ограничитель оставлен на старой версии" >&2
+fi
 docker compose -f docker-compose.prod.yml ps

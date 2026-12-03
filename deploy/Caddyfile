@@ -40,7 +40,8 @@
 		root * /srv
 		file_server
 	}
-	reverse_proxy web:8000
+	# Через ограничитель нагрузки nginx (deploy/nginx/portal.conf): потолки запросов и ответ 429
+	reverse_proxy limiter:8080
 }
 
 # Тестовая версия runin.by (выдача номеров) на поддомене. Её web-контейнер в сети edge под именем runin-web.

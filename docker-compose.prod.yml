@@ -37,6 +37,16 @@ services:
       redis:
         condition: service_started
 
+  # Ограничитель нагрузки между Caddy и Django (deploy/nginx/portal.conf): лишние запросы сразу получают 429,
+  # а не стоят в очереди к daphne. Папка подключена целиком, чтобы после git pull nginx видел новый файл.
+  limiter:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./deploy/nginx:/etc/nginx/conf.d:ro
+    depends_on:
+      - web
+
   # Приёмник Lynx: FieldLynx, FinishLynx и реакция шлют данные табло на эти порты (apps/lynx/services/ports.py).
   # Сейчас тестовый режим: всё пришедшее пишется в лог, страница /lynx/monitor/ показывает, кто на связи.
   lynx-listener:
@@ -119,7 +129,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - web
+      - limiter
     # Общая сеть с соседними проектами на сервере (runin.by), см. RUNIN_ADDRESS в Caddyfile
     networks:
       - default

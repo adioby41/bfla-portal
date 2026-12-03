@@ -103,7 +103,7 @@
 </section>
 {% elif tab == 'results' %}
 <div id="results" hx-get="?tab=results" hx-trigger="every 10s" hx-swap="innerHTML">
-{% include "competitions/_results.html" %}
+{{ results_html }}
 </div>
 <script>
 (function () {
