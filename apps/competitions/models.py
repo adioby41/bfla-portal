@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from apps.accounts.uploads import document_extensions
+from apps.accounts.uploads import document_content, document_extensions
 
 
 class Discipline(models.Model):
@@ -191,23 +191,24 @@ class Competition(models.Model):
     partners_image = models.ImageField("партнёры внизу протоколов", upload_to="competitions/protocol/", blank=True,
                                        help_text="Одна картинка-полоса с логотипами партнёров, печатается внизу каждого протокола")
     regulations = models.FileField("положение", upload_to="competitions/", blank=True,
-                                   validators=[document_extensions])
+                                   validators=[document_extensions, document_content])
     photo_report_url = models.URLField("фотоотчёт (ссылка)", blank=True, help_text="Ссылка на альбом с фото соревнования")
     lynx_live = models.BooleanField("в эфире: принимать результаты из Lynx", default=False,
                                     help_text="Поставьте перед стартом, снимите после соревнования. Пока галочка стоит, данные с судейских ноутбуков Lynx идут в это соревнование и видны на странице «Онлайн». Без галочки данные только пишутся в журнал приёмника. В эфире одно соревнование на группу портов.")
     lynx_group = models.PositiveSmallIntegerField("группа портов Lynx", default=0, choices=[
         (0, "1: порты 2001–2031"), (1, "2: порты 2101–2131"), (2, "3: порты 2201–2231")],
         help_text="Нужна, только если одновременно идут два соревнования: ноутбуки каждого шлют на порты своей группы. Если соревнование одно, оставьте «1».")
-    rules_file = models.FileField("регламент", upload_to="competitions/", blank=True, validators=[document_extensions])
+    rules_file = models.FileField("регламент", upload_to="competitions/", blank=True,
+                                  validators=[document_extensions, document_content])
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True,
-                                     validators=[document_extensions])
+                                     validators=[document_extensions, document_content])
     contacts = models.TextField("описание и контакты", blank=True,
                                 help_text="Показывается на вкладке «Информация». Пустая строка начинает новый абзац")
     meet_records = models.ForeignKey(MeetRecordSet, verbose_name="рекорды турнира", on_delete=models.SET_NULL,
                                      null=True, blank=True, related_name="competitions",
                                      help_text="Результат лучше рекорда турнира отмечается MR и сам становится рекордом")
     records_file = models.FileField("рекорды турнира (файл)", upload_to="competitions/", blank=True,
-                                    validators=[document_extensions])
+                                    validators=[document_extensions, document_content])
 
     class Meta:
         ordering = ["start_date", "name"]

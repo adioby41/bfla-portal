@@ -125,7 +125,9 @@ def _choices_from_post(post, events) -> list[foreign.EventChoice]:
 
 
 def _client_ip(request) -> str:
-    return (request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip() or request.META.get("REMOTE_ADDR", ""))
+    from apps.accounts.services.throttle import client_ip
+
+    return client_ip(request)
 
 
 def apply(request, competition_id):
