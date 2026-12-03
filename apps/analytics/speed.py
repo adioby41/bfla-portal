@@ -12,6 +12,8 @@ import time
 from bisect import bisect_left
 from dataclasses import dataclass, field
 
+from django.conf import settings
+
 # Границы корзин гистограммы, мс. По ним считаем медиану и 95-й процентиль без хранения каждого замера.
 BOUNDS_MS = (10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000)
 SLOW_MS = 1000           # медленные запросы попадают в отдельный список
@@ -61,7 +63,7 @@ def group_of(url_name: str | None, path: str, tab: str = "", htmx: bool = False)
     """Ключ страницы для счётчиков. None: запрос не считаем (статика, сама страница скорости, 404 без вида)."""
     if path.startswith(SKIP_PREFIXES):
         return None
-    if path.startswith("/admin/"):
+    if path.startswith(("/admin/", "/" + settings.ADMIN_URL)):
         return "admin"
     if not url_name or url_name in SKIP_VIEWS:
         return None

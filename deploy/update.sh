@@ -10,6 +10,13 @@ if [ "$1" != "--pulled" ]; then
 fi
 # Версия для подвала сайта: короткий коммит и время последнего изменения (в образе нет .git)
 git log -1 --format='%h|%cI' > VERSION
+# Адрес админки: если в .env его нет, один раз ставим случайный (иначе админка на стандартном /admin/,
+# куда ходят боты перебирать пароли). Адрес печатается в лог выкладки, лог видят только участники репозитория.
+if [ -f .env ] && ! grep -q '^DJANGO_ADMIN_URL=' .env; then
+  ADMIN_PATH="upr-$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')/"
+  printf '\n# Адрес админки, задан update.sh %s\nDJANGO_ADMIN_URL=%s\n' "$(date +%F)" "$ADMIN_PATH" >> .env
+  echo "Новый адрес админки: /$ADMIN_PATH"
+fi
 docker compose -f docker-compose.prod.yml up -d --build
 docker image prune -f >/dev/null
 # Caddyfile подключён в контейнер файлом: после pull Caddy видит старую версию, пока контейнер не пересоздан.
@@ -31,3 +38,5 @@ else
   echo "ВНИМАНИЕ: конфиг nginx с ошибкой, ограничитель оставлен на старой версии" >&2
 fi
 docker compose -f docker-compose.prod.yml ps
+# Сводка по открытым портам и входу по SSH (только чтение, ничего не меняет)
+sh deploy/host_check.sh || true
