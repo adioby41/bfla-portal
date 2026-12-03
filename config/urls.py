@@ -4,18 +4,17 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path, re_path
 
 from apps.accounts import help_views
-from apps.accounts.forms import AdminLoginForm, LoginForm
+from apps.accounts import twofa_views
+from apps.accounts.forms import LoginForm
 from apps.athletes.doc_views import protected_media
 
-admin.site.site_header = "Портал БФЛА"
-admin.site.site_title = "Портал БФЛА"
-admin.site.index_title = "Данные портала"
-admin.site.login_form = AdminLoginForm  # ограничение попыток входа
+# Заголовки, форма входа с лимитом и второй фактор: apps.accounts.admin_site.PortalAdminSite
 
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html", authentication_form=LoginForm),
          name="login"),
+    path("account/2fa/", twofa_views.setup, name="twofa"),
     path("robots.txt", help_views.robots_txt, name="robots"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("help/<slug:slug>/", help_views.guide, name="help"),

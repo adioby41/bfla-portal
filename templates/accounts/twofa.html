@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Второй фактор · Портал БФЛА{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block content %}
+<section class="card" style="max-width:520px;margin:0 auto;width:100%">
+  <h1>Второй фактор</h1>
+  {% if enabled %}
+    <p>Включён. Вход в админку: логин, пароль и 6 цифр из приложения.</p>
+    <form method="post" class="stack" style="margin-top:16px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="disable">
+      <label class="lbl">Код из приложения <input class="field" name="token" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>
+      <button class="btn">Выключить второй фактор</button>
+      <p class="muted">Телефон потерян? Попросите другого администратора удалить устройство в админке: раздел «TOTP devices».</p>
+    </form>
+  {% else %}
+    <p>Защищает админку, даже если пароль узнали. Нужно приложение-аутентификатор на телефоне: Яндекс Ключ, Google Authenticator, Microsoft Authenticator или любое другое с поддержкой TOTP.</p>
+    <ol class="stack" style="margin-top:12px;padding-left:20px">
+      <li>В приложении добавьте аккаунт и отсканируйте QR-код.</li>
+      <li>Введите 6 цифр, которые покажет приложение.</li>
+    </ol>
+    <div style="max-width:220px;margin:16px auto;background:#fff;padding:8px;border-radius:12px">{{ qr|safe }}</div>
+    <p class="muted" style="text-align:center">Нет камеры? Введите ключ вручную:<br><span style="font-family:'IBM Plex Mono',monospace">{{ secret }}</span></p>
+    <form method="post" class="stack" style="margin-top:16px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="enable">
+      <label class="lbl">Код из приложения <input class="field" name="token" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus></label>
+      <button class="btn primary">Включить</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}
