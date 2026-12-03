@@ -293,6 +293,14 @@ table.list.centered td .row-gap { align-items: center; }
 .doc-tile small { display: block; font-weight: 400; color: #5C5C68; font-size: 12px; }
 .doc-tile.reg { background: #EEF2FD; } .doc-tile.rules { background: #EAF6EE; } .doc-tile.sched { background: #FDF1E7; }
 .doc-tile.photo { background: #F3EBFB; } .doc-tile.callroom { background: #ECECF6; }
+.doc-tile.records { background: #FBF5E1; }
+.comp-about { max-width: 80ch; line-height: 1.55; }
+.comp-about p { margin: 0 0 10px; }
+.comp-about p:last-child { margin-bottom: 0; }
+.meet-records { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+.meet-records h3 { margin: 0 0 6px; }
+.meet-records th { text-align: left; }
+.meet-records tr.meet-new td { background: #EEEEFB; }
 
 /* Программа: одинаковые столбцы в каждом дне */
 .program-table { table-layout: fixed; width: 100%; }
@@ -340,6 +348,7 @@ table.list.centered td .row-gap { align-items: center; }
 .live-tag.next { background: #155A8A; color: #fff; }
 .mark-tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 6px; color: #fff; }
 .mark-tag.nr { background: #C62828; }
+.mark-tag.mr { background: #3A3BA8; }
 .mark-tag.pb { background: #17703D; }
 .mark-tag.sb { background: #E0A02C; color: #232357; }
 .live-row-pb, .live-row-nr { font-weight: 600; }

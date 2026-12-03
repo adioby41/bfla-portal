@@ -20,7 +20,7 @@ from apps.lynx.services.lif_apply import apply_lif
 from apps.competitions.models import Competition, CompetitionEvent
 
 from .models import Heat, HeatEntry, ProtocolIssue
-from .services import documents, results, results_apply, start_lists
+from .services import documents, meet_records, results, results_apply, start_lists
 from .services.naming import event_titles
 from apps.competitions.services import rounds as round_service
 from .services import advance
@@ -44,6 +44,8 @@ def _event_block(event: CompetitionEvent) -> dict:
         for item in heat.entries.all():
             item.affiliation = item.entry_row.affiliation(event.competition)
     record = records.record_for_event(event)
+    meet_row = meet_records.box_row(meet_records.record_for_event(event))
+    meet_box = [meet_row] if meet_row else []
     bar_heights = results_apply.clean_heights(event.bar_heights)
     cols = bar_heights + [""] * 5 if bar_heights else [""] * 14        # все высоты по плану и пустые, чтобы вести дальше
     pbs, sbs = records.athlete_bests(event, {i.athlete_id for h in heats for i in h.entries.all()})
@@ -52,7 +54,7 @@ def _event_block(event: CompetitionEvent) -> dict:
             item.pb, item.sb = pbs.get(item.athlete_id, ""), sbs.get(item.athlete_id, "")
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
             "record": records.record_text(record), "season_best": records.season_best_text(event),
-            "records_box": records.records_box(event, record), "advance_lines": advance.advance_lines(event),
+            "records_box": records.records_box(event, record) + meet_box, "advance_lines": advance.advance_lines(event),
             "round_name": advance.first_round_name(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
             "show_reaction": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
