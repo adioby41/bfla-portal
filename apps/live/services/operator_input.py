@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from django.db import transaction
-
 from apps.lynx.services import push
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results as rules
@@ -118,41 +116,36 @@ def save_heat(event, heat: Heat, posted) -> list[HeatEntry]:
     """Бег: время или статус участника забега, ветер забега. Пришедшее поле меняется, остальные как были.
 
     Оператор вводит быстро (Enter → следующая дорожка), и сохранения одного забега идут на сервер одновременно.
-    Поэтому забег блокируется на время записи, записи читаются заново под блокировкой, и пишутся только участники,
-    чьё поле пришло: иначе параллельный запрос перезаписывал соседей старыми (пустыми) значениями."""
+    Поэтому записи читаются заново и пишутся только участники, чьё поле пришло:
+    иначе параллельный запрос перезаписывал соседей старыми (пустыми) значениями."""
     if round_locked(event, heat.round):
         raise Locked
-    with transaction.atomic():
-        Heat.objects.select_for_update().filter(pk=heat.pk).first()
-        items = list(HeatEntry.objects.filter(heat=heat))
-        wind_key = f"wind-h{heat.pk}"
-        if wind_key not in posted:
-            # ветер забега пишется во все записи; без него трогаем только тех, чьё поле пришло
-            items = [i for i in items if f"time-{i.pk}" in posted or f"status-{i.pk}" in posted]
-        data: dict = {}
-        for item in items:
-            key = item.pk
-            _check_status(event.discipline.group, item, posted,
-                          bool(posted.get(f"time-{key}", shown_time(item)).strip()))
-            data.update(_base(item, posted))
-            data[f"time-{key}"] = posted.get(f"time-{key}", shown_time(item))
-            data[f"react-{key}"] = "" if item.reaction is None else str(item.reaction)
-        all_items = list(HeatEntry.objects.filter(heat=heat))
-        wind_now = next((i.wind for i in all_items if i.wind is not None), None)
-        data[wind_key] = posted.get(wind_key, "" if wind_now is None else str(wind_now))
-        if any(i.manual for i in all_items):
-            data[f"hand-h{heat.pk}"] = "1"
-        return _apply(event, data)
+    items = list(HeatEntry.objects.filter(heat=heat))
+    wind_key = f"wind-h{heat.pk}"
+    if wind_key not in posted:
+        # ветер забега пишется во все записи; без него трогаем только тех, чьё поле пришло
+        items = [i for i in items if f"time-{i.pk}" in posted or f"status-{i.pk}" in posted]
+    data: dict = {}
+    for item in items:
+        key = item.pk
+        _check_status(event.discipline.group, item, posted,
+                      bool(posted.get(f"time-{key}", shown_time(item)).strip()))
+        data.update(_base(item, posted))
+        data[f"time-{key}"] = posted.get(f"time-{key}", shown_time(item))
+        data[f"react-{key}"] = "" if item.reaction is None else str(item.reaction)
+    all_items = list(HeatEntry.objects.filter(heat=heat))
+    wind_now = next((i.wind for i in all_items if i.wind is not None), None)
+    data[wind_key] = posted.get(wind_key, "" if wind_now is None else str(wind_now))
+    if any(i.manual for i in all_items):
+        data[f"hand-h{heat.pk}"] = "1"
+    return _apply(event, data)
 
 
 def save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
     """Техника: попытка спортсмена (длина, тройной, метания) или клетка высоты (высота, шест), или статус."""
     if round_locked(event, item.heat.round):
         raise Locked
-    with transaction.atomic():
-        Heat.objects.select_for_update().filter(pk=item.heat_id).first()
-        item.refresh_from_db()
-        return _save_item(event, item, posted)
+    return _save_item(event, item, posted)
 
 
 def _save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
