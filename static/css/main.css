@@ -430,7 +430,7 @@ tr.sub-row td { background: #FAFAFC; }
 .st.unofficial { background: #FFF4D6; color: #7a5300; }
 .st.official { background: #E7F4EC; color: #1d6b3a; }
 /* Шапка онлайн-вида: что идёт сейчас (забег, высота, попытка) */
-.ol-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 17px; }
+.ol-current { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 17px; }
 @keyframes st-blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .st.live::before, .st.now::before { animation: none; } }
 .live-status { font-size: 13px; color: var(--muted); }
