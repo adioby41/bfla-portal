@@ -17,6 +17,8 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
 
+  # Три процесса daphne (по числу ядер): один процесс Python занимает только одно ядро.
+  # nginx-ограничитель раздаёт запросы на порты 8000-8002 (deploy/nginx/portal.conf)
   web:
     build: .
     env_file: .env
@@ -24,7 +26,9 @@ services:
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+             (daphne -b 0.0.0.0 -p 8001 config.asgi:application &) &&
+             (daphne -b 0.0.0.0 -p 8002 config.asgi:application &) &&
+             exec daphne -b 0.0.0.0 -p 8000 config.asgi:application"
     environment:
       REDIS_URL: redis://redis:6379/0
       LYNX_LOG_DIR: /app/lynx_logs
