@@ -77,3 +77,13 @@ def test_setup_sets_webhook_and_commands(db, bot):
     assert methods["setWebhook"]["secret_token"] == telegram_bot.secret("123:abc")
     assert [c["command"] for c in methods["setMyCommands"]["commands"]] == ["now", "day", "check"]
     assert methods["sendMessage"]["reply_markup"] == telegram_bot.KEYBOARD
+
+
+def test_check_marks_one_open_not_like_average(monkeypatch):
+    from apps.analytics import speed_views
+    rows = [{"label": "Онлайн", "ms": 1000, "status": 200}, {"label": "Поиск", "ms": 310, "status": 200},
+            {"label": "Медленная", "ms": 2500, "status": 200}, {"label": "Упала", "ms": 50, "status": 500}]
+    monkeypatch.setattr(speed_views, "run_probe", lambda host, secure=True: {"at": "x", "rows": rows})
+    text = telegram_bot.check_text()
+    assert "🟡 Онлайн: 1,00 с" in text and "✅ Поиск: 0,31 с" in text
+    assert "🔴 Медленная: 2,50 с" in text and "🔴 Упала: 0,05 с, ответ 500" in text
