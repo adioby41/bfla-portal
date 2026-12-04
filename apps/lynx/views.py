@@ -16,7 +16,7 @@ from apps.accounts.roles import can_manage, is_organizer
 from apps.accounts.uploads import UploadError, check_image
 from apps.competitions.models import Competition, CompetitionEvent
 
-from apps.live.services.pagecache import guest_cache
+from apps.live.services.pagecache import guest_cache, unchanged
 
 from .models import LiveAttempt, LiveRun, LiveState
 from .services import capture, ingest, marks, ports
@@ -162,6 +162,14 @@ def _online_version(request, pk, *args, **kwargs):
     return str(push.version(pk))
 
 
+def _event_tag(request, pk, event_id, *args, **kwargs):
+    from .services import push
+
+    number = CompetitionEvent.objects.filter(pk=event_id, competition_id=pk).values_list("lynx_number", flat=True).first()
+    return push.event_tag(pk, event_id, number)
+
+
+@unchanged(_online_version)
 @guest_cache(version=_online_version)
 def online(request, pk):
     """Публичная страница «Онлайн»: что идёт сейчас, последние результаты и расписание со статусом каждого круга.
@@ -192,6 +200,7 @@ def online(request, pk):
     return render(request, "lynx/online.html", context)
 
 
+@unchanged(_event_tag)
 @guest_cache(version=_online_version)
 def online_event(request, pk, event_id):
     """Онлайн одного вида: круги, забеги или потоки; стартовый список, неофициальные данные Lynx, утверждённые результаты."""

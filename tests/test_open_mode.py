@@ -1177,3 +1177,21 @@ def test_manual_high_jump_ends_when_everyone_is_out(open_comp, client):
     rnd = view["rounds"][0]
     # у всех три неудачи: «Идёт» сразу снимается, строки «Сейчас» нет
     assert rnd["status"] == "unofficial" and rnd["blocks"][0]["state"] == "unofficial" and view["now"] is None
+
+
+def test_latest_results_by_last_input_not_by_schedule(open_comp, client):
+    """Диск по расписанию раньше бега, но закончился позже: в «Последних результатах» он первым."""
+    rows = "Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя\n100 м\tМ\t1\t3\tБегун\tИван\nПрыжок в длину М\t\t\t\tПрыгун\tИван"
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    lj.start_at = run.start_at - timedelta(hours=1)          # техника по расписанию раньше бега
+    lj.save()
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]),
+                {f"time-{i.pk}": "11.00" for i in heat.entries.all()})
+    item = HeatEntry.objects.get(heat__event=lj)
+    client.post(reverse("live:op_save_item", args=[open_comp.pk, lj.pk, item.pk]), {f"m-{item.pk}-1": "6.10"})
+    later = timezone.now() + timedelta(minutes=10)
+    latest = board.latest(board.schedule(open_comp, now=later))
+    assert [i["event"].pk for i in latest][:2] == [lj.pk, run.pk]

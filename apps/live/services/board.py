@@ -252,7 +252,10 @@ def schedule(competition, now: datetime | None = None) -> dict:
                 "search": _search_text(event, athletes.values()),
                 "title": f"{event.short_label} {event.discipline.name}".lower(),
                 "people": "|".join(sorted(athletes.values())),
-                "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+                # когда пришёл последний результат (Lynx или ручной ввод): по нему «Последние результаты»
+                "updated": max(filter(None, (
+                    index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+                    index.manual.get((event.pk, round_no)))), default=None),
                 "on_air": (track_on_air(event, round_no, index, now)
                            if event.discipline.group in TRACK and status == "live" else None),
             })

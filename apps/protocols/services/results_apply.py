@@ -272,7 +272,7 @@ def recompute_event(event) -> None:
     # зрители получают сигнал обновиться
     from apps.lynx.services import push
 
-    push.notify(event.competition_id, {"t": "tables"})
+    push.notify(event.competition_id, {"t": "tables"}, event_id=event.pk)
 
 
 def top_eight(event, heats) -> dict | None:
