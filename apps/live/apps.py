@@ -15,5 +15,6 @@ class LiveConfig(AppConfig):
             from apps.lynx.services import push
 
             push.bump_version(instance.competition_id)
+            push.bump_event(instance.competition_id, event_id=instance.pk)
 
         post_save.connect(event_saved, sender=CompetitionEvent, dispatch_uid="live_event_saved")

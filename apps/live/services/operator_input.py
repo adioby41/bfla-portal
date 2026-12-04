@@ -189,7 +189,7 @@ def _apply(event, data: dict) -> list[HeatEntry]:
     conflicts: list[HeatEntry] = []
     results_apply.read_post(event, data, conflicts, keep_thousandths=True)
     results_apply.recompute_event(event)
-    push.notify(event.competition_id, {"t": "tables"})
+    push.notify(event.competition_id, {"t": "tables"}, event_id=event.pk)
     return conflicts
 
 

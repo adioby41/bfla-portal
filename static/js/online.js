@@ -21,18 +21,33 @@
     var targets = JSON.parse(root.dataset.targets || "{}");
     var pending = {}, retry = 1000, wsOk = false, wasConnected = false;
 
-    function refresh(kind) {
+    // force: спросить без метки (истёк срок плашки, связь вернулась). Иначе сервер, если данные не менялись,
+    // отвечает 204 и страница остаётся как есть.
+    function refresh(kind, force) {
       var t = targets[kind];
       if (!t || pending[kind] || !window.htmx) return;
       pending[kind] = true;
+      if (force) t.tag = "";
       setTimeout(function () {
         pending[kind] = false;
         // X-Background: при сбое фонового запроса зрителю не показываем окно с ошибкой (см. app.js)
-        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML", headers: { "X-Background": "1" } })
+        var headers = { "X-Background": "1" };
+        if (t.tag) headers["X-Online-Have"] = t.tag;
+        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML", headers: headers })
           .catch(function () { /* нет связи: следующий опрос повторит */ });
       }, 150);
     }
-    function refreshAll() { Object.keys(targets).forEach(refresh); }
+    function refreshAll(force) { Object.keys(targets).forEach(function (k) { refresh(k, force === true); }); }
+
+    // метка данных из ответа: со следующим запросом отправим её обратно
+    document.body.addEventListener("htmx:afterRequest", function (e) {
+      var xhr = e.detail.xhr, info = e.detail.pathInfo || {};
+      if (!xhr || !xhr.getResponseHeader || xhr.status !== 200) return;
+      var path = info.requestPath || info.finalRequestPath;
+      Object.keys(targets).forEach(function (kind) {
+        if (targets[kind].url === path) targets[kind].tag = xhr.getResponseHeader("X-Online-Tag") || "";
+      });
+    });
 
     // Сервер ещё считает свежую версию и отдал предыдущую (X-Online-Stale): спрашиваем ещё раз через секунду
     document.body.addEventListener("htmx:afterRequest", function (e) {
@@ -61,7 +76,7 @@
       ws.onopen = function () {
         wsOk = true; retry = 1000;
         // связь вернулась после обрыва: сразу подтягиваем то, что пришло, пока её не было
-        if (wasConnected) refreshAll();
+        if (wasConnected) refreshAll(true);
         wasConnected = true;
         if (status) { status.textContent = "● онлайн, без задержки"; status.className = "live-status on"; }
       };
@@ -93,7 +108,7 @@
         if (s === null || v < s) s = v;
       });
       if (s === null) return;
-      holdTimer = setTimeout(refreshAll, s * 1000 + 300);
+      holdTimer = setTimeout(function () { refreshAll(true); }, s * 1000 + 300);
     }
     document.body.addEventListener("htmx:afterSwap", watchHold);
     watchHold();

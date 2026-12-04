@@ -52,7 +52,7 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         state.event_no, state.bib, state.name, state.attempt, state.called_at = (
             row.event_no, row.bib, row.name, row.attempt, now)
         state.save()
-        push.notify(comp.pk, {"t": "now"})
+        push.notify(comp.pk, {"t": "now"}, event_no=row.event_no)
         return
     key = dict(competition=comp, event_no=row.event_no, round=row.round or 1, bib=row.bib)
     common = dict(event=event, name=row.name, team=row.team, place=row.place)
@@ -82,7 +82,7 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
     if state.bib != row.bib or state.event_no != row.event_no:
         state.event_no, state.bib, state.name, state.attempt = row.event_no, row.bib, row.name, row.attempt
         state.save()
-    push.notify(comp.pk, {"t": "tables"})
+    push.notify(comp.pk, {"t": "tables"}, event_no=row.event_no)
 
 
 def apply_timer(comp: Competition, notebook: int, row: fs.TimerRow) -> None:
@@ -113,7 +113,7 @@ def apply_run(comp: Competition, run: finish.FinishRun) -> None:
     if comp.is_open_mode and event is not None:
         # без заявок: состав забега из FinishLynx становится стартовым списком (номер, дорожка, имя, команда)
         _sync_participants(event, run.round or 1, run.heat or 1, rows)
-    push.notify(comp.pk, {"t": "tables"})
+    push.notify(comp.pk, {"t": "tables"}, event_no=run.event_no)
 
 
 def _sync_participants(event, round_no: int, heat_no: int, rows: list[dict]) -> None:
