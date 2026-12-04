@@ -215,9 +215,18 @@
     timer = null;
     if (busy()) { pending = true; return; }
     pending = false;
-    htmx.ajax("GET", url, { target: "#op-body", swap: "innerHTML", headers: { "X-Background": "1" } })
+    // метка данных вида: если с прошлого раза для этого вида ничего не пришло, сервер ответит 204 и экран не тронет
+    var headers = { "X-Background": "1" };
+    if (tag) headers["X-Online-Have"] = tag;
+    htmx.ajax("GET", url, { target: "#op-body", swap: "innerHTML", headers: headers })
       .catch(function () { /* нет связи: обновится по следующему сигналу */ });
   }
+  var tag = "";
+  document.body.addEventListener("htmx:afterRequest", function (e) {
+    var xhr = e.detail.xhr, info = e.detail.pathInfo || {};
+    if (!xhr || xhr.status !== 200 || (info.requestPath || info.finalRequestPath) !== url) return;
+    tag = xhr.getResponseHeader("X-Online-Tag") || "";
+  });
   function later(ms) { if (!timer) timer = setTimeout(refresh, ms); }
 
   body.addEventListener("focusout", function () { if (pending) later(600); });
