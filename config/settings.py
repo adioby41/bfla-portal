@@ -198,6 +198,7 @@ SITE_VERSION = read_version(BASE_DIR)
 # Без токена выключены. Номер чата можно не задавать: берётся у того, кто последним написал боту.
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+SITE_HOST = os.environ.get("SITE_HOST", "portal.bfla.eu").strip()   # адрес сайта для вебхука Telegram
 YANDEX_METRIKA_ID = os.environ.get("YANDEX_METRIKA_ID", "" if DEBUG else "114215885").strip()
 
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))

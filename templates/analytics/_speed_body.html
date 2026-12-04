@@ -19,7 +19,7 @@
 <section class="card stack">
   <h2>Нагрузка сейчас <span class="muted small">на {{ updated }}</span></h2>
   <div class="sp-tiles">
-    <div class="sp-tile"><small>Запросов в работе</small><b>{{ load.inflight }}</b><small>потолок ограничителя 40</small></div>
+    <div class="sp-tile"><small>Запросов в работе</small><b>{{ load.inflight }}</b><small>потолок ограничителя 60</small></div>
     <div class="sp-tile"><small>Запросов в секунду</small><b>{{ load.rps_now|floatformat:1 }}</b><small>за 5 мин в среднем {{ load.rps_5|floatformat:1 }}; сервер тянет около 50</small></div>
     <div class="sp-tile"><small>За последние минуты</small><b class="sp-small">{{ load.rpm_5|join:" · " }}</b><small>запросов в минуту, сначала текущая</small></div>
     {% if load.loadavg %}<div class="sp-tile"><small>Загрузка процессора</small><b>{{ load.loadavg.0|floatformat:2 }}</b><small>за 1 мин; ядер {{ load.cpus }}, больше этого — очередь</small></div>{% endif %}

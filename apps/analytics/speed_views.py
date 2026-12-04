@@ -180,20 +180,27 @@ def probe_urls() -> list[tuple[str, str, dict]]:
 
 
 def _probe(request):
+    run_probe(request.get_host(), request.is_secure())
+
+
+def run_probe(host: str, secure: bool = True) -> dict | None:
     """По очереди открывает основные страницы внутри процесса, как гость, и меряет время.
-    Не чаще раза в минуту на весь сайт, по одному запросу за раз: нагрузка как от одного посетителя."""
+    Не чаще раза в минуту на весь сайт, по одному запросу за раз: нагрузка как от одного посетителя.
+    None — проверка уже была меньше минуты назад (её итог в cache[PROBE_KEY])."""
     from django.test import Client
 
     if not cache.add(PROBE_LOCK, 1, PROBE_COOLDOWN):
-        return
-    client = Client(HTTP_HOST=request.get_host(), HTTP_X_SPEED_PROBE="1")
+        return None
+    client = Client(HTTP_HOST=host, HTTP_X_SPEED_PROBE="1")
     results = []
     for label, url, headers in probe_urls():
         started = time.perf_counter()
         try:
-            status = client.get(url, headers=headers, secure=request.is_secure()).status_code
+            status = client.get(url, headers=headers, secure=secure).status_code
         except Exception as exc:  # страница упала: показываем, а не роняем проверку
             status = f"ошибка: {type(exc).__name__}"
         ms = (time.perf_counter() - started) * 1000
         results.append({"label": label, "url": url, "ms": ms, "status": status, "level": _level(ms)})
-    cache.set(PROBE_KEY, {"at": _local(speed.now(), "%d.%m %H:%M:%S"), "rows": results}, 24 * 3600)
+    probe = {"at": _local(speed.now(), "%d.%m %H:%M:%S"), "rows": results}
+    cache.set(PROBE_KEY, probe, 24 * 3600)
+    return probe
