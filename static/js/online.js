@@ -34,6 +34,16 @@
     }
     function refreshAll() { Object.keys(targets).forEach(refresh); }
 
+    // Сервер ещё считает свежую версию и отдал предыдущую (X-Online-Stale): спрашиваем ещё раз через секунду
+    document.body.addEventListener("htmx:afterRequest", function (e) {
+      var xhr = e.detail.xhr, info = e.detail.pathInfo || {};
+      if (!xhr || !xhr.getResponseHeader || !xhr.getResponseHeader("X-Online-Stale")) return;
+      var path = info.requestPath || info.finalRequestPath;
+      Object.keys(targets).forEach(function (kind) {
+        if (targets[kind].url === path) setTimeout(function () { refresh(kind); }, 1000);
+      });
+    });
+
     // таймер попытки идёт сам между пакетами табло
     function showTimer(el, seconds) {
       el.dataset.seconds = seconds;

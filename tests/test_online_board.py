@@ -359,3 +359,31 @@ def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, c
     LiveAttempt.objects.update(updated_at=timezone.now() - timedelta(seconds=10))
     page = client.get(url).content.decode()
     assert "live-row-now" not in page and "live-row-next" not in page and "Сейчас на секторе" not in page
+
+
+def test_online_update_for_guests_is_one_page_per_data_version(db, comp, client, monkeypatch):
+    """Гостям обновление онлайна из кеша, пока данные не менялись; после сохранения (push.notify) — свежая страница.
+    Пока свежую считает один запрос, остальные получают прошлую с X-Online-Stale."""
+    from django.core.cache import cache
+
+    from apps.lynx.services import push
+
+    comp.published = True
+    comp.save()
+    monkeypatch.setattr("time.time", lambda: 1_000_000.0)                 # 10-секундное окно не меняется
+    calls = []
+    real = board.schedule
+    monkeypatch.setattr(board, "schedule", lambda *a, **k: calls.append(1) or real(*a, **k))
+    url = reverse("lynx:online", args=[comp.pk])
+    hx = {"HTTP_HX_REQUEST": "true"}
+    assert client.get(url, **hx).status_code == 200 and len(calls) == 1
+    client.get(url, **hx)
+    assert len(calls) == 1                                                 # из кеша
+    push.notify(comp.pk, {"t": "tables"})
+    ver = f"{push.version(comp.pk)}.{int(1_000_000.0 // 10)}"
+    cache.add(f"onl:lock:{ver}:{url}", 1, 15)                              # свежую уже считает другой запрос
+    stale = client.get(url, **hx)
+    assert stale["X-Online-Stale"] == "1" and len(calls) == 1
+    cache.delete(f"onl:lock:{ver}:{url}")
+    client.get(url, **hx)
+    assert len(calls) == 2                                                 # новая версия посчитана
