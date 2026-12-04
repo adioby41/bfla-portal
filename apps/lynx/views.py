@@ -154,6 +154,33 @@ def _run_blocks(competition, only_unmatched=False):
     return [ingest.run_display(r, bibs) for r in runs]
 
 
+def _microcache(seconds: int = 3):
+    """Обновления онлайна у зрителей (HTMX-запрос после сигнала WebSocket) приходят от всех одновременно.
+    Гостям отдаём один и тот же ответ несколько секунд: страница считается раз в 3 секунды, а не на каждого.
+    Вошедшим (секретарь видит кнопки приёма) и полным страницам (в них CSRF-токен) — как раньше."""
+    from functools import wraps
+
+    from django.core.cache import cache
+    from django.http import HttpResponse
+
+    def wrap(view):
+        @wraps(view)
+        def inner(request, *args, **kwargs):
+            if request.method != "GET" or request.user.is_authenticated or not request.headers.get("HX-Request"):
+                return view(request, *args, **kwargs)
+            key = f"onlinecache:{request.get_full_path()}"
+            hit = cache.get(key)
+            if hit is not None:
+                return HttpResponse(hit, content_type="text/html; charset=utf-8")
+            response = view(request, *args, **kwargs)
+            if response.status_code == 200 and not response.streaming:
+                cache.set(key, response.content, seconds)
+            return response
+        return inner
+    return wrap
+
+
+@_microcache()
 def online(request, pk):
     """Публичная страница «Онлайн»: что идёт сейчас, последние результаты и расписание со статусом каждого круга.
     Подробности вида на отдельной странице. Данные Lynx неофициальные до утверждения секретарём."""
@@ -183,6 +210,7 @@ def online(request, pk):
     return render(request, "lynx/online.html", context)
 
 
+@_microcache()
 def online_event(request, pk, event_id):
     """Онлайн одного вида: круги, забеги или потоки; стартовый список, неофициальные данные Lynx, утверждённые результаты."""
     from apps.live.services import board
