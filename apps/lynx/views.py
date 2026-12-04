@@ -246,7 +246,8 @@ def online_event(request, pk, event_id):
                "pending": pending, "now_blocks": [b for b in _now_blocks(competition)
                                                    if b["event"] is not None and b["event"].pk == event.pk]}
     if request.headers.get("HX-Request"):
-        return render(request, "lynx/_online_event_body.html", context)
+        # строка «Сейчас» в шапке вида обновляется вместе с телом страницы (htmx hx-swap-oob)
+        return render(request, "lynx/_online_event_body.html", {**context, "oob_now": True})
     return render(request, "lynx/online_event.html", context)
 
 

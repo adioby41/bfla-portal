@@ -720,6 +720,20 @@ def event_view(event, now: datetime | None = None) -> dict:
                 b["state"] = "live" if is_field and status == "live" else "unofficial"
             else:
                 b["state"] = "start"
+        now_text = ""
+        if not official:
+            if is_field:
+                now_text = field_now(group, blocks[0]) if blocks and status == "live" else ""
+            else:
+                current = current_heat(blocks, status, index.active_run_id)
+                for b in blocks:
+                    if b is current:
+                        b["state"] = "live"
+                    elif b["state"] == "live":
+                        # «Идёт» только у одного забега: прошедшие с результатами неофициальные, остальные ждут старта
+                        b["state"] = "unofficial" if b["has_results"] else "start"
+                if current is not None:
+                    now_text = current["label"] or "Забег"
         if not is_field and len(blocks) > 1 and not named_finals(blocks):
             for b in blocks:
                 _heat_places(b["rows"])      # в забеге свои места 1, 2, 3…; общие места только в сводной
@@ -728,17 +742,48 @@ def event_view(event, now: datetime | None = None) -> dict:
         label = advance.round_name(event, round_no) if event.multi_round else ""
         out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],
                            "blocks": blocks, "official": official, "summary": summary,
-                           "summary_n": sum(1 for r in summary if r["overall"]),
+                           "summary_n": sum(1 for r in summary if r["overall"]), "now": now_text,
                            "has_results": any(r["result"] for b in blocks for r in b["rows"])})
     record = records.record_for_event(event)
+    live_now = next((r for r in out_rounds if r["status"] == "live" and r["now"]), None)
     return {
-        "event": event, "rounds": out_rounds, "is_field": is_field, "vertical": group == "jump_v",
+        "event": event, "rounds": out_rounds,
+        # строка «Сейчас» в шапке вида: какой забег, какая высота или попытка
+        "now": {"text": live_now["now"], "round": live_now["label"]} if live_now else None, "is_field": is_field, "vertical": group == "jump_v",
         "record": records.shown_record_text(event), "season_best": records.season_best_text(event),
         "record_label": records.record_label(record), "season_label": records.season_label(event),
         "show_reaction": bool(group in ("run", "hurdles") and event.discipline.distance_m
                               and event.discipline.distance_m <= 400),
         "advance_lines": advance.advance_lines(event),
     }
+
+
+def current_heat(blocks: list[dict], status: str, active_run_id) -> dict | None:
+    """Забег, который идёт сейчас, один на круг.
+
+    Открытый в FinishLynx забег без результатов (последний открытый) — он на дорожке.
+    Иначе, пока круг идёт: первый забег без результатов после последнего забега с результатами
+    (забег с введёнными результатами закончился, на дорожке следующий)."""
+    for b in blocks:
+        run = b["run"]
+        if run is not None and not run.finished and run.pk == active_run_id:
+            return b
+    if status != "live":
+        return None
+    last = max((n for n, b in enumerate(blocks) if b["has_results"]), default=-1)
+    return next((b for b in blocks[last + 1:] if not b["has_results"]), None)
+
+
+def field_now(group: str, block: dict) -> str:
+    """Что идёт в секторе: высота планки в высоте и шесте, номер попытки в остальной технике."""
+    if group == "jump_v":
+        bar = block.get("bar_now") or ""
+        return f"Высота {bar}" if bar else ""
+    for r in block["rows"]:
+        if r.get("state") == "now":
+            made = sum(1 for a in r.get("attempts") or [] if a.get("missing") or (a.get("m") or "").strip())
+            return f"Попытка {made + 1}" if made < 6 else ""
+    return ""
 
 
 def round_leaders(event, round_no, limit: int = 3) -> list[dict]:

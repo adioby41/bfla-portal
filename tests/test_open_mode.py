@@ -1076,3 +1076,53 @@ def test_record_and_season_best_frozen_for_the_day(open_comp, client):
     client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,10"})
     run = ev(open_comp, "run-100")
     assert records.shown_record_text(run).startswith(f"10.10 {item.athlete.full_name}")
+
+
+def test_only_one_heat_is_live_and_header_names_it(open_comp, client):
+    """Три забега с ручным вводом: «Идёт» только у забега после последнего с результатами, в шапке «Сейчас: Забег 3»."""
+    run = ev(open_comp, "run-100")
+    rows = ["Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя"]
+    for n in range(1, 7):
+        rows.append(f"100 м\tМ\t{1 + (n - 1) // 2}\t{n}\tБегун{n}\tИван")
+    open_start.import_rows(open_comp, open_start.read_table(text="\n".join(rows)))
+    _login(client, open_comp, _operator(open_comp))
+    for heat in run.heats.filter(number__in=(1, 2)):
+        data = {f"time-{i.pk}": "11.00" for i in heat.entries.all()}
+        client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data)
+    view = board.event_view(run)
+    assert [b["state"] for b in view["rounds"][0]["blocks"]] == ["unofficial", "unofficial", "live"]
+    assert view["now"]["text"] == "Забег 3"
+    page = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk])).content.decode()
+    assert page.count('class="st live"') == 1 and "Сейчас</span> <b>Забег 3</b>" in page
+    # обновление страницы приносит и строку в шапке
+    part = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk]), HTTP_HX_REQUEST="true").content.decode()
+    assert 'id="event-now" hx-swap-oob="true"' in part
+    # все забеги с результатами: никто не «Идёт», строки «Сейчас» нет
+    heat = run.heats.get(number=3)
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]),
+                {f"time-{i.pk}": "11.00" for i in heat.entries.all()})
+    view = board.event_view(run)
+    assert "live" not in [b["state"] for b in view["rounds"][0]["blocks"]] and view["now"] is None
+
+
+def test_header_shows_attempt_and_height(open_comp, client):
+    names = "\n".join(f"Прыжок в длину М\tПрыгун{n}\tИван" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФамилия\tИмя\n" + names))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    a, b = HeatEntry.objects.filter(heat__event=lj).order_by("position")
+    url = lambda e, i: reverse("live:op_save_item", args=[open_comp.pk, e.pk, i.pk])  # noqa: E731
+    client.post(url(lj, a), {f"m-{a.pk}-1": "6.10"})
+    assert board.event_view(lj)["now"]["text"] == "Попытка 1"
+    client.post(url(lj, b), {f"m-{b.pk}-1": "X"})
+    assert board.event_view(lj)["now"]["text"] == "Попытка 2"
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.save()
+    c, d = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    client.post(url(hj, c), {"mark": "O", "height": "1.40"})
+    assert board.event_view(hj)["now"]["text"] == "Высота 1.40"
+    client.post(url(hj, d), {"mark": "O", "height": "1.40"})
+    assert board.event_view(hj)["now"]["text"] == "Высота 1.45"
