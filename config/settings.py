@@ -113,6 +113,9 @@ if os.environ.get("POSTGRES_HOST"):
             "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
             "HOST": os.environ["POSTGRES_HOST"],
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            # Пул подключений в каждом процессе сайта: не открывать новое подключение к базе на каждый запрос.
+            # 3 процесса daphne × до 10 = до 30 подключений из 100 (max_connections Postgres)
+            "OPTIONS": {"pool": {"min_size": 2, "max_size": int(os.environ.get("DB_POOL_MAX", "10")), "timeout": 10}},
         }
     }
 else:

@@ -413,6 +413,9 @@ class ProtocolResult(models.Model):
         verbose_name_plural = "результаты из протоколов"
         constraints = [models.UniqueConstraint(fields=["athlete", "discipline", "date", "result", "round"],
                                                name="unique_protocol_result_v2")]
+        # «действующий» (результат за 2 года) в реестре, у тренера и СУСУ; результаты сезона в аналитике
+        indexes = [models.Index(fields=["athlete", "date"], name="protres_athlete_date"),
+                   models.Index(fields=["date"], name="protres_date")]
 
     def __str__(self):
         return f"{self.athlete} {self.discipline}: {self.result} ({self.date:%d.%m.%Y})"

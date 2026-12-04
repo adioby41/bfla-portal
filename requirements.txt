@@ -3,7 +3,8 @@
 # Проверка уязвимостей: pip install pip-audit && pip-audit -r requirements.txt
 Django==5.2.20
 argon2-cffi==25.1.0
-psycopg[binary]==3.3.9
+psycopg[binary,pool]==3.3.9
+psycopg-pool==3.3.3
 channels==4.3.2
 channels-redis==4.3.0
 # redis-py 8 рвёт ожидание сообщений channels-redis по таймауту чтения (WebSocket онлайна переподключается)
