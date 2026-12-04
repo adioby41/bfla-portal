@@ -14,8 +14,8 @@
     <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">← Онлайн · {{ competition.name }}</a></div>
     <h1>{{ event.title_label }}</h1>
     <div class="comp-meta stack" style="gap:2px">
-      {% if record %}<div>{{ record_label }}: <span class="mono">{{ record }}</span></div>{% endif %}
-      {% if season_best %}<div>{{ season_label }}: <span class="mono">{{ season_best }}</span></div>{% endif %}
+      {% if record %}<div>{{ record_label }}: <span class="mono ol-mark">{{ record }}</span></div>{% endif %}
+      {% if season_best %}<div>{{ season_label }}: <span class="mono ol-mark">{{ season_best }}</span></div>{% endif %}
       {% for line in advance_lines %}<div class="muted">{{ line }}</div>{% endfor %}
     </div>
   </div>

@@ -436,6 +436,8 @@ tr.sub-row td { background: #FAFAFC; }
 /* Шапка онлайн-вида: без индикатора связи, текст на всю ширину карточки */
 .ol-head .comp-info { flex: 1 1 100%; }
 .ol-head h1, .ol-head .muted a { text-wrap: pretty; }
+/* На телефоне: название строки отдельно, результат с фамилией и датой целиком на следующей */
+@media (max-width: 720px) { .ol-head .ol-mark { display: block; } }
 .tabs a .st { margin-left: 4px; }
 .ol-search { font: inherit; min-height: 36px; padding: 4px 14px; border: 1px solid var(--field-border); border-radius: 999px; min-width: 200px; flex: 1 1 200px; max-width: 320px; }
 /* Общий .chip — колонка (для чипов с пояснением .why); в фильтрах онлайн-расписания всё в одну строку,
