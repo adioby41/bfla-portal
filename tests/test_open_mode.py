@@ -1043,3 +1043,36 @@ def test_fast_enter_does_not_erase_neighbour(open_comp):
         item.refresh_from_db()
     assert (first.result, second.result) == ("10.90", "11.20")
     assert (first.place, second.place) == (1, 2)
+
+
+def test_record_and_season_best_frozen_for_the_day(open_comp, client):
+    """Рекорд и СБ в шапке вида: снимок на 00:00 дня старта. Новое в базе за день не меняет его, а лучший результат
+    на этих соревнованиях — меняет."""
+    from apps.athletes.models import NationalRecord, SeasonBest
+    from apps.athletes.services import records
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    region = Region.objects.first() or Region.objects.create(name="Брестская")
+    other = Athlete.objects.create(last_name="Сезонов", first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
+                                   region=region)
+    yesterday = timezone.localdate() - timedelta(days=1)
+    SeasonBest.objects.create(athlete=other, discipline=run.discipline, result="10.80", date=yesterday)
+    NationalRecord.objects.create(category="RB", sex="M", source_name="100 м", discipline=run.discipline,
+                                  result="10.18")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    # за день в базе появился результат лучше: шапка вида не меняется
+    SeasonBest.objects.filter(athlete=other).update(result="10.60", value=D("10.60"))
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    # а на этих соревнованиях пробежали быстрее — показываем это
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get(number=1)
+    item = heat.entries.select_related("athlete").first()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,70"})
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == f"10.70 {item.athlete.full_name}"
+    assert records.shown_record_text(run).startswith("10.18")
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,10"})
+    run = ev(open_comp, "run-100")
+    assert records.shown_record_text(run).startswith(f"10.10 {item.athlete.full_name}")

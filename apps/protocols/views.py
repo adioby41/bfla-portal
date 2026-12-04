@@ -53,7 +53,7 @@ def _event_block(event: CompetitionEvent) -> dict:
         for item in heat.entries.all():
             item.pb, item.sb = pbs.get(item.athlete_id, ""), sbs.get(item.athlete_id, "")
     return {"event": event, "title": title, "heats": heats, "group": event.discipline.group,
-            "record": records.record_text(record), "season_best": records.season_best_text(event),
+            "record": records.shown_record_text(event), "season_best": records.season_best_text(event),
             "records_box": records.records_box(event, record) + meet_box, "advance_lines": advance.advance_lines(event),
             "round_name": advance.first_round_name(event),
             "record_label": ("Рек. РБ" if record is None or record.category == "RB" else f"Рек. РБ {record.category}"),
