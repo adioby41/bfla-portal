@@ -125,6 +125,9 @@ def oldest_birth_year(event) -> int | None:
     return event.competition.start_date.year - age if age else None
 
 
+SNAPSHOT_VERSION = 2
+
+
 def _snapshot(event) -> dict:
     """Рекорд РБ и СБ вида на 00:00 дня соревнований: считаются один раз в день и хранятся у вида.
     До соревнований считаются каждый раз (данные ещё меняются), после — остаётся снимок последнего дня."""
@@ -136,7 +139,8 @@ def _snapshot(event) -> dict:
         return _make_snapshot(event, today)
     day = min(today, comp.end_date or comp.start_date)
     snap = event.bests_snapshot or {}
-    if snap.get("day") == day.isoformat() or (today > day and snap.get("day")):
+    fresh = snap.get("v") == SNAPSHOT_VERSION        # v2: СБ только среди спортсменов Беларуси
+    if fresh and (snap.get("day") == day.isoformat() or (today > day and snap.get("day"))):
         return snap
     snap = _make_snapshot(event, day)
     event.bests_snapshot = snap
@@ -153,7 +157,7 @@ def _make_snapshot(event, day) -> dict:
             rec_value = parse_result(record.result.replace("*", ""), event.discipline.unit)
         except (ValueError, ArithmeticError):
             rec_value = None
-    return {"day": day.isoformat(),
+    return {"day": day.isoformat(), "v": SNAPSHOT_VERSION,
             "record": {"text": record_text(record), "value": None if rec_value is None else str(rec_value)},
             "sb": {"text": sb_text, "value": None if sb_value is None else str(sb_value)}}
 
@@ -188,6 +192,20 @@ def shown_record_text(event) -> str:
     return rec.get("text", "")
 
 
+def belarus_q(prefix: str = "athlete__", on=None):
+    """Спортсмены Беларуси: принадлежность — область или г.Минск (или «Беларусь» у сборников без области),
+    не закончил выступать за Беларусь к дате on. Иностранцы и участники без карточки рекорд и СБ не устанавливают."""
+    from django.db.models import Q
+
+    from apps.accounts.models import Region
+
+    q = ~Q(**{f"{prefix}region__kind": Region.Kind.COUNTRY}) | Q(**{f"{prefix}region__name": "Беларусь"})
+    q &= ~Q(**{f"{prefix}status": "guest"})
+    if on is not None:
+        q &= Q(**{f"{prefix}left_on__isnull": True}) | Q(**{f"{prefix}left_on__gt": on})
+    return q
+
+
 def _best_here(event):
     """Лучший результат вида на этих соревнованиях: (значение, «6.62 Иванов Иван») или None.
     Без статуса (DNS, DQ…) и без попутного ветра больше +2,0."""
@@ -196,7 +214,8 @@ def _best_here(event):
     if event.discipline.group == "relay":
         return None
     query = (HeatEntry.objects.filter(heat__event=event, result_value__isnull=False, status="")
-             .exclude(wind__gt=Decimal("2.0")).select_related("athlete"))
+             .exclude(wind__gt=Decimal("2.0")).filter(belarus_q(on=event.competition.start_date))
+             .select_related("athlete"))
     if not event.competition.is_open_mode:
         # с заявками зрители видят результаты только после утверждения секретарём: неутверждённые не считаем
         if not event.results_official_at:
@@ -215,7 +234,8 @@ def _season_best_from_base(event, before=None) -> tuple:
     from apps.athletes.models import SeasonBest
 
     query = SeasonBest.objects.filter(discipline=event.discipline, season=event.competition.start_date.year,
-                                      value__isnull=False).select_related("athlete")
+                                      value__isnull=False).filter(belarus_q(on=event.competition.start_date))
+    query = query.select_related("athlete")
     if before is not None:
         query = query.filter(date__lt=before)          # на 00:00 дня соревнований
     oldest = oldest_birth_year(event)
