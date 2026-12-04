@@ -17,6 +17,7 @@ from apps.protocols.services import results_apply
 
 from .models import Operator
 from .services import board, operator_input
+from .services.pagecache import unchanged
 
 PIN_TRIES = 10                 # неверных PIN с одного адреса
 PIN_WINDOW = 15 * 60           # за 15 минут, потом пауза
@@ -202,6 +203,13 @@ def _round(request):
     return int(value) if value.isdecimal() else None
 
 
+def _event_tag(request, pk, event_id, *args, **kwargs):
+    from apps.lynx.views import _event_tag as tag
+
+    return tag(request, pk, event_id)
+
+
+@unchanged(_event_tag)
 def event_page(request, pk, event_id):
     competition, who, event = _event_for(request, pk, event_id)
     if who is None:
