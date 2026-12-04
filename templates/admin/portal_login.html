@@ -1,0 +1,35 @@
+{% extends "admin/login.html" %}
+{% load i18n %}
+{% comment %}Вход в админку: как стандартный, плюс поле кода второго фактора (apps.accounts.forms.AdminLoginForm).{% endcomment %}
+{% block content %}
+{% if form.errors and not form.non_field_errors %}
+<p class="errornote">Исправьте ошибку ниже.</p>
+{% endif %}
+{% for error in form.non_field_errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+
+<div id="content-main">
+{% if user.is_authenticated %}
+<p class="errornote">Вы вошли как {{ username }}. Для админки войдите здесь ещё раз: с кодом из приложения, если второй фактор включён.</p>
+{% endif %}
+
+<form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
+  <div class="form-row">
+    {{ form.username.errors }}
+    {{ form.username.label_tag }} {{ form.username }}
+  </div>
+  <div class="form-row">
+    {{ form.password.errors }}
+    {{ form.password.label_tag }} {{ form.password }}
+    <input type="hidden" name="next" value="{{ next }}">
+  </div>
+  <div class="form-row">
+    {{ form.otp_token.errors }}
+    {{ form.otp_token.label_tag }} {{ form.otp_token }}
+    <div class="help">Только если включён второй фактор: 6 цифр из приложения.</div>
+  </div>
+  <div class="submit-row">
+    <input type="submit" value="{% translate 'Log in' %}">
+  </div>
+</form>
+</div>
+{% endblock %}

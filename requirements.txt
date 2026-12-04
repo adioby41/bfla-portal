@@ -3,6 +3,9 @@
 # Проверка уязвимостей: pip install pip-audit && pip-audit -r requirements.txt
 Django==5.2.20
 argon2-cffi==25.1.0
+# Второй фактор для входа в админку: коды из приложения (Google Authenticator, Яндекс Ключ и т.п.)
+django-otp==1.7.5
+qrcode==8.2
 psycopg[binary]==3.3.9
 channels==4.3.2
 channels-redis==4.3.0

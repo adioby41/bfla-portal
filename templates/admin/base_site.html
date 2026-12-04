@@ -14,3 +14,5 @@
 {% endblock %}
 
 {% block nav-global %}{% endblock %}
+
+{% block userlinks %}{% if user.is_staff %}<a href="{% url 'twofa' %}">Второй фактор</a> / {% endif %}{{ block.super }}{% endblock %}

@@ -44,18 +44,25 @@ X_FRAME_OPTIONS = "DENY"
 # Адрес админки. На сервере задайте в .env свой, неочевидный (например DJANGO_ADMIN_URL=upr-7f3k2/),
 # тогда /admin/ отвечает 404 и боты, перебирающие пароли, её не находят.
 ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
+# Второй фактор в админке. У кого он включён (/account/2fa/), без кода из приложения в админку не войдёт.
+# DJANGO_ADMIN_2FA_REQUIRED=1: в админку не пускаем и тех, кто его ещё не включил.
+ADMIN_2FA_REQUIRED = env_bool("DJANGO_ADMIN_2FA_REQUIRED", False)
+OTP_TOTP_ISSUER = "Портал БФЛА"
 # CSP только наблюдает (Report-Only), а не блокирует: выключатель на случай поломки страниц
 CSP_REPORT_ONLY = env_bool("DJANGO_CSP_REPORT_ONLY", False)
 
 INSTALLED_APPS = [
     "daphne",
-    "django.contrib.admin",
+    # Своя админка (apps.accounts.admin_site): лимит попыток и второй фактор
+    "apps.accounts.apps.PortalAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "channels",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "apps.accounts",
     "apps.athletes",
     "apps.competitions",
@@ -78,6 +85,7 @@ MIDDLEWARE = [
     "apps.accounts.middleware.SecurityHeadersMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

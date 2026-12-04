@@ -40,6 +40,7 @@ Disallow: /analytics/
 Disallow: /federation/
 Disallow: /foreign/
 Disallow: /help/
+Disallow: /account/
 """
 
 
