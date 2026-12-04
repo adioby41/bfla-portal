@@ -681,6 +681,16 @@ a, button, [role="button"], .btn, .chip, label, summary { touch-action: manipula
 .btn:active, .chip:active, .tabs a:active, .pager a.pg:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .btn:active, .chip:active, .tabs a:active, .pager a.pg:active { transform: none; } }
 .table-scroll { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+/* Широкая таблица в узком окне: видимая тонкая полоса, кнопки ◀ ▶ над таблицей, перетаскивание мышью */
+.table-scroll { scrollbar-width: thin; scrollbar-color: #B9BACB transparent; }
+.table-scroll.is-wide { cursor: grab; }
+.table-scroll.dragging { cursor: grabbing; user-select: none; }
+.scroll-bar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 4px; }
+.scroll-bar[hidden] { display: none; }
+.scroll-bar .muted { margin-right: auto; }
+.scroll-btn { font: inherit; font-size: 13px; line-height: 1; min-width: 36px; min-height: 32px; border: 1px solid var(--field-border); border-radius: 999px; background: #fff; color: var(--navy); cursor: pointer; }
+.scroll-btn:hover { background: #F4F4F8; }
+@media (pointer: coarse) { .scroll-bar { display: none; } }
 
 /* отступы основной части: .wrap задаёт padding 0 и перебивает main — последний блок прилипал к подвалу */
 main.wrap { padding-top: 24px; padding-bottom: 56px; }
