@@ -11,7 +11,7 @@
      data-targets='{"board": {"url": "{% url 'lynx:online' competition.pk %}", "target": "#online-board"}, "schedule": {"url": "{% url 'lynx:online' competition.pk %}?part=schedule", "target": "#online-schedule"}}'>
 <section class="card comp">
   <div class="comp-info">
-    <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">← {{ competition.name }}</a></div>
+    <div class="ol-top"><a class="btn small ol-back" href="{% url 'competitions:detail' competition.pk %}">← К соревнованию</a><span class="ol-comp">{{ competition.name }}</span></div>
     <h1>Онлайн</h1>
   </div>
 </section>
