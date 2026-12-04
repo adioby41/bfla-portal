@@ -1053,9 +1053,9 @@ def test_record_and_season_best_frozen_for_the_day(open_comp, client):
 
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
     run = ev(open_comp, "run-100")
-    region = Region.objects.first() or Region.objects.create(name="Брестская")
+    belarus = Region.objects.filter(kind=Region.Kind.OBLAST).first() or Region.objects.create(name="Брестская")
     other = Athlete.objects.create(last_name="Сезонов", first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
-                                   region=region)
+                                   region=belarus)
     yesterday = timezone.localdate() - timedelta(days=1)
     SeasonBest.objects.create(athlete=other, discipline=run.discipline, result="10.80", date=yesterday)
     NationalRecord.objects.create(category="RB", sex="M", source_name="100 м", discipline=run.discipline,
@@ -1068,7 +1068,17 @@ def test_record_and_season_best_frozen_for_the_day(open_comp, client):
     # а на этих соревнованиях пробежали быстрее — показываем это
     _login(client, open_comp, _operator(open_comp))
     heat = run.heats.get(number=1)
-    item = heat.entries.select_related("athlete").first()
+    item, guest = heat.entries.select_related("athlete").order_by("position")[:2]
+    Athlete.objects.filter(pk=item.athlete_id).update(status="active", region=belarus)
+    foreign = Region.objects.create(name="Россия", kind=Region.Kind.COUNTRY)
+    # иностранец и участник без карточки СБ и рекорд не устанавливают, даже если быстрее
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{guest.pk}": "10,05"})
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    Athlete.objects.filter(pk=guest.athlete_id).update(status="active", region=foreign)
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    assert records.shown_record_text(run).startswith("10.18")
     client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,70"})
     run = ev(open_comp, "run-100")
     assert records.season_best_text(run) == f"10.70 {item.athlete.full_name}"
@@ -1145,3 +1155,25 @@ def test_header_shows_attempt_and_height(open_comp, client):
     assert board.event_view(hj)["now"]["text"] == "Высота 1.40"
     client.post(url(hj, d), {"mark": "O", "height": "1.40"})
     assert board.event_view(hj)["now"]["text"] == "Высота 1.45"
+
+
+def test_manual_high_jump_ends_when_everyone_is_out(open_comp, client):
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.save()
+    _login(client, open_comp, _operator(open_comp))
+    a, b = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, hj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {"mark": "O", "height": "1.40"})
+    client.post(url(b), {"mark": "O", "height": "1.40"})
+    rnd = board.event_view(hj)["rounds"][0]
+    assert rnd["status"] == "live" and rnd["blocks"][0]["state"] == "live"
+    for i in (a, b):
+        for _ in range(3):
+            client.post(url(i), {"mark": "X", "height": "1.45"})
+    view = board.event_view(hj)
+    rnd = view["rounds"][0]
+    # у всех три неудачи: «Идёт» сразу снимается, строки «Сейчас» нет
+    assert rnd["status"] == "unofficial" and rnd["blocks"][0]["state"] == "unofficial" and view["now"] is None

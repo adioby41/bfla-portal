@@ -29,7 +29,8 @@ from apps.protocols.services import advance
 TECH = ("jump_h", "jump_v", "throw")
 TRACK = ("run", "hurdles", "steeple", "walk", "relay")
 LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
-FIELD_WINDOW = timedelta(minutes=5)       # техника: 5 минут без попыток и вызовов, и вид уходит из «Идёт»
+FIELD_WINDOW = timedelta(minutes=2)       # техника: 2 минуты без попыток и вызовов, и вид уходит из «Идёт»
+MANUAL_TRACK_WINDOW = timedelta(minutes=5)  # бег с ручным вводом: забеги идут раз в ~5 минут, раньше круг не гасим
 FIELD_DONE_HOLD = timedelta(minutes=1)    # техника: все попытки сделаны, через минуту вид уходит из «Идёт»
 RESULT_HOLD = timedelta(seconds=30)       # забег с результатами ещё столько висит в «Сейчас идёт»
 
@@ -192,8 +193,9 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         return "unofficial"
     manual = index.manual.get((event.pk, round_no))
     if manual is not None:
-        # без заявок: операторы вводят результаты, пять минут без ввода — круг закончился
-        return "live" if now - manual < FIELD_WINDOW else "unofficial"
+        # без заявок: операторы вводят результаты; техника 2 минуты, бег 5 минут без ввода — круг закончился
+        window = FIELD_WINDOW if event.discipline.group in TECH else MANUAL_TRACK_WINDOW
+        return "live" if now - manual < window else "unofficial"
     if has_heats and start_published:
         return "start"
     return "soon"
@@ -301,7 +303,7 @@ def now_running(days: dict) -> list[dict]:
     return [i for items in days.values() for i in items if i["status"] == "live"]
 
 
-def latest(days: dict, limit: int = 6) -> list[dict]:
+def latest(days: dict, limit: int = 4) -> list[dict]:
     """Последние законченные круги: свежие сверху, с победителем."""
     done = [i for items in days.values() for i in items if i["status"] in ("unofficial", "official")]
     done.sort(key=lambda i: i["updated"] or i["event"].results_official_at or i["start"] or timezone.now(),
@@ -694,6 +696,8 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                     rows.sort(key=row_order)
                     if status == "live":
                         _mark_on_sector(event, rows, in_round)     # кто сейчас в секторе и кто следом
+                        if not any(r.get("state") == "now" for r in rows):
+                            status = "unofficial"     # попыток больше ни у кого нет: вид закончился, не ждём 2 минуты
                 elif has_live and round_no == live_field_round:
                     done = field_complete(group, index.field_rows.get((event.lynx_number, round_no), []))
                     # все попытки сделаны: никого «в секторе» и «следом» уже нет

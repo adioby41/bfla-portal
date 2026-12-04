@@ -212,5 +212,60 @@
     document.body.addEventListener("htmx:afterSwap", function () { paintFavs(); applyFilters(); });
     paintFavs();
     applyFilters();
+
+    // --- широкие таблицы (высоты, попытки) в узком окне ---
+    // Полоса прокрутки у длинной таблицы внизу, за экраном: даём кнопки ◀ ▶ над таблицей и прокрутку
+    // перетаскиванием мышью. Позиция прокрутки переживает обновление страницы по WebSocket.
+    var scrollKeep = [];
+    function wideTables() {
+      document.querySelectorAll(".table-scroll").forEach(function (box, i) {
+        if (scrollKeep[i]) box.scrollLeft = scrollKeep[i];
+        var wide = box.scrollWidth > box.clientWidth + 2;
+        box.classList.toggle("is-wide", wide);
+        var bar = box.previousElementSibling;
+        if (!bar || !bar.classList.contains("scroll-bar")) {
+          if (!wide) return;
+          bar = document.createElement("div");
+          bar.className = "scroll-bar";
+          bar.innerHTML = '<span class="muted small">Таблица шире окна</span>' +
+            '<button type="button" class="scroll-btn" data-dir="-1" aria-label="Прокрутить влево">◀</button>' +
+            '<button type="button" class="scroll-btn" data-dir="1" aria-label="Прокрутить вправо">▶</button>';
+          box.parentNode.insertBefore(bar, box);
+          bar.addEventListener("click", function (e) {
+            var b = e.target.closest(".scroll-btn");
+            if (b) box.scrollBy({ left: b.dataset.dir * box.clientWidth * 0.6, behavior: "smooth" });
+          });
+        }
+        bar.hidden = !wide;
+        if (box.dataset.drag) return;
+        box.dataset.drag = "1";
+        var startX = null, startLeft = 0, moved = false;
+        box.addEventListener("pointerdown", function (e) {
+          if (e.pointerType !== "mouse" || e.button !== 0 || !box.classList.contains("is-wide")) return;
+          if (e.target.closest("a, button, input, select, summary")) return;
+          startX = e.clientX; startLeft = box.scrollLeft; moved = false;
+        });
+        window.addEventListener("pointermove", function (e) {
+          if (startX === null) return;
+          var dx = e.clientX - startX;
+          if (!moved && Math.abs(dx) < 4) return;
+          moved = true;
+          box.classList.add("dragging");
+          box.scrollLeft = startLeft - dx;
+          e.preventDefault();
+        });
+        window.addEventListener("pointerup", function () {
+          if (startX === null) return;
+          startX = null;
+          box.classList.remove("dragging");
+        });
+      });
+    }
+    document.body.addEventListener("htmx:beforeSwap", function () {
+      scrollKeep = Array.prototype.map.call(document.querySelectorAll(".table-scroll"), function (b) { return b.scrollLeft; });
+    });
+    document.body.addEventListener("htmx:afterSwap", wideTables);
+    window.addEventListener("resize", wideTables);
+    wideTables();
   });
 })();

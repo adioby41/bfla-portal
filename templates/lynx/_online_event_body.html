@@ -25,7 +25,7 @@
     {% if b.wind %}<span class="muted mono">{{ b.wind }}</span>{% endif %}
   </div>
   {% if vertical and b.heights %}<div class="muted small ol-bar">Подъём планки: {% for h in b.heights %}<span class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% if b.bar_now %} — сейчас <b class="mono">{{ b.bar_now }}</b>{% endif %}</div>{% endif %}
-  <div class="table-scroll"><table class="list ol-table">
+  <div class="table-scroll"><table class="list ol-table{% if not is_field %} ol-track{% if show_reaction %} with-react{% endif %}{% endif %}">
   {% if is_field %}
     <tr><th>Место</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th>
       {% if vertical %}{% for h in b.heights %}<th class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</th>{% endfor %}{% else %}{% for n in b.cols %}<th class="att-col">{{ n }}</th>{% endfor %}{% endif %}
@@ -45,23 +45,23 @@
       <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td>
     </tr>
     {% endfor %}
-  {% else %}
-    <tr>{% if b.has_results %}<th>Место</th>{% endif %}<th>Дор.</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th>
-      {% if b.has_results %}<th>Результат</th>{% if show_reaction %}<th>Реакция</th>{% endif %}{% endif %}<th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
+  {% else %}{% with cols_res=chosen.has_results|default:b.has_results %}
+    <tr>{% if cols_res %}<th class="c-place">Место</th>{% endif %}<th class="c-lane">Дор.</th><th class="hide-sm c-bib">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th>
+      {% if cols_res %}<th class="c-res">Результат</th>{% if show_reaction %}<th class="c-react">Реакция</th>{% endif %}{% endif %}<th class="hide-sm c-pb">PB</th><th class="hide-sm c-pb">SB</th><th class="c-fav"></th></tr>
     {% for r in b.rows %}
     <tr>
-      {% if b.has_results %}<td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>{% endif %}
+      {% if cols_res %}<td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>{% endif %}
       <td class="mono">{{ r.position|default_if_none:"" }}</td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
       <td class="hide-sm">{{ r.team }}</td>
-      {% if b.has_results %}
+      {% if cols_res %}
       <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
       {% if show_reaction %}<td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td>{% endif %}
       {% endif %}
       <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>
       <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td>
     </tr>
-    {% endfor %}
+    {% endfor %}{% endwith %}
   {% endif %}
   </table></div>
   {% if b.photo %}<details class="photofinish-box"><summary>Фотофиниш</summary><a href="{{ b.photo }}" target="_blank"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy"></a></details>{% endif %}

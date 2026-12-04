@@ -430,7 +430,11 @@ tr.sub-row td { background: #FAFAFC; }
 .st.unofficial { background: #FFF4D6; color: #7a5300; }
 .st.official { background: #E7F4EC; color: #1d6b3a; }
 /* Шапка онлайн-вида: что идёт сейчас (забег, высота, попытка) */
-.ol-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 17px; }
+/* Шапка онлайн-вида: кнопка «← Онлайн» и название соревнования обычным текстом */
+.ol-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 4px; }
+.ol-back { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 14px; color: var(--navy); }
+.ol-comp { font-size: 14px; color: var(--muted); line-height: 1.35; flex: 1 1 240px; min-width: 0; }
+.ol-current { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 17px; }
 @keyframes st-blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .st.live::before, .st.now::before { animation: none; } }
 .live-status { font-size: 13px; color: var(--muted); }
@@ -452,7 +456,10 @@ tr.sub-row td { background: #FAFAFC; }
 .ol-row[hidden] { display: none; }
 .ol-now { grid-template-columns: 52px 1fr auto; }
 .ol-list .ol-now:first-child { border-top: 0; }
-.ol-latest { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+/* Последние результаты: 4 вида — на компьютере в один ряд, в среднем окне 2×2, на телефоне столбиком */
+.ol-latest { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .ol-latest { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .ol-latest { grid-template-columns: 1fr; } }
 .ol-result { border: 1px solid #E3E3EA; border-radius: 16px; padding: 12px 14px; color: var(--text); text-decoration: none; display: flex; flex-direction: column; gap: 8px; }
 @media (hover: hover) and (pointer: fine) { .ol-result:hover { border-color: var(--link); color: var(--text); } }
 .ol-result-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -469,6 +476,22 @@ tr.fav-row td { background: #FFF8E6; }
   .ol-row { grid-template-columns: 44px 1fr auto; }
   .ol-count { display: none; }
   table.list.ol-table td, table.list.ol-table th { padding: 6px 6px; }
+}
+/* Бег: одинаковые колонки во всех забегах, чтобы «Спортсмен», «Команда», «Результат», PB и SB шли ровно друг под другом */
+table.ol-track { table-layout: fixed; }
+table.ol-track .c-place { width: 64px; }
+table.ol-track .c-lane { width: 56px; }
+table.ol-track .c-bib { width: 64px; }
+table.ol-track .c-res { width: 170px; }
+table.ol-track .c-react { width: 130px; }
+table.ol-track .c-pb { width: 96px; }
+table.ol-track .c-fav { width: 44px; }
+@media (max-width: 640px) {
+  table.ol-track .c-place, table.ol-track .c-lane { width: 40px; }
+  table.ol-track .c-res { width: 104px; }
+  table.ol-track .c-react { width: 92px; }
+  table.ol-track .c-fav { width: 34px; }
+  table.ol-track.with-react { min-width: 440px; }
 }
 .ol-summary summary { cursor: pointer; }
 .ol-summary[open] summary { margin-bottom: 8px; }
@@ -665,6 +688,16 @@ a, button, [role="button"], .btn, .chip, label, summary { touch-action: manipula
 .btn:active, .chip:active, .tabs a:active, .pager a.pg:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .btn:active, .chip:active, .tabs a:active, .pager a.pg:active { transform: none; } }
 .table-scroll { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+/* Широкая таблица в узком окне: видимая тонкая полоса, кнопки ◀ ▶ над таблицей, перетаскивание мышью */
+.table-scroll { scrollbar-width: thin; scrollbar-color: #B9BACB transparent; }
+.table-scroll.is-wide { cursor: grab; }
+.table-scroll.dragging { cursor: grabbing; user-select: none; }
+.scroll-bar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 4px; }
+.scroll-bar[hidden] { display: none; }
+.scroll-bar .muted { margin-right: auto; }
+.scroll-btn { font: inherit; font-size: 13px; line-height: 1; min-width: 36px; min-height: 32px; border: 1px solid var(--field-border); border-radius: 999px; background: #fff; color: var(--navy); cursor: pointer; }
+.scroll-btn:hover { background: #F4F4F8; }
+@media (pointer: coarse) { .scroll-bar { display: none; } }
 
 /* отступы основной части: .wrap задаёт padding 0 и перебивает main — последний блок прилипал к подвалу */
 main.wrap { padding-top: 24px; padding-bottom: 56px; }
