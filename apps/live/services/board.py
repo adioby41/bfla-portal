@@ -733,7 +733,7 @@ def event_view(event, now: datetime | None = None) -> dict:
     record = records.record_for_event(event)
     return {
         "event": event, "rounds": out_rounds, "is_field": is_field, "vertical": group == "jump_v",
-        "record": records.record_text(record), "season_best": records.season_best_text(event),
+        "record": records.shown_record_text(event), "season_best": records.season_best_text(event),
         "record_label": records.record_label(record), "season_label": records.season_label(event),
         "show_reaction": bool(group in ("run", "hurdles") and event.discipline.distance_m
                               and event.discipline.distance_m <= 400),

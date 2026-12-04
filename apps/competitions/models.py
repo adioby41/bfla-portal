@@ -382,6 +382,9 @@ class CompetitionEvent(models.Model):
     schedule_durations = models.JSONField(
         "длительность в техническом расписании, минут", default=dict, blank=True,
         help_text="Правка секретаря по кругам вида; пусто: длительность считается сама")
+    # Рекорд РБ и лучший результат сезона для шапки вида: снимок на 00:00 дня соревнований (один раз в день).
+    # Дальше их меняет только результат этого вида на этих соревнованиях. {"day", "record", "sb"}
+    bests_snapshot = models.JSONField("рекорд и СБ на начало дня", default=dict, blank=True)
 
     class Meta:
         ordering = ["competition", "start_at", "discipline__sort_order"]

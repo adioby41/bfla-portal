@@ -125,13 +125,99 @@ def oldest_birth_year(event) -> int | None:
     return event.competition.start_date.year - age if age else None
 
 
+def _snapshot(event) -> dict:
+    """Рекорд РБ и СБ вида на 00:00 дня соревнований: считаются один раз в день и хранятся у вида.
+    До соревнований считаются каждый раз (данные ещё меняются), после — остаётся снимок последнего дня."""
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    comp = event.competition
+    if today < comp.start_date:
+        return _make_snapshot(event, today)
+    day = min(today, comp.end_date or comp.start_date)
+    snap = event.bests_snapshot or {}
+    if snap.get("day") == day.isoformat() or (today > day and snap.get("day")):
+        return snap
+    snap = _make_snapshot(event, day)
+    event.bests_snapshot = snap
+    type(event).objects.filter(pk=event.pk).update(bests_snapshot=snap)
+    return snap
+
+
+def _make_snapshot(event, day) -> dict:
+    record = record_for_event(event)
+    sb_value, sb_text = _season_best_from_base(event, before=day)
+    rec_value = None if record is None else record.value
+    if record is not None and rec_value is None and record.result.strip():
+        try:
+            rec_value = parse_result(record.result.replace("*", ""), event.discipline.unit)
+        except (ValueError, ArithmeticError):
+            rec_value = None
+    return {"day": day.isoformat(),
+            "record": {"text": record_text(record), "value": None if rec_value is None else str(rec_value)},
+            "sb": {"text": sb_text, "value": None if sb_value is None else str(sb_value)}}
+
+
+def _better_here(event, value: str | None):
+    """Результат этого вида на этих соревнованиях, если он лучше value: (значение, «6.62 Иванов Иван») или None."""
+    here = _best_here(event)
+    if here is None:
+        return None
+    if value is None:
+        return here
+    lower = event.discipline.lower_is_better
+    return here if (here[0] < Decimal(value) if lower else here[0] > Decimal(value)) else None
+
+
 def season_best_text(event) -> str:
-    """Лучший результат вида в сезоне соревнования среди спортсменов базы этой возрастной группы (и младше):
-    «6.62 Иванов Иван»."""
+    """Лучший результат вида в сезоне среди спортсменов базы этой возрастной группы (и младше), «6.62 Иванов Иван»:
+    на 00:00 дня соревнований, а если на этих соревнованиях показали лучше — этот результат."""
+    sb = _snapshot(event).get("sb") or {}
+    better = _better_here(event, sb.get("value"))
+    return better[1] if better else sb.get("text", "")
+
+
+def shown_record_text(event) -> str:
+    """Рекорд РБ в шапке вида: на 00:00 дня соревнований; побили на этих соревнованиях — новый результат."""
+    rec = _snapshot(event).get("record") or {}
+    if rec.get("value") is None:
+        return rec.get("text", "")
+    better = _better_here(event, rec.get("value"))
+    if better:
+        return f"{better[1]} {event.competition.start_date:%d.%m.%Y}"
+    return rec.get("text", "")
+
+
+def _best_here(event):
+    """Лучший результат вида на этих соревнованиях: (значение, «6.62 Иванов Иван») или None.
+    Без статуса (DNS, DQ…) и без попутного ветра больше +2,0."""
+    from apps.protocols.models import HeatEntry
+
+    if event.discipline.group == "relay":
+        return None
+    query = (HeatEntry.objects.filter(heat__event=event, result_value__isnull=False, status="")
+             .exclude(wind__gt=Decimal("2.0")).select_related("athlete"))
+    if not event.competition.is_open_mode:
+        # с заявками зрители видят результаты только после утверждения секретарём: неутверждённые не считаем
+        if not event.results_official_at:
+            return None
+        if event.multi_round:
+            if event.official_round is None:
+                return None
+            query = query.filter(heat__round__lte=event.official_round)
+    best = query.order_by("result_value" if event.discipline.lower_is_better else "-result_value").first()
+    if best is None:
+        return None
+    return best.result_value, f"{(best.result or '').replace('*', '').strip()} {best.athlete.full_name}"
+
+
+def _season_best_from_base(event, before=None) -> tuple:
     from apps.athletes.models import SeasonBest
 
     query = SeasonBest.objects.filter(discipline=event.discipline, season=event.competition.start_date.year,
                                       value__isnull=False).select_related("athlete")
+    if before is not None:
+        query = query.filter(date__lt=before)          # на 00:00 дня соревнований
     oldest = oldest_birth_year(event)
     if oldest:
         query = query.filter(athlete__birth_date__year__gte=oldest)
@@ -139,8 +225,8 @@ def season_best_text(event) -> str:
         query = query.filter(athlete__sex=event.sex)
     best = query.order_by("value" if event.discipline.lower_is_better else "-value").first()
     if best is None:
-        return ""
-    return f"{best.result.strip()} {best.athlete.full_name}"
+        return None, ""
+    return best.value, f"{best.result.strip()} {best.athlete.full_name}"
 
 
 def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
@@ -157,7 +243,13 @@ def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
 
 def records_box(event, record) -> list[dict]:
     """Рамка на первом листе стартового протокола: рекорд РБ и лучший результат сезона, прочерк если данных нет."""
-    if record is not None:
+    rec = _snapshot(event).get("record") or {}
+    better = _better_here(event, rec.get("value")) if rec.get("value") is not None else None
+    if record is not None and better:
+        result, _, holder = better[1].partition(" ")
+        row = {"label": record_label(record), "result": result, "holder": holder,
+               "date": f"{event.competition.start_date:%d.%m.%Y}"}
+    elif record is not None:
         row = {"label": record_label(record), "result": record.result.strip() or "—", "holder": record.athletes.strip(),
                "date": f"{record.date:%d.%m.%Y}" if record.date else ""}
     else:
