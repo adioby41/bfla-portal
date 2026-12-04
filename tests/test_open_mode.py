@@ -1025,3 +1025,21 @@ def test_operator_enter_moves_to_next_athlete_hooks(open_comp, client):
                        {f"m-{item.pk}-1": "7,10", f"status-{item.pk}": ""}).content.decode()
     # после сохранения попытки весь вид приходит заново, «Сейчас» с полем следующей попытки
     assert "op-card q-now" in page and f'id="m-{item.pk}-2"' in page and "op-now-mark" in page
+
+
+def test_fast_enter_does_not_erase_neighbour(open_comp):
+    """Enter → следующая дорожка: сохранения одного забега приходят одновременно. Запрос, начатый до того,
+    как сосед сохранился, не должен стирать его время старым (пустым) значением."""
+    from apps.live.services import operator_input
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    stale = Heat.objects.prefetch_related("entries").get(event=run, number=1)
+    first, second = stale.entries.order_by("position")
+    assert len(list(stale.entries.all())) == 2                      # участники загружены до сохранения соседа
+    operator_input.save_heat(run, Heat.objects.get(pk=stale.pk), {f"time-{first.pk}": "10,9"})
+    operator_input.save_heat(run, stale, {f"time-{second.pk}": "11,2"})
+    for item in (first, second):
+        item.refresh_from_db()
+    assert (first.result, second.result) == ("10.90", "11.20")
+    assert (first.place, second.place) == (1, 2)

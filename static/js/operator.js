@@ -84,6 +84,42 @@
     el.blur();
   });
 
+  // Одна карточка — одно сохранение за раз. Ответ приходит всей карточкой заново: если второе поле ушло, пока
+  // летит первое, первый ответ заменяет карточку, ответ второго уже некуда положить, и в поле снова пусто.
+  // Поэтому пока карточка сохраняется, следующее поле ждёт и уходит сразу после ответа (из новой карточки)
+  var busyCards = {}, waiting = {};
+  function cardOf(el) { return el && el.closest ? el.closest(".op-card") : null; }
+  function flush(cardId) {
+    var list = waiting[cardId] || [];
+    delete waiting[cardId];
+    list.forEach(function (w) {
+      var el = document.getElementById(w.id);
+      if (!el || el.disabled) return;
+      var card = cardOf(el);
+      if (card && window.htmx) htmx.process(card);
+      if (el.value !== w.value && document.activeElement !== el) el.value = w.value;
+      send(el);
+    });
+  }
+  document.body.addEventListener("htmx:confirm", function (e) {
+    var el = e.detail.elt, card = cardOf(el);
+    if (!card || !card.id || !el.id || (e.detail.verb || "").toLowerCase() !== "post") return;
+    if (!busyCards[card.id]) return;
+    e.preventDefault();
+    var list = (waiting[card.id] = (waiting[card.id] || []).filter(function (w) { return w.id !== el.id; }));
+    list.push({id: el.id, value: el.value});
+  });
+  document.body.addEventListener("htmx:beforeRequest", function (e) {
+    var card = cardOf(e.detail.elt), xhr = e.detail.xhr;
+    if (!card || !card.id || !xhr) return;
+    var id = card.id;
+    busyCards[id] = true;
+    xhr.addEventListener("loadend", function () {
+      // ответ уже лёг в страницу (htmx меняет карточку сразу при получении)
+      setTimeout(function () { delete busyCards[id]; flush(id); }, 0);
+    });
+  });
+
   // после «settle»: раньше новое поле ещё не принимает фокус
   document.body.addEventListener("htmx:afterSettle", function (e) {
     if (!focusId && !focusNow) return;
