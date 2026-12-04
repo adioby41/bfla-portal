@@ -470,6 +470,22 @@ tr.fav-row td { background: #FFF8E6; }
   .ol-count { display: none; }
   table.list.ol-table td, table.list.ol-table th { padding: 6px 6px; }
 }
+/* Бег: одинаковые колонки во всех забегах, чтобы «Спортсмен», «Команда», «Результат», PB и SB шли ровно друг под другом */
+table.ol-track { table-layout: fixed; }
+table.ol-track .c-place { width: 64px; }
+table.ol-track .c-lane { width: 56px; }
+table.ol-track .c-bib { width: 64px; }
+table.ol-track .c-res { width: 170px; }
+table.ol-track .c-react { width: 130px; }
+table.ol-track .c-pb { width: 96px; }
+table.ol-track .c-fav { width: 44px; }
+@media (max-width: 640px) {
+  table.ol-track .c-place, table.ol-track .c-lane { width: 40px; }
+  table.ol-track .c-res { width: 104px; }
+  table.ol-track .c-react { width: 92px; }
+  table.ol-track .c-fav { width: 34px; }
+  table.ol-track.with-react { min-width: 440px; }
+}
 .ol-summary summary { cursor: pointer; }
 .ol-summary[open] summary { margin-bottom: 8px; }
 .show-sm { display: none; }
