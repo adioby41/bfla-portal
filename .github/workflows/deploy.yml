@@ -60,4 +60,5 @@ jobs:
             cd /opt/bfla-portal
             sh deploy/update.sh
             docker compose -f docker-compose.prod.yml exec -T web python manage.py clear_page_cache
+            docker compose -f docker-compose.prod.yml exec -T web python manage.py telegram_setup || true
             echo "Выложен коммит: $(git log -1 --format="%h %s")"'

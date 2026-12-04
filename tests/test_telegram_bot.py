@@ -1,0 +1,78 @@
+"""Кнопки Telegram-бота: только администратору, по паролю вебхука, ответы понятные."""
+import json
+
+import pytest
+
+from apps.analytics import health, telegram_bot
+
+
+@pytest.fixture
+def bot(settings, monkeypatch):
+    settings.TELEGRAM_BOT_TOKEN = "123:abc"
+    settings.TELEGRAM_CHAT_ID = ""
+    settings.SITE_HOST = "testserver"
+    sent = []
+    monkeypatch.setattr(health, "_call", lambda token, method, payload: sent.append((method, payload)) or {"ok": True})
+    monkeypatch.setattr(telegram_bot, "run_later", lambda fn, *a: fn(*a))
+    from django.core.cache import cache
+    cache.delete(telegram_bot.CHAT_KEY)
+    return sent
+
+
+def _post(client, text, chat=555, secret=None):
+    body = {"update_id": 1, "message": {"chat": {"id": chat, "type": "private"}, "text": text}}
+    return client.post("/tg/hook/", json.dumps(body), content_type="application/json",
+                       HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=secret or telegram_bot.secret("123:abc"))
+
+
+def test_wrong_secret_is_refused(db, client, bot):
+    assert _post(client, telegram_bot.BTN_NOW, secret="nope").status_code == 403
+    assert bot == []
+
+
+def test_buttons_answer_owner_only(db, client, bot, monkeypatch):
+    import os
+    monkeypatch.setattr(os, "getloadavg", lambda: (0.1, 0.1, 0.1))
+    from django.core.cache import cache
+    cache.set(telegram_bot.CHAT_KEY, "555", None)
+    assert _post(client, telegram_bot.BTN_NOW, chat=999).status_code == 200
+    assert bot == []                                   # чужой чат: молчим
+    _post(client, telegram_bot.BTN_NOW)
+    method, payload = bot[-1]
+    assert method == "sendMessage" and payload["chat_id"] == "555"
+    assert payload["text"].startswith("✅ Сайт работает нормально") and "запросов в работе 0 из 60" in payload["text"]
+    assert payload["reply_markup"]["keyboard"][0][0]["text"] == telegram_bot.BTN_NOW
+    _post(client, telegram_bot.BTN_DAY)
+    assert "Итог дня на" in bot[-1][1]["text"] and "Открытий страниц" in bot[-1][1]["text"]
+    _post(client, "привет")
+    assert "Кнопки внизу" in bot[-1][1]["text"]
+
+
+def test_check_button_opens_main_pages(db, client, bot):
+    from django.core.cache import cache
+    from apps.analytics.speed_views import PROBE_LOCK
+    cache.set(telegram_bot.CHAT_KEY, "555", None)
+    cache.delete(PROBE_LOCK)
+    _post(client, telegram_bot.BTN_CHECK)
+    text = bot[-1][1]["text"]
+    assert text.startswith("🔎 Проверка страниц") and "Главная" in text and "Рекорды" in text
+    _post(client, "/check")                             # второй раз в ту же минуту: показываем прошлую
+    assert "меньше минуты назад" in bot[-1][1]["text"]
+
+
+def test_first_writer_becomes_owner_when_none_known(db, client, bot):
+    from django.core.cache import cache
+    _post(client, "/start", chat=777)
+    assert cache.get(telegram_bot.CHAT_KEY) == "777" and bot[-1][1]["chat_id"] == "777"
+
+
+def test_setup_sets_webhook_and_commands(db, bot):
+    from django.core.cache import cache
+    cache.set(telegram_bot.CHAT_KEY, "555", None)
+    cache.delete("health:tg_keyboard")
+    res = telegram_bot.setup("portal.example")
+    methods = {m: p for m, p in bot}
+    assert res["ok"] and methods["setWebhook"]["url"] == "https://portal.example/tg/hook/"
+    assert methods["setWebhook"]["secret_token"] == telegram_bot.secret("123:abc")
+    assert [c["command"] for c in methods["setMyCommands"]["commands"]] == ["now", "day", "check"]
+    assert methods["sendMessage"]["reply_markup"] == telegram_bot.KEYBOARD
