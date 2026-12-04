@@ -14,6 +14,7 @@ def bot(settings, monkeypatch):
     sent = []
     monkeypatch.setattr(health, "_call", lambda token, method, payload: sent.append((method, payload)) or {"ok": True})
     monkeypatch.setattr(telegram_bot, "run_later", lambda fn, *a: fn(*a))
+    monkeypatch.setattr(health, "watch_soon", lambda: None)     # фоновая тревога не мешает считать отправленное
     from django.core.cache import cache
     cache.delete(telegram_bot.CHAT_KEY)
     return sent
