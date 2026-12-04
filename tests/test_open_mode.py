@@ -1195,3 +1195,24 @@ def test_latest_results_by_last_input_not_by_schedule(open_comp, client):
     later = timezone.now() + timedelta(minutes=10)
     latest = board.latest(board.schedule(open_comp, now=later))
     assert [i["event"].pk for i in latest][:2] == [lj.pk, run.pk]
+
+
+def test_operator_screen_refresh_answers_204_until_this_event_changes(open_comp, client, monkeypatch):
+    """Экран оператора обновляется по сигналу: если для его вида ничего нового, ответ 204 без сборки экрана."""
+    from apps.live.services import pagecache
+    from apps.lynx.services import push
+
+    monkeypatch.setattr(pagecache.time, "time", lambda: 1_000_000.0)          # 15-секундное окно не меняется
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run, jump = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp, run))
+    url = reverse("live:op_event", args=[open_comp.pk, run.pk])
+    tag = client.get(url, HTTP_HX_REQUEST="true")["X-Online-Tag"]
+    assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 204
+    push.notify(open_comp.pk, {"t": "tables"}, event_id=jump.pk)              # ввели в другом виде
+    assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 204
+    heat = run.heats.get(number=1)
+    item = heat.entries.first()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,9"})
+    assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 200

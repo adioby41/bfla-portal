@@ -129,8 +129,17 @@ def _context(request):
         "page_label": speed.label_of(page) if page else "Все страницы",
         "rows": rows, "all": _row("", all_stat, []), "slow": slow, "chart": chart,
         "load": _load_now(st, now), "probe": probe, "updated": _local(now, "%H:%M:%S"),
-        "slow_ms": speed.SLOW_MS,
+        "slow_ms": speed.SLOW_MS, "verdict": _verdict(),
     }
+
+
+def _verdict():
+    from . import health
+
+    try:
+        return health.current()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 @login_required

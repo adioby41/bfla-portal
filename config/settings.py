@@ -194,6 +194,10 @@ from config.version import read_version  # noqa: E402
 SITE_VERSION = read_version(BASE_DIR)
 
 # Яндекс Метрика портала (счётчик portal.bfla.eu). В DEBUG (локально) не подключается, если не задан явно в .env.
+# Уведомления администратору в Telegram (apps/analytics/health.py): тревога при ошибках и медленной работе, итог дня.
+# Без токена выключены. Номер чата можно не задавать: берётся у того, кто последним написал боту.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 YANDEX_METRIKA_ID = os.environ.get("YANDEX_METRIKA_ID", "" if DEBUG else "114215885").strip()
 
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))

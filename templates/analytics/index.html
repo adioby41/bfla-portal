@@ -33,6 +33,7 @@ table.hunt .hunt-gap.better, table.hunt .hunt-gap.record { color: #2E9E6B; font-
 </style>
 <section class="card stack">
   <div class="row-gap" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h1>Аналитика</h1><a class="btn small" href="{% url 'analytics:speed' %}">Скорость сайта</a></div>
+  <p class="muted small" style="margin:0">{% if built_at %}Данные на {{ built_at|date:"d.m.Y H:i" }}. Пересчёт каждую ночь и после загрузки протоколов: новые результаты появятся здесь после него.{% else %}Данные считаются при открытии вкладки; заранее аналитика пересчитывается каждую ночь и после загрузки протоколов.{% endif %}</p>
   <p class="muted small">По результатам из протоколов (с 2009 года) и зарубежным стартам из World Athletics и European Athletics. Видно только администраторам федерации. В топах одна строка на спортсмена; ручной хронометраж и попутный ветер больше +2,0 не учитываются, результаты с детским снарядом или юношескими барьерами сравниваются только между собой.</p>
   <nav class="an-tabs">{% for code, label in tabs %}<a class="btn small{% if code == tab %} dark{% endif %}" href="?tab={{ code }}&season={{ season }}">{{ label }}</a>{% endfor %}</nav>
 </section>

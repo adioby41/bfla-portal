@@ -39,6 +39,21 @@ jobs:
           KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: bash .github/scripts/ssh-setup.sh
 
+      # Токен бота уведомлений (секрет TELEGRAM_BOT_TOKEN, если задан) — в .env на сервере.
+      # Передаётся через stdin, а не в командной строке, чтобы не попасть в список процессов.
+      - name: Токен Telegram в .env
+        env:
+          TG: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TG" ]; then echo "секрет TELEGRAM_BOT_TOKEN не задан — уведомления выключены"; exit 0; fi
+          printf '%s\n' "$TG" | ssh prod 'set -e
+            cd /opt/bfla-portal
+            read -r token
+            grep -v "^TELEGRAM_BOT_TOKEN=" .env > .env.new || true
+            printf "TELEGRAM_BOT_TOKEN=%s\n" "$token" >> .env.new
+            cat .env.new > .env && rm .env.new
+            echo "токен Telegram записан в .env"'
+
       - name: Обновить сайт
         run: |
           ssh prod 'set -e
