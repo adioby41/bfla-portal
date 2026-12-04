@@ -292,7 +292,10 @@ def latest(days: dict, limit: int = 6) -> list[dict]:
 # --- страница вида ------------------------------------------------------------------------------------------
 
 def _affiliation(item: HeatEntry, competition) -> str:
-    return item.entry_row.affiliation(competition)
+    row = item.entry_row
+    if row.athlete_id == item.athlete_id and "athlete" not in row._state.fields_cache:
+        row.athlete = item.athlete            # спортсмен уже загружен с регионами: без запроса на каждую строку
+    return row.affiliation(competition)
 
 
 def qualifiers(event, round_no: int) -> dict[int, str]:
