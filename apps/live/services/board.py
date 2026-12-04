@@ -694,6 +694,8 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                     rows.sort(key=row_order)
                     if status == "live":
                         _mark_on_sector(event, rows, in_round)     # кто сейчас в секторе и кто следом
+                        if not any(r.get("state") == "now" for r in rows):
+                            status = "unofficial"     # попыток больше ни у кого нет: вид закончился, не ждём 5 минут
                 elif has_live and round_no == live_field_round:
                     done = field_complete(group, index.field_rows.get((event.lynx_number, round_no), []))
                     # все попытки сделаны: никого «в секторе» и «следом» уже нет
