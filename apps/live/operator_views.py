@@ -296,7 +296,7 @@ def heights(request, pk, event_id):
     else:
         from apps.lynx.services import push
 
-        push.notify(competition.pk, {"t": "tables"})       # новые высоты сразу у зрителей и у других операторов
+        push.notify(competition.pk, {"t": "tables"}, event_id=event.pk)       # новые высоты сразу у зрителей и у других операторов
     context = _context(competition, who, event, _round(request))
     context.update({"message": message, "ok": not message})
     return render(request, "live/_op_body.html", context)

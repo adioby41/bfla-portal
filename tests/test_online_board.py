@@ -406,3 +406,35 @@ def test_guest_full_page_from_cache_gets_own_csrf_token(db, comp, client, settin
     tok = re.compile(r'"X-CSRFToken": "([A-Za-z0-9]+)"')
     assert tok.search(first) and tok.search(second) and tok.search(first).group(1) != tok.search(second).group(1)
     assert "csrftoken" in second_client.cookies                              # куки для токена выставлены
+
+
+def test_event_update_answers_204_until_its_own_event_changes(db, admin_client, client, comp, monkeypatch):
+    """Обновление страницы вида: метка в ответе, с той же меткой — 204 без пересчёта. Результат другого вида метку
+    не меняет, своего — меняет; изменение без вида (неизвестно какого) обновляет все виды."""
+    from apps.lynx.services import push
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
+    monkeypatch.setattr("time.time", lambda: 1_000_000.0)
+    first, second = list(comp.events.all()[:2])
+    url = reverse("lynx:online_event", args=[comp.pk, first.pk])
+    hx = {"HTTP_HX_REQUEST": "true"}
+    page = client.get(url, **hx)
+    tag = page["X-Online-Tag"]
+    assert page.status_code == 200 and tag
+    assert client.get(url, HTTP_X_ONLINE_HAVE=tag, **hx).status_code == 204
+    push.notify(comp.pk, {"t": "tables"}, event_id=second.pk)              # результат другого вида
+    assert client.get(url, HTTP_X_ONLINE_HAVE=tag, **hx).status_code == 204
+    push.notify(comp.pk, {"t": "tables"}, event_id=first.pk)               # результат этого вида
+    page = client.get(url, HTTP_X_ONLINE_HAVE=tag, **hx)
+    assert page.status_code == 200 and page["X-Online-Tag"] != tag
+    tag = page["X-Online-Tag"]
+    push.notify(comp.pk, {"t": "tables"})                                  # неизвестно какой вид
+    assert client.get(url, HTTP_X_ONLINE_HAVE=tag, **hx).status_code == 200
+    # полная страница метку не ставит и 204 не отдаёт
+    assert client.get(url, HTTP_X_ONLINE_HAVE=tag).status_code == 200
+    # через 15 секунд метка меняется сама: статусы по времени доходят без новых данных
+    tag = client.get(url, **hx)["X-Online-Tag"]
+    monkeypatch.setattr("time.time", lambda: 1_000_020.0)
+    assert client.get(url, HTTP_X_ONLINE_HAVE=tag, **hx).status_code == 200

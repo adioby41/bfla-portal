@@ -85,3 +85,35 @@ def guest_cache(version=None, window: int = 10, keep: int = 60):
             return response
         return inner
     return wrap
+
+
+TAG_WINDOW = 15     # метка меняется хотя бы раз в 15 секунд: статусы по времени («Идёт» → «Неофициально») доходят сами
+
+
+def unchanged(tag):
+    """Декоратор вьюхи для обновлений онлайна (HTMX). tag(request, *args, **kwargs) -> строка версии данных.
+
+    Ответ несёт метку X-Online-Tag, браузер присылает её обратно в X-Online-Have. Метка та же — данных новых нет:
+    ответ 204 за пару миллисекунд, страница у зрителя остаётся как есть (HTMX на 204 ничего не меняет)."""
+
+    def wrap(view):
+        @wraps(view)
+        def inner(request, *args, **kwargs):
+            if request.method != "GET" or not request.headers.get("HX-Request"):
+                return view(request, *args, **kwargs)
+            try:
+                data = tag(request, *args, **kwargs)
+            except Exception:  # noqa: BLE001
+                data = None
+            if data is None or data == "":
+                return view(request, *args, **kwargs)
+            value = f"{data}.{int(time.time() // TAG_WINDOW)}"
+            if request.headers.get("X-Online-Have") == value:
+                return HttpResponse(status=204)
+            response = view(request, *args, **kwargs)
+            # предыдущая версия (X-Online-Stale) меткой не помечается: следующий опрос получит свежую
+            if response.status_code == 200 and not response.has_header("X-Online-Stale"):
+                response["X-Online-Tag"] = value
+            return response
+        return inner
+    return wrap
