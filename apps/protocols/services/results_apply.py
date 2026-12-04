@@ -268,6 +268,11 @@ def recompute_event(event) -> None:
                                      "attempts", "jump_off", "place", "rank", "note", "record", "meet_record",
                                      "void_reason", "manual"])
     meet_records.sync_event(event, [i for h in heats for i in h.entries.all()])
+    # Результаты изменились (ввод секретаря, оператора, приём из Lynx): готовые страницы онлайна устарели,
+    # зрители получают сигнал обновиться
+    from apps.lynx.services import push
+
+    push.notify(event.competition_id, {"t": "tables"})
 
 
 def top_eight(event, heats) -> dict | None:

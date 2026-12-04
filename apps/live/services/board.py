@@ -56,6 +56,30 @@ class LiveIndex:
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
+        """Из кеша, пока данные соревнования не менялись (версия push) и не прошло 5 секунд: индекс читает все
+        записи соревнования, а нужен каждому виду на странице онлайна."""
+        from django.conf import settings
+        from django.core.cache import cache
+
+        from apps.lynx.services import push
+
+        if not getattr(settings, "GUEST_PAGE_CACHE", True):
+            return cls._load(competition, now)
+        key = f"liveidx:{competition.pk}:{push.version(competition.pk)}:{int(now.timestamp() // 5)}"
+        try:
+            index = cache.get(key)
+        except Exception:  # noqa: BLE001
+            index = None
+        if index is None:
+            index = cls._load(competition, now)
+            try:
+                cache.set(key, index, 30)
+            except Exception:  # noqa: BLE001
+                pass
+        return index
+
+    @classmethod
+    def _load(cls, competition, now: datetime) -> "LiveIndex":
         index = cls()
         # У вида с одним кругом круг из Lynx не важен (как в ingest._live_filter): данные идут в его единственный круг
         single = {}
@@ -624,15 +648,16 @@ def named_finals(blocks: list[dict]) -> bool:
     return any(getattr(b.get("heat"), "name", "") for b in blocks)
 
 
-def event_view(event, now: datetime | None = None) -> dict:
-    """Всё для страницы вида: круги, забеги и строки в одном виде для бега и техники."""
+def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
+    """Всё для страницы вида: круги, забеги и строки в одном виде для бега и техники.
+    brief: только круги и строки (для ленты «Последние результаты»), без рекордов и правил выхода в шапке."""
     now = now or timezone.now()
     competition = event.competition
     group = event.discipline.group
     heats = list(event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
                                               "entries__athlete__school", "entries__entry_row"))
     ids = {i.athlete_id for h in heats for i in h.entries.all()}
-    pbs, sbs = records.athlete_bests(event, ids)
+    pbs, sbs = ({}, {}) if brief else records.athlete_bests(event, ids)     # в ленте ЛР и СБ не показываются
     bench = mark_flags.Benchmarks(event, ids)
     bibs = mark_flags.bib_athletes(competition)
     index = LiveIndex.load(competition, now)
@@ -733,6 +758,8 @@ def event_view(event, now: datetime | None = None) -> dict:
                            "blocks": blocks, "official": official, "summary": summary,
                            "summary_n": sum(1 for r in summary if r["overall"]),
                            "has_results": any(r["result"] for b in blocks for r in b["rows"])})
+    if brief:
+        return {"event": event, "rounds": out_rounds, "is_field": is_field}
     record = records.record_for_event(event)
     return {
         "event": event, "rounds": out_rounds, "is_field": is_field, "vertical": group == "jump_v",
@@ -745,8 +772,33 @@ def event_view(event, now: datetime | None = None) -> dict:
 
 
 def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
-    """Тройка лучших круга для ленты «Последние результаты»."""
-    view = event_view(event)
+    """Тройка лучших круга для ленты «Последние результаты». Пока данные соревнования не менялись (версия push),
+    берётся из кеша: лента есть на каждой странице онлайна, а круг для неё считается целиком."""
+    from django.conf import settings
+    from django.core.cache import cache
+
+    from apps.lynx.services import push
+
+    if not getattr(settings, "GUEST_PAGE_CACHE", True):
+        return _round_leaders(event, round_no, limit)
+    now = timezone.now()
+    key = f"leaders:{event.pk}:{round_no}:{limit}:{push.version(event.competition_id)}:{int(now.timestamp() // 30)}"
+    try:
+        hit = cache.get(key)
+    except Exception:  # noqa: BLE001
+        hit = None
+    if hit is not None:
+        return hit
+    leaders = _round_leaders(event, round_no, limit)
+    try:
+        cache.set(key, leaders, 60)
+    except Exception:  # noqa: BLE001
+        pass
+    return leaders
+
+
+def _round_leaders(event, round_no, limit: int = 3) -> list[dict]:
+    view = event_view(event, brief=True)
     block_rows = [r for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"] for r in b["rows"]]
     blocks = [b for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"]]
     if not view["is_field"] and len(blocks) > 1 and named_finals(blocks):
