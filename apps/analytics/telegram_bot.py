@@ -31,6 +31,8 @@ KEYBOARD = {"keyboard": [[{"text": BTN_NOW}, {"text": BTN_DAY}], [{"text": BTN_C
             "resize_keyboard": True, "is_persistent": True}
 COMMANDS = [("now", "Как сайт работает сейчас"), ("day", "Итог дня"), ("check", "Проверить основные страницы")]
 CHAT_KEY = "health:tg_chat"
+CHECK_OK_MS = 700       # «Проверить страницы»: до 0,7 с нормально
+CHECK_SLOW_MS = 2000    # от 2 с медленно (пока страницы нет в кеше, первое открытие дольше обычного)
 
 
 def secret(token: str) -> str:
@@ -86,17 +88,20 @@ def check_text() -> str:
     if probe is None:
         probe = cache.get(PROBE_KEY) or {"at": "", "rows": []}
         note = "Проверка уже была меньше минуты назад, показываю её.\n"
-    marks = {"ok": "✅", "warn": "🟡", "bad": "🔴"}
+    def mark(ms):                      # одно открытие, не среднее: пороги мягче, чем у таблицы «Скорость»
+        return "✅" if ms < CHECK_OK_MS else ("🟡" if ms < CHECK_SLOW_MS else "🔴")
+
     lines = [f"🔎 Проверка страниц {probe['at']}", note.rstrip()] if note else [f"🔎 Проверка страниц {probe['at']}"]
     bad = 0
     for r in probe["rows"]:
         failed = r["status"] != 200
-        bad += failed or r["level"] == "bad"
-        mark = "🔴" if failed else marks.get(r["level"], "")
+        bad += failed or r["ms"] >= CHECK_SLOW_MS
         status = "" if r["status"] == 200 else f", ответ {r['status']}"
-        lines.append(f"{mark} {r['label']}: {health._sec(r['ms'])}{status}")
-    lines += ["", "Все страницы открываются нормально." if not bad else
-              "Есть медленные или с ошибкой: перешлите это сообщение Claude."]
+        sec = f"{r['ms'] / 1000:.2f}".replace(".", ",")
+        lines.append(f"{'🔴' if failed else mark(r['ms'])} {r['label']}: {sec} с{status}")
+    lines += ["", "✅ до 0,7 с · 🟡 до 2 с · 🔴 дольше или ошибка",
+              "Все страницы открываются нормально." if not bad else
+              "Есть медленные (от 2 с) или с ошибкой: перешлите это сообщение Claude."]
     return "\n".join(lines)
 
 
