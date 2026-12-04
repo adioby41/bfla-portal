@@ -9,7 +9,7 @@
 {% block content %}
 <div id="online-root" data-ws="/ws/online/{{ competition.pk }}/"
      data-targets='{"body": {"url": "{% url 'lynx:online_event' competition.pk event.pk %}{% if chosen %}?round={{ chosen.round }}{% endif %}", "target": "#event-body"}}'>
-<section class="card comp">
+<section class="card comp ol-head">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">← Онлайн · {{ competition.name }}</a></div>
     <h1>{{ event.title_label }}</h1>
@@ -19,7 +19,6 @@
       {% for line in advance_lines %}<div class="muted">{{ line }}</div>{% endfor %}
     </div>
   </div>
-  <div class="live-status" id="live-status">подключаюсь…</div>
 </section>
 {% if rounds|length > 1 %}
 <nav class="tabs">
