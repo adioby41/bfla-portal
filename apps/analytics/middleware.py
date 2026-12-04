@@ -3,7 +3,7 @@
 import logging
 import time
 
-from . import speed
+from . import health, speed
 
 log = logging.getLogger(__name__)
 
@@ -34,4 +34,5 @@ class SpeedMiddleware:
                                                       speed.now()))
         except Exception:  # Redis недоступен и т.п.: замер пропускаем
             log.debug("speed: не записали замер", exc_info=True)
+        health.watch_soon()           # раз в минуту: тревога и итог дня в Telegram (если задан токен)
         return response

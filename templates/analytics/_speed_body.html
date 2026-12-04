@@ -1,3 +1,21 @@
+{% if verdict %}
+<section class="card stack sp-verdict sp-{{ verdict.level }}">
+  <h2>Вывод <span class="muted small">за последние 15 минут</span></h2>
+  {% for i in verdict.items %}
+  <div class="sp-v-item sp-{{ i.level }}">
+    <b>{% if i.level == "ok" %}✅{% elif i.level == "warn" %}🟡{% else %}🔴{% endif %} {{ i.title }}</b>
+    <div>{{ i.text }}</div>
+    {% if i.advice %}<div class="muted">Что делать: {{ i.advice }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+<style>
+.sp-v-item { padding: 10px 14px; border-radius: 14px; background: #F4F4F4; }
+.sp-v-item.sp-ok { background: #EAF6EC; }
+.sp-v-item.sp-warn { background: #FFF6DE; }
+.sp-v-item.sp-bad { background: #FDECE7; }
+</style>
+{% endif %}
 <section class="card stack">
   <h2>Нагрузка сейчас <span class="muted small">на {{ updated }}</span></h2>
   <div class="sp-tiles">
