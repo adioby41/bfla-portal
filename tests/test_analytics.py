@@ -225,3 +225,23 @@ def test_jump_over_others_growing_junior_not_anomaly():
     diff, _ = jump_over_others(spike[4], spike, lower=False)
     assert diff > 10
     assert jump_over_others(rows[0], rows[:1] + [(7, 0, 0, "", 3.0, date(2020, 1, 1))], lower=False) == (None, None)
+
+
+def test_warm_fills_every_default_tab_and_page_says_when(admin_client, data):
+    """Ночной пересчёт: все вкладки по умолчанию считаются без ошибок, страница пишет, на какой момент данные.
+    Потом вкладки открываются из кеша, а новый результат кеш не сбрасывает — только bump_version (протоколы, ночь)."""
+    from apps.analytics import services as s
+    from apps.analytics.management.commands.warm_analytics import warm
+    from apps.athletes.models import ProtocolResult
+
+    report = warm(lambda line: None)
+    assert report["failed"] == [] and len(report["took"]) > 20
+    page = admin_client.get("/analytics/?tab=pulse").content.decode()
+    assert "Данные на" in page
+    before = s._version()
+    r = ProtocolResult.objects.first()
+    ProtocolResult.objects.create(athlete=r.athlete, discipline=r.discipline, result=r.result, value=r.value,
+                                  date=r.date, competition="Новый старт", round="финал-новый")
+    assert s._version() == before                       # результат с соревнований кеш аналитики не сбрасывает
+    s.bump_version()
+    assert s._version() != before

@@ -57,7 +57,7 @@ def analytics(request):
     ctx = {"tabs": TABS, "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
            "group": group, "groups": [(c, s.GROUP_LABELS[c]) for c in s.GROUPS], "region": region_id,
            "regions": Region.objects.order_by("sort_order", "name"), "disciplines": disciplines, "d": discipline_id,
-           "query": g.copy()}
+           "query": g.copy(), "built_at": s.built_at()}
 
     if tab == "pulse":
         any_sex = g.get("sex") not in ("M", "F")

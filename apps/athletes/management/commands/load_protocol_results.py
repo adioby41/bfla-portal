@@ -25,3 +25,11 @@ class Command(BaseCommand):
         if bests and not dry_run:
             for key, n in sorted(rebuild_bests().items()):
                 self.stdout.write(f"  {key}: {n}")
+        if not dry_run and stats.get("добавлено"):
+            # новые протоколы: аналитика пересчитывается сразу, а не ждёт ночи
+            from apps.analytics.management.commands.warm_analytics import warm
+            from apps.analytics.services import bump_version
+
+            bump_version()
+            self.stdout.write("аналитика пересчитывается…")
+            warm(lambda line: None)

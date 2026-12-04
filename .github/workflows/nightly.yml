@@ -1,0 +1,37 @@
+name: Ночной пересчёт аналитики
+
+# Каждую ночь в 03:00 по Минску: аналитика считается заранее, днём вкладки открываются из кеша
+# и не нагружают сайт во время соревнований. Можно запустить и вручную: Actions → Run workflow.
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: SSH-ключ
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash .github/scripts/ssh-setup.sh
+
+      - name: Пересчитать аналитику
+        run: |
+          ssh prod 'cd /opt/bfla-portal && docker compose -f docker-compose.prod.yml exec -T web python manage.py warm_analytics --bump'
