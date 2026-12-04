@@ -128,6 +128,18 @@ def oldest_birth_year(event) -> int | None:
 def season_best_text(event) -> str:
     """Лучший результат вида в сезоне соревнования среди спортсменов базы этой возрастной группы (и младше):
     «6.62 Иванов Иван»."""
+    from django.core.cache import cache
+
+    # Запрос тяжёлый (вся таблица СБ сезона), а онлайн открывают сотни раз в минуту: держим ответ 10 минут
+    key = f"sbtext:{event.discipline_id}:{event.competition.start_date.year}:{oldest_birth_year(event)}:{event.sex}"
+    text = cache.get(key)
+    if text is None:
+        text = _season_best_text(event)
+        cache.set(key, text, 600)
+    return text
+
+
+def _season_best_text(event) -> str:
     from apps.athletes.models import SeasonBest
 
     query = SeasonBest.objects.filter(discipline=event.discipline, season=event.competition.start_date.year,
