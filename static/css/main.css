@@ -425,14 +425,21 @@ tr.sub-row td { background: #FAFAFC; }
 /* Онлайн-результаты: статусы кругов, расписание, последние результаты, мои спортсмены */
 .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; background: #EDEDF2; color: #525252; }
 .st.start { background: #E4E6FB; color: var(--link); }
-.st.live { background: var(--live-text); color: #fff; }
-.st.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: st-blink 1.2s infinite; }
+.st.live, .st.now { background: var(--live-text); color: #fff; }
+.st.live::before, .st.now::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: st-blink 1.2s infinite; }
 .st.unofficial { background: #FFF4D6; color: #7a5300; }
 .st.official { background: #E7F4EC; color: #1d6b3a; }
+/* Шапка онлайн-вида: что идёт сейчас (забег, высота, попытка) */
+.ol-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 17px; }
 @keyframes st-blink { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .st.live::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st.live::before, .st.now::before { animation: none; } }
 .live-status { font-size: 13px; color: var(--muted); }
 .live-status.on { color: #17703D; }
+/* Шапка онлайн-вида: без индикатора связи, текст на всю ширину карточки */
+.ol-head .comp-info { flex: 1 1 100%; }
+.ol-head h1, .ol-head .muted a { text-wrap: pretty; }
+/* На телефоне: название строки отдельно, результат с фамилией и датой целиком на следующей */
+@media (max-width: 720px) { .ol-head .ol-mark { display: block; } }
 .tabs a .st { margin-left: 4px; }
 .ol-search { font: inherit; min-height: 36px; padding: 4px 14px; border: 1px solid var(--field-border); border-radius: 999px; min-width: 200px; flex: 1 1 200px; max-width: 320px; }
 /* Общий .chip — колонка (для чипов с пояснением .why); в фильтрах онлайн-расписания всё в одну строку,

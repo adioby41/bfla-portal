@@ -13,6 +13,7 @@ from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
 from apps.accounts.roles import can_manage, is_organizer, user_organization
 from apps.entries.models import Entry, EntryRow
+from apps.live.services.pagecache import guest_cache
 
 from .models import Competition
 
@@ -20,6 +21,7 @@ MONTHS = ["январь", "февраль", "март", "апрель", "май"
           "ноябрь", "декабрь"]
 
 
+@guest_cache(window=30)
 def home(request):
     qs = Competition.objects.filter(published=True).prefetch_related("age_groups")
     level = request.GET.get("level", "")
@@ -150,6 +152,13 @@ def _render_results(competition, official) -> str:
     })
 
 
+def _competition_version(request, pk, *args, **kwargs):
+    from apps.lynx.services import push
+
+    return str(push.version(pk))
+
+
+@guest_cache(version=_competition_version, window=30)
 def detail(request, pk):
     competition = get_object_or_404(Competition.objects.prefetch_related("age_groups"), pk=pk, published=True)
     tab = request.GET.get("tab", "info")

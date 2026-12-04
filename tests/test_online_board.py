@@ -361,13 +361,14 @@ def test_field_finished_has_no_one_on_sector_and_six_columns(db, admin_client, c
     assert "live-row-now" not in page and "live-row-next" not in page and "Сейчас на секторе" not in page
 
 
-def test_online_update_for_guests_is_one_page_per_data_version(db, comp, client, monkeypatch):
+def test_online_update_for_guests_is_one_page_per_data_version(db, comp, client, monkeypatch, settings):
     """Гостям обновление онлайна из кеша, пока данные не менялись; после сохранения (push.notify) — свежая страница.
     Пока свежую считает один запрос, остальные получают прошлую с X-Online-Stale."""
     from django.core.cache import cache
 
     from apps.lynx.services import push
 
+    settings.GUEST_PAGE_CACHE = True
     comp.published = True
     comp.save()
     monkeypatch.setattr("time.time", lambda: 1_000_000.0)                 # 10-секундное окно не меняется
@@ -381,9 +382,27 @@ def test_online_update_for_guests_is_one_page_per_data_version(db, comp, client,
     assert len(calls) == 1                                                 # из кеша
     push.notify(comp.pk, {"t": "tables"})
     ver = f"{push.version(comp.pk)}.{int(1_000_000.0 // 10)}"
-    cache.add(f"onl:lock:{ver}:{url}", 1, 15)                              # свежую уже считает другой запрос
+    cache.add(f"pc:lock:{ver}:hx:{url}", 1, 15)                              # свежую уже считает другой запрос
     stale = client.get(url, **hx)
     assert stale["X-Online-Stale"] == "1" and len(calls) == 1
-    cache.delete(f"onl:lock:{ver}:{url}")
+    cache.delete(f"pc:lock:{ver}:hx:{url}")
     client.get(url, **hx)
     assert len(calls) == 2                                                 # новая версия посчитана
+
+
+def test_guest_full_page_from_cache_gets_own_csrf_token(db, comp, client, settings):
+    """Полная страница из кеша: у каждого гостя свой CSRF-токен, вошедшим кеш не отдаётся."""
+    import re
+
+    from django.test import Client
+
+    settings.GUEST_PAGE_CACHE = True
+    comp.published = True
+    comp.save()
+    url = reverse("lynx:online", args=[comp.pk])
+    first = Client().get(url).content.decode()
+    second_client = Client()
+    second = second_client.get(url).content.decode()
+    tok = re.compile(r'"X-CSRFToken": "([A-Za-z0-9]+)"')
+    assert tok.search(first) and tok.search(second) and tok.search(first).group(1) != tok.search(second).group(1)
+    assert "csrftoken" in second_client.cookies                              # куки для токена выставлены

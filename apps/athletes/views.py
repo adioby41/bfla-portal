@@ -12,6 +12,7 @@ from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
 from apps.entries.services.validation import category_birth_years
+from apps.live.services.pagecache import guest_cache
 
 from .models import Athlete, AthleteSchool, Coach, ProtocolResult, SportsSchool
 
@@ -58,8 +59,10 @@ def registry(request):
 
     from django.db.models import Exists, OuterRef
 
+    # «закончил выступать» проверяем у самого спортсмена, а не внутри подзапроса: иначе Postgres собирает
+    # всех действующих спортсменов базы (около 100 тысяч строк) на каждую страницу реестра
     recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), date__gte=timezone.localdate() - timedelta(days=730))
-    qs = qs.annotate(current=Exists(recent.filter(athlete__left_on__isnull=True)))
+    qs = qs.annotate(current=_current(recent))
     active = request.GET.get("active", "")
     if active == "1":
         qs = qs.filter(current=True)
@@ -186,6 +189,14 @@ def _mark_meet_records(starts) -> None:
         r.meet_record = found.get(("relay", r.entry_id, r.event_id) if r.relay_leg is not None else r.pk, "")
 
 
+def _current(recent):
+    """Действующий: есть результат за 2 года (recent — подзапрос по OuterRef("pk")) и не закончил выступать."""
+    from django.db.models import BooleanField, Exists, ExpressionWrapper
+
+    return ExpressionWrapper(Q(Exists(recent)) & Q(left_on__isnull=True), output_field=BooleanField())
+
+
+@guest_cache(window=120)
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
@@ -248,13 +259,13 @@ def coach(request, pk):
     from django.db.models import Exists, OuterRef
 
     coach = get_object_or_404(Coach.objects.select_related("school__region"), pk=pk)
-    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), athlete__left_on__isnull=True,
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"),
                                            date__gte=timezone.localdate() - timedelta(days=730))
     base = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
-    now = list(base.annotate(current=Exists(recent)).filter(current=True)
+    now = list(base.annotate(current=_current(recent)).filter(current=True)
                .order_by("last_name", "first_name"))
     now_ids = {a.pk for a in now}
-    past = [a for a in base.annotate(current=Exists(recent)).order_by("last_name", "first_name")
+    past = [a for a in base.annotate(current=_current(recent)).order_by("last_name", "first_name")
             if a.pk not in now_ids]
     return render(request, "athletes/coach.html", {"coach": coach, "now": now, "past": past})
 
@@ -279,14 +290,14 @@ def school(request, pk):
     from django.db.models import Exists, OuterRef
 
     s = get_object_or_404(SportsSchool.objects.select_related("region"), pk=pk)
-    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), athlete__left_on__isnull=True,
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"),
                                            date__gte=timezone.localdate() - timedelta(days=730))
     base = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
-    now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=Exists(recent)).filter(current=True)
+    now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=_current(recent)).filter(current=True)
                .order_by("last_name", "first_name"))
     now_ids = {a.pk for a in now}
     hist = {h.athlete_id: h for h in AthleteSchool.objects.filter(school=s).order_by("kind")}
-    past = [a for a in base.filter(Q(pk__in=hist) | Q(school=s) | Q(school2=s)).annotate(current=Exists(recent))
+    past = [a for a in base.filter(Q(pk__in=hist) | Q(school=s) | Q(school2=s)).annotate(current=_current(recent))
             .order_by("last_name", "first_name") if a.pk not in now_ids]
     for a in past:
         a.hist = hist.get(a.pk)

@@ -9,7 +9,7 @@
   <div class="op-row">
     <span class="mono op-lane" title="Дорожка">{{ item.position }}</span>
     <span class="op-who"><b>{{ item.athlete.full_name }}</b><span class="muted small">{% if item.entry_row.bib %}№ {{ item.entry_row.bib }}{% endif %}{% if item.entry_row.bib and item.team %} · {% endif %}{{ item.team }}</span></span>
-    <span class="mono op-place">{% if item.place %}{{ item.place }} м.{% endif %}</span>
+    <span class="mono op-place">{% if item.heat_place %}{{ item.heat_place }} м.{% endif %}</span>
     {% with save_url=save_url %}
     <input class="field mono op-time-in" id="time-{{ item.pk }}" name="time-{{ item.pk }}" value="{{ item.time_text }}" inputmode="decimal" autocomplete="off" placeholder="7,45" aria-label="Время" hx-post="{{ save_url }}" hx-trigger="change" {% if locked %}disabled{% endif %}>
     {% include "live/_op_status.html" %}

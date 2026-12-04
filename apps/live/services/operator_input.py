@@ -39,6 +39,17 @@ def wind_needed(event) -> bool:
     return not event.competition.is_indoor and rules.wind_affects(d.group, d.distance_m)
 
 
+def heat_places(items) -> dict[int, int]:
+    """Места внутри одного забега по введённому времени (равное время — одно место). Без времени и со статусом
+    (DNS, DNF, DQ) места нет. Оператору нужно место в забеге, а не общее по кругу."""
+    timed = sorted((i for i in items if i.result_value is not None and not i.status), key=lambda i: i.result_value)
+    places = {}
+    for n, item in enumerate(timed, 1):
+        prev = timed[n - 2] if n > 1 else None
+        places[item.pk] = places[prev.pk] if prev is not None and prev.result_value == item.result_value else n
+    return places
+
+
 def shown_time(item: HeatEntry) -> str:
     return (item.result or "").replace("*", "") if item.result_value is not None else ""
 
