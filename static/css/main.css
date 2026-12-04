@@ -456,7 +456,10 @@ tr.sub-row td { background: #FAFAFC; }
 .ol-row[hidden] { display: none; }
 .ol-now { grid-template-columns: 52px 1fr auto; }
 .ol-list .ol-now:first-child { border-top: 0; }
-.ol-latest { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+/* Последние результаты: 4 вида — на компьютере в один ряд, в среднем окне 2×2, на телефоне столбиком */
+.ol-latest { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .ol-latest { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .ol-latest { grid-template-columns: 1fr; } }
 .ol-result { border: 1px solid #E3E3EA; border-radius: 16px; padding: 12px 14px; color: var(--text); text-decoration: none; display: flex; flex-direction: column; gap: 8px; }
 @media (hover: hover) and (pointer: fine) { .ol-result:hover { border-color: var(--link); color: var(--text); } }
 .ol-result-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

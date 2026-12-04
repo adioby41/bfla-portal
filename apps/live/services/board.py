@@ -301,7 +301,7 @@ def now_running(days: dict) -> list[dict]:
     return [i for items in days.values() for i in items if i["status"] == "live"]
 
 
-def latest(days: dict, limit: int = 6) -> list[dict]:
+def latest(days: dict, limit: int = 4) -> list[dict]:
     """Последние законченные круги: свежие сверху, с победителем."""
     done = [i for items in days.values() for i in items if i["status"] in ("unofficial", "official")]
     done.sort(key=lambda i: i["updated"] or i["event"].results_official_at or i["start"] or timezone.now(),
