@@ -46,6 +46,9 @@ def test_watch_sends_alert_once_per_half_hour(db, settings, monkeypatch):
     assert len(alerts) == 1 and "Что делать: a" in alerts[0]
 
 
-def test_speed_page_shows_verdict(admin_client):
+def test_speed_page_shows_verdict(admin_client, monkeypatch):
+    import os
+
+    monkeypatch.setattr(os, "getloadavg", lambda: (0.1, 0.1, 0.1))    # загрузка машины, где идут тесты, не в счёт
     page = admin_client.get("/analytics/speed/").content.decode()
     assert "Вывод" in page and "Всё в порядке" in page
