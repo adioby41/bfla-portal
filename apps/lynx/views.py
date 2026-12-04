@@ -154,27 +154,41 @@ def _run_blocks(competition, only_unmatched=False):
     return [ingest.run_display(r, bibs) for r in runs]
 
 
-def _microcache(seconds: int = 3):
+def _microcache():
     """Обновления онлайна у зрителей (HTMX-запрос после сигнала WebSocket) приходят от всех одновременно.
-    Гостям отдаём один и тот же ответ несколько секунд: страница считается раз в 3 секунды, а не на каждого.
+    Гостям отдаём одну готовую страницу на версию данных: версия растёт с каждым сохранением (push.notify),
+    плюс каждые 10 секунд (статусы «идёт» / «неофициально» зависят от времени). Пересчитывает один запрос,
+    остальные в это время получают предыдущую версию с заголовком X-Online-Stale и через секунду спрашивают снова.
     Вошедшим (секретарь видит кнопки приёма) и полным страницам (в них CSRF-токен) — как раньше."""
+    import time
     from functools import wraps
 
     from django.core.cache import cache
     from django.http import HttpResponse
 
+    from .services import push
+
     def wrap(view):
         @wraps(view)
-        def inner(request, *args, **kwargs):
+        def inner(request, pk, *args, **kwargs):
             if request.method != "GET" or request.user.is_authenticated or not request.headers.get("HX-Request"):
-                return view(request, *args, **kwargs)
-            key = f"onlinecache:{request.get_full_path()}"
+                return view(request, pk, *args, **kwargs)
+            path = request.get_full_path()
+            ver = f"{push.version(pk)}.{int(time.time() // 10)}"
+            key, last_key, lock = f"onl:{ver}:{path}", f"onl:last:{path}", f"onl:lock:{ver}:{path}"
             hit = cache.get(key)
             if hit is not None:
                 return HttpResponse(hit, content_type="text/html; charset=utf-8")
-            response = view(request, *args, **kwargs)
+            if not cache.add(lock, 1, 15):
+                last = cache.get(last_key)
+                if last is not None:
+                    response = HttpResponse(last, content_type="text/html; charset=utf-8")
+                    response["X-Online-Stale"] = "1"
+                    return response
+            response = view(request, pk, *args, **kwargs)
             if response.status_code == 200 and not response.streaming:
-                cache.set(key, response.content, seconds)
+                cache.set(key, response.content, 60)
+                cache.set(last_key, response.content, 600)
             return response
         return inner
     return wrap
