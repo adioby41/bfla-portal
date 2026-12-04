@@ -16,6 +16,8 @@ from apps.accounts.roles import can_manage, is_organizer
 from apps.accounts.uploads import UploadError, check_image
 from apps.competitions.models import Competition, CompetitionEvent
 
+from apps.live.services.pagecache import guest_cache
+
 from .models import LiveAttempt, LiveRun, LiveState
 from .services import capture, ingest, marks, ports
 
@@ -154,47 +156,13 @@ def _run_blocks(competition, only_unmatched=False):
     return [ingest.run_display(r, bibs) for r in runs]
 
 
-def _microcache():
-    """Обновления онлайна у зрителей (HTMX-запрос после сигнала WebSocket) приходят от всех одновременно.
-    Гостям отдаём одну готовую страницу на версию данных: версия растёт с каждым сохранением (push.notify),
-    плюс каждые 10 секунд (статусы «идёт» / «неофициально» зависят от времени). Пересчитывает один запрос,
-    остальные в это время получают предыдущую версию с заголовком X-Online-Stale и через секунду спрашивают снова.
-    Вошедшим (секретарь видит кнопки приёма) и полным страницам (в них CSRF-токен) — как раньше."""
-    import time
-    from functools import wraps
-
-    from django.core.cache import cache
-    from django.http import HttpResponse
-
+def _online_version(request, pk, *args, **kwargs):
     from .services import push
 
-    def wrap(view):
-        @wraps(view)
-        def inner(request, pk, *args, **kwargs):
-            if request.method != "GET" or request.user.is_authenticated or not request.headers.get("HX-Request"):
-                return view(request, pk, *args, **kwargs)
-            path = request.get_full_path()
-            ver = f"{push.version(pk)}.{int(time.time() // 10)}"
-            key, last_key, lock = f"onl:{ver}:{path}", f"onl:last:{path}", f"onl:lock:{ver}:{path}"
-            hit = cache.get(key)
-            if hit is not None:
-                return HttpResponse(hit, content_type="text/html; charset=utf-8")
-            if not cache.add(lock, 1, 15):
-                last = cache.get(last_key)
-                if last is not None:
-                    response = HttpResponse(last, content_type="text/html; charset=utf-8")
-                    response["X-Online-Stale"] = "1"
-                    return response
-            response = view(request, pk, *args, **kwargs)
-            if response.status_code == 200 and not response.streaming:
-                cache.set(key, response.content, 60)
-                cache.set(last_key, response.content, 600)
-            return response
-        return inner
-    return wrap
+    return str(push.version(pk))
 
 
-@_microcache()
+@guest_cache(version=_online_version)
 def online(request, pk):
     """Публичная страница «Онлайн»: что идёт сейчас, последние результаты и расписание со статусом каждого круга.
     Подробности вида на отдельной странице. Данные Lynx неофициальные до утверждения секретарём."""
@@ -224,7 +192,7 @@ def online(request, pk):
     return render(request, "lynx/online.html", context)
 
 
-@_microcache()
+@guest_cache(version=_online_version)
 def online_event(request, pk, event_id):
     """Онлайн одного вида: круги, забеги или потоки; стартовый список, неофициальные данные Lynx, утверждённые результаты."""
     from apps.live.services import board

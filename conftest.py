@@ -23,3 +23,9 @@ def _clear_cache():
 
     cache.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_guest_page_cache(settings):
+    # Тесты меняют данные напрямую, без сигнала об изменении: готовые страницы гостей из кеша им мешают
+    settings.GUEST_PAGE_CACHE = False
