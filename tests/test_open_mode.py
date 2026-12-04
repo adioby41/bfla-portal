@@ -1155,3 +1155,25 @@ def test_header_shows_attempt_and_height(open_comp, client):
     assert board.event_view(hj)["now"]["text"] == "Высота 1.40"
     client.post(url(hj, d), {"mark": "O", "height": "1.40"})
     assert board.event_view(hj)["now"]["text"] == "Высота 1.45"
+
+
+def test_manual_high_jump_ends_when_everyone_is_out(open_comp, client):
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.save()
+    _login(client, open_comp, _operator(open_comp))
+    a, b = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, hj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {"mark": "O", "height": "1.40"})
+    client.post(url(b), {"mark": "O", "height": "1.40"})
+    rnd = board.event_view(hj)["rounds"][0]
+    assert rnd["status"] == "live" and rnd["blocks"][0]["state"] == "live"
+    for i in (a, b):
+        for _ in range(3):
+            client.post(url(i), {"mark": "X", "height": "1.45"})
+    view = board.event_view(hj)
+    rnd = view["rounds"][0]
+    # у всех три неудачи: «Идёт» сразу снимается, строки «Сейчас» нет
+    assert rnd["status"] == "unofficial" and rnd["blocks"][0]["state"] == "unofficial" and view["now"] is None
