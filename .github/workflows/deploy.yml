@@ -44,5 +44,5 @@ jobs:
           ssh prod 'set -e
             cd /opt/bfla-portal
             sh deploy/update.sh
-            docker compose -f docker-compose.prod.yml exec -T redis redis-cli FLUSHALL
+            docker compose -f docker-compose.prod.yml exec -T web python manage.py clear_page_cache
             echo "Выложен коммит: $(git log -1 --format="%h %s")"'
