@@ -12,6 +12,7 @@ from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
 from apps.entries.services.validation import category_birth_years
+from apps.live.services.pagecache import guest_cache
 
 from .models import Athlete, AthleteSchool, Coach, ProtocolResult, SportsSchool
 
@@ -186,6 +187,7 @@ def _mark_meet_records(starts) -> None:
         r.meet_record = found.get(("relay", r.entry_id, r.event_id) if r.relay_leg is not None else r.pk, "")
 
 
+@guest_cache(window=120)
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
