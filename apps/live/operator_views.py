@@ -107,8 +107,11 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
     in_round = [h for h in heats if h.round == round_no]
     group = event.discipline.group
     for heat in in_round:
-        heat.items = sorted(heat.entries.all(), key=lambda i: i.position)
+        # на одной дорожке бывает двое (600 м и длиннее): порядок по номеру строки, чтобы ввод не менял их местами
+        heat.items = sorted(heat.entries.all(), key=lambda i: (i.position, i.pk))
+        places = operator_input.heat_places(heat.items)
         for item in heat.items:
+            item.heat_place = places.get(item.pk)
             item.time_text = operator_input.shown_time(item)
             item.team = item.entry_row.affiliation(competition)
         heat.wind_value = next((i.wind for i in heat.items if i.wind is not None), None)

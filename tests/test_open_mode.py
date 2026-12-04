@@ -1076,3 +1076,22 @@ def test_record_and_season_best_frozen_for_the_day(open_comp, client):
     client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,10"})
     run = ev(open_comp, "run-100")
     assert records.shown_record_text(run).startswith(f"10.10 {item.athlete.full_name}")
+
+
+def test_operator_sees_place_in_heat_and_shared_lane_order_kept(open_comp, client):
+    """На странице ввода место в забеге, а не общее по кругу; двое на одной дорожке не меняются местами."""
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    _login(client, open_comp, _operator(open_comp))
+    heat1, heat2 = run.heats.get(number=1), run.heats.get(number=2)
+    items = {i.athlete.last_name: i for i in heat1.entries.select_related("athlete")}
+    HeatEntry.objects.filter(pk=items["Иванов"].pk).update(position=4)     # двое на 4-й дорожке
+    url = lambda h: reverse("live:op_save_heat", args=[open_comp.pk, run.pk, h.pk])  # noqa: E731
+    client.post(url(heat2), {f"time-{heat2.entries.get().pk}": "10,00"})       # лучшее время круга в другом забеге
+    first, second = sorted((items["Петров"], items["Иванов"]), key=lambda i: i.pk)
+    for item, time in ((second, "10,70"), (first, "10,80")):
+        page = client.post(url(heat1), {f"time-{item.pk}": time}).content.decode()
+        assert page.index(first.athlete.last_name) < page.index(second.athlete.last_name)
+    assert HeatEntry.objects.get(pk=second.pk).place == 2                    # общее место по кругу
+    row = page[page.index(second.athlete.last_name):]
+    assert '<span class="mono op-place">1 м.</span>' in row[:600]
