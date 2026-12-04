@@ -11,7 +11,7 @@
      data-targets='{"body": {"url": "{% url 'lynx:online_event' competition.pk event.pk %}{% if chosen %}?round={{ chosen.round }}{% endif %}", "target": "#event-body"}}'>
 <section class="card comp ol-head">
   <div class="comp-info">
-    <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">← Онлайн · {{ competition.name }}</a></div>
+    <div class="ol-top"><a class="btn small ol-back" href="{% url 'lynx:online' competition.pk %}">← Онлайн</a><span class="ol-comp">{{ competition.name }}</span></div>
     <h1>{{ event.title_label }}</h1>
     <div id="event-now">{% include "lynx/_online_event_now.html" %}</div>
     <div class="comp-meta stack" style="gap:2px">
