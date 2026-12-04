@@ -19,7 +19,7 @@ rf = RequestFactory()
 
 
 def req(path, hx=False):
-    r = rf.get(path, HTTP_HX_REQUEST="true") if hx else rf.get(path)
+    r = rf.get(path, HTTP_HX_REQUEST="true", HTTP_HOST="portal.bfla.eu") if hx else rf.get(path, HTTP_HOST="portal.bfla.eu")
     r.user = AnonymousUser()
     r.session = SessionStore()
     r.COOKIES = {}
