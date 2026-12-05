@@ -361,8 +361,8 @@ def qualifiers(event, round_no: int) -> dict[int, str]:
 
 def projected_qualifiers(event, round_no: int, heats) -> dict[int, str]:
     """Бег: кто по правилу вида выходит в следующий круг, пока он не сформирован (результаты ещё идут или
-    не утверждены). Q — по месту в законченном забеге, q — по времени после всех забегов (qА, qБ). Равенство на границе
-    не разбираем: окончательно решает секретарь, формируя следующий круг."""
+    не утверждены). Q — по месту в законченном забеге, q — по времени после всех забегов (qА, qБ). При равенстве
+    на последнем проходном месте равным q не ставится: его ставит состав следующего круга, когда его опубликуют."""
     if event.discipline.group in TECH:
         return {}
     tiers = [t for t in advance.rules(event) if advance.DEST_ROUND.get(t["dest"], 0) > round_no]
@@ -384,7 +384,12 @@ def projected_qualifiers(event, round_no: int, heats) -> dict[int, str]:
                     out[item.entry_row_id] = "Q"
         if tier["time"] and len(done) == len(heats):
             rest = sorted((i for i in items if i.entry_row_id not in out), key=lambda i: i.result_value)
-            for item in rest[:tier["time"]]:
+            chosen = rest[:tier["time"]]
+            if chosen and len(rest) > len(chosen) and rest[len(chosen)].result_value == chosen[-1].result_value:
+                # равенство на последнем проходном месте (TR 21.3): кто пройдёт, решит жребий секретаря,
+                # отметку никому из равных не ставим, пока не сформирован следующий круг
+                chosen = [i for i in chosen if i.result_value != chosen[-1].result_value]
+            for item in chosen:
                 out[item.entry_row_id] = time_label
     return out
 
@@ -680,7 +685,8 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
         in_round = [h for h in heats if h.round == round_no]
         status = round_status(event, round_no, bool(in_round), index, published, now)
         official = status == "official"
-        quals = qualifiers(event, round_no) if official else {}
+        # следующий круг уже сформирован (секретарь или по протоколу): отметки по его составу, даже если неофициально
+        quals = qualifiers(event, round_no)
         if not quals and not is_field:
             # следующий круг ещё не сформирован: кто проходит по правилу вида, видно сразу (q по времени)
             quals = projected_qualifiers(event, round_no, in_round)
