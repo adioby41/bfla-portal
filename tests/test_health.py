@@ -52,3 +52,30 @@ def test_speed_page_shows_verdict(admin_client, monkeypatch):
     monkeypatch.setattr(os, "getloadavg", lambda: (0.1, 0.1, 0.1))    # загрузка машины, где идут тесты, не в счёт
     page = admin_client.get("/analytics/speed/").content.decode()
     assert "Вывод" in page and "Всё в порядке" in page
+
+
+def test_telegram_stays_quiet_on_mild_slowness_and_new_pages_dont_resend(db, settings, monkeypatch):
+    """1,1 с при неперегруженном сервере — только на странице «Скорость»; новые медленные страницы
+    не шлют сообщение каждую минуту, а новая ошибка шлёт сразу."""
+    from django.core.cache import cache
+    settings.TELEGRAM_BOT_TOKEN = "x"
+    monkeypatch.setattr(health, "_remember_peak", lambda now: None)
+    for k in ("health:watch", "health:sent:any"):
+        cache.delete(k)
+    sent = []
+
+    def item(key, level="warn", alert=True):
+        return {"level": level, "key": key, "title": key, "text": "t", "advice": "", "alert": alert}
+
+    def run(*items):
+        cache.delete("health:watch")
+        monkeypatch.setattr(health, "current", lambda now=None: {"level": "warn", "items": list(items)})
+        health.watch(now=1000.0, send_fn=sent.append)
+
+    run(item("slow:a", alert=False))
+    assert sent == []                                   # мягко медленно: в Telegram не шлём
+    run(item("slow:b"))
+    run(item("slow:b"), item("slow:c"))                 # новая страница через минуту: не шлём
+    assert len(sent) == 1
+    run(item("slow:c"), item("err:x", level="bad"))     # новая ошибка: шлём сразу
+    assert len(sent) == 2 and sent[-1].startswith("🔴")
