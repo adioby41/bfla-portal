@@ -240,9 +240,12 @@ def qualify(rows: list[dict], tiers: list[dict], lower_is_better: bool) -> list[
     return out
 
 
-def plan_from_rules(event: CompetitionEvent, rng: random.Random | None = None) -> list[dict]:
+def plan_from_rules(event: CompetitionEvent, rng: random.Random | None = None,
+                    tied: list[int] | None = None) -> list[dict]:
     """Следующий круг по правилам вида без записи в базу: [{round, number, name, start_at, positions {строка: дорожка},
-    athletes {строка: спортсмен}, qual {строка: Q/q}}]. Ошибки правил и равенства как ValueError."""
+    athletes {строка: спортсмен}, qual {строка: Q/q}}]. Ошибки правил и равенства как ValueError.
+    tied: список, куда сложить строки равных на последнем проходном месте, если всем не хватает дорожек; тогда
+    вместо ошибки они в круг не ставятся (кого взять, решает жребий секретаря)."""
     from .start_lists import default_lanes, default_per_heat
 
     rng = rng or random.Random()
@@ -282,11 +285,20 @@ def plan_from_rules(event: CompetitionEvent, rng: random.Random | None = None) -
         if to_round <= last:
             raise ValueError("этот круг уже сформирован")
         starters, seed_lower = _starters(chosen, lower, discipline.group not in TECH)
-        by_row = {r["item"].entry_row_id: r for r in chosen}
         plans = plan_event(starters, lower_is_better=seed_lower, lanes=lanes, per_heat=per_heat, rng=rng)
         if to_round == Heat.Round.FINAL and len(plans) > 1:
             tie = tier["time"] and len(chosen) > tier["time"] + sum(1 for r in chosen if r["place"] is not None
                                                                    and tier["place"] and r["place"] <= tier["place"])
+            if tie and tied is not None:
+                by_time = [r for r in chosen if r.get("qual") != "Q"]
+                boundary = by_time[-1]["value"] if by_time else None
+                group = [r for r in by_time if r["value"] == boundary]
+                tied.extend(r["item"].entry_row_id for r in group)
+                chosen = [r for r in chosen if r not in group]
+                starters, seed_lower = _starters(chosen, lower, discipline.group not in TECH)
+                plans = plan_event(starters, lower_is_better=seed_lower, lanes=lanes, per_heat=per_heat, rng=rng)
+        by_row = {r["item"].entry_row_id: r for r in chosen}
+        if to_round == Heat.Round.FINAL and len(plans) > 1:
             if tie:
                 raise ValueError(f"в «{DEST[tier['dest']]}» равенство на последнем месте по времени, всем не хватает "
                                  "дорожек: по правилам нужен жребий, выберите прошедших вручную")

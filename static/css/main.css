@@ -87,6 +87,7 @@ main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: f
 .flash { border-radius: 12px; padding: 12px 16px; background: #EDEDF7; color: var(--navy); }
 .flash.error { background: #FDECEA; color: #8f1c13; }
 .flash.success { background: #E7F4EC; color: #1d6b3a; }
+.flash.warning { background: #FFF6E0; color: #7a4a00; }
 .field { font: inherit; font-size: 14px; min-height: 40px; border: 1px solid var(--field-border); border-radius: 8px; padding: 0 12px; background: #fff; color: var(--text); }
 .field:focus { outline: 2px solid var(--link); outline-offset: 1px; border-color: var(--link); }
 label.lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }

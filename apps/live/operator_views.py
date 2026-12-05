@@ -389,7 +389,11 @@ def final_draft(request, pk, event_id):
             heats.append({**h, "rows": rows, "clock": round_draft.start_clock(h),
                           "title": h.get("name") or ("Финал" if len(draft.heats) == 1 else f"Забег {h['number']}")})
         spare = round_draft.reserve(previous, draft.heats, event.discipline.lower_is_better)
+        tied = set(draft.heats[0].get("tied", []) if draft.heats else [])
         for s in spare:
             s["team"] = s["item"].entry_row.affiliation(competition)
+            s["tied"] = s["row"] in tied
+        in_draft = {r["row"] for h in draft.heats for r in h["lanes"]}
+        context["tied"] = [s for s in spare if s["tied"]] if not tied & in_draft else []
         context.update(heats=heats, errors=errors, spare=spare, round_name=dict(Heat.Round.choices)[draft.round])
     return render(request, "live/op_final.html", context)

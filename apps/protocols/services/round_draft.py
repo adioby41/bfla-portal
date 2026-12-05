@@ -57,12 +57,14 @@ def create(event: CompetitionEvent, who: str, rng: random.Random | None = None) 
     to_round = target_round(event)
     if to_round is None:
         raise ValueError("Следующий круг уже сформирован или для него нет правил выхода. Правила задаёт секретарь.")
-    plan = advance.plan_from_rules(event, rng)
+    tied: list[int] = []
+    plan = advance.plan_from_rules(event, rng, tied=tied)
     if not plan:
         raise ValueError("Никто не проходит: сначала внесите результаты прошлого круга.")
     for h in plan:                                  # без времени в правилах: день вида, время поправит оператор
         h["start_at"] = h["start_at"] or event.start_at
     heats = _serialize(plan)
+    heats[0]["tied"] = tied              # равные на последнем месте: в черновик не ставятся, решает жребий
     draft, _ = RoundDraft.objects.update_or_create(
         event=event, round=heats[0]["round"],
         defaults={"heats": heats, "updated_by": who, "published_at": None, "published_by": ""})
@@ -86,7 +88,7 @@ def apply_form(heats: list[dict], data, *, lanes: int | None, previous: dict[int
     """Правки оператора из формы: pos-<строка> дорожка, heat-<строка> номер забега, drop-<строка> убрать,
     start-<номер забега> время ЧЧ:ММ, add = строка из прошлого круга в запас → в финал (add_heat, add_pos).
     previous: {строка: {"athlete": id, ...}} участники прошлого круга, из них можно добавлять."""
-    heats = [{**h, "lanes": [dict(r) for r in h["lanes"]]} for h in heats]
+    heats = [{**h, "lanes": [dict(r) for r in h["lanes"]]} for h in heats]          # "tied" переносится как есть
     by_number = {h["number"]: h for h in heats}
     moved = []
     for h in heats:

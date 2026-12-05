@@ -159,3 +159,23 @@ def test_secretary_can_publish_draft(db, admin_client, comp):
     admin_client.post(url, {"action": "publish"})
     assert event.heats.get(round=Heat.Round.FINAL).entries.count() == 6
     assert RoundDraft.objects.get(event=event).published_by.startswith("секретарь")
+
+
+def test_tie_on_last_place_left_out_of_draft(db, admin_client, client, comp):
+    """Равенство на 8-м месте (9.21 и 9.21): спорных нет в черновике, оператор ставит одного по жребию."""
+    event, items = _heats_with_results(admin_client, comp, final_time=8)
+    best = sorted(items, key=lambda i: i.result_value)
+    best[8].result_value = best[7].result_value                 # 8-й и 9-й равны
+    best[8].save()
+    results_apply.recompute_event(event)
+    op = _operator_client(client, comp, event)
+    url = reverse("live:op_final", args=[comp.pk, event.pk])
+    op.post(url, {"action": "build"})
+    draft = RoundDraft.objects.get(event=event)
+    rows = {r["row"] for r in draft.heats[0]["lanes"]}
+    assert len(rows) == 7 and rows == {i.entry_row_id for i in best[:7]}
+    assert set(draft.heats[0]["tied"]) == {best[7].entry_row_id, best[8].entry_row_id}
+    assert "Равенство на последнем месте" in op.get(url).content.decode()
+    op.post(url, {"action": "publish", "add": best[8].entry_row_id})
+    final = event.heats.get(round=Heat.Round.FINAL)
+    assert final.entries.count() == 8 and final.entries.filter(entry_row_id=best[8].entry_row_id).exists()

@@ -18,6 +18,7 @@
 </section>
 {% else %}
 <form method="post" class="stack op-final-draft">{% csrf_token %}
+  {% if tied %}<div class="flash warning">Равенство на последнем месте в финал: {% for s in tied %}{{ s.name }} ({{ s.result }}){% if not forloop.last %}, {% endif %}{% endfor %}. Кто проходит, решает жребий у секретаря: поставьте выбранного кнопкой «В финал» в запасных.</div>{% endif %}
   {% if errors %}<div class="flash error">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
   {% for h in heats %}
   <section class="card stack">
@@ -51,7 +52,7 @@
     {% for s in spare %}
     <div class="op-draft-row spare">
       <button class="btn small" name="add" value="{{ s.row }}">В финал</button>
-      <span class="op-who"><b>{{ s.name }}</b><span class="muted small">{% if s.bib %}№ {{ s.bib }}{% endif %}{% if s.bib and s.team %} · {% endif %}{{ s.team }}</span></span>
+      <span class="op-who"><b>{{ s.name }}</b>{% if s.tied %}<span class="small op-draft-note">равенство на последнем месте, жребий</span>{% endif %}<span class="muted small">{% if s.bib %}№ {{ s.bib }}{% endif %}{% if s.bib and s.team %} · {% endif %}{{ s.team }}</span></span>
       <span class="mono small">з.{{ s.heat }}{% if s.place %}, {{ s.place }} м.{% endif %}<br>{{ s.status|default:s.result|default:"—" }}</span>
     </div>
     {% endfor %}
