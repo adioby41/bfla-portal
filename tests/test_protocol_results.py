@@ -399,3 +399,16 @@ def test_profile_shows_bests_on_youth_implements(db, client):
     rebuild_bests([a.pk])
     rows = client.get(reverse("athletes:detail", args=[a.pk])).context["pb_implements"]
     assert [(r.implement, r.result) for r in rows] == [("ядро 5 кг (U18)", "14.56"), ("ядро 3 кг (U16)", "16.10")]
+
+
+def test_implement_by_competition_group():
+    """Вес снаряда и барьеров — по группе соревнований (Дима, 05.12.2026): 2011 г.р. в группе 2010-2011 бросает 5 кг."""
+    from apps.athletes.services.protocol_results import implement_note as note
+
+    day = date(2026, 6, 17)
+    assert note("hammer", "M", date(2011, 1, 22), day) == "молот 4 кг (U16)"                 # группа не указана
+    assert note("hammer", "M", date(2011, 1, 22), day, section="Молот юноши 2010-2011 г.р.") == "молот 5 кг (U18)"
+    assert note("shot-put", "F", date(2013, 10, 27), day, section="девушки 2012-2013 гг.р.") == "ядро 3 кг (U16)"
+    assert note("hammer", "M", date(2011, 1, 22), day, "4 кг", section="юноши 2010-2011") == "молот 4 кг (U18)"
+    assert note("hurdles-60", "F", date(2011, 1, 1), day, section="Девушки U18") == "барьеры 76,2 см (U18)"
+    assert note("shot-put", "M", date(2011, 1, 1), day, section="Первенство 2026 года") == "ядро 4 кг (U16)"
