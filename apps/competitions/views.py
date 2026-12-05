@@ -137,14 +137,14 @@ def _render_results(competition, official) -> str:
 
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
-        rows = [i for i in team_standings._final_items(event) if i.result]
+        rows = [i for i in team_standings.overall_items(event) if i.result]
         for item in rows:
             if item.entry_row.athlete_id == item.athlete_id:
                 item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку
             item.aff = item.entry_row.affiliation(competition)
-        rows.sort(key=lambda i: (i.place is None, i.place or 0))
         if rows:
-            results_blocks.append({"event": event, "rows": rows})
+            results_blocks.append({"event": event, "rows": rows,
+                                   "has_wind": any(i.wind is not None for i in rows)})
     return render_to_string("competitions/_results.html", {
         "results_blocks": results_blocks,
         "wa_top": wa_top_service.top10(competition, official_only=True),

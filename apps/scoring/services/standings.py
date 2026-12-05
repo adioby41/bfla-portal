@@ -29,11 +29,16 @@ def _has_result(heat) -> bool:
     return any(i.result_value is not None or i.status or i.attempts for i in heat.entries.all())
 
 
-def _final_items(event) -> list[HeatEntry]:
+def _event_heats(event) -> list[Heat]:
+    return list(event.heats.prefetch_related("entries__entry_row", "entries__athlete__region",
+                                             "entries__athlete__region2", "entries__athlete__school"))
+
+
+def _final_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
     """Записи, по которым определены места вида: финал, если в нём уже есть результаты, иначе последний круг с
     результатами (забеги вместе по времени)."""
-    heats = list(event.heats.prefetch_related("entries__entry_row", "entries__athlete__region",
-                                              "entries__athlete__region2", "entries__athlete__school"))
+    if heats is None:
+        heats = _event_heats(event)
     finals = [h for h in heats if h.round == Heat.Round.FINAL]
     use_final = bool(finals) and (any(_has_result(h) for h in finals) or not any(_has_result(h) for h in heats))
     if use_final:
@@ -48,6 +53,48 @@ def _final_items(event) -> list[HeatEntry]:
         places = {r.key: r.place for r in ranked}
         for item in items:
             item.place = places.get(item.pk)
+    return items
+
+
+def overall_items(event) -> list[HeatEntry]:
+    """Итоговый протокол вида: места финала, затем не попавшие в финал по результатам предыдущих кругов
+    (WA: сначала выбывшие в полуфинале, затем в забегах; внутри круга по времени, все забеги вместе).
+    Для командного зачёта не используется: очки идут только по местам финала."""
+    heats = _event_heats(event)
+    items = sorted(_final_items(event, heats), key=lambda i: (i.place is None, i.place or 0))
+    final_ids = {h.pk for h in heats if h.round == Heat.Round.FINAL}
+    field = event.discipline.group in ("jump_h", "jump_v", "throw")
+    if event.discipline.group == "combined" or not any(i.heat_id in final_ids for i in items):
+        return items
+    seen = {i.entry_row_id for i in items}
+    offset = len(items)
+    for rnd in sorted({h.round for h in heats if h.round != Heat.Round.FINAL}, reverse=True):
+        out = [i for h in heats if h.round == rnd for i in h.entries.all() if i.entry_row_id not in seen]
+        if field:
+            # в технике место квалификации уже общее по всем группам (с переигровкой равенства по попыткам)
+            ranked = sorted(out, key=lambda i: (i.place is None, i.place or 0))
+            prev_place, prev_new = None, None
+            for n, item in enumerate(ranked, 1):
+                if item.place is None:
+                    continue
+                new_place = prev_new if item.place == prev_place else offset + n
+                prev_place, prev_new, item.place = item.place, new_place, new_place
+        else:
+            pairs = rules.rank_track([(i, i.result_value if not i.status else None) for i in out])
+            ranked, previous = [], None
+            for r in pairs:
+                item = r.key
+                if r.place is None:
+                    item.place = None
+                elif previous is not None and r.value == previous.value:
+                    item.place = previous.key.place  # одинаковое время до тысячных: одно место
+                else:
+                    item.place = offset + r.place
+                previous = r
+                ranked.append(item)
+        items += ranked
+        seen |= {i.entry_row_id for i in out}
+        offset += len(out)
     return items
 
 

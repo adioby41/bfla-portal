@@ -621,3 +621,40 @@ def test_manage_list_moves_finished_competitions_to_past_tab(db, admin_client, c
     assert "Давний турнир" not in page and "Прошедшие · 1" in page
     past = admin_client.get(reverse("competitions:manage") + "?tab=past").content.decode()
     assert "Давний турнир" in past
+
+
+def test_overall_results_add_non_finalists_by_heat_time(db, admin_client, comp):
+    """Итоги вида: 8 мест финала, дальше не попавшие в финал по времени забегов (все забеги вместе)."""
+    from apps.scoring.services import standings
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    event.refresh_from_db()
+    items = list(HeatEntry.objects.filter(heat__event=event))
+    for n, item in enumerate(items):
+        item.result_value = D("8") + D(n) / 10
+        item.save()
+    items[-1].status = "DNF"
+    items[-1].result_value = None
+    items[-1].save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:next_round", args=[event.pk]), {"round": 3, "by_place": 1, "by_time": 0})
+    final = list(event.heats.get(round=Heat.Round.FINAL).entries.all())
+    for n, e in enumerate(final):
+        e.result_value = D("7.5") + D(n) / 10
+        e.save()
+    results_apply.recompute_event(event)
+
+    rows = standings.overall_items(event)
+    assert len(rows) == len(items)
+    finalists = {e.entry_row_id for e in final}
+    assert [r.place for r in rows[:len(final)]] == list(range(1, len(final) + 1))
+    rest = rows[len(final):]
+    assert not {r.entry_row_id for r in rest} & finalists
+    timed = [r for r in rest if r.place is not None]
+    assert [r.place for r in timed] == list(range(len(final) + 1, len(final) + 1 + len(timed)))
+    assert [r.result_value for r in timed] == sorted(r.result_value for r in timed)
+    assert rest[-1].status == "DNF" and rest[-1].place is None
+    # командный зачёт по-прежнему только по финалу
+    assert len(standings._final_items(event)) == len(final)
