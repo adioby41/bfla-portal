@@ -22,6 +22,10 @@ class Benchmarks:
                    if p.value is not None}
         self.sb = {s.athlete_id: s.value for s in SeasonBest.objects.filter(
             athlete_id__in=ids, discipline=event.discipline, season=year) if s.value is not None}
+        # ЛР не хуже СБ: ЛР в базе на самом «взрослом» снаряде, а СБ сезона может быть лучше на юношеском
+        for a, v in self.sb.items():
+            if a in self.pb:
+                self.pb[a] = records.pb_or_sb(self.pb[a], v, self.lower)
         record = records.record_for_event(event)
         self.nr = record.value if record is not None and record.value is not None else None
         from apps.protocols.services import meet_records

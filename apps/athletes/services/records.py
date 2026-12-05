@@ -254,11 +254,28 @@ def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
     from apps.athletes.models import PersonalBest, SeasonBest
 
     ids = list(athlete_ids)
-    pb = {p.athlete_id: p.result.strip() for p in PersonalBest.objects.filter(athlete_id__in=ids,
-                                                                              discipline=event.discipline)}
-    sb = {s.athlete_id: s.result.strip() for s in SeasonBest.objects.filter(
+    pbs = {p.athlete_id: p for p in PersonalBest.objects.filter(athlete_id__in=ids, discipline=event.discipline)}
+    sbs = {s.athlete_id: s for s in SeasonBest.objects.filter(
         athlete_id__in=ids, discipline=event.discipline, season=event.competition.start_date.year)}
+    lower = event.discipline.lower_is_better
+    pb = {a: _shown_pb(p, sbs.get(a), lower).result.strip() for a, p in pbs.items()}
+    sb = {a: s.result.strip() for a, s in sbs.items()}
     return pb, sb
+
+
+def _shown_pb(pb, sb, lower: bool):
+    """ЛР для показа рядом с СБ: не хуже СБ. В базе ЛР хранится на самом «взрослом» снаряде, а СБ сезона может быть
+    на юношеском (Бушунова: ЛР 58.46 «взрослым» молотом, СБ 61.61 молотом 3 кг) — тогда показываем СБ."""
+    return pb_or_sb(pb, sb, lower, value=lambda b: b.value)
+
+
+def pb_or_sb(pb, sb, lower: bool, value=lambda v: v):
+    """Лучшее из ЛР и СБ (СБ не может быть лучше ЛР). None — нет значения."""
+    if sb is None or value(sb) is None:
+        return pb
+    if pb is None or value(pb) is None:
+        return sb
+    return sb if (value(sb) < value(pb) if lower else value(sb) > value(pb)) else pb
 
 
 def records_box(event, record) -> list[dict]:

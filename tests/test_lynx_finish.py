@@ -192,3 +192,26 @@ def _png() -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (2, 2)).save(buf, "PNG")
     return buf.getvalue()
+
+
+def test_pb_never_worse_than_sb(db, admin_client, comp):
+    """ЛР в базе на «взрослом» снаряде хуже СБ сезона на юношеском (Бушунова: ЛР 58.46, СБ 61.61): в колонке ЛР
+    и в отметках ЛР не хуже СБ, результат между ними не отмечается ни PB, ни SB."""
+    from datetime import date
+
+    from apps.athletes.models import PersonalBest, SeasonBest
+    from apps.athletes.services import records
+    from apps.lynx.services import marks
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    a, b = [i.athlete for i in HeatEntry.objects.filter(heat__event=run60).select_related("athlete")[:2]]
+    PersonalBest.objects.create(athlete=a, discipline=run60.discipline, result="7.50", date=date(2025, 1, 1))
+    SeasonBest.objects.create(athlete=a, discipline=run60.discipline, result="7.30", date=date(comp.start_date.year, 1, 2))
+    PersonalBest.objects.create(athlete=b, discipline=run60.discipline, result="7.20", date=date(2025, 1, 1))
+    SeasonBest.objects.create(athlete=b, discipline=run60.discipline, result="7.40", date=date(comp.start_date.year, 1, 2))
+    pb, sb = records.athlete_bests(run60, [a.pk, b.pk])
+    assert (pb[a.pk], sb[a.pk]) == ("7.30", "7.30") and (pb[b.pk], sb[b.pk]) == ("7.20", "7.40")
+    bench = marks.Benchmarks(run60, [a.pk, b.pk])
+    assert bench.flags(a.pk, D("7.35")) == [] and bench.flags(a.pk, D("7.25")) == ["PB"]
+    assert bench.flags(b.pk, D("7.30")) == ["SB"] and bench.flags(b.pk, D("7.10")) == ["PB"]
