@@ -20,7 +20,7 @@
 <section class="card stack">
   <div class="row-gap ol-block-head">
     <h2>{% if b.label %}{{ b.label }}{% elif chosen.label %}{{ chosen.label }}{% else %}{% if is_field %}Результаты{% else %}Забег{% endif %}{% endif %}</h2>
-    {% if b.heat.start_at %}<span class="mono muted">{{ b.heat.start_at|time:"H:i" }}</span>{% endif %}
+    {% if b.heat.start_at %}<span class="mono muted">{{ b.heat.start_at|date:"d.m.Y" }} {{ b.heat.start_at|time:"H:i" }}</span>{% endif %}
     {% if b.state == "official" %}<span class="st official">Официально</span>{% elif b.state == "live" %}<span class="st live">Идёт</span>{% elif b.state == "unofficial" %}<span class="st unofficial">Неофициально</span>{% else %}<span class="st start">Стартовый список</span>{% endif %}
     {% if b.wind %}<span class="muted mono">{{ b.wind }}</span>{% endif %}
   </div>
