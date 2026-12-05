@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.athletes.models import Athlete, Coach
 
 from ..models import Person, PersonLog, PersonMatch
-from .matching import SAME, Who, compare, key
+from .matching import INITIALS, SAME, Who, compare, key
 
 ROLES = {"athlete": Athlete, "coach": Coach}
 
@@ -94,7 +94,9 @@ def queue_similar(person: Person) -> int:
     added = 0
     for other in live().filter(cond).exclude(pk=person.pk)[:200]:
         reason = compare(w, who(other))
-        if not reason or reason == SAME:
+        # «Только инициалы» в «Правки» не кладём: на рабочей базе это 2 000 пар «тренер И.О. — любой спортсмен
+        # с той же фамилией», почти все разные люди (проверка 05.12.2026)
+        if not reason or reason in (SAME, INITIALS):
             continue
         a, b = PersonMatch.pair(person.pk, other.pk)
         _, created = PersonMatch.objects.get_or_create(first_id=a, second_id=b, defaults={"reason": reason})

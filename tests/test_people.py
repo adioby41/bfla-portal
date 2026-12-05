@@ -155,7 +155,7 @@ def test_data_migration_links_existing():
     assert a.person_id == c1.person_id and c2.person_id not in (None, a.person_id)
     assert a.person.last_norm == "иванов"
     call_command("people_queue")
-    assert PersonMatch.objects.get().reason == INITIALS
+    assert not PersonMatch.objects.exists()   # пары «только инициалы» в очередь не идут
 
 
 def test_people_screen_decide_and_undo(db, client):

@@ -134,7 +134,7 @@ for groups in (by_last, by_birth):
                 if (a, b) in pairs:
                     continue
                 r = compare(cards[a][0], cards[b][0])
-                if r and r != SAME:
+                if r and r not in (SAME, INITIALS):
                     pairs.add((a, b))
                     reasons[r] += 1
                     ra, rb = set(cards[a][1]), set(cards[b][1])
