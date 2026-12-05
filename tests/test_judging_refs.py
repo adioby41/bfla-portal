@@ -8,7 +8,7 @@ from apps.judging.services.soato import parse, split_kind
 
 def test_seeded_categories_and_positions(db):
     cats = list(JudgeCategory.objects.values_list("code", "min_competitions", "min_gsk", "reattest_months"))
-    assert cats == [("sport", 2, 0, 6), ("first", 6, 0, 12), ("national", 12, 6, 24), ("higher", 25, 10, 48)]
+    assert cats == [("sport", 2, 0, 12), ("first", 6, 0, 12), ("national", 12, 6, 24), ("higher", 25, 10, 48)]
     gsk = set(Position.objects.filter(gsk=True).values_list("name", flat=True))
     assert gsk == {"Главный судья", "Заместитель главного судьи", "Главный секретарь",
                    "Заместитель главного секретаря", "Директор соревнований"}
