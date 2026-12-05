@@ -268,6 +268,11 @@ def recompute_event(event) -> None:
                                      "attempts", "jump_off", "place", "rank", "note", "record", "meet_record",
                                      "void_reason", "manual"])
     meet_records.sync_event(event, [i for h in heats for i in h.entries.all()])
+    if event.results_official_at:
+        # правка уже утверждённого вида: карточки спортсменов, ЛР и СБ тоже
+        from apps.athletes.services import portal_results
+
+        portal_results.sync_event_safely(event)
     # Результаты изменились (ввод секретаря, оператора, приём из Lynx): готовые страницы онлайна устарели,
     # зрители получают сигнал обновиться
     from apps.lynx.services import push

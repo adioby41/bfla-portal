@@ -388,6 +388,9 @@ def drop_last_round(event) -> str | None:
     event.results_official_at = None
     event.official_round = None
     event.save(update_fields=["results_official_at", "official_round"])
+    from apps.athletes.services import portal_results
+
+    portal_results.sync_event_safely(event)              # утверждение снято: из карточек тоже
     return None
 
 
