@@ -27,7 +27,7 @@ with transaction.atomic():
         st["спортсменов из базы с тренером"] += 1
         known = set(a.coaches.values_list("id", flat=True))
         surnames = set(a.coaches.values_list("last_name", flat=True))
-        parts = split_coaches(text)
+        parts = split_coaches(text.replace("Остпук", "Остапук").replace("Семенчку", "Семенчук").replace("C.В", "С.В"))
         if not parts:
             unclear.append(f"{a.full_name}: «{text}» не разобрано"); continue
         added = []
