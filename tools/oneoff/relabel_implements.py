@@ -1,6 +1,6 @@
 # Вес снаряда и барьеров в результатах протоколов — по группе соревнований, а не по возрасту спортсмена (Дима, 05.12.2026).
 # Меняется только пометка, поставленная по возрасту (в протоколе веса не было): если в заголовке вида или названии
-# есть годы рождения группы («2010-2011 г.р.») или «U16», группа и снаряд берутся оттуда. Затем ЛР и СБ этих
+# (заголовок вида) есть годы рождения группы («2010-2011 г.р.») или «U16», группа и снаряд берутся оттуда. Затем ЛР и СБ этих
 # спортсменов пересчитываются. DRY = True — только показать.
 import re
 from collections import Counter
@@ -16,12 +16,15 @@ UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
 YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
 
 
-def section_age(section, day):
+def section_age(section, day, birth):
     m = UGROUP.search(section or "")
     if m:
-        return int(m[1]) - 1
+        top = int(m[1]) - 1
+        return top if day.year - birth.year <= top else None
     years = [int(y) for y in YEARS.findall(section or "") if 7 <= day.year - int(y) <= 19]
-    return day.year - min(years) if years else None
+    if not years or not (min(years) <= birth.year <= max(years) or (len(years) == 1 and birth.year >= years[0])):
+        return None
+    return day.year - min(years)
 
 
 qs = (ProtocolResult.objects.filter(discipline__code__regex=r"^(shot-put|discus|javelin|hammer|hurdles|steeple)")
@@ -36,7 +39,7 @@ for r in qs.iterator(chunk_size=5000):
     if r.implement != guess:
         stats["вес из протокола: не трогаем"] += 1
         continue
-    age = section_age(f"{r.event_label} {r.competition}", r.date)
+    age = section_age(r.event_label, r.date, a.birth_date)
     if age is None:
         stats["группа не указана"] += 1
         continue
@@ -47,7 +50,7 @@ for r in qs.iterator(chunk_size=5000):
     stats["меняется"] += 1
     key = (code.removesuffix("-sh"), r.implement, new)
     examples[key] += 1
-    if examples[key] <= 2:
+    if examples[key] <= 1 and len(examples) <= 40:
         print("EX", a, a.birth_date, r.date, code, r.result, repr(r.implement), "→", repr(new), "|", r.event_label[:60], "|", r.competition[:50])
     r.implement = new
     changed.append(r)

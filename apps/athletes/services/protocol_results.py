@@ -144,14 +144,18 @@ SECTION_UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
 SECTION_YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
 
 
-def section_age(section: str, day: date) -> int | None:
-    """Возраст группы соревнований по заголовку вида или названию: «юноши 2010-2011 г.р.» — по старшему году
-    (2026: 16 лет, U18), «U16» — верхний возраст группы. None — группу не понять, снаряд по возрасту спортсмена."""
+def section_age(section: str, day: date, birth: date) -> int | None:
+    """Возраст группы соревнований по заголовку вида: «юноши 2010-2011 г.р.» — по старшему году (2026: 16 лет, U18),
+    «U16» — верхний возраст группы. Только если спортсмен в эту группу попадает по году рождения.
+    None — группу не понять, снаряд по возрасту спортсмена."""
     m = SECTION_UGROUP.search(section or "")
     if m:
-        return int(m[1]) - 1
+        top = int(m[1]) - 1
+        return top if day.year - birth.year <= top else None
     years = [int(y) for y in SECTION_YEARS.findall(section or "") if 7 <= day.year - int(y) <= 19]
-    return day.year - min(years) if years else None
+    if not years or not (min(years) <= birth.year <= max(years) or (len(years) == 1 and birth.year >= years[0])):
+        return None
+    return day.year - min(years)
 
 
 def implement_note(code: str, sex: str, birth: date, day: date, weight: str = "", adult: bool = False,
@@ -159,7 +163,7 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
     """Пометка невзрослого снаряда или барьеров с возрастной группой. Пусто — взрослые.
     Вес из протокола главнее всего; без веса во взрослой секции (adult) — взрослый снаряд, иначе — по возрасту
     группы соревнований (section: «юноши 2010-2011 г.р.», «U16»), а если её не понять — по возрасту спортсмена."""
-    age = section_age(section, day)
+    age = section_age(section, day, birth)
     age = day.year - birth.year if age is None else age
     group = "" if adult and not weight else age_group(date(day.year - age, 1, 1), day)
     code = code.removesuffix("-sh")
@@ -375,7 +379,7 @@ def load(records, *, dry_run: bool = False) -> Counter:
             competition=(rec.get("comp") or rec.get("file", ""))[:250], event_label=rec.get("header", "")[:150],
             round=key[4], implement=implement_note(rec["code"], sex, birth, day, rec.get("weight", ""),
                                                 adult=adult_section(rec.get("header", ""), rec.get("comp", "")),
-                                                section=f'{rec.get("header", "")} {rec.get("comp", "")}'),
+                                                section=rec.get("header", "")),
             place=rec.get("place") if rec.get("place") and rec["place"] < 1000 else None,
             source=rec.get("file", "")[:200]))
         stats["добавлено"] += 1

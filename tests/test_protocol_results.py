@@ -412,3 +412,4 @@ def test_implement_by_competition_group():
     assert note("hammer", "M", date(2011, 1, 22), day, "4 кг", section="юноши 2010-2011") == "молот 4 кг (U18)"
     assert note("hurdles-60", "F", date(2011, 1, 1), day, section="Девушки U18") == "барьеры 76,2 см (U18)"
     assert note("shot-put", "M", date(2011, 1, 1), day, section="Первенство 2026 года") == "ядро 4 кг (U16)"
+    assert note("discus", "M", date(2007, 4, 8), day, section="Юноши 2011-2012г.р.") == "диск 1,75 кг (U20)"  # не его группа
