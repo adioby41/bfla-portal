@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.lynx",
     "apps.live",
     "apps.analytics",
+    "apps.people",
 ]
 
 MIDDLEWARE = [

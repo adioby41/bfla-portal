@@ -203,6 +203,8 @@ def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None
     if not typo:
         _add_former(keep, other.last_name)
     keep.save()
+    from apps.people.services.linking import absorb
+    absorb(keep, other)
     other.delete()
     return keep
 

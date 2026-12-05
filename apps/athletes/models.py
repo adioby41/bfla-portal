@@ -62,6 +62,8 @@ class Coach(models.Model):
     region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.SET_NULL, null=True, blank=True)
     birth_date = models.DateField("дата рождения", null=True, blank=True,
                                   help_text="Только для федерации: на сайте не показывается")
+    person = models.ForeignKey("people.Person", verbose_name="человек", on_delete=models.SET_NULL, null=True,
+                               blank=True, related_name="coaches")
 
     class Meta:
         ordering = ["last_name", "first_name"]
@@ -91,6 +93,8 @@ class Athlete(models.Model):
     first_name_lat = models.CharField("имя латиницей", max_length=100, blank=True)
     sex = models.CharField("пол", max_length=1, choices=Sex.choices)
     birth_date = models.DateField("дата рождения")
+    person = models.ForeignKey("people.Person", verbose_name="человек", on_delete=models.SET_NULL, null=True,
+                               blank=True, related_name="athletes")
     citizenship = models.ForeignKey(
         Region,
         verbose_name="гражданство",
