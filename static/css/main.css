@@ -106,6 +106,13 @@ table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.list th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid #EAEAEA; }
 table.list td { padding: 8px 10px; border-top: 1px solid #EFEFF2; vertical-align: middle; }
 .table-scroll { overflow-x: auto; }
+/* Итоговые результаты соревнования: у всех видов одинаковые колонки, таблицы стоят ровно друг под другом */
+table.list.results-fixed { table-layout: fixed; min-width: 620px; }
+table.list.results-fixed col.c-place { width: 64px; }
+table.list.results-fixed col.c-name { width: 30%; }
+table.list.results-fixed col.c-res { width: 150px; }
+table.list.results-fixed col.c-wind { width: 72px; }
+table.list.results-fixed td { overflow-wrap: anywhere; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .row-gap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
