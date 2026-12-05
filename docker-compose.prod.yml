@@ -41,6 +41,19 @@ services:
       redis:
         condition: service_started
 
+  # Планировщик: раз в 10 минут фоновые задачи (повтор неотправленных писем, дальше напоминания судьям).
+  # Журнал запусков: модель jobs.JobRun в админке.
+  scheduler:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    command: python manage.py run_scheduler
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+
   # Ограничитель нагрузки между Caddy и Django (deploy/nginx/portal.conf): лишние запросы сразу получают 429,
   # а не стоят в очереди к daphne. Папка подключена целиком, чтобы после git pull nginx видел новый файл.
   limiter:

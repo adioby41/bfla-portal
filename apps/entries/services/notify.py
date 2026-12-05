@@ -69,6 +69,9 @@ def send_status(entry: Entry, link: str = "") -> int:
         sent = send_mail(message[0], message[1], settings.DEFAULT_FROM_EMAIL, to, fail_silently=False)
     except Exception:  # noqa: BLE001 почта вторична, решение секретаря уже сохранено
         log.exception("Не удалось отправить письмо о заявке %s", entry.pk)
+        # Планировщик повторит отправку (apps/jobs, раз в 10 минут)
+        from apps.jobs.services import outbox
+        outbox.queue(to, message[0], message[1], try_now=False)
         return 0
     # Консольная почта (нет EMAIL_HOST) только пишет в журнал: секретарю об отправке не сообщаем.
     return 0 if settings.EMAIL_BACKEND.endswith("console.EmailBackend") else sent

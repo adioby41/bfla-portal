@@ -132,3 +132,35 @@ class RoleGrant(models.Model):
         if self.region_id:
             return str(self.region)
         return "вся республика"
+
+
+class TwoFactor(models.Model):
+    """Второй фактор входа: код из приложения и запасные коды (хранятся только хеши)."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="two_factor")
+    secret = models.CharField(max_length=64)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_counter = models.BigIntegerField(default=-1)
+    backup_hashes = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        verbose_name = "второй фактор"
+        verbose_name_plural = "второй фактор"
+
+    @property
+    def active(self) -> bool:
+        return self.confirmed_at is not None
+
+
+class TrustedDevice(models.Model):
+    """«Запомнить устройство на 30 дней»: в cookie лежит токен, в базе его хеш."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="trusted_devices")
+    token_hash = models.CharField(max_length=64, unique=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "доверенное устройство"
+        verbose_name_plural = "доверенные устройства"

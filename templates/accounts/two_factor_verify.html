@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Код входа · Портал БФЛА{% endblock %}
+{% block content %}
+<section class="card" style="max-width:420px;margin:0 auto;width:100%">
+  <h1>Код входа</h1>
+  <form method="post" class="stack" style="margin-top:16px">
+    {% csrf_token %}
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <p class="muted">Откройте приложение-аутентификатор (Google Authenticator, Яндекс Ключ и другие) и введите 6 цифр. Если телефона нет под рукой, подойдёт запасной код.</p>
+    <label class="lbl">Код <input class="field mono" name="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required autofocus></label>
+    <label class="lbl check"><span><input type="checkbox" name="remember" value="1"> Запомнить это устройство на 30 дней</span></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary">Войти</button>
+    <p class="muted small">Потеряли телефон и запасные коды? Напишите администратору федерации.</p>
+  </form>
+</section>
+{% endblock %}

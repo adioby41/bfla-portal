@@ -71,6 +71,7 @@
   </header>
 
   <main class="wrap">
+    {% if two_factor_missing %}<div class="flash info">Для вашей роли нужен вход по коду из приложения. <a href="{% url 'two_factor' %}">Настроить за 2 минуты</a></div>{% endif %}
     {% if messages %}
       {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}
     {% endif %}

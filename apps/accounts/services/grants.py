@@ -13,14 +13,25 @@ def active(user=None):
     return qs.filter(user=user) if user is not None else qs
 
 
+def _gated(user) -> tuple[str, ...]:
+    """Роли, которые сейчас не действуют: требование второго фактора включено, а код в этом входе не введён."""
+    from django.conf import settings
+    if getattr(settings, "TWO_FACTOR_ENFORCE", False) and getattr(user, "two_factor_ok", True) is False:
+        return rules.NEEDS_2FA
+    return ()
+
+
 def active_roles(user) -> set[str]:
     if not user or not user.is_authenticated:
         return set()
-    return set(active(user).values_list("role", flat=True))
+    return set(active(user).values_list("role", flat=True)) - set(_gated(user))
 
 
 def has_role(user, *roles, region=None, competition=None) -> bool:
     if not user or not user.is_authenticated:
+        return False
+    roles = [r for r in roles if r not in _gated(user)]
+    if not roles:
         return False
     qs = active(user).filter(role__in=roles)
     if region is not None:

@@ -6,6 +6,10 @@ from .roles import is_federation_admin, is_organizer, user_organization
 def roles(request):
     """Роли текущего пользователя для шапки и кнопок."""
     fed = is_federation_admin(request.user)
+    two_factor_missing = False
+    if request.user.is_authenticated and not request.path.startswith("/2fa/"):
+        from .services import two_factor
+        two_factor_missing = two_factor.needs(request.user) and not two_factor.is_on(request.user)
     pending = pending_docs = pending_new = 0
     if fed:
         from apps.athletes.models import AthleteChangeRequest, DocumentSubmission, NewAthleteRequest
@@ -13,7 +17,7 @@ def roles(request):
         pending = AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count()
         pending_docs = DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count()
         pending_new = NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count()
-    return {"online_now": online_now(), "is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
+    return {"two_factor_missing": two_factor_missing, "online_now": online_now(), "is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,
             "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION,
