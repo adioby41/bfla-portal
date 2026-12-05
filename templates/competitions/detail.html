@@ -6,7 +6,7 @@
 {% block nav_events %}active{% endblock %}
 {% block content %}
 <section class="card comp-row">
-  <div class="comp-row-img">{% include "competitions/_cover.html" with c=competition %}</div>
+  <div class="comp-row-img">{% include "competitions/_cover.html" with c=competition eager=True %}</div>
   <div class="comp-info">
     <div class="muted">{{ competition.get_level_display }} · {{ competition.get_season_display }}</div>
     <h1>{{ competition.name }}</h1>
@@ -28,7 +28,7 @@
     <a class="btn small" href="{% url 'live:operators' competition.pk %}">Операторы (PIN)</a>
     <a class="btn small" href="{% url 'live:op_home' competition.pk %}">Ввод результатов</a>{% endif %}
     {% if is_organizer %}{% if not competition.is_open_mode %}<a class="btn small" href="{% url 'entries:organizer' competition.pk %}">Заявки команд</a>{% endif %}
-    {% if competition.final_ready %}<a class="btn dark small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>{% else %}<span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Стартовые протоколы</span>{% endif %}
+    {% if competition.final_ready %}<a class="btn dark small" href="{% url 'protocols:start' competition.pk %}">Стартовые протоколы</a>{% else %}<span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Стартовые протоколы</span><span class="why-off">Стартовые протоколы появятся, когда все команды сформируют окончательные заявки</span>{% endif %}
     <a class="btn primary small" href="{% url 'protocols:results_overview' competition.pk %}">Результаты</a>
     {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки и программа</a>{% endif %}{% endif %}
     {% endwith %}
@@ -47,16 +47,31 @@
 
 {% if tab == 'info' %}
 <section class="card stack">
-  {% if competition.regulations or competition.rules_file or competition.schedule_file or competition.photo_report_url or competition.callroom_published_at %}
+  {% if competition.regulations or competition.rules_file or competition.schedule_file or competition.records_file or competition.photo_report_url or competition.callroom_published_at %}
   <div class="doc-tiles">
     {% if competition.regulations %}<a class="doc-tile reg" href="{{ competition.regulations.url }}" target="_blank"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M7 3h13l7 7v19H7z" fill="#2347B0"/><path d="M20 3v7h7" fill="#fff" fill-opacity=".35"/><path d="M11 15h11M11 19h11M11 23h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Положение<small>PDF</small></span></a>{% endif %}
     {% if competition.rules_file %}<a class="doc-tile rules" href="{{ competition.rules_file.url }}" target="_blank"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M6 5a3 3 0 0 1 3-3h17v24H9a3 3 0 0 0-3 3z" fill="#1E8E4E"/><path d="M6 29a3 3 0 0 1 3-3h17v3z" fill="#fff" fill-opacity=".35"/><path d="M12 9h9M12 13h9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Регламент<small>PDF</small></span></a>{% endif %}
     {% if competition.schedule_file %}<a class="doc-tile sched" href="{{ competition.schedule_file.url }}" target="_blank"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="3" fill="#E8741E"/><rect x="4" y="6" width="24" height="7" rx="3" fill="#B85510"/><path d="M10 3v6M22 3v6" stroke="#B85510" stroke-width="2.4" stroke-linecap="round"/><path d="M9 17h4M15 17h4M21 17h2M9 22h4M15 22h4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg><span>Расписание<small>PDF</small></span></a>{% endif %}
+    {% if competition.records_file %}<a class="doc-tile records" href="{{ competition.records_file.url }}" target="_blank"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M9 4h14v6a7 7 0 0 1-14 0z" fill="#C9A227"/><path d="M9 6H5v2a5 5 0 0 0 5 5M23 6h4v2a5 5 0 0 1-5 5" stroke="#C9A227" stroke-width="2" fill="none"/><path d="M14 17h4v5h-4z" fill="#A8861C"/><rect x="10" y="22" width="12" height="5" rx="1.5" fill="#232357"/></svg><span>Рекорды турнира<small>PDF</small></span></a>{% endif %}
     {% if competition.callroom_published_at %}<a class="doc-tile callroom" href="{% url 'competitions:callroom_pdf' competition.pk %}" target="_blank"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="#232357"/><path d="M16 8v8l5 3" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg><span>Call room<small>PDF</small></span></a>{% endif %}
     {% if competition.photo_report_url %}<a class="doc-tile photo" href="{{ competition.photo_report_url }}" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M5 10a3 3 0 0 1 3-3h2.5l1.6-2.4h7.8L21.5 7H24a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#7B3FC4"/><circle cx="16" cy="16.5" r="5.2" fill="#fff"/><circle cx="16" cy="16.5" r="2.8" fill="#7B3FC4"/></svg><span>Фотоотчёт<small>фото</small></span></a>{% endif %}
   </div>
   {% endif %}
-  {% if competition.contacts %}<div class="muted">{{ competition.contacts|linebreaksbr }}</div>{% endif %}
+  {% if competition.contacts %}<div class="comp-about">{{ competition.contacts|linebreaks }}</div>{% endif %}
+  {% if meet_table %}
+  <h2>Рекорды турнира</h2>
+  <div class="meet-records">
+  {% for sex in meet_table %}<div class="meet-records-col">
+    <h3>{{ sex.title }}</h3>
+    <div class="table-scroll"><table class="list">
+    {% for g in sex.groups %}
+      <tr><th colspan="5">{{ g.title }}</th></tr>
+      {% for r in g.rows %}<tr{% if r.competition_id %} class="meet-new"{% endif %}><td>{{ r.discipline.name }}</td><td class="mono"><b>{{ r.result }}</b>{% if r.competition_id %} <span class="mark-tag mr" title="Рекорд турнира, установлен на портале">MR</span>{% endif %}</td><td>{% if r.heat_entry and not r.heat_entry.athlete.is_guest and r.discipline.group != "relay" %}<a href="{% url 'athletes:detail' r.heat_entry.athlete_id %}">{{ r.athlete_name }}</a>{% else %}{{ r.athlete_name }}{% endif %}</td><td>{% if r.city != r.athlete_name %}{{ r.city }}{% endif %}</td><td class="mono">{{ r.year }}</td></tr>{% endfor %}
+    {% endfor %}
+    </table></div>
+  </div>{% endfor %}
+  </div>
+  {% endif %}
   {% if teams %}
   <h2>{% if competition.is_open_mode %}Участники{% else %}Подали заявки{% endif %}</h2>
   {% if stats.total %}<div class="stat-chips">
@@ -88,7 +103,7 @@
 </section>
 {% elif tab == 'results' %}
 <div id="results" hx-get="?tab=results" hx-trigger="every 10s" hx-swap="innerHTML">
-{% include "competitions/_results.html" %}
+{{ results_html }}
 </div>
 <script>
 (function () {

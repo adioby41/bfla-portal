@@ -15,7 +15,7 @@
   {% if item.status == "pending" %}
   <form method="post" action="{% url 'athletes:new_decide' item.pk %}" class="row-gap">
     {% csrf_token %}
-    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" style="min-width:280px">
+    <input class="field" name="comment" placeholder="Ответ представителю (необязательно)" aria-label="Ответ представителю" style="min-width:280px">
     <button class="btn primary small" name="action" value="create">Создать спортсмена</button>
     {% if item.possible_duplicate %}<button class="btn small" name="action" value="existing">Это он, связать с найденным</button>{% endif %}
     <button class="btn small" name="action" value="reject">Отклонить</button>

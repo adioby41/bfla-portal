@@ -16,6 +16,8 @@ from apps.accounts.roles import can_manage, is_organizer
 from apps.accounts.uploads import UploadError, check_image
 from apps.competitions.models import Competition, CompetitionEvent
 
+from apps.live.services.pagecache import guest_cache, unchanged
+
 from .models import LiveAttempt, LiveRun, LiveState
 from .services import capture, ingest, marks, ports
 
@@ -154,6 +156,21 @@ def _run_blocks(competition, only_unmatched=False):
     return [ingest.run_display(r, bibs) for r in runs]
 
 
+def _online_version(request, pk, *args, **kwargs):
+    from .services import push
+
+    return str(push.version(pk))
+
+
+def _event_tag(request, pk, event_id, *args, **kwargs):
+    from .services import push
+
+    number = CompetitionEvent.objects.filter(pk=event_id, competition_id=pk).values_list("lynx_number", flat=True).first()
+    return push.event_tag(pk, event_id, number)
+
+
+@unchanged(_online_version)
+@guest_cache(version=_online_version)
 def online(request, pk):
     """Публичная страница «Онлайн»: что идёт сейчас, последние результаты и расписание со статусом каждого круга.
     Подробности вида на отдельной странице. Данные Lynx неофициальные до утверждения секретарём."""
@@ -183,6 +200,8 @@ def online(request, pk):
     return render(request, "lynx/online.html", context)
 
 
+@unchanged(_event_tag)
+@guest_cache(version=_online_version)
 def online_event(request, pk, event_id):
     """Онлайн одного вида: круги, забеги или потоки; стартовый список, неофициальные данные Lynx, утверждённые результаты."""
     from apps.live.services import board
@@ -204,7 +223,8 @@ def online_event(request, pk, event_id):
                "pending": pending, "now_blocks": [b for b in _now_blocks(competition)
                                                    if b["event"] is not None and b["event"].pk == event.pk]}
     if request.headers.get("HX-Request"):
-        return render(request, "lynx/_online_event_body.html", context)
+        # строка «Сейчас» в шапке вида обновляется вместе с телом страницы (htmx hx-swap-oob)
+        return render(request, "lynx/_online_event_body.html", {**context, "oob_now": True})
     return render(request, "lynx/online_event.html", context)
 
 

@@ -230,11 +230,15 @@ def recompute_event(event) -> None:
     heats = list(event.heats.prefetch_related("entries"))
     from apps.athletes.services import records as national_records
 
+    from . import meet_records
+
     national = national_records.record_for_event(event)
+    meet = meet_records.record_for_event(event)
     for heat in heats:
         for item in heat.entries.all():
             fill_entry(group, item, event.discipline.distance_m, event.competition.is_indoor)
             item.record = item.record_manual or _beats_record(event, item, national)
+            item.meet_record = meet_records.beats(event, item, meet)
     rounds: dict[int, list] = {}
     for heat in heats:
         rounds.setdefault(heat.round, []).append(heat)
@@ -261,7 +265,14 @@ def recompute_event(event) -> None:
         _assign_ranks(event, list(heat.entries.all()))
         for item in heat.entries.all():
             item.save(update_fields=["status", "status_note", "result_value", "result", "wind", "reaction",
-                                     "attempts", "jump_off", "place", "rank", "note", "record", "void_reason", "manual"])
+                                     "attempts", "jump_off", "place", "rank", "note", "record", "meet_record",
+                                     "void_reason", "manual"])
+    meet_records.sync_event(event, [i for h in heats for i in h.entries.all()])
+    # Результаты изменились (ввод секретаря, оператора, приём из Lynx): готовые страницы онлайна устарели,
+    # зрители получают сигнал обновиться
+    from apps.lynx.services import push
+
+    push.notify(event.competition_id, {"t": "tables"}, event_id=event.pk)
 
 
 def top_eight(event, heats) -> dict | None:

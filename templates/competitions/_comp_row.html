@@ -1,6 +1,6 @@
 {% with st=c.status %}
 <article class="card comp-row{% if st == 'finished' %} finished{% endif %}">
-  <a href="{% url 'competitions:detail' c.pk %}" class="comp-row-img">{% include "competitions/_cover.html" %}</a>
+  <a href="{% url 'competitions:detail' c.pk %}" class="comp-row-img">{% include "competitions/_cover.html" with eager=forloop.first %}</a>
   <div class="comp-info">
     <h2><a href="{% url 'competitions:detail' c.pk %}" style="color:inherit;text-decoration:none">{{ c.name }}</a></h2>
     <div class="muted comp-format">{{ c.age_groups_label }}{% if not c.team_scoring %} · личные{% endif %} {% if c.is_open_mode %}<span class="mode-tag online" title="Без заявок: только онлайн-результаты и протоколы">Онлайн-результаты</span>{% else %}<span class="mode-tag full" title="Заявки команд, старт, протоколы и онлайн">Полное проведение</span>{% endif %}</div>

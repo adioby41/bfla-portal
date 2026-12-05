@@ -29,7 +29,8 @@ from apps.protocols.services import advance
 TECH = ("jump_h", "jump_v", "throw")
 TRACK = ("run", "hurdles", "steeple", "walk", "relay")
 LIVE_WINDOW = timedelta(minutes=15)       # данные свежее этого: вид идёт сейчас
-FIELD_WINDOW = timedelta(minutes=5)       # техника: 5 минут без попыток и вызовов, и вид уходит из «Идёт»
+FIELD_WINDOW = timedelta(minutes=2)       # техника: 2 минуты без попыток и вызовов, и вид уходит из «Идёт»
+MANUAL_TRACK_WINDOW = timedelta(minutes=5)  # бег с ручным вводом: забеги идут раз в ~5 минут, раньше круг не гасим
 FIELD_DONE_HOLD = timedelta(minutes=1)    # техника: все попытки сделаны, через минуту вид уходит из «Идёт»
 RESULT_HOLD = timedelta(seconds=30)       # забег с результатами ещё столько висит в «Сейчас идёт»
 
@@ -56,6 +57,30 @@ class LiveIndex:
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
+        """Из кеша, пока данные соревнования не менялись (версия push) и не прошло 5 секунд: индекс читает все
+        записи соревнования, а нужен каждому виду на странице онлайна."""
+        from django.conf import settings
+        from django.core.cache import cache
+
+        from apps.lynx.services import push
+
+        if not getattr(settings, "GUEST_PAGE_CACHE", True):
+            return cls._load(competition, now)
+        key = f"liveidx:{competition.pk}:{push.version(competition.pk)}:{int(now.timestamp() // 5)}"
+        try:
+            index = cache.get(key)
+        except Exception:  # noqa: BLE001
+            index = None
+        if index is None:
+            index = cls._load(competition, now)
+            try:
+                cache.set(key, index, 30)
+            except Exception:  # noqa: BLE001
+                pass
+        return index
+
+    @classmethod
+    def _load(cls, competition, now: datetime) -> "LiveIndex":
         index = cls()
         # У вида с одним кругом круг из Lynx не важен (как в ingest._live_filter): данные идут в его единственный круг
         single = {}
@@ -168,8 +193,9 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         return "unofficial"
     manual = index.manual.get((event.pk, round_no))
     if manual is not None:
-        # без заявок: операторы вводят результаты, пять минут без ввода — круг закончился
-        return "live" if now - manual < FIELD_WINDOW else "unofficial"
+        # без заявок: операторы вводят результаты; техника 2 минуты, бег 5 минут без ввода — круг закончился
+        window = FIELD_WINDOW if event.discipline.group in TECH else MANUAL_TRACK_WINDOW
+        return "live" if now - manual < window else "unofficial"
     if has_heats and start_published:
         return "start"
     return "soon"
@@ -226,7 +252,10 @@ def schedule(competition, now: datetime | None = None) -> dict:
                 "search": _search_text(event, athletes.values()),
                 "title": f"{event.short_label} {event.discipline.name}".lower(),
                 "people": "|".join(sorted(athletes.values())),
-                "updated": index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+                # когда пришёл последний результат (Lynx или ручной ввод): по нему «Последние результаты»
+                "updated": max(filter(None, (
+                    index.last_update(event.lynx_number, round_no) if event.lynx_number else None,
+                    index.manual.get((event.pk, round_no)))), default=None),
                 "on_air": (track_on_air(event, round_no, index, now)
                            if event.discipline.group in TRACK and status == "live" else None),
             })
@@ -277,7 +306,7 @@ def now_running(days: dict) -> list[dict]:
     return [i for items in days.values() for i in items if i["status"] == "live"]
 
 
-def latest(days: dict, limit: int = 6) -> list[dict]:
+def latest(days: dict, limit: int = 4) -> list[dict]:
     """Последние законченные круги: свежие сверху, с победителем."""
     done = [i for items in days.values() for i in items if i["status"] in ("unofficial", "official")]
     done.sort(key=lambda i: i["updated"] or i["event"].results_official_at or i["start"] or timezone.now(),
@@ -292,7 +321,10 @@ def latest(days: dict, limit: int = 6) -> list[dict]:
 # --- страница вида ------------------------------------------------------------------------------------------
 
 def _affiliation(item: HeatEntry, competition) -> str:
-    return item.entry_row.affiliation(competition)
+    row = item.entry_row
+    if row.athlete_id == item.athlete_id and "athlete" not in row._state.fields_cache:
+        row.athlete = item.athlete            # спортсмен уже загружен с регионами: без запроса на каждую строку
+    return row.affiliation(competition)
 
 
 def qualifiers(event, round_no: int) -> dict[int, str]:
@@ -361,9 +393,11 @@ def _official_flags(bench, item: HeatEntry) -> list[str]:
     flags = []
     if item.record:
         flags.append("NR")
+    if item.meet_record:
+        flags.append("MR")
     if item.result_value is not None and not item.status:
         more = bench.flags(item.athlete_id, item.result_value, item.wind)
-        flags += [f for f in more if f != "NR"]
+        flags += [f for f in more if f not in ("NR", "MR")]
     return flags
 
 
@@ -619,15 +653,16 @@ def named_finals(blocks: list[dict]) -> bool:
     return any(getattr(b.get("heat"), "name", "") for b in blocks)
 
 
-def event_view(event, now: datetime | None = None) -> dict:
-    """Всё для страницы вида: круги, забеги и строки в одном виде для бега и техники."""
+def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
+    """Всё для страницы вида: круги, забеги и строки в одном виде для бега и техники.
+    brief: только круги и строки (для ленты «Последние результаты»), без рекордов и правил выхода в шапке."""
     now = now or timezone.now()
     competition = event.competition
     group = event.discipline.group
     heats = list(event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
                                               "entries__athlete__school", "entries__entry_row"))
     ids = {i.athlete_id for h in heats for i in h.entries.all()}
-    pbs, sbs = records.athlete_bests(event, ids)
+    pbs, sbs = ({}, {}) if brief else records.athlete_bests(event, ids)     # в ленте ЛР и СБ не показываются
     bench = mark_flags.Benchmarks(event, ids)
     bibs = mark_flags.bib_athletes(competition)
     index = LiveIndex.load(competition, now)
@@ -664,6 +699,8 @@ def event_view(event, now: datetime | None = None) -> dict:
                     rows.sort(key=row_order)
                     if status == "live":
                         _mark_on_sector(event, rows, in_round)     # кто сейчас в секторе и кто следом
+                        if not any(r.get("state") == "now" for r in rows):
+                            status = "unofficial"     # попыток больше ни у кого нет: вид закончился, не ждём 2 минуты
                 elif has_live and round_no == live_field_round:
                     done = field_complete(group, index.field_rows.get((event.lynx_number, round_no), []))
                     # все попытки сделаны: никого «в секторе» и «следом» уже нет
@@ -718,6 +755,20 @@ def event_view(event, now: datetime | None = None) -> dict:
                 b["state"] = "live" if is_field and status == "live" else "unofficial"
             else:
                 b["state"] = "start"
+        now_text = ""
+        if not official:
+            if is_field:
+                now_text = field_now(group, blocks[0]) if blocks and status == "live" else ""
+            else:
+                current = current_heat(blocks, status, index.active_run_id)
+                for b in blocks:
+                    if b is current:
+                        b["state"] = "live"
+                    elif b["state"] == "live":
+                        # «Идёт» только у одного забега: прошедшие с результатами неофициальные, остальные ждут старта
+                        b["state"] = "unofficial" if b["has_results"] else "start"
+                if current is not None:
+                    now_text = current["label"] or "Забег"
         if not is_field and len(blocks) > 1 and not named_finals(blocks):
             for b in blocks:
                 _heat_places(b["rows"])      # в забеге свои места 1, 2, 3…; общие места только в сводной
@@ -726,12 +777,17 @@ def event_view(event, now: datetime | None = None) -> dict:
         label = advance.round_name(event, round_no) if event.multi_round else ""
         out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],
                            "blocks": blocks, "official": official, "summary": summary,
-                           "summary_n": sum(1 for r in summary if r["overall"]),
+                           "summary_n": sum(1 for r in summary if r["overall"]), "now": now_text,
                            "has_results": any(r["result"] for b in blocks for r in b["rows"])})
+    if brief:
+        return {"event": event, "rounds": out_rounds, "is_field": is_field}
     record = records.record_for_event(event)
+    live_now = next((r for r in out_rounds if r["status"] == "live" and r["now"]), None)
     return {
-        "event": event, "rounds": out_rounds, "is_field": is_field, "vertical": group == "jump_v",
-        "record": records.record_text(record), "season_best": records.season_best_text(event),
+        "event": event, "rounds": out_rounds,
+        # строка «Сейчас» в шапке вида: какой забег, какая высота или попытка
+        "now": {"text": live_now["now"], "round": live_now["label"]} if live_now else None, "is_field": is_field, "vertical": group == "jump_v",
+        "record": records.shown_record_text(event), "season_best": records.season_best_text(event),
         "record_label": records.record_label(record), "season_label": records.season_label(event),
         "show_reaction": bool(group in ("run", "hurdles") and event.discipline.distance_m
                               and event.discipline.distance_m <= 400),
@@ -739,9 +795,62 @@ def event_view(event, now: datetime | None = None) -> dict:
     }
 
 
+def current_heat(blocks: list[dict], status: str, active_run_id) -> dict | None:
+    """Забег, который идёт сейчас, один на круг.
+
+    Открытый в FinishLynx забег без результатов (последний открытый) — он на дорожке.
+    Иначе, пока круг идёт: первый забег без результатов после последнего забега с результатами
+    (забег с введёнными результатами закончился, на дорожке следующий)."""
+    for b in blocks:
+        run = b["run"]
+        if run is not None and not run.finished and run.pk == active_run_id:
+            return b
+    if status != "live":
+        return None
+    last = max((n for n, b in enumerate(blocks) if b["has_results"]), default=-1)
+    return next((b for b in blocks[last + 1:] if not b["has_results"]), None)
+
+
+def field_now(group: str, block: dict) -> str:
+    """Что идёт в секторе: высота планки в высоте и шесте, номер попытки в остальной технике."""
+    if group == "jump_v":
+        bar = block.get("bar_now") or ""
+        return f"Высота {bar}" if bar else ""
+    for r in block["rows"]:
+        if r.get("state") == "now":
+            made = sum(1 for a in r.get("attempts") or [] if a.get("missing") or (a.get("m") or "").strip())
+            return f"Попытка {made + 1}" if made < 6 else ""
+    return ""
+
+
 def round_leaders(event, round_no, limit: int = 3) -> list[dict]:
-    """Тройка лучших круга для ленты «Последние результаты»."""
-    view = event_view(event)
+    """Тройка лучших круга для ленты «Последние результаты». Пока данные соревнования не менялись (версия push),
+    берётся из кеша: лента есть на каждой странице онлайна, а круг для неё считается целиком."""
+    from django.conf import settings
+    from django.core.cache import cache
+
+    from apps.lynx.services import push
+
+    if not getattr(settings, "GUEST_PAGE_CACHE", True):
+        return _round_leaders(event, round_no, limit)
+    now = timezone.now()
+    key = f"leaders:{event.pk}:{round_no}:{limit}:{push.version(event.competition_id)}:{int(now.timestamp() // 30)}"
+    try:
+        hit = cache.get(key)
+    except Exception:  # noqa: BLE001
+        hit = None
+    if hit is not None:
+        return hit
+    leaders = _round_leaders(event, round_no, limit)
+    try:
+        cache.set(key, leaders, 60)
+    except Exception:  # noqa: BLE001
+        pass
+    return leaders
+
+
+def _round_leaders(event, round_no, limit: int = 3) -> list[dict]:
+    view = event_view(event, brief=True)
     block_rows = [r for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"] for r in b["rows"]]
     blocks = [b for rd in view["rounds"] if rd["round"] == round_no for b in rd["blocks"]]
     if not view["is_field"] and len(blocks) > 1 and named_finals(blocks):

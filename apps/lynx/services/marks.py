@@ -1,4 +1,4 @@
-"""Отметки результата в онлайне: NR (рекорд РБ), PB (личный рекорд), SB (лучший в сезоне).
+"""Отметки результата в онлайне: NR (рекорд РБ), MR (рекорд турнира), PB (личный рекорд), SB (лучший в сезоне).
 
 Сравнение со значениями из базы: лучше строго, равный результат не отмечается. Результат с попутным ветром больше
 +2,0 в рекорды не идёт. Если у спортсмена нет сохранённого ЛР или СБ, отметка не ставится: мы не знаем, с чем сравнивать."""
@@ -24,6 +24,11 @@ class Benchmarks:
             athlete_id__in=ids, discipline=event.discipline, season=year) if s.value is not None}
         record = records.record_for_event(event)
         self.nr = record.value if record is not None and record.value is not None else None
+        from apps.protocols.services import meet_records
+
+        meet = meet_records.record_for_event(event)
+        self.mr = (meet_records.comparable(meet, event.competition.meet_records.hand_timing_addition)
+                   if meet is not None else None)
 
     def _better(self, value: Decimal, old: Decimal | None) -> bool:
         if old is None:
@@ -36,6 +41,8 @@ class Benchmarks:
         out = []
         if self._better(value, self.nr):
             out.append("NR")
+        if self._better(value, self.mr):
+            out.append("MR")
         if athlete_id and self._better(value, self.pb.get(athlete_id)):
             out.append("PB")
         elif athlete_id and self._better(value, self.sb.get(athlete_id)):

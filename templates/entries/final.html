@@ -57,9 +57,9 @@
       <td class="mono">{{ r.seed_result }}</td>
       <td>{% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}</td>
       {% else %}
-      <td><select class="field" form="f{{ r.pk }}" name="athlete" onchange="this.form.requestSubmit()">{% for a in r.pool %}<option value="{{ a.pk }}" {% if a.pk == r.athlete_id %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select></td>
-      <td><select class="field" form="f{{ r.pk }}" name="event" onchange="this.form.requestSubmit()">{% for e in r.events %}<option value="{{ e.pk }}" {% if e.pk == r.event_id %}selected{% endif %}>{{ e.short_label }}</option>{% endfor %}</select></td>
-      <td><select class="field" form="f{{ r.pk }}" name="participation" onchange="this.form.requestSubmit()">{% for c, lbl in r.parts %}<option value="{{ c }}" {% if c == r.participation %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="athlete" aria-label="Спортсмен" onchange="this.form.requestSubmit()">{% for a in r.pool %}<option value="{{ a.pk }}" {% if a.pk == r.athlete_id %}selected{% endif %}>{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="event" aria-label="Вид" onchange="this.form.requestSubmit()">{% for e in r.events %}<option value="{{ e.pk }}" {% if e.pk == r.event_id %}selected{% endif %}>{{ e.short_label }}</option>{% endfor %}</select></td>
+      <td><select class="field" form="f{{ r.pk }}" name="participation" aria-label="Участие" onchange="this.form.requestSubmit()">{% for c, lbl in r.parts %}<option value="{{ c }}" {% if c == r.participation %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></td>
       <td><input class="field mono" form="f{{ r.pk }}" name="seed_result" value="{{ r.seed_result }}" style="width:96px" onchange="this.form.requestSubmit()" aria-label="Заявочный результат"></td>
       <td class="row-gap">{% for i in r.errors %}<div class="issue error">{{ i.message }}</div>{% endfor %}
         <button class="btn small" form="f{{ r.pk }}" name="decline" value="1" onclick="return confirm('Снять спортсмена со старта?')">Снять</button></td>
@@ -76,9 +76,9 @@
   <div class="muted">Только спортсмены из предварительной заявки команды.</div>
   <form method="post" class="row-gap">
     {% csrf_token %}<input type="hidden" name="action" value="add">
-    <select class="field" name="athlete" id="add-athlete" required>{% for a in pool %}<option value="{{ a.pk }}" data-sex="{{ a.sex }}">{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select>
-    <select class="field" name="event" id="add-event" required>{% for e in all_events %}<option value="{{ e.pk }}" data-sex="{{ e.sex }}">{{ e.short_label }}</option>{% endfor %}</select>
-    <select class="field" name="participation">{% for c, lbl in parts %}<option value="{{ c }}">{{ lbl }}</option>{% endfor %}</select>
+    <select class="field" name="athlete" id="add-athlete" required aria-label="Спортсмен">{% for a in pool %}<option value="{{ a.pk }}" data-sex="{{ a.sex }}">{{ a.full_name }} · {{ a.birth_date.year }}</option>{% endfor %}</select>
+    <select class="field" name="event" id="add-event" required aria-label="Вид">{% for e in all_events %}<option value="{{ e.pk }}" data-sex="{{ e.sex }}">{{ e.short_label }}</option>{% endfor %}</select>
+    <select class="field" name="participation" aria-label="Участие">{% for c, lbl in parts %}<option value="{{ c }}">{{ lbl }}</option>{% endfor %}</select>
     <button class="btn primary small">Добавить</button>
   </form>
 </section>

@@ -23,6 +23,7 @@
     </form>
     {% else %}
     <span class="btn small disabled" title="Старт формируется один раз. Заново его формирует администратор федерации; отдельный вид можно пережеребить на его странице">Старт сформирован</span>
+    <span class="why-off">Заново формирует администратор федерации. Отдельный вид можно пережеребить на его странице</span>
     {% endif %}
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track" title="Беговые виды для FinishLynx. На ноутбуке файл называется lynx.evt">lynx.evt: беговые (FinishLynx)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field" title="Технические виды для FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: технические (FieldLynx)</a>

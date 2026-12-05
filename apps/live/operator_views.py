@@ -17,6 +17,7 @@ from apps.protocols.services import results_apply
 
 from .models import Operator
 from .services import board, operator_input
+from .services.pagecache import unchanged
 
 PIN_TRIES = 10                 # неверных PIN с одного адреса
 PIN_WINDOW = 15 * 60           # за 15 минут, потом пауза
@@ -47,8 +48,9 @@ def _events(who, competition):
 
 
 def _client_ip(request) -> str:
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    return forwarded.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")
+    from apps.accounts.services.throttle import client_ip
+
+    return client_ip(request)
 
 
 def login(request, pk):
@@ -106,8 +108,11 @@ def _context(competition, who, event, round_no: int | None, final_order: bool = 
     in_round = [h for h in heats if h.round == round_no]
     group = event.discipline.group
     for heat in in_round:
-        heat.items = sorted(heat.entries.all(), key=lambda i: i.position)
+        # на одной дорожке бывает двое (600 м и длиннее): порядок по номеру строки, чтобы ввод не менял их местами
+        heat.items = sorted(heat.entries.all(), key=lambda i: (i.position, i.pk))
+        places = operator_input.heat_places(heat.items)
         for item in heat.items:
+            item.heat_place = places.get(item.pk)
             item.time_text = operator_input.shown_time(item)
             item.team = item.entry_row.affiliation(competition)
         heat.wind_value = next((i.wind for i in heat.items if i.wind is not None), None)
@@ -198,6 +203,13 @@ def _round(request):
     return int(value) if value.isdecimal() else None
 
 
+def _event_tag(request, pk, event_id, *args, **kwargs):
+    from apps.lynx.views import _event_tag as tag
+
+    return tag(request, pk, event_id)
+
+
+@unchanged(_event_tag)
 def event_page(request, pk, event_id):
     competition, who, event = _event_for(request, pk, event_id)
     if who is None:
@@ -292,7 +304,7 @@ def heights(request, pk, event_id):
     else:
         from apps.lynx.services import push
 
-        push.notify(competition.pk, {"t": "tables"})       # новые высоты сразу у зрителей и у других операторов
+        push.notify(competition.pk, {"t": "tables"}, event_id=event.pk)       # новые высоты сразу у зрителей и у других операторов
     context = _context(competition, who, event, _round(request))
     context.update({"message": message, "ok": not message})
     return render(request, "live/_op_body.html", context)

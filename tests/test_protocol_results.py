@@ -73,7 +73,18 @@ def test_implement_note_from_protocol_or_age():
     assert note("hurdles-400", "M", date(2008, 1, 1), day) == ""
     assert note("hurdles-110", "M", date(1999, 1, 1), day) == ""
     assert note("run-100", "M", date(2012, 1, 1), day) == ""
-    assert note("shot-put", "F", date(2013, 1, 1), day) == "ядро 2 кг (U14)"          # U14/U16: частый вес Беларуси
+    assert note("shot-put", "F", date(2013, 1, 1), day) == "ядро 2 кг (U14)"          # U14/U16: нормы федерации
+    assert note("shot-put", "M", date(2013, 1, 1), day) == "ядро 3 кг (U14)"
+    assert note("discus", "M", date(2013, 1, 1), day) == "диск 1 кг (U14)"
+    assert note("discus", "F", date(2013, 1, 1), day) == "диск 750 г (U14)"
+    assert note("hammer", "F", date(2013, 1, 1), day) == "молот 2 кг (U14)"
+    assert note("javelin", "M", date(2013, 1, 1), day) == "копьё 500 г (U14)"
+    assert note("javelin", "F", date(2013, 1, 1), day) == "копьё 400 г (U14)"
+    assert note("hurdles-60", "M", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
+    assert note("hurdles-60-sh", "F", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
+    assert note("hurdles-300", "M", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
+    assert note("hurdles-300", "F", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
+    assert note("hurdles-60", "M", date(2011, 1, 1), day) == "барьеры U16"
     assert note("shot-put", "M", date(2011, 1, 1), day) == "ядро 4 кг (U16)"
     assert note("discus", "M", date(2011, 1, 1), day) == "диск 1 кг (U16)"
     assert note("javelin", "M", date(2011, 1, 1), day) == "копьё 700 г (U16)"
@@ -302,10 +313,10 @@ def test_current_coach_on_profile(db, client):
     old, new = Coach.objects.create(last_name="Мясников", first_name="Виктор"), Coach.objects.create(last_name="Веренич", first_name="Елена")
     a.coaches.add(old, new)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Тренеры:" in page and "Действующий тренер" not in page
+    assert "Тренеры:" in page and "Тренер: " not in page
     a.current_coaches.add(new)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "Действующий тренер" in page and "Все тренеры" in page
+    assert "Тренер: " in page and "Все тренеры" in page
 
 
 def test_walk_track_vs_road():
@@ -353,9 +364,9 @@ def test_school_page_now_and_past(db, client):
     left = mk(last="Ушедшая", dob=date(1999, 1, 1))
     AthleteSchool.objects.create(athlete=left, school=sch, kind="early", last_year=2023)
     page = client.get(reverse("athletes:school", args=[sch.pk])).content.decode()
-    assert page.index("Действующая") < page.index("Занимались здесь") < page.index("Ушедшая")
-    assert "здесь</span>" in page
-    assert "заниматься: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
+    assert page.index("Действующая") < page.index("Ранее в учреждении") < page.index("Ушедшая")
+    assert "первое учреждение</span>" in page
+    assert "Начало занятий: <a" in client.get(reverse("athletes:detail", args=[left.pk])).content.decode()
     assert sch.name in client.get(reverse("athletes:schools")).content.decode()
 
 
@@ -369,7 +380,7 @@ def test_left_belarus_is_not_current(db, client):
     a.left_on = date(2023, 8, 5); a.left_note = "выступает за Польшу"; a.save()
     assert not a.is_current
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
-    assert "выступать за Беларусь 05.08.2023" in page and "выступает за Польшу" in page
+    assert "Выступления за Беларусь до 05.08.2023" in page and "выступает за Польшу" in page
     assert "Ушла" not in client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
 
 

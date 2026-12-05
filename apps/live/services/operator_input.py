@@ -39,6 +39,17 @@ def wind_needed(event) -> bool:
     return not event.competition.is_indoor and rules.wind_affects(d.group, d.distance_m)
 
 
+def heat_places(items) -> dict[int, int]:
+    """Места внутри одного забега по введённому времени (равное время — одно место). Без времени и со статусом
+    (DNS, DNF, DQ) места нет. Оператору нужно место в забеге, а не общее по кругу."""
+    timed = sorted((i for i in items if i.result_value is not None and not i.status), key=lambda i: i.result_value)
+    places = {}
+    for n, item in enumerate(timed, 1):
+        prev = timed[n - 2] if n > 1 else None
+        places[item.pk] = places[prev.pk] if prev is not None and prev.result_value == item.result_value else n
+    return places
+
+
 def shown_time(item: HeatEntry) -> str:
     return (item.result or "").replace("*", "") if item.result_value is not None else ""
 
@@ -113,20 +124,30 @@ def _base(item: HeatEntry, posted) -> dict:
 
 
 def save_heat(event, heat: Heat, posted) -> list[HeatEntry]:
-    """Бег: время или статус участника забега, ветер забега. Пришедшее поле меняется, остальные как были."""
+    """Бег: время или статус участника забега, ветер забега. Пришедшее поле меняется, остальные как были.
+
+    Оператор вводит быстро (Enter → следующая дорожка), и сохранения одного забега идут на сервер одновременно.
+    Поэтому записи читаются заново и пишутся только участники, чьё поле пришло:
+    иначе параллельный запрос перезаписывал соседей старыми (пустыми) значениями."""
     if round_locked(event, heat.round):
         raise Locked
+    items = list(HeatEntry.objects.filter(heat=heat))
+    wind_key = f"wind-h{heat.pk}"
+    if wind_key not in posted:
+        # ветер забега пишется во все записи; без него трогаем только тех, чьё поле пришло
+        items = [i for i in items if f"time-{i.pk}" in posted or f"status-{i.pk}" in posted]
     data: dict = {}
-    items = list(heat.entries.all())
     for item in items:
         key = item.pk
-        _check_status(event.discipline.group, item, posted, bool(posted.get(f"time-{key}", shown_time(item)).strip()))
+        _check_status(event.discipline.group, item, posted,
+                      bool(posted.get(f"time-{key}", shown_time(item)).strip()))
         data.update(_base(item, posted))
         data[f"time-{key}"] = posted.get(f"time-{key}", shown_time(item))
         data[f"react-{key}"] = "" if item.reaction is None else str(item.reaction)
-    wind_now = next((i.wind for i in items if i.wind is not None), None)
-    data[f"wind-h{heat.pk}"] = posted.get(f"wind-h{heat.pk}", "" if wind_now is None else str(wind_now))
-    if any(i.manual for i in items):
+    all_items = list(HeatEntry.objects.filter(heat=heat))
+    wind_now = next((i.wind for i in all_items if i.wind is not None), None)
+    data[wind_key] = posted.get(wind_key, "" if wind_now is None else str(wind_now))
+    if any(i.manual for i in all_items):
         data[f"hand-h{heat.pk}"] = "1"
     return _apply(event, data)
 
@@ -135,6 +156,10 @@ def save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
     """Техника: попытка спортсмена (длина, тройной, метания) или клетка высоты (высота, шест), или статус."""
     if round_locked(event, item.heat.round):
         raise Locked
+    return _save_item(event, item, posted)
+
+
+def _save_item(event, item: HeatEntry, posted) -> list[HeatEntry]:
     group = event.discipline.group
     key = item.pk
     _check_status(group, item, posted)
@@ -164,7 +189,7 @@ def _apply(event, data: dict) -> list[HeatEntry]:
     conflicts: list[HeatEntry] = []
     results_apply.read_post(event, data, conflicts, keep_thousandths=True)
     results_apply.recompute_event(event)
-    push.notify(event.competition_id, {"t": "tables"})
+    push.notify(event.competition_id, {"t": "tables"}, event_id=event.pk)
     return conflicts
 
 

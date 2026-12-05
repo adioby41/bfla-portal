@@ -1,0 +1,194 @@
+"""Кнопки бота уведомлений в Telegram: ручная проверка сайта.
+
+Telegram присылает нажатия на /tg/hook/ (вебхук, его ставит `manage.py telegram_setup` при выкладке).
+Отвечаем только чату администратора (тот же, куда идут тревоги). Внизу чата постоянно висят три кнопки:
+«Сейчас» — вывод за 15 минут и нагрузка; «Итог дня» — итог с полуночи; «Проверить страницы» — разовая проверка
+основных страниц, как кнопка на странице «Скорость»."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import threading
+
+from django.conf import settings
+from django.core.cache import cache
+from django.http import HttpResponse, HttpResponseForbidden
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from . import health, speed
+
+log = logging.getLogger(__name__)
+
+BTN_NOW = "📊 Сейчас"
+BTN_DAY = "📅 Итог дня"
+BTN_CHECK = "🔎 Проверить страницы"
+KEYBOARD = {"keyboard": [[{"text": BTN_NOW}, {"text": BTN_DAY}], [{"text": BTN_CHECK}]],
+            "resize_keyboard": True, "is_persistent": True}
+COMMANDS = [("now", "Как сайт работает сейчас"), ("day", "Итог дня"), ("check", "Проверить основные страницы")]
+CHAT_KEY = "health:tg_chat"
+CHECK_OK_MS = 700       # «Проверить страницы»: до 0,7 с нормально
+CHECK_SLOW_MS = 2000    # от 2 с медленно (пока страницы нет в кеше, первое открытие дольше обычного)
+
+
+def secret(token: str) -> str:
+    """Пароль вебхука: Telegram шлёт его в заголовке, по нему отличаем настоящие нажатия от чужих запросов."""
+    return hashlib.sha256(f"bfla-webhook:{token}".encode()).hexdigest()[:48]
+
+
+def owner_chat() -> str:
+    return str(getattr(settings, "TELEGRAM_CHAT_ID", "") or cache.get(CHAT_KEY) or "")
+
+
+def _pct(x) -> str:
+    return f"{x:.0f}%"
+
+
+def now_text(now: float | None = None) -> str:
+    """Кнопка «Сейчас»: тот же вывод, что на странице «Скорость», и нагрузка в эту минуту."""
+    from .speed_views import _load_now
+
+    now = now or speed.now()
+    v = health.current(now)
+    load = _load_now(speed.store(), now)
+    head = {"ok": "✅ Сайт работает нормально", "warn": "🟡 Сайт: внимание", "bad": "🔴 Сайт: проблемы"}[v["level"]]
+    lines = [head, ""]
+    for i in v["items"]:
+        lines += [i["title"], i["text"]]
+        if i["advice"]:
+            lines.append("Что делать: " + i["advice"])
+        lines.append("")
+    lines.append("Нагрузка сейчас:")
+    if load.get("loadavg") and load.get("cpus"):
+        lines.append(f"  • процессор {_pct(min(load['loadavg'][0] / load['cpus'], 1) * 100)}")
+    lines.append(f"  • запросов в работе {load['inflight']} из {health.SITE_CEILING}")
+    lines.append(f"  • открытий в секунду {load['rps_5']:.1f}".replace(".", ","))
+    if load.get("db") is not None:
+        lines.append(f"  • подключений к базе {load['db']} из {health.DB_LIMIT}")
+    lines += ["", f"Подробно: https://{_host()}/analytics/speed/"]
+    return "\n".join(lines)
+
+
+def day_text(now: float | None = None) -> str:
+    now = now or speed.now()
+    local = timezone.localtime(timezone.datetime.fromtimestamp(now, tz=timezone.get_current_timezone()))
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    return health.day_report(start, now).replace("📊 Итог дня на сайте", f"📅 Итог дня на {local:%H:%M}", 1)
+
+
+def check_text() -> str:
+    from .speed_views import PROBE_KEY, run_probe
+
+    probe = run_probe(_host(), secure=True)
+    note = ""
+    if probe is None:
+        probe = cache.get(PROBE_KEY) or {"at": "", "rows": []}
+        note = "Проверка уже была меньше минуты назад, показываю её.\n"
+    def mark(ms):                      # одно открытие, не среднее: пороги мягче, чем у таблицы «Скорость»
+        return "✅" if ms < CHECK_OK_MS else ("🟡" if ms < CHECK_SLOW_MS else "🔴")
+
+    lines = [f"🔎 Проверка страниц {probe['at']}", note.rstrip()] if note else [f"🔎 Проверка страниц {probe['at']}"]
+    bad = 0
+    for r in probe["rows"]:
+        failed = r["status"] != 200
+        bad += failed or r["ms"] >= CHECK_SLOW_MS
+        status = "" if r["status"] == 200 else f", ответ {r['status']}"
+        sec = f"{r['ms'] / 1000:.2f}".replace(".", ",")
+        lines.append(f"{'🔴' if failed else mark(r['ms'])} {r['label']}: {sec} с{status}")
+    lines += ["", "✅ до 0,7 с · 🟡 до 2 с · 🔴 дольше или ошибка",
+              "Все страницы открываются нормально." if not bad else
+              "Есть медленные (от 2 с) или с ошибкой: перешлите это сообщение Claude."]
+    return "\n".join(lines)
+
+
+def help_text() -> str:
+    return ("Кнопки внизу:\n"
+            f"{BTN_NOW} — работает ли сайт нормально и какая нагрузка\n"
+            f"{BTN_DAY} — сколько открытий, пик и ошибки с полуночи\n"
+            f"{BTN_CHECK} — открыть основные страницы и замерить время\n\n"
+            "Тревоги приходят сами, когда что-то не так.")
+
+
+ANSWERS = {BTN_NOW: now_text, "/now": now_text, "/status": now_text,
+           BTN_DAY: day_text, "/day": day_text, "/today": day_text,
+           BTN_CHECK: check_text, "/check": check_text}
+
+
+def reply_for(text: str) -> str:
+    cmd = (text or "").strip().split("@")[0]
+    fn = ANSWERS.get(cmd)
+    if fn is None:
+        return help_text()
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001
+        log.warning("telegram: ответ на %s не собрали", cmd, exc_info=True)
+        return "Не получилось собрать ответ. Откройте страницу «Скорость»: " \
+               f"https://{_host()}/analytics/speed/"
+
+
+def _host() -> str:
+    return getattr(settings, "SITE_HOST", "") or "portal.bfla.eu"
+
+
+def _answer(chat: str, text: str) -> None:
+    from django.db import connection
+
+    try:
+        health._call(health._token(), "sendMessage", {"chat_id": chat, "text": reply_for(text),
+                                                       "disable_web_page_preview": True, "reply_markup": KEYBOARD})
+    finally:
+        connection.close()             # поток свой: подключение к базе возвращаем
+
+
+def run_later(fn, *args) -> None:
+    """Отвечаем в отдельном потоке: Telegram сразу получает «принято», а проверка страниц может идти секунды."""
+    threading.Thread(target=fn, args=args, daemon=True).start()
+
+
+@csrf_exempt
+@require_POST
+def webhook(request):
+    token = health._token()
+    got = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not token or not hmac.compare_digest(got, secret(token)):
+        return HttpResponseForbidden()
+    try:
+        update = json.loads(request.body)
+    except ValueError:
+        return HttpResponse()
+    msg = update.get("message") or {}
+    chat = str((msg.get("chat") or {}).get("id") or "")
+    if not chat or msg.get("chat", {}).get("type") != "private":
+        return HttpResponse()
+    owner = owner_chat()
+    if not owner:                      # первый, кто написал боту, — администратор (как при первой настройке)
+        cache.set(CHAT_KEY, chat, None)
+        owner = chat
+    if chat == owner:
+        run_later(_answer, chat, msg.get("text", ""))
+    return HttpResponse()
+
+
+def setup(site_host: str | None = None) -> dict:
+    """Поставить вебхук и меню команд. Вызывается при выкладке; повторный вызов ничего не ломает."""
+    token = health._token()
+    if not token:
+        return {"ok": False, "why": "нет токена"}
+    owner = health._chat_id(token)     # пока вебхука нет, getUpdates ещё может подсказать чат
+    host = site_host or _host()
+    hook = health._call(token, "setWebhook", {"url": f"https://{host}/tg/hook/", "secret_token": secret(token),
+                                              "allowed_updates": ["message"], "drop_pending_updates": False})
+    cmds = health._call(token, "setMyCommands",
+                        {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})
+    keyboard = False
+    if owner and not cache.get("health:tg_keyboard"):
+        keyboard = bool(health._call(token, "sendMessage", {"chat_id": owner, "text": help_text(),
+                                                            "reply_markup": KEYBOARD}))
+        cache.set("health:tg_keyboard", 1, None)
+    return {"ok": bool(hook and hook.get("ok")), "commands": bool(cmds and cmds.get("ok")),
+            "chat": bool(owner), "keyboard_sent": keyboard}

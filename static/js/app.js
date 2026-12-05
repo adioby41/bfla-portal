@@ -36,3 +36,17 @@ document.addEventListener("DOMContentLoaded", function () {
   var nav = document.querySelector(".site-header .left > .site-nav"), a = nav && nav.querySelector("a.active");
   if (a && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - 16);
 });
+
+// Бургер-меню шапки на телефоне: открыть/закрыть, закрыть по Esc и по нажатию вне шапки
+(function () {
+  var header = document.querySelector(".site-header");
+  var toggle = header && header.querySelector(".nav-toggle");
+  if (!toggle) return;
+  function setOpen(open) {
+    header.classList.toggle("nav-open", open);
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  toggle.addEventListener("click", function () { setOpen(!header.classList.contains("nav-open")); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
+  document.addEventListener("click", function (e) { if (!header.contains(e.target)) setOpen(false); });
+})();

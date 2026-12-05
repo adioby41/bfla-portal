@@ -12,6 +12,7 @@ from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
 from apps.entries.models import EntryRow
 from apps.entries.services.validation import category_birth_years
+from apps.live.services.pagecache import guest_cache
 
 from .models import Athlete, AthleteSchool, Coach, ProtocolResult, SportsSchool
 
@@ -58,8 +59,10 @@ def registry(request):
 
     from django.db.models import Exists, OuterRef
 
+    # «закончил выступать» проверяем у самого спортсмена, а не внутри подзапроса: иначе Postgres собирает
+    # всех действующих спортсменов базы (около 100 тысяч строк) на каждую страницу реестра
     recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), date__gte=timezone.localdate() - timedelta(days=730))
-    qs = qs.annotate(current=Exists(recent.filter(athlete__left_on__isnull=True)))
+    qs = qs.annotate(current=_current(recent))
     active = request.GET.get("active", "")
     if active == "1":
         qs = qs.filter(current=True)
@@ -94,8 +97,14 @@ def registry(request):
     })
 
 
-def _sb_chart(athlete, sbs) -> list[dict]:
-    """СБ по годам для основных видов: стадион и зал (шорт-трек) отдельными линиями. Только электронное время."""
+def _wind(w) -> str:
+    return "" if w is None else f"{w:+.1f}"
+
+
+def _sb_chart(athlete, sbs, results=()) -> list[dict]:
+    """СБ по годам для основных видов: стадион и зал (шорт-трек) отдельными линиями. Только электронное время.
+    В точке для подсказки: дата, соревнование, ветер и место (место берётся из результата протокола)."""
+    places = {(r.discipline_id, r.date, r.result): r.place for r in results if r.place}
     mains = list(athlete.main_disciplines.all())
     if not mains:
         return []
@@ -104,10 +113,13 @@ def _sb_chart(athlete, sbs) -> list[dict]:
         base = main.code.removesuffix("-sh")
         lines = []
         for code, label in ((base, "стадион"), (base + "-sh", "манеж")):
-            points = sorted((s.season, float(s.value), s.result) for s in sbs
-                            if s.discipline.code == code and s.value is not None and not s.hand_timed and not s.implement)
+            points = sorted((s for s in sbs if s.discipline.code == code and s.value is not None
+                             and not s.hand_timed and not s.implement), key=lambda s: s.season)
             if points:
-                lines.append({"label": label, "points": [{"x": y, "y": v, "r": r} for y, v, r in points]})
+                lines.append({"label": label, "points": [
+                    {"x": s.season, "y": float(s.value), "r": s.result, "d": s.date.isoformat() if s.date else "",
+                     "c": s.competition[:90], "w": _wind(s.wind), "p": places.get((s.discipline_id, s.date, s.result))}
+                    for s in points]})
         if lines and sum(len(l["points"]) for l in lines) >= 2:
             out.append({"name": main.name, "lower": main.lower_is_better, "unit": main.unit, "lines": lines})
     return out
@@ -129,9 +141,9 @@ def _analytics(results) -> dict:
                                                    "order": r.discipline.sort_order, "res": []})
         regular = not (r.wind_assisted or r.implement)
         d["res"].append([r.date.isoformat(), float(r.value), int(regular)])
-        # для графика сезона: результат как в протоколе, соревнование, раунд и снаряд — в подсказке
+        # для графика сезона: результат как в протоколе, соревнование, раунд, снаряд, ветер и место — в подсказке
         d.setdefault("full", []).append([r.date.isoformat(), float(r.value), int(regular), r.result, r.competition[:90],
-                                         r.round, r.implement])
+                                         r.round, r.implement, _wind(r.wind), r.place or 0])
     disciplines = sorted((d for d in by_disc.values() if len(d["res"]) >= 3), key=lambda d: (-len(d["res"]), d["order"]))
     season_rows = [{"year": y["year"], "starts": len(y["starts"]), "wins": y["wins"], "podiums": y["podiums"]}
                    for y in sorted(seasons.values(), key=lambda y: y["year"])]
@@ -161,6 +173,30 @@ def implement_bests(results, pbs) -> list:
     return sorted(best.values(), key=lambda r: (r.discipline.sort_order, -implement_rank(r.implement)))
 
 
+def _mark_meet_records(starts) -> None:
+    """Старт с рекордом турнира: r.meet_record — результат (эстафета отмечается у всех этапов команды)."""
+    from apps.protocols.models import HeatEntry
+
+    found = {}
+    if starts:
+        rows = (HeatEntry.objects.filter(meet_record=True, entry_row__entry_id__in={r.entry_id for r in starts})
+                .values_list("entry_row_id", "entry_row__entry_id", "entry_row__event_id", "entry_row__relay_leg",
+                             "result"))
+        for row_id, entry_id, event_id, leg, result in rows:
+            # эстафета: одна запись на команду, привязана к первому этапу
+            found[("relay", entry_id, event_id) if leg is not None else row_id] = result.replace("*", "").strip()
+    for r in starts:
+        r.meet_record = found.get(("relay", r.entry_id, r.event_id) if r.relay_leg is not None else r.pk, "")
+
+
+def _current(recent):
+    """Действующий: есть результат за 2 года (recent — подзапрос по OuterRef("pk")) и не закончил выступать."""
+    from django.db.models import BooleanField, Exists, ExpressionWrapper
+
+    return ExpressionWrapper(Q(Exists(recent)) & Q(left_on__isnull=True), output_field=BooleanField())
+
+
+@guest_cache(window=120)
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(
@@ -187,6 +223,8 @@ def detail(request, pk):
         .select_related("event__discipline", "event__age_group", "entry__competition")
         .order_by("-entry__competition__start_date")
     )
+    starts = list(starts)
+    _mark_meet_records(starts)
     # Результаты из архивных протоколов по сезонам: свежий сезон раскрыт
     from .services.record_marks import mark_records
 
@@ -196,14 +234,20 @@ def detail(request, pk):
     from .services.top_results import top_results
 
     top_mode, top = top_results(athlete, results, [d.code for d in athlete.main_disciplines.all()])
+    # многоборье одной строкой: сумма, виды раскрываются под ней
+    from apps.competitions.models import Discipline
+
+    from .services.combined_rows import group_combined
+
+    names = dict(Discipline.objects.filter(group="combined").values_list("code", "name"))
     seasons = {}
-    for r in results:
+    for r in group_combined(results, athlete.sex, names):
         seasons.setdefault(r.date.year, []).append(r)
     return render(request, "athletes/detail.html", {
         "early_schools": [h.school for h in athlete.school_history.filter(kind="early").select_related("school")],
         "athlete": athlete, "pbs": pbs, "sbs": sbs, "top_wa": top_wa, "pb_implements": implement_bests(results, pbs),
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
-        "sb_chart": _sb_chart(athlete, sbs),
+        "sb_chart": _sb_chart(athlete, sbs, results),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
         "sb_years": sorted({s.season for s in sbs}, reverse=True), "top": top, "top_mode": top_mode,
         "analytics": _analytics(results),
@@ -215,13 +259,13 @@ def coach(request, pk):
     from django.db.models import Exists, OuterRef
 
     coach = get_object_or_404(Coach.objects.select_related("school__region"), pk=pk)
-    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), athlete__left_on__isnull=True,
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"),
                                            date__gte=timezone.localdate() - timedelta(days=730))
     base = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
-    now = list(base.annotate(current=Exists(recent)).filter(current=True)
+    now = list(base.annotate(current=_current(recent)).filter(current=True)
                .order_by("last_name", "first_name"))
     now_ids = {a.pk for a in now}
-    past = [a for a in base.annotate(current=Exists(recent)).order_by("last_name", "first_name")
+    past = [a for a in base.annotate(current=_current(recent)).order_by("last_name", "first_name")
             if a.pk not in now_ids]
     return render(request, "athletes/coach.html", {"coach": coach, "now": now, "past": past})
 
@@ -246,14 +290,14 @@ def school(request, pk):
     from django.db.models import Exists, OuterRef
 
     s = get_object_or_404(SportsSchool.objects.select_related("region"), pk=pk)
-    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"), athlete__left_on__isnull=True,
+    recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"),
                                            date__gte=timezone.localdate() - timedelta(days=730))
     base = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
-    now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=Exists(recent)).filter(current=True)
+    now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=_current(recent)).filter(current=True)
                .order_by("last_name", "first_name"))
     now_ids = {a.pk for a in now}
     hist = {h.athlete_id: h for h in AthleteSchool.objects.filter(school=s).order_by("kind")}
-    past = [a for a in base.filter(Q(pk__in=hist) | Q(school=s) | Q(school2=s)).annotate(current=Exists(recent))
+    past = [a for a in base.filter(Q(pk__in=hist) | Q(school=s) | Q(school2=s)).annotate(current=_current(recent))
             .order_by("last_name", "first_name") if a.pk not in now_ids]
     for a in past:
         a.hist = hist.get(a.pk)

@@ -16,6 +16,7 @@
     {% else %}
     <span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Скачать окончательную заявку в Excel</span>
     <span class="btn small disabled" title="Станет доступно, когда сформированы окончательные заявки всех команд">Стартовые протоколы</span>
+    <div class="why-off">Excel и стартовые протоколы появятся, когда все команды сформируют окончательные заявки</div>
     {% endif %}
     {% if is_federation_admin %}<a class="small" href="{% url 'competitions:manage_edit' competition.pk %}">Настройки соревнования</a>{% endif %}
   </div>
@@ -36,10 +37,10 @@
       {% if entry.stage == "review" or is_federation_admin and entry.stage == "accepted" %}
       <form method="post" action="{% url 'entries:organizer_entry' entry.pk %}" class="row-gap">
         {% csrf_token %}
-        <input class="field" name="comment" value="{{ entry.comment }}" placeholder="Комментарий команде">
-        <button class="btn small" name="status" value="accepted">Принять</button>
-        <button class="btn small" name="status" value="rejected">Отклонить</button>
+        <input class="field" name="comment" value="{{ entry.comment }}" placeholder="Комментарий команде" aria-label="Комментарий команде">
+        <button class="btn primary small" name="status" value="accepted">Принять</button>
         <button class="btn small" name="status" value="returned">Вернуть</button>
+        <button class="btn danger small" name="status" value="rejected" onclick="return confirm('Отклонить заявку: {{ entry.organization|escapejs }}? Команда получит уведомление.')">Отклонить</button>
         {% if is_federation_admin %}<a class="small" href="{% url 'entries:builder' entry.pk %}">Править</a>{% endif %}
       </form>
       {% elif is_federation_admin and entry.stage != "done" %}
@@ -47,6 +48,7 @@
       {% endif %}
       {% if entry.stage == "accepted" and entry.final_blocked %}
       <span class="btn small disabled" title="Окончательную заявку можно формировать после окончания приёма предварительных заявок">Окончательная заявка</span>
+      <div class="why-off">Доступно после окончания приёма предварительных заявок</div>
       {% elif entry.stage == "accepted" %}
       <form method="post" action="{% url 'entries:final' entry.pk %}">{% csrf_token %}<button class="btn primary small" name="action" value="open">Окончательная заявка</button></form>
       {% elif entry.stage == "forming" %}

@@ -32,20 +32,82 @@ RANK_ORDER = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3�
 HIGH_RANKS = {"МСМК", "МС", "КМС"}
 TOP_N = 20
 CACHE_SECONDS = 600
+CACHE_LONG = 3 * 24 * 3600          # итоги вкладок живут до следующего пересчёта (версия меняется ночью и после протоколов)
+SCHEMA = 2                          # поднять, если поменялся вид данных вкладок: старый кеш не прочитается
+VERSION_KEY = "analytics:ver"
+BUILT_KEY = "analytics:built"
 
 
 def group_of(birth: date, season: int) -> str:
     return natural_category(birth, season)
 
 
+def _version() -> int:
+    """Версия данных аналитики: меняется ночью и после загрузки протоколов (bump_version), а не от каждого результата.
+    Раньше это был COUNT по всей таблице результатов на каждый показ вкладки."""
+    import time
+
+    try:
+        v = cache.get(VERSION_KEY)
+        if v is None:
+            v = int(time.time())
+            cache.add(VERSION_KEY, v, None)
+            v = cache.get(VERSION_KEY) or v
+        return v
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def bump_version() -> None:
+    """Новые данные: все вкладки посчитаются заново (warm_analytics считает их сразу)."""
+    import time
+
+    cache.set(VERSION_KEY, int(time.time() * 1000), None)
+
+
+def built_at():
+    """Когда аналитика последний раз пересчитана заранее (warm_analytics): datetime или None."""
+    from datetime import datetime
+
+    raw = cache.get(BUILT_KEY)
+    return datetime.fromisoformat(raw) if raw else None
+
+
+def cached(name: str):
+    """Итог вкладки — в общий кэш (Redis): он маленький, а считается долго."""
+    def wrap(fn):
+        def inner(*args, **kwargs):
+            import hashlib
+
+            raw = f"{SCHEMA}:{_version()}:{args}:{sorted(kwargs.items())}"
+            key = f"analytics:{name}:{hashlib.md5(raw.encode()).hexdigest()}"
+            data = cache.get(key)
+            if data is None:
+                data = fn(*args, **kwargs)
+                cache.set(key, data, CACHE_LONG)
+            return data
+        inner.__wrapped__ = fn
+        return inner
+    return wrap
+
+
+@cached("seasons")
+def _seasons() -> list[int]:
+    return [d.year for d in ProtocolResult.objects.dates("date", "year", order="DESC")]
+
+
+@cached("discipline_ids")
+def _discipline_ids() -> list[int]:
+    return list(ProtocolResult.objects.exclude(value=None).values_list("discipline_id", flat=True).distinct())
+
+
 def seasons() -> list[int]:
-    years = ProtocolResult.objects.dates("date", "year", order="DESC")
-    return [d.year for d in years]
+    return _seasons()
 
 
 def disciplines_with_results():
-    ids = ProtocolResult.objects.exclude(value=None).values_list("discipline_id", flat=True).distinct()
-    return Discipline.objects.filter(pk__in=list(ids)).order_by("sort_order")
+    ids = _discipline_ids()
+    return list(Discipline.objects.filter(pk__in=ids).order_by("sort_order"))
 
 
 @dataclass
@@ -168,11 +230,8 @@ def histogram(values: list[Decimal], lower: bool, bins: int = 12) -> dict:
 
 # --- 1. Обзор и покрытие ---------------------------------------------------------------------------------------------
 
+@cached("overview")
 def overview() -> dict:
-    key = "analytics:overview"
-    data = cache.get(key)
-    if data:
-        return data
     qs = ProtocolResult.objects
     by_season = list(qs.values_list("date__year").annotate(n=Count("id"), a=Count("athlete", distinct=True),
                                                            c=Count("competition", distinct=True)).order_by("date__year"))
@@ -196,12 +255,12 @@ def overview() -> dict:
                                                        if regions[r].get(k, 0) else 0) for k in month_keys]}
                               for r in sorted(regions, key=lambda r: -sum(regions[r].values()))]},
     }
-    cache.set(key, data, CACHE_SECONDS)
     return data
 
 
 # --- 2. Лидеры сезона ------------------------------------------------------------------------------------------------
 
+@cached("leaders")
 def leaders(season: int, discipline_id: int, sex: str, group: str = "", region_id: int | None = None,
             hand: bool = False, implement: str = "") -> dict:
     rows = season_bests(season, discipline_id=discipline_id, sex=sex, group=group or None, region_id=region_id,
@@ -259,11 +318,6 @@ def common_disciplines(a: Athlete, b: Athlete) -> list[Discipline]:
 _MEMO: dict = {}
 
 
-def _version() -> int:
-    """Меняется, когда загружены новые результаты: тогда все кэши аналитики считаются заново."""
-    return ProtocolResult.objects.count()
-
-
 def _all_bests(season: int, sex: str | None = None) -> list[Best]:
     """Лучшие результаты сезона по всем видам — в памяти процесса (большой список, в Redis его не кладём)."""
     import time
@@ -276,24 +330,6 @@ def _all_bests(season: int, sex: str | None = None) -> list[Best]:
     _MEMO.clear()
     _MEMO[key] = (time.monotonic(), rows)
     return rows
-
-
-def cached(name: str):
-    """Итог вкладки — в общий кэш (Redis): он маленький, а считается долго."""
-    def wrap(fn):
-        def inner(*args, **kwargs):
-            import hashlib
-
-            raw = f"{_version()}:{args}:{sorted(kwargs.items())}"
-            key = f"analytics:{name}:{hashlib.md5(raw.encode()).hexdigest()}"
-            data = cache.get(key)
-            if data is None:
-                data = fn(*args, **kwargs)
-                cache.set(key, data, CACHE_SECONDS * 6)
-            return data
-        inner.__wrapped__ = fn
-        return inner
-    return wrap
 
 
 def top_athletes(rows: list[Best], n: int = TOP_N) -> set[int]:
@@ -400,6 +436,7 @@ def ranks_by_year(region: str | None = None) -> dict:
 
 # --- 6. Возраст и отсев ----------------------------------------------------------------------------------------------
 
+@cached("age_pyramid")
 def age_pyramid(season: int, region_id: int | None = None) -> dict:
     """Сколько спортсменов выступало в сезоне по годам рождения: мужчины и женщины."""
     qs = ProtocolResult.objects.filter(date__year=season)
@@ -416,6 +453,7 @@ def age_pyramid(season: int, region_id: int | None = None) -> dict:
                        for g in GROUPS]}
 
 
+@cached("dropout")
 def dropout(season: int) -> dict:
     """Кто выступал в прошлом сезоне и не выступил в этом: по группам (в прошлом сезоне) и областям."""
     prev = season - 1
@@ -510,6 +548,7 @@ def depth(season: int, sex: str, group: str = "SEN") -> list[dict]:
 
 # --- 9. Нормативы отбора ---------------------------------------------------------------------------------------------
 
+@cached("standards")
 def standards() -> list[dict]:
     from .models import QualifyingStandard
 
@@ -551,6 +590,7 @@ def form_calendar(season: int, group_code: str = "", age: str = "") -> dict:
 
 # --- 11. Стабильность ------------------------------------------------------------------------------------------------
 
+@cached("stability")
 def stability(season: int, discipline_id: int, sex: str, group: str = "") -> list[dict]:
     """Разброс результатов спортсмена в сезоне (коэффициент вариации) среди сильнейших, у кого 3 и больше стартов."""
     rows = ranked([b for b in season_bests(season, discipline_id=discipline_id, sex=sex, group=group or None)
@@ -586,14 +626,12 @@ def jump_over_others(r, items, lower: bool) -> tuple[float | None, float | None]
 def suspicious(limit: int = 300) -> list[dict]:
     """Подозрительные результаты: сильно лучше остальных результатов спортсмена в виде (при 3 и больше стартах),
     или почти рекорд РБ у не взрослого."""
-    data = cache.get("analytics:suspicious")
-    if data is None:
-        data = _suspicious_ids()
-        cache.set("analytics:suspicious", data, CACHE_SECONDS)
+    data = _suspicious_ids()
     rows = ProtocolResult.objects.select_related("athlete", "discipline").in_bulk([pk for pk, _ in data[:limit]])
     return [{"r": rows[pk], "why": why} for pk, why in data[:limit] if pk in rows]
 
 
+@cached("suspicious")
 def _suspicious_ids() -> list[tuple[int, str]]:
     records = national_records()
     disciplines = {d.pk: d for d in Discipline.objects.all()}
@@ -630,10 +668,7 @@ def anomalies(limit: int = 300) -> dict:
     Только 16 лет и старше; отмеченные «всё верно» (AnomalyOk) не показываются."""
     from .models import AnomalyOk
 
-    data = cache.get("analytics:suspicious")
-    if data is None:
-        data = _suspicious_ids()
-        cache.set("analytics:suspicious", data, CACHE_SECONDS)
+    data = _suspicious_ids()
     why = dict(data)
     ok = set(AnomalyOk.objects.values_list("result_id", flat=True))
     rows = ProtocolResult.objects.select_related("athlete", "discipline").in_bulk([pk for pk in why if pk not in ok])
@@ -710,6 +745,7 @@ def championships(discipline_id: int, sex: str, indoor: bool) -> dict:
 
 # --- 13. Соревнования (справочник архива) ----------------------------------------------------------------------------
 
+@cached("competitions")
 def competitions(season: int, level: str = "", indoor: str = "") -> dict:
     from apps.athletes.models import ArchiveCompetition
 
@@ -808,6 +844,7 @@ def record_hunt(season: int, category: str = "RB", per_record: int = 5) -> list[
 
 # --- 16. Топ-листы за всё время --------------------------------------------------------------------------------------
 
+@cached("all_time")
 def all_time(discipline_id: int, sex: str, n: int = 50) -> list:
     """Лучший результат каждого спортсмена за всю историю базы (ЛР без облегчённых снарядов, ручного времени и попутного ветра)."""
     from apps.athletes.models import PersonalBest
@@ -938,6 +975,7 @@ def talents(season: int, max_age: int = 19, n: int | None = 50, group: str = "",
 FIRST_FULL_SEASON = 2010          # раньше в базе только зарубежные старты сильнейших — для трендов не годится
 
 
+@cached("pulse")
 def pulse(season: int, sex: str = "", discipline_id: int | None = None) -> dict:
     from apps.athletes.models import Achievement
 
@@ -990,6 +1028,7 @@ def pulse(season: int, sex: str = "", discipline_id: int | None = None) -> dict:
 
 # --- 20. Резерв и отсев (витрина) ------------------------------------------------------------------------------------
 
+@cached("reserve")
 def reserve(season: int, last_season: int) -> dict:
     from .models import AthleteSeason
 
@@ -1025,6 +1064,7 @@ WIND_CODES = ["run-100", "run-200", "hurdles-100", "hurdles-110", "long-jump", "
 HEATS_CODES = ["run-60", "run-100", "run-200", "run-400", "hurdles-60", "hurdles-100", "hurdles-110", "run-200-sh", "run-400-sh"]
 
 
+@cached("control")
 def control(season: int) -> dict:
     from datetime import timedelta
 

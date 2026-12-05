@@ -1,0 +1,91 @@
+{% if verdict %}
+<section class="card stack sp-verdict sp-{{ verdict.level }}">
+  <h2>Вывод <span class="muted small">за последние 15 минут</span></h2>
+  {% for i in verdict.items %}
+  <div class="sp-v-item sp-{{ i.level }}">
+    <b>{% if i.level == "ok" %}✅{% elif i.level == "warn" %}🟡{% else %}🔴{% endif %} {{ i.title }}</b>
+    <div>{{ i.text }}</div>
+    {% if i.advice %}<div class="muted">Что делать: {{ i.advice }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+<style>
+.sp-v-item { padding: 10px 14px; border-radius: 14px; background: #F4F4F4; }
+.sp-v-item.sp-ok { background: #EAF6EC; }
+.sp-v-item.sp-warn { background: #FFF6DE; }
+.sp-v-item.sp-bad { background: #FDECE7; }
+</style>
+{% endif %}
+<section class="card stack">
+  <h2>Нагрузка сейчас <span class="muted small">на {{ updated }}</span></h2>
+  <div class="sp-tiles">
+    <div class="sp-tile"><small>Запросов в работе</small><b>{{ load.inflight }}</b><small>потолок ограничителя 60</small></div>
+    <div class="sp-tile"><small>Запросов в секунду</small><b>{{ load.rps_now|floatformat:1 }}</b><small>за 5 мин в среднем {{ load.rps_5|floatformat:1 }}; сервер тянет около 50</small></div>
+    <div class="sp-tile"><small>За последние минуты</small><b class="sp-small">{{ load.rpm_5|join:" · " }}</b><small>запросов в минуту, сначала текущая</small></div>
+    {% if load.loadavg %}<div class="sp-tile"><small>Загрузка процессора</small><b>{{ load.loadavg.0|floatformat:2 }}</b><small>за 1 мин; ядер {{ load.cpus }}, больше этого — очередь</small></div>{% endif %}
+    {% if load.db is not None %}<div class="sp-tile"><small>Подключений к базе</small><b>{{ load.db }}</b><small>предел PostgreSQL 100</small></div>{% endif %}
+    <div class="sp-tile"><small>Ответ сервера, медиана за период</small><b>{% if all.p50 is not None %}{{ all.p50|floatformat:0 }}{% else %}—{% endif %}</b><small>мс; 95% быстрее {% if all.p95 is not None %}{{ all.p95|floatformat:0 }}{% else %}—{% endif %} мс</small></div>
+  </div>
+</section>
+
+<section class="card stack">
+  <div class="sp-bar">
+    {% for code, label in periods %}<a class="btn small{% if code == period %} dark{% endif %}" href="?period={{ code }}{% if page %}&page={{ page|urlencode }}{% endif %}">{{ label }}</a>{% endfor %}
+  </div>
+  <h2>Динамика: {{ page_label }}{% if page %} <a class="small" href="?period={{ period }}">показать все</a>{% endif %}</h2>
+  <div class="sp-chart"><canvas id="sp-chart" aria-label="Время ответа и число запросов по времени"></canvas></div>
+  {{ chart|json_script:"sp-data" }}
+</section>
+
+<section class="card stack">
+  <h2>Страницы</h2>
+  <p class="muted small">Медиана: половина ответов быстрее. 95%: так быстро отвечают почти все, остальные 5% дольше. Метка: зелёная до 0,3 с, жёлтая до 1 с, красная дольше. Нажмите на страницу, чтобы увидеть её динамику.</p>
+  {% if rows %}
+  <div class="table-scroll"><table class="list sp-table">
+    <tr><th>Страница</th><th class="num">Запросов</th><th class="num">Медиана, мс</th><th class="num">95%, мс</th><th class="num">Среднее, мс</th><th class="num">Дольше 1 с</th><th class="num">Ошибок</th><th>Последние, мс</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><span class="sp-dot {{ r.level }}"></span><a href="?period={{ period }}&page={{ r.group|urlencode }}">{{ r.label }}</a></td>
+      <td class="num">{{ r.n }}</td>
+      <td class="num">{% if r.p50 is not None %}{{ r.p50|floatformat:0 }}{% else %}—{% endif %}</td>
+      <td class="num">{% if r.p95 is not None %}{{ r.p95|floatformat:0 }}{% else %}—{% endif %}</td>
+      <td class="num">{% if r.avg is not None %}{{ r.avg|floatformat:0 }}{% else %}—{% endif %}</td>
+      <td class="num">{% if r.slow %}{% widthratio r.slow 1 100 %}%{% else %}—{% endif %}</td>
+      <td class="num">{{ r.errors|default:"—" }}</td>
+      <td><span class="sp-last" title="последний в {{ r.last_at }}">{% for x in r.last %}<span class="{% if x.ms > 1000 %}bad{% elif x.ms > 300 %}warn{% endif %}">{{ x.ms }}</span>{% endfor %}</span></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="muted">За этот период запросов ещё не было. Замеры начинаются после выкладки этой страницы.</p>
+  {% endif %}
+</section>
+
+<section class="card stack">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <h2>Проверить сейчас</h2>
+    <form method="post">{% csrf_token %}<button class="btn small primary">Открыть основные страницы</button></form>
+  </div>
+  <p class="muted small">Сервер по очереди открывает главную, последнее соревнование, его результаты, спортсменов, поиск, карточку спортсмена и рекорды как обычный гость и показывает, сколько готовил каждую. По одной странице за раз и не чаще раза в минуту, поэтому сайт это не нагружает.</p>
+  {% if probe %}
+  <div class="table-scroll"><table class="list sp-table">
+    <tr><th>Страница <span class="muted small">проверка {{ probe.at }}</span></th><th class="num">Время, мс</th><th>Ответ</th></tr>
+    {% for r in probe.rows %}
+    <tr><td><span class="sp-dot {{ r.level }}"></span><a href="{{ r.url }}">{{ r.label }}</a></td><td class="num">{{ r.ms|floatformat:0 }}</td><td class="mono">{{ r.status }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+</section>
+
+{% if slow %}
+<section class="card stack">
+  <h2>Медленные и ошибки</h2>
+  <p class="muted small">Последние {{ slow|length }} ответов дольше {{ slow_ms }} мс или с ошибкой сервера.</p>
+  <div class="table-scroll"><table class="list sp-table">
+    <tr><th>Когда</th><th>Страница</th><th class="num">Время, мс</th><th>Код</th><th>Адрес</th></tr>
+    {% for s in slow %}
+    <tr><td class="mono">{{ s.at }}</td><td>{{ s.label }}</td><td class="num">{{ s.ms }}</td><td class="mono">{{ s.s }}</td><td class="mono small"><a href="{{ s.p }}">{{ s.p|truncatechars:70 }}</a></td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}

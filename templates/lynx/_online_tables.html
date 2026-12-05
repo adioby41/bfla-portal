@@ -1,17 +1,17 @@
-{% for b in runs %}
+{% load img_tags %}{% for b in runs %}
 <section class="card stack">
   <h2>{% if b.run.event %}{{ b.run.event.short_label }}{% else %}{{ b.run.event_name|default:"Вид" }} {{ b.run.event_no }}{% endif %} · забег {{ b.run.heat }}
     {% if b.run.approved_at %}<span class="badge ok">принято секретарём</span>{% else %}<span class="badge warn">неофициально</span>{% endif %}</h2>
   {% if b.run.wind %}<div class="muted small">{{ b.run.wind }}</div>{% endif %}
   {% if b.run.photo %}
-  <div class="photofinish"><img src="{{ b.run.photo.url }}" alt="Фотофиниш" loading="lazy">
+  <div class="photofinish"><img src="{{ b.run.photo.url }}" alt="Фотофиниш" loading="lazy" {% img_size b.run.photo %}>
     <ol class="top3">{% for r in b.top3 %}<li><b>{{ r.name }}</b> <span class="mono">{{ r.time }}</span></li>{% endfor %}</ol>
-    {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры">{% endif %}
+    {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры" loading="lazy" {% img_size competition.partners_image %}>{% endif %}
   </div>{% endif %}
   <div class="table-scroll"><table class="list">
     <tr><th>Место</th><th>Дорожка</th><th>№</th><th>Спортсмен</th><th>Команда</th><th>Результат</th><th>Реакция</th></tr>
     {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono">{{ r.lane|default_if_none:"" }}</td><td class="mono">{{ r.bib|default_if_none:"" }}</td><td>{{ r.name }}</td><td>{{ r.team }}</td>
-      <td class="mono"><b>{% if r.status %}{{ r.status }}{% else %}{{ r.time }}{% endif %}</b>{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
+      <td class="mono"><b>{% if r.status %}{{ r.status }}{% else %}{{ r.time }}{% endif %}</b>{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
       <td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td></tr>{% endfor %}
   </table></div>
   {% if is_secretary and b.run.finished and not b.run.approved_at %}

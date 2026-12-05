@@ -1,1 +1,1 @@
-{% load static %}{% if c.image %}<img src="{{ c.image.url }}" alt="{{ c.name }}" loading="lazy">{% else %}<span class="cover-stub"><img src="{% static 'img/logo-bfla.svg' %}" alt="БФЛА"></span>{% endif %}
+{% load static %}{% if c.image %}<img src="{{ c.cover_url }}" alt="{{ c.name }}" {% if eager %}fetchpriority="high"{% else %}loading="lazy"{% endif %} width="640" height="360">{% else %}<span class="cover-stub"><img src="{% static 'img/logo-bfla-white.webp' %}" alt="БФЛА" width="460" height="132"></span>{% endif %}

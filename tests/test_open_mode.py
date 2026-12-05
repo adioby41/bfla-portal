@@ -1010,3 +1010,209 @@ def test_guests_bulk_link_exact_and_skip_all_by_competition(open_comp, admin_cli
     linked, problems = guests.link_all([guest])
     assert linked == 1 and not problems
     assert EntryRow.objects.filter(athlete=other).exists()
+
+
+def test_operator_enter_moves_to_next_athlete_hooks(open_comp, client):
+    """Enter в вводе оператора (static/js/operator.js) ищет поле следующего спортсмена по этим классам:
+    бег — .op-time-in по порядку, техника — .op-now-mark в карточке «Сейчас» (.q-now)."""
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    _login(client, open_comp, _operator(open_comp))
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    page = client.get(reverse("live:op_event", args=[open_comp.pk, run.pk])).content.decode()
+    assert "js/operator.js" in page and page.count('class="field mono op-time-in"') == 3
+    item = HeatEntry.objects.get(heat__event=lj)
+    page = client.post(reverse("live:op_save_item", args=[open_comp.pk, lj.pk, item.pk]),
+                       {f"m-{item.pk}-1": "7,10", f"status-{item.pk}": ""}).content.decode()
+    # после сохранения попытки весь вид приходит заново, «Сейчас» с полем следующей попытки
+    assert "op-card q-now" in page and f'id="m-{item.pk}-2"' in page and "op-now-mark" in page
+
+
+def test_fast_enter_does_not_erase_neighbour(open_comp):
+    """Enter → следующая дорожка: сохранения одного забега приходят одновременно. Запрос, начатый до того,
+    как сосед сохранился, не должен стирать его время старым (пустым) значением."""
+    from apps.live.services import operator_input
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    stale = Heat.objects.prefetch_related("entries").get(event=run, number=1)
+    first, second = stale.entries.order_by("position")
+    assert len(list(stale.entries.all())) == 2                      # участники загружены до сохранения соседа
+    operator_input.save_heat(run, Heat.objects.get(pk=stale.pk), {f"time-{first.pk}": "10,9"})
+    operator_input.save_heat(run, stale, {f"time-{second.pk}": "11,2"})
+    for item in (first, second):
+        item.refresh_from_db()
+    assert (first.result, second.result) == ("10.90", "11.20")
+    assert (first.place, second.place) == (1, 2)
+
+
+def test_record_and_season_best_frozen_for_the_day(open_comp, client):
+    """Рекорд и СБ в шапке вида: снимок на 00:00 дня старта. Новое в базе за день не меняет его, а лучший результат
+    на этих соревнованиях — меняет."""
+    from apps.athletes.models import NationalRecord, SeasonBest
+    from apps.athletes.services import records
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    belarus = Region.objects.filter(kind=Region.Kind.OBLAST).first() or Region.objects.create(name="Брестская")
+    other = Athlete.objects.create(last_name="Сезонов", first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
+                                   region=belarus)
+    yesterday = timezone.localdate() - timedelta(days=1)
+    SeasonBest.objects.create(athlete=other, discipline=run.discipline, result="10.80", date=yesterday)
+    NationalRecord.objects.create(category="RB", sex="M", source_name="100 м", discipline=run.discipline,
+                                  result="10.18")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    # за день в базе появился результат лучше: шапка вида не меняется
+    SeasonBest.objects.filter(athlete=other).update(result="10.60", value=D("10.60"))
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    # а на этих соревнованиях пробежали быстрее — показываем это
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get(number=1)
+    item, guest = heat.entries.select_related("athlete").order_by("position")[:2]
+    Athlete.objects.filter(pk=item.athlete_id).update(status="active", region=belarus)
+    foreign = Region.objects.create(name="Россия", kind=Region.Kind.COUNTRY)
+    # иностранец и участник без карточки СБ и рекорд не устанавливают, даже если быстрее
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{guest.pk}": "10,05"})
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    Athlete.objects.filter(pk=guest.athlete_id).update(status="active", region=foreign)
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == "10.80 Сезонов Иван"
+    assert records.shown_record_text(run).startswith("10.18")
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,70"})
+    run = ev(open_comp, "run-100")
+    assert records.season_best_text(run) == f"10.70 {item.athlete.full_name}"
+    assert records.shown_record_text(run).startswith("10.18")
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,10"})
+    run = ev(open_comp, "run-100")
+    assert records.shown_record_text(run).startswith(f"10.10 {item.athlete.full_name}")
+
+
+def test_operator_sees_place_in_heat_and_shared_lane_order_kept(open_comp, client):
+    """На странице ввода место в забеге, а не общее по кругу; двое на одной дорожке не меняются местами."""
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run = ev(open_comp, "run-100")
+    _login(client, open_comp, _operator(open_comp))
+    heat1, heat2 = run.heats.get(number=1), run.heats.get(number=2)
+    items = {i.athlete.last_name: i for i in heat1.entries.select_related("athlete")}
+    HeatEntry.objects.filter(pk=items["Иванов"].pk).update(position=4)     # двое на 4-й дорожке
+    url = lambda h: reverse("live:op_save_heat", args=[open_comp.pk, run.pk, h.pk])  # noqa: E731
+    client.post(url(heat2), {f"time-{heat2.entries.get().pk}": "10,00"})       # лучшее время круга в другом забеге
+    first, second = sorted((items["Петров"], items["Иванов"]), key=lambda i: i.pk)
+    for item, time in ((second, "10,70"), (first, "10,80")):
+        page = client.post(url(heat1), {f"time-{item.pk}": time}).content.decode()
+        assert page.index(first.athlete.last_name) < page.index(second.athlete.last_name)
+    assert HeatEntry.objects.get(pk=second.pk).place == 2                    # общее место по кругу
+    row = page[page.index(second.athlete.last_name):]
+    assert '<span class="mono op-place">1 м.</span>' in row[:600]
+
+
+def test_only_one_heat_is_live_and_header_names_it(open_comp, client):
+    """Три забега с ручным вводом: «Идёт» только у забега после последнего с результатами, в шапке «Сейчас: Забег 3»."""
+    run = ev(open_comp, "run-100")
+    rows = ["Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя"]
+    for n in range(1, 7):
+        rows.append(f"100 м\tМ\t{1 + (n - 1) // 2}\t{n}\tБегун{n}\tИван")
+    open_start.import_rows(open_comp, open_start.read_table(text="\n".join(rows)))
+    _login(client, open_comp, _operator(open_comp))
+    for heat in run.heats.filter(number__in=(1, 2)):
+        data = {f"time-{i.pk}": "11.00" for i in heat.entries.all()}
+        client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), data)
+    view = board.event_view(run)
+    assert [b["state"] for b in view["rounds"][0]["blocks"]] == ["unofficial", "unofficial", "live"]
+    assert view["now"]["text"] == "Забег 3"
+    page = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk])).content.decode()
+    assert page.count('class="st live"') == 1 and "Сейчас</span> <b>Забег 3</b>" in page
+    # обновление страницы приносит и строку в шапке
+    part = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk]), HTTP_HX_REQUEST="true").content.decode()
+    assert 'id="event-now" hx-swap-oob="true"' in part
+    # все забеги с результатами: никто не «Идёт», строки «Сейчас» нет
+    heat = run.heats.get(number=3)
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]),
+                {f"time-{i.pk}": "11.00" for i in heat.entries.all()})
+    view = board.event_view(run)
+    assert "live" not in [b["state"] for b in view["rounds"][0]["blocks"]] and view["now"] is None
+
+
+def test_header_shows_attempt_and_height(open_comp, client):
+    names = "\n".join(f"Прыжок в длину М\tПрыгун{n}\tИван" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text="Вид\tФамилия\tИмя\n" + names))
+    lj = ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    a, b = HeatEntry.objects.filter(heat__event=lj).order_by("position")
+    url = lambda e, i: reverse("live:op_save_item", args=[open_comp.pk, e.pk, i.pk])  # noqa: E731
+    client.post(url(lj, a), {f"m-{a.pk}-1": "6.10"})
+    assert board.event_view(lj)["now"]["text"] == "Попытка 1"
+    client.post(url(lj, b), {f"m-{b.pk}-1": "X"})
+    assert board.event_view(lj)["now"]["text"] == "Попытка 2"
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.save()
+    c, d = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    client.post(url(hj, c), {"mark": "O", "height": "1.40"})
+    assert board.event_view(hj)["now"]["text"] == "Высота 1.40"
+    client.post(url(hj, d), {"mark": "O", "height": "1.40"})
+    assert board.event_view(hj)["now"]["text"] == "Высота 1.45"
+
+
+def test_manual_high_jump_ends_when_everyone_is_out(open_comp, client):
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 3))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.save()
+    _login(client, open_comp, _operator(open_comp))
+    a, b = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, hj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {"mark": "O", "height": "1.40"})
+    client.post(url(b), {"mark": "O", "height": "1.40"})
+    rnd = board.event_view(hj)["rounds"][0]
+    assert rnd["status"] == "live" and rnd["blocks"][0]["state"] == "live"
+    for i in (a, b):
+        for _ in range(3):
+            client.post(url(i), {"mark": "X", "height": "1.45"})
+    view = board.event_view(hj)
+    rnd = view["rounds"][0]
+    # у всех три неудачи: «Идёт» сразу снимается, строки «Сейчас» нет
+    assert rnd["status"] == "unofficial" and rnd["blocks"][0]["state"] == "unofficial" and view["now"] is None
+
+
+def test_latest_results_by_last_input_not_by_schedule(open_comp, client):
+    """Диск по расписанию раньше бега, но закончился позже: в «Последних результатах» он первым."""
+    rows = "Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя\n100 м\tМ\t1\t3\tБегун\tИван\nПрыжок в длину М\t\t\t\tПрыгун\tИван"
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    lj.start_at = run.start_at - timedelta(hours=1)          # техника по расписанию раньше бега
+    lj.save()
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]),
+                {f"time-{i.pk}": "11.00" for i in heat.entries.all()})
+    item = HeatEntry.objects.get(heat__event=lj)
+    client.post(reverse("live:op_save_item", args=[open_comp.pk, lj.pk, item.pk]), {f"m-{item.pk}-1": "6.10"})
+    later = timezone.now() + timedelta(minutes=10)
+    latest = board.latest(board.schedule(open_comp, now=later))
+    assert [i["event"].pk for i in latest][:2] == [lj.pk, run.pk]
+
+
+def test_operator_screen_refresh_answers_204_until_this_event_changes(open_comp, client, monkeypatch):
+    """Экран оператора обновляется по сигналу: если для его вида ничего нового, ответ 204 без сборки экрана."""
+    from apps.live.services import pagecache
+    from apps.lynx.services import push
+
+    monkeypatch.setattr(pagecache.time, "time", lambda: 1_000_000.0)          # 15-секундное окно не меняется
+
+    open_start.import_rows(open_comp, open_start.read_table(text=TABLE))
+    run, jump = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp, run))
+    url = reverse("live:op_event", args=[open_comp.pk, run.pk])
+    tag = client.get(url, HTTP_HX_REQUEST="true")["X-Online-Tag"]
+    assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 204
+    push.notify(open_comp.pk, {"t": "tables"}, event_id=jump.pk)              # ввели в другом виде
+    assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 204
+    heat = run.heats.get(number=1)
+    item = heat.entries.first()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,9"})
+    assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 200

@@ -13,6 +13,51 @@ MAX_IMAGE = 15 * MB             # фотофиниш, заступы
 
 # Положение, регламент, расписание: только документы и картинки, без html и svg
 document_extensions = FileExtensionValidator(["pdf", "doc", "docx", "xls", "xlsx", "jpg", "jpeg", "png"])
+MAX_DOCUMENT = 20 * MB
+
+# Первые байты настоящего файла каждого типа: расширение можно переименовать, содержимое нет
+SIGNATURES = {
+    "pdf": (b"%PDF-",),
+    "jpg": (b"\xff\xd8\xff",),
+    "jpeg": (b"\xff\xd8\xff",),
+    "png": (b"\x89PNG\r\n\x1a\n",),
+    "docx": (b"PK\x03\x04",),
+    "xlsx": (b"PK\x03\x04",),
+    "doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+    "xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+}
+HEIC_BRANDS = (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1")
+
+
+def content_matches_extension(name: str, head: bytes) -> bool:
+    """Совпадает ли содержимое файла (первые 16 байт) с его расширением."""
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext == "heic":
+        return head[4:8] == b"ftyp" and head[8:12] in HEIC_BRANDS
+    return any(head.startswith(sig) for sig in SIGNATURES.get(ext, ()))
+
+
+def check_document(f, limit: int = MAX_DOCUMENT) -> None:
+    """Документ (PDF, Word, Excel, фото): размер и настоящее содержимое под расширением."""
+    check_size(f, limit)
+    f.seek(0)
+    head = f.read(16)
+    f.seek(0)
+    if not content_matches_extension(f.name, head):
+        raise UploadError("Содержимое файла не совпадает с его типом. Нужен настоящий PDF, Word, Excel или фото.")
+
+
+def document_content(f) -> None:
+    """Валидатор поля модели: как check_document, ошибка формы вместо UploadError."""
+    from django.core.exceptions import ValidationError
+
+    if getattr(f, "_committed", False):
+        return  # уже сохранённый файл (форма без новой загрузки) не перечитываем
+    try:
+        check_document(f)
+    except UploadError as exc:
+        raise ValidationError(str(exc)) from exc
+
 
 # Заголовки для отдачи загруженных файлов: скрипты из них не выполняются, тип не угадывается
 SAFE_HEADERS = {"Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",

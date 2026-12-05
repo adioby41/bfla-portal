@@ -21,18 +21,43 @@
     var targets = JSON.parse(root.dataset.targets || "{}");
     var pending = {}, retry = 1000, wsOk = false, wasConnected = false;
 
-    function refresh(kind) {
+    // force: спросить без метки (истёк срок плашки, связь вернулась). Иначе сервер, если данные не менялись,
+    // отвечает 204 и страница остаётся как есть.
+    function refresh(kind, force) {
       var t = targets[kind];
       if (!t || pending[kind] || !window.htmx) return;
       pending[kind] = true;
+      if (force) t.tag = "";
       setTimeout(function () {
         pending[kind] = false;
         // X-Background: при сбое фонового запроса зрителю не показываем окно с ошибкой (см. app.js)
-        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML", headers: { "X-Background": "1" } })
+        var headers = { "X-Background": "1" };
+        if (t.tag) headers["X-Online-Have"] = t.tag;
+        htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML", headers: headers })
           .catch(function () { /* нет связи: следующий опрос повторит */ });
       }, 150);
     }
-    function refreshAll() { Object.keys(targets).forEach(refresh); }
+    function refreshAll(force) { Object.keys(targets).forEach(function (k) { refresh(k, force === true); }); }
+
+    // метка данных из ответа: со следующим запросом отправим её обратно
+    document.body.addEventListener("htmx:afterRequest", function (e) {
+      var xhr = e.detail.xhr, info = e.detail.pathInfo || {};
+      if (!xhr || !xhr.getResponseHeader || xhr.status !== 200) return;
+      var path = info.requestPath || info.finalRequestPath;
+      Object.keys(targets).forEach(function (kind) {
+        if (targets[kind].url === path) targets[kind].tag = xhr.getResponseHeader("X-Online-Tag") || "";
+      });
+    });
+
+    // Сервер ещё считает свежую версию и отдал предыдущую (X-Online-Stale): спрашиваем ещё раз через секунду
+    document.body.addEventListener("htmx:afterRequest", function (e) {
+      var xhr = e.detail.xhr, info = e.detail.pathInfo || {};
+      if (!xhr || !xhr.getResponseHeader || !xhr.getResponseHeader("X-Online-Stale")) return;
+      var path = info.requestPath || info.finalRequestPath;
+      Object.keys(targets).forEach(function (kind) {
+        if (targets[kind].url === path) setTimeout(function () { refresh(kind); }, 1000);
+      });
+    });
 
     // таймер попытки идёт сам между пакетами табло
     function showTimer(el, seconds) {
@@ -51,7 +76,7 @@
       ws.onopen = function () {
         wsOk = true; retry = 1000;
         // связь вернулась после обрыва: сразу подтягиваем то, что пришло, пока её не было
-        if (wasConnected) refreshAll();
+        if (wasConnected) refreshAll(true);
         wasConnected = true;
         if (status) { status.textContent = "● онлайн, без задержки"; status.className = "live-status on"; }
       };
@@ -83,7 +108,7 @@
         if (s === null || v < s) s = v;
       });
       if (s === null) return;
-      holdTimer = setTimeout(refreshAll, s * 1000 + 300);
+      holdTimer = setTimeout(function () { refreshAll(true); }, s * 1000 + 300);
     }
     document.body.addEventListener("htmx:afterSwap", watchHold);
     watchHold();
@@ -116,6 +141,30 @@
 
     // --- фильтры расписания ---
     var state = { day: root.dataset.day || "", sex: "", kind: "", mine: false, q: "" };
+    var defaultDay = state.day;
+    // Фильтры живут в адресе (?day=&sex=&kind=&mine=1&q=): ссылкой можно поделиться, перезагрузка их не сбрасывает
+    var params = new URLSearchParams(location.search);
+    ["day", "sex", "kind"].forEach(function (key) {
+      var value = params.get(key);
+      if (value && document.querySelector('[data-filter="' + key + '"][data-value="' + CSS.escape(value) + '"]')) state[key] = value;
+    });
+    state.mine = params.get("mine") === "1";
+    state.q = params.get("q") || "";
+    function paintChips() {
+      document.querySelectorAll("[data-filter]").forEach(function (b) {
+        var key = b.dataset.filter;
+        b.classList.toggle("on", key === "mine" ? state.mine : state[key] === b.dataset.value);
+      });
+    }
+    function saveToUrl() {
+      var p = new URLSearchParams(location.search);
+      [["day", state.day !== defaultDay ? state.day : ""], ["sex", state.sex], ["kind", state.kind],
+       ["mine", state.mine ? "1" : ""], ["q", state.q.trim()]].forEach(function (kv) {
+        if (kv[1]) p.set(kv[0], kv[1]); else p.delete(kv[0]);
+      });
+      var qs = p.toString();
+      history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    }
     function applyFilters() {
       var rows = document.querySelectorAll(".ol-row");
       if (!rows.length) return;
@@ -165,13 +214,73 @@
           });
         }
         applyFilters();
+        saveToUrl();
       });
     });
     var search = document.getElementById("online-search");
-    if (search) search.addEventListener("input", function () { state.q = search.value; applyFilters(); });
+    if (search) {
+      search.value = state.q;
+      search.addEventListener("input", function () { state.q = search.value; applyFilters(); saveToUrl(); });
+    }
+    paintChips();
 
     document.body.addEventListener("htmx:afterSwap", function () { paintFavs(); applyFilters(); });
     paintFavs();
     applyFilters();
+
+    // --- широкие таблицы (высоты, попытки) в узком окне ---
+    // Полоса прокрутки у длинной таблицы внизу, за экраном: даём кнопки ◀ ▶ над таблицей и прокрутку
+    // перетаскиванием мышью. Позиция прокрутки переживает обновление страницы по WebSocket.
+    var scrollKeep = [];
+    function wideTables() {
+      document.querySelectorAll(".table-scroll").forEach(function (box, i) {
+        if (scrollKeep[i]) box.scrollLeft = scrollKeep[i];
+        var wide = box.scrollWidth > box.clientWidth + 2;
+        box.classList.toggle("is-wide", wide);
+        var bar = box.previousElementSibling;
+        if (!bar || !bar.classList.contains("scroll-bar")) {
+          if (!wide) return;
+          bar = document.createElement("div");
+          bar.className = "scroll-bar";
+          bar.innerHTML = '<span class="muted small">Таблица шире окна</span>' +
+            '<button type="button" class="scroll-btn" data-dir="-1" aria-label="Прокрутить влево">◀</button>' +
+            '<button type="button" class="scroll-btn" data-dir="1" aria-label="Прокрутить вправо">▶</button>';
+          box.parentNode.insertBefore(bar, box);
+          bar.addEventListener("click", function (e) {
+            var b = e.target.closest(".scroll-btn");
+            if (b) box.scrollBy({ left: b.dataset.dir * box.clientWidth * 0.6, behavior: "smooth" });
+          });
+        }
+        bar.hidden = !wide;
+        if (box.dataset.drag) return;
+        box.dataset.drag = "1";
+        var startX = null, startLeft = 0, moved = false;
+        box.addEventListener("pointerdown", function (e) {
+          if (e.pointerType !== "mouse" || e.button !== 0 || !box.classList.contains("is-wide")) return;
+          if (e.target.closest("a, button, input, select, summary")) return;
+          startX = e.clientX; startLeft = box.scrollLeft; moved = false;
+        });
+        window.addEventListener("pointermove", function (e) {
+          if (startX === null) return;
+          var dx = e.clientX - startX;
+          if (!moved && Math.abs(dx) < 4) return;
+          moved = true;
+          box.classList.add("dragging");
+          box.scrollLeft = startLeft - dx;
+          e.preventDefault();
+        });
+        window.addEventListener("pointerup", function () {
+          if (startX === null) return;
+          startX = null;
+          box.classList.remove("dragging");
+        });
+      });
+    }
+    document.body.addEventListener("htmx:beforeSwap", function () {
+      scrollKeep = Array.prototype.map.call(document.querySelectorAll(".table-scroll"), function (b) { return b.scrollLeft; });
+    });
+    document.body.addEventListener("htmx:afterSwap", wideTables);
+    window.addEventListener("resize", wideTables);
+    wideTables();
   });
 })();

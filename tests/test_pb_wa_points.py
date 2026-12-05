@@ -106,3 +106,20 @@ def test_main_disciplines_follow_what_athlete_does(db):
     res("long-jump", "5.18", date(2026, 1, 20))
     assert [d.code for d in main_disciplines(a)] == ["javelin", "shot-put"]
     assert lj  # ЛР в длину остаётся, просто вид не основной
+
+
+def test_sb_chart_points_carry_tooltip_details(db):
+    """Подсказка графика SB: дата, соревнование, ветер и место (место — из результата протокола)."""
+    from apps.athletes.models import ProtocolResult, SeasonBest
+    from apps.athletes.views import _sb_chart
+    a = mk(date(1998, 1, 1))
+    run = Discipline.objects.get(code="run-100")
+    a.main_disciplines.set([run])
+    for y, v in ((2024, "10.45"), (2025, "10.38")):
+        SeasonBest.objects.create(athlete=a, discipline=run, result=v, value=Decimal(v), date=date(y, 6, 1),
+                                  competition="Кубок", wind=Decimal("1.5"))
+    res = [ProtocolResult.objects.create(athlete=a, discipline=run, result="10.38", value=Decimal("10.38"),
+                                         date=date(2025, 6, 1), competition="Кубок", place=2)]
+    p = _sb_chart(a, list(a.seasonbests.select_related("discipline")), res)[0]["lines"][0]["points"]
+    assert p[1] == {"x": 2025, "y": 10.38, "r": "10.38", "d": "2025-06-01", "c": "Кубок", "w": "+1.5", "p": 2}
+    assert p[0]["p"] is None

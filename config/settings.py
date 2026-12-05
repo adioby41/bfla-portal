@@ -29,6 +29,23 @@ CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS",
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", not DEBUG)
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+# Сессия только в cookie: недоступна скриптам страницы, не уходит с запросами с чужих сайтов
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 14 * 24 * 3600
+# Заголовки безопасности (CSP и Permissions-Policy ставит apps.accounts.middleware.SecurityHeadersMiddleware).
+# HSTS ставит и Caddy; здесь на случай запуска без него. По http (локально) браузер HSTS не запоминает.
+SECURE_HSTS_SECONDS = 0 if DEBUG else 31536000
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+# Адрес админки. На сервере задайте в .env свой, неочевидный (например DJANGO_ADMIN_URL=upr-7f3k2/),
+# тогда /admin/ отвечает 404 и боты, перебирающие пароли, её не находят.
+ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
+# CSP только наблюдает (Report-Only), а не блокирует: выключатель на случай поломки страниц
+CSP_REPORT_ONLY = env_bool("DJANGO_CSP_REPORT_ONLY", False)
 
 INSTALLED_APPS = [
     "daphne",
@@ -51,11 +68,14 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Первым: время ответа для страницы «Скорость» (/analytics/speed/) считается вместе со всеми остальными слоями
+    "apps.analytics.middleware.SpeedMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "apps.accounts.middleware.RequestHygieneMiddleware",
+    "apps.accounts.middleware.SecurityHeadersMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -93,6 +113,9 @@ if os.environ.get("POSTGRES_HOST"):
             "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
             "HOST": os.environ["POSTGRES_HOST"],
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            # Пул подключений в каждом процессе сайта: не открывать новое подключение к базе на каждый запрос.
+            # 3 процесса daphne × до 10 = до 30 подключений из 100 (max_connections Postgres)
+            "OPTIONS": {"pool": {"min_size": 2, "max_size": int(os.environ.get("DB_POOL_MAX", "10")), "timeout": 10}},
         }
     }
 else:
@@ -118,9 +141,17 @@ if REDIS_URL:
 else:
     CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
+# Пароли хранятся только хешем. Argon2 основной; старые хеши PBKDF2 переводятся на Argon2 при следующем входе.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -163,6 +194,11 @@ from config.version import read_version  # noqa: E402
 SITE_VERSION = read_version(BASE_DIR)
 
 # Яндекс Метрика портала (счётчик portal.bfla.eu). В DEBUG (локально) не подключается, если не задан явно в .env.
+# Уведомления администратору в Telegram (apps/analytics/health.py): тревога при ошибках и медленной работе, итог дня.
+# Без токена выключены. Номер чата можно не задавать: берётся у того, кто последним написал боту.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+SITE_HOST = os.environ.get("SITE_HOST", "portal.bfla.eu").strip()   # адрес сайта для вебхука Telegram
 YANDEX_METRIKA_ID = os.environ.get("YANDEX_METRIKA_ID", "" if DEBUG else "114215885").strip()
 
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))

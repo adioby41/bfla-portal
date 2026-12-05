@@ -1,0 +1,64 @@
+name: Выкладка на сервер
+
+# Выкладка на portal.bfla.eu:
+#  - автоматически, когда в main что-то слито и тесты (workflow «Tests») прошли;
+#  - вручную кнопкой Run workflow (Actions → «Выкладка на сервер»).
+# Секреты репозитория: DEPLOY_SSH_KEY (приватный ключ), DEPLOY_HOST, DEPLOY_PORT,
+# ключ сервера в .github/known_hosts (см. docs/deploy-github.md).
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Выкладка и разовые скрипты не идут одновременно
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: SSH-ключ
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash .github/scripts/ssh-setup.sh
+
+      # Токен бота уведомлений (секрет TELEGRAM_BOT_TOKEN, если задан) — в .env на сервере.
+      # Передаётся через stdin, а не в командной строке, чтобы не попасть в список процессов.
+      - name: Токен Telegram в .env
+        env:
+          TG: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TG" ]; then echo "секрет TELEGRAM_BOT_TOKEN не задан — уведомления выключены"; exit 0; fi
+          printf '%s\n' "$TG" | ssh prod 'set -e
+            cd /opt/bfla-portal
+            read -r token
+            grep -v "^TELEGRAM_BOT_TOKEN=" .env > .env.new || true
+            printf "TELEGRAM_BOT_TOKEN=%s\n" "$token" >> .env.new
+            cat .env.new > .env && rm .env.new
+            echo "токен Telegram записан в .env"'
+
+      - name: Обновить сайт
+        run: |
+          ssh prod 'set -e
+            cd /opt/bfla-portal
+            sh deploy/update.sh
+            docker compose -f docker-compose.prod.yml exec -T web python manage.py clear_page_cache
+            docker compose -f docker-compose.prod.yml exec -T web python manage.py telegram_setup || true
+            echo "Выложен коммит: $(git log -1 --format="%h %s")"'

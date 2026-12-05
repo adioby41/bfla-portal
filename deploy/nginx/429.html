@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Сайт перегружен · Портал БФЛА</title>
+<noscript><meta http-equiv="refresh" content="8"></noscript>
+<style>
+  body { margin: 0; background: #F4F4F4; font-family: "Golos Text", Arial, sans-serif; color: #0A0A0B; }
+  header { background: #232357 repeating-linear-gradient(-60deg, transparent 0 40px, #2C2D6B 40px 70px); color: #fff; padding: 18px 24px; font-weight: 800; }
+  main { max-width: 640px; margin: 48px 16px; background: #fff; border-radius: 20px; padding: 40px 24px; text-align: center; }
+  @media (min-width: 680px) { main { margin: 48px auto; } }
+  h1 { margin: 0 0 12px; font-size: 26px; }
+  p { margin: 8px 0; line-height: 1.45; }
+  .timer { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 64px; font-weight: 700; color: #232357; margin: 20px 0 4px; font-variant-numeric: tabular-nums; }
+  .unit { color: #555; font-size: 15px; }
+  .bar { height: 8px; background: #ECECF4; border-radius: 4px; overflow: hidden; margin: 20px auto 8px; max-width: 360px; }
+  .bar i { display: block; height: 100%; width: 0; background: #EDC168; }
+  a.btn { display: inline-block; margin: 16px 6px 0; border: 0; cursor: pointer; font: inherit; background: #EDC168; color: #232357; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>БФЛА · Портал</header>
+<main>
+  <h1>Сайт сейчас перегружен</h1>
+  <p>Слишком много запросов одновременно. Страница откроется сама через</p>
+  <div class="timer" id="t" aria-live="polite">5</div>
+  <div class="unit" id="u">секунд</div>
+  <div class="bar"><i id="b"></i></div>
+  <a class="btn" href="/">На главную</a>
+</main>
+<script>
+(function () {
+  // Ожидание как в заголовке Retry-After от nginx: вход 10 с, остальное 5 с.
+  // Плюс 0–3 с случайно, чтобы все ждущие не вернулись в одну и ту же секунду.
+  var base = location.pathname === "/login/" ? 10 : 5;
+  var total = base + Math.floor(Math.random() * 4);
+  var left = total, t = document.getElementById("t"), u = document.getElementById("u"),
+      b = document.getElementById("b");
+  function word(n) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return "секунду";
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "секунды";
+    return "секунд";
+  }
+  // Повтор всегда GET: форма входа не отправится второй раз без ведома человека
+  function reload() { location.replace(location.href); }
+  function tick() {
+    t.textContent = left;
+    u.textContent = word(left);
+    b.style.width = ((total - left) / total * 100) + "%";
+    if (left <= 0) { reload(); return; }
+    left -= 1;
+    setTimeout(tick, 1000);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
