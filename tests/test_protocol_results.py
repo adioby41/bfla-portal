@@ -399,3 +399,29 @@ def test_profile_shows_bests_on_youth_implements(db, client):
     rebuild_bests([a.pk])
     rows = client.get(reverse("athletes:detail", args=[a.pk])).context["pb_implements"]
     assert [(r.implement, r.result) for r in rows] == [("ядро 5 кг (U18)", "14.56"), ("ядро 3 кг (U16)", "16.10")]
+
+
+def test_implement_by_competition_group():
+    """Вес снаряда и барьеров — по группе соревнований (Дима, 05.12.2026): 2011 г.р. в группе 2010-2011 бросает 5 кг."""
+    from apps.athletes.services.protocol_results import implement_note as note
+
+    day = date(2026, 6, 17)
+    assert note("hammer", "M", date(2011, 1, 22), day) == "молот 4 кг (U16)"                 # группа не указана
+    assert note("hammer", "M", date(2011, 1, 22), day, section="Молот юноши 2010-2011 г.р.") == "молот 5 кг (U18)"
+    assert note("shot-put", "F", date(2013, 10, 27), day, section="девушки 2012-2013 гг.р.") == "ядро 3 кг (U16)"
+    assert note("hammer", "M", date(2011, 1, 22), day, "4 кг", section="юноши 2010-2011") == "молот 4 кг (U18)"
+    assert note("hurdles-60", "F", date(2011, 1, 1), day, section="Девушки U18") == "барьеры 76,2 см (U18)"
+    assert note("shot-put", "M", date(2011, 1, 1), day, section="Первенство 2026 года") == "ядро 4 кг (U16)"
+    assert note("discus", "M", date(2007, 4, 8), day, section="Юноши 2011-2012г.р.") == "диск 1,75 кг (U20)"  # старше группы
+    d20 = date(2020, 6, 12)
+    assert note("discus", "M", date(2005, 5, 12), d20, section="метание диска юниоры 2001-02 гг.р.") == "диск 1,75 кг (U20)"
+    assert note("discus", "M", date(2002, 5, 12), d20, section="метание диска юниоры 2001-02 гг.р.") == "диск 1,75 кг (U20)"
+    assert note("hammer", "F", date(2006, 11, 16), date(2023, 6, 30), section="Девушки 2005 - 2006 гг.р. Метание молота (3кг)") == "молот 3 кг (U20)"
+    assert note("hammer", "M", date(2008, 1, 1), date(2023, 6, 30), section="Юноши 2005 - 2006 гг.р. и моложе") == "молот 6 кг (U20)"
+    # ОДМ: годы только в названии; младший в старшей группе бросает снаряд группы
+    odm = "Олимпийские дни молодежи Брестской области 2009-2010 г.р."
+    assert note("hammer", "M", date(2012, 1, 1), date(2026, 6, 10), section="Метание молота. Юноши", competition=odm) == "молот 5 кг (U18)"
+    assert note("hammer", "M", date(2012, 1, 1), date(2026, 6, 10), section="Метание молота. Юноши",
+                competition="Первенство 2008-2013 г.р.") == "молот 4 кг (U16)"             # широкий диапазон — не группа
+    assert note("discus", "F", date(2012, 1, 1), date(2024, 11, 20), section="метание диска девушки 2011 - 2012 г.г.р. (0,750 гр)") == "диск 750 г (U14)"
+    assert note("shot-put", "F", date(2000, 8, 8), date(2015, 12, 17), section="толкание ядра девушки 1999-00 г.г.р.") == "ядро 3 кг (U18)"

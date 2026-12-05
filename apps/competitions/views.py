@@ -13,6 +13,7 @@ from apps.accounts.pagination import paginate
 from apps.accounts.params import int_param, year_param
 from apps.accounts.roles import can_manage, is_organizer, user_organization
 from apps.entries.models import Entry, EntryRow
+from apps.entries.services import checks
 from apps.live.services.pagecache import guest_cache
 
 from .models import Competition
@@ -84,9 +85,9 @@ def entered_by_event(competition: Competition) -> list[dict]:
         seen.add((row.athlete_id, row.event_id))
         a, d = row.athlete, row.event.discipline
         row.aff = row.affiliation(competition)
-        row.pb = next((p for p in a.personalbests.all() if p.discipline_id == d.id), None)
         row.sb = next((s for s in a.seasonbests.all()
                        if s.discipline_id == d.id and s.season == competition.start_date.year), None)
+        row.pb = checks.athlete_pb(a, row.event, competition.start_date.year)
         group = groups.setdefault(row.event_id, {"event": row.event, "rows": []})
         group["rows"].append(row)
     return list(groups.values())

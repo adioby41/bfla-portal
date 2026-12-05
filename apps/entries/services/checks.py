@@ -104,7 +104,25 @@ def season_best(athlete: Athlete, event: CompetitionEvent):
 
 
 def personal_best(athlete: Athlete, event: CompetitionEvent):
-    return athlete.personalbests.filter(discipline=event.discipline).first()
+    """ЛР не хуже СБ сезона соревнования (ЛР в базе на самом «взрослом» снаряде, СБ может быть лучше на юношеском)."""
+    pb = athlete.personalbests.filter(discipline=event.discipline).first()
+    sb = athlete.seasonbests.filter(discipline=event.discipline, season=event.competition.start_date.year).first()
+    return shown_pb(pb, sb, event.discipline.lower_is_better)
+
+
+def shown_pb(pb, sb, lower: bool):
+    """Лучшее из ЛР и СБ; без ЛР — None (СБ за ЛР не выдаём)."""
+    from apps.athletes.services.records import pb_or_sb
+
+    return pb_or_sb(pb, sb, lower, value=lambda b: b.value) if pb is not None else None
+
+
+def athlete_pb(athlete: Athlete, event: CompetitionEvent, year: int | None = None):
+    """То же по уже загруженным personalbests и seasonbests (prefetch). year — сезон соревнования."""
+    d, year = event.discipline_id, year or event.competition.start_date.year
+    pb = next((p for p in athlete.personalbests.all() if p.discipline_id == d), None)
+    sb = next((s for s in athlete.seasonbests.all() if s.discipline_id == d and s.season == year), None)
+    return shown_pb(pb, sb, event.discipline.lower_is_better)
 
 
 def row_info(row: EntryRow) -> v.RowInfo:
@@ -135,10 +153,10 @@ def entry_issues(entry: Entry, now: datetime | None = None) -> dict[int, list[v.
         entry.active_rows()
         .select_related("athlete__region", "event__discipline", "event__age_group", "event__competition",
                         "entry__organization", "replaces")
-        .prefetch_related("athlete__documents", "athlete__personalbests")
+        .prefetch_related("athlete__documents", "athlete__personalbests", "athlete__seasonbests")
     )
     for r in rows:
-        pb = next((p for p in r.athlete.personalbests.all() if p.discipline_id == r.event.discipline_id), None)
+        pb = athlete_pb(r.athlete, r.event)
         r.pb_value, r.pb_text = (pb.value, pb.result) if pb else (None, "")
     other_rows = [
         row_info(r)

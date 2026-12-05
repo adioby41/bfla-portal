@@ -362,6 +362,8 @@ class CompetitionEvent(models.Model):
     start_at = models.DateTimeField("старт", null=True, blank=True)
     team_limit = models.PositiveSmallIntegerField("лимит «к», если не как в соревновании", null=True, blank=True)
     standard = models.CharField("норматив допуска", max_length=20, blank=True)
+    # Вес снаряда на этих соревнованиях, если не как обычно у группы: «600 г», «1,5 кг». По нему ЛР и СБ в колонках
+    implement = models.CharField("вес снаряда, если не как у группы", max_length=20, blank=True)
     # Стартовый протокол
     lynx_number = models.PositiveIntegerField("номер вида в Lynx", null=True, blank=True)
     lanes = models.PositiveSmallIntegerField("дорожек", null=True, blank=True,
