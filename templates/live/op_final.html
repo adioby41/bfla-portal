@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ event.short_label }} · черновик финала{% endblock %}
+{% block content %}
+<section class="card stack op-head">
+  <div class="muted"><a href="{% url 'live:op_event' competition.pk event.pk %}">← {{ event.short_label }}</a></div>
+  <h1>{% if draft %}Черновик: {{ round_name|lower }}{% else %}Черновик финала{% endif %}</h1>
+  <p class="muted">Черновик не виден на сайте, в протоколах и в Lynx. Сверьте его со стартовым протоколом секретаря: если совпадает, нажмите «Опубликовать». Если нет, поменяйте дорожки, уберите лишних или добавьте запасных из забегов.</p>
+</section>
+
+{% if not draft %}
+<section class="card stack">
+  {% if target %}
+  <p>Портал возьмёт результаты прошлого круга, отберёт прошедших по правилам выхода и разведёт по дорожкам по жребию (TR 20).</p>
+  <form method="post">{% csrf_token %}<button class="btn primary" name="action" value="build">Сформировать черновик по правилам</button></form>
+  {% else %}
+  <p>Следующий круг уже опубликован или для него нет правил выхода. Правила задаёт секретарь на странице старта вида.</p>
+  {% endif %}
+</section>
+{% else %}
+<form method="post" class="stack op-final-draft">{% csrf_token %}
+  {% if errors %}<div class="flash error">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+  {% for h in heats %}
+  <section class="card stack">
+    <div class="row-gap op-card-head"><h2>{{ h.title }}</h2>
+      <label class="lbl">Начало <input class="field mono" type="time" name="start-{{ h.number }}" value="{{ h.clock }}" style="width:130px"></label>
+      <span class="muted small">{{ h.rows|length }} уч.{% if lanes %}, дорожек {{ lanes }}{% endif %}</span>
+    </div>
+    {% for r in h.rows %}
+    <div class="op-draft-row{% if r.notes %} warn{% endif %}">
+      <input class="field mono op-draft-pos" name="pos-{{ r.row }}" value="{{ r.pos }}" inputmode="numeric" aria-label="{% if lanes %}Дорожка{% else %}Порядок{% endif %}" title="{% if lanes %}Дорожка{% else %}Порядок{% endif %}">
+      <span class="op-who"><b>{{ r.name }}</b><span class="muted small">{% if r.bib %}№ {{ r.bib }}{% endif %}{% if r.bib and r.team %} · {% endif %}{{ r.team }}</span>
+        {% for n in r.notes %}<span class="small op-draft-note">⚠ {{ n }}</span>{% endfor %}</span>
+      <span class="mono small">{% if r.from_heat %}з.{{ r.from_heat }}{% if r.place %}, {{ r.place }} м.{% endif %}<br>{% endif %}{{ r.status|default:r.result }}{% if r.qual %} <b>{{ r.qual }}</b>{% endif %}</span>
+      {% if heats|length > 1 %}<select class="field" name="heat-{{ r.row }}" aria-label="Забег">{% for o in heats %}<option value="{{ o.number }}"{% if o.number == h.number %} selected{% endif %}>{{ o.title }}</option>{% endfor %}</select>{% endif %}
+      <label class="small op-draft-drop"><input type="checkbox" name="drop-{{ r.row }}" value="1"> убрать</label>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <div class="card row-gap">
+    <button class="btn" name="action" value="save">Сохранить изменения</button>
+    <button class="btn primary" name="action" value="publish"{% if errors %} disabled title="Сначала исправьте ошибки"{% endif %} onclick="return confirm('Опубликовать? Финал появится на сайте и в lynx.evt.')">Опубликовать</button>
+    <span class="muted small">Изменил: {{ draft.updated_by|default:"—" }}, {{ draft.updated_at|date:"H:i" }}</span>
+  </div>
+
+  {% if spare %}
+  <section class="card stack">
+    <h2>Запасные из прошлого круга</h2>
+    <p class="muted small">«В финал» ставит спортсмена на первую свободную дорожку{% if heats|length > 1 %} первого забега{% endif %}, правки выше при этом сохраняются. Дорожку потом можно поменять.</p>
+    {% for s in spare %}
+    <div class="op-draft-row spare">
+      <button class="btn small" name="add" value="{{ s.row }}">В финал</button>
+      <span class="op-who"><b>{{ s.name }}</b><span class="muted small">{% if s.bib %}№ {{ s.bib }}{% endif %}{% if s.bib and s.team %} · {% endif %}{{ s.team }}</span></span>
+      <span class="mono small">з.{{ s.heat }}{% if s.place %}, {{ s.place }} м.{% endif %}<br>{{ s.status|default:s.result|default:"—" }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</form>
+
+<section class="card row-gap">
+  <form method="post" class="inline" onsubmit="return confirm('Сформировать заново по правилам? Ваши правки пропадут.')">{% csrf_token %}<button class="btn small" name="action" value="build">Сформировать заново по правилам</button></form>
+  <form method="post" class="inline" onsubmit="return confirm('Удалить черновик?')">{% csrf_token %}<button class="btn small" name="action" value="delete">Удалить черновик</button></form>
+</section>
+{% endif %}
+{% endblock %}

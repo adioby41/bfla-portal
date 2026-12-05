@@ -240,9 +240,9 @@ def qualify(rows: list[dict], tiers: list[dict], lower_is_better: bool) -> list[
     return out
 
 
-@transaction.atomic
-def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) -> int:
-    """Создаёт следующие круги по правилам вида: полуфинал, финал или финалы А и Б. Возвращает число прошедших."""
+def plan_from_rules(event: CompetitionEvent, rng: random.Random | None = None) -> list[dict]:
+    """Следующий круг по правилам вида без записи в базу: [{round, number, name, start_at, positions {строка: дорожка},
+    athletes {строка: спортсмен}, qual {строка: Q/q}}]. Ошибки правил и равенства как ValueError."""
     from .start_lists import default_lanes, default_per_heat
 
     rng = rng or random.Random()
@@ -264,6 +264,7 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
         for tier in tiers:
             free = [r for r in rows if id(r) not in taken]
             chosen = pick_final_tech(free, tier.get("standard", ""), tier["place"] or tier["time"], lower)
+            _mark(chosen, "q")
             taken |= {id(r) for r in chosen}
             picked.append((tier, chosen))
     else:
@@ -273,7 +274,7 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
     previous = max((h.start_at for h in event.heats.all() if h.start_at), default=None)
     base = previous + timedelta(hours=1) if previous else None
     number_in_round: dict[int, int] = {}
-    total = 0
+    out = []
     for tier, chosen in picked:
         if not chosen:
             continue
@@ -281,7 +282,7 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
         if to_round <= last:
             raise ValueError("этот круг уже сформирован")
         starters, seed_lower = _starters(chosen, lower, discipline.group not in TECH)
-        by_row = {r["item"].entry_row_id: r["item"] for r in chosen}
+        by_row = {r["item"].entry_row_id: r for r in chosen}
         plans = plan_event(starters, lower_is_better=seed_lower, lanes=lanes, per_heat=per_heat, rng=rng)
         if to_round == Heat.Round.FINAL and len(plans) > 1:
             tie = tier["time"] and len(chosen) > tier["time"] + sum(1 for r in chosen if r["place"] is not None
@@ -296,15 +297,37 @@ def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) 
             planned = rounds_schedule.parse_start(event, tier.get("start", ""), tier.get("day", ""))
             first_start = planned or base
             start_at = first_start + timedelta(minutes=event.heat_interval * (number - 1)) if first_start else None
-            heat = Heat.objects.create(event=event, round=to_round, number=number, start_at=start_at,
-                                       name=DEST_NAME.get(tier["dest"], ""))
-            HeatEntry.objects.bulk_create([
-                HeatEntry(heat=heat, entry_row_id=key, athlete_id=by_row[key].athlete_id, position=position)
-                for key, position in plan.positions.items()])
-        total += len(chosen)
+            out.append({"round": to_round, "number": number, "name": DEST_NAME.get(tier["dest"], ""),
+                        "start_at": start_at, "positions": dict(plan.positions),
+                        "athletes": {key: by_row[key]["item"].athlete_id for key in plan.positions},
+                        "qual": {key: by_row[key].get("qual", "") for key in plan.positions}})
+    return out
+
+
+def write_round(event: CompetitionEvent, heats: list[dict]) -> int:
+    """Записывает круг: heats как у plan_from_rules (qual не нужен). Возвращает число участников."""
+    total = 0
+    for h in heats:
+        heat = Heat.objects.create(event=event, round=h["round"], number=h["number"], start_at=h["start_at"],
+                                   name=h.get("name", ""))
+        HeatEntry.objects.bulk_create([
+            HeatEntry(heat=heat, entry_row_id=key, athlete_id=h["athletes"][key], position=position)
+            for key, position in h["positions"].items()])
+        total += len(h["positions"])
     event.multi_round = True
     event.save(update_fields=["multi_round"])
     return total
+
+
+@transaction.atomic
+def build_from_rules(event: CompetitionEvent, rng: random.Random | None = None) -> int:
+    """Создаёт следующие круги по правилам вида: полуфинал, финал или финалы А и Б. Возвращает число прошедших."""
+    heats = plan_from_rules(event, rng)
+    if not heats:
+        event.multi_round = True
+        event.save(update_fields=["multi_round"])
+        return 0
+    return write_round(event, heats)
 
 
 def first_round_name(event) -> str:

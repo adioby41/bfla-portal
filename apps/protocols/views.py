@@ -293,6 +293,9 @@ def event_start(request, event_id):
     context["is_tech"] = event.discipline.group in advance.TECH
     context["tech_rule"] = by_dest.get("final", {})
     context["problems"] = advance.setup_problems(event)
+    from .services import round_draft
+
+    context["round_draft"] = round_draft.current(event)
     plan = round_service.plan(event)
     context["plan_mode"] = bool(plan)
     context["missing_rules"] = advance.planned_without_rules(event)

@@ -742,3 +742,14 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; }
   table.registry-table td:nth-child(4) { flex: 1 1 100%; color: var(--muted); font-size: 14px; }
   table.registry-table td:empty { display: none; }
 }
+/* Черновик финала у оператора */
+.op-draft-row { display: grid; grid-template-columns: 56px 1fr auto auto auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
+.op-draft-row.warn { background: #FFF6E0; }
+.op-draft-pos { text-align: center; font-weight: 600; }
+.op-draft-note { color: #9A5B00; }
+.op-draft-row.spare { grid-template-columns: auto 1fr auto; }
+@media (max-width: 560px) {
+  .op-draft-row { grid-template-columns: 48px 1fr auto; }
+  .op-draft-row.spare { grid-template-columns: auto 1fr auto; }
+  .op-draft-drop, .op-draft-row select { grid-column: 2 / -1; }
+}
