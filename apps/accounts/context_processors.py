@@ -41,12 +41,17 @@ def webvisor_allowed(request) -> bool:
 
 def online_now() -> list:
     """Соревнования, у которых сейчас идёт онлайн: опубликованы, сегодня в их датах, и секретарь включил
-    приём Lynx или опубликовал старт. По ним в шапке появляется кнопка «Онлайн»."""
+    приём Lynx или опубликовал старт, и идёт окно по расписанию дня. По ним в шапке появляется кнопка «Онлайн»."""
     from django.db.models import Q
     from django.utils import timezone
 
     from apps.competitions.models import Competition
 
-    today = timezone.localdate()
-    return list(Competition.objects.filter(published=True, start_date__lte=today, end_date__gte=today)
-                .filter(Q(lynx_live=True) | Q(start_published_at__isnull=False)).order_by("start_date", "pk")[:3])
+    from apps.competitions.services.online_window import online_open
+
+    now = timezone.now()
+    today = timezone.localdate(now)
+    comps = (Competition.objects.filter(published=True, start_date__lte=today, end_date__gte=today)
+             .filter(Q(lynx_live=True) | Q(start_published_at__isnull=False)).order_by("start_date", "pk")[:3])
+    # по расписанию дня: за 30 минут до первого вида и до 5 минут после последнего
+    return [c for c in comps if online_open(c, now)]
