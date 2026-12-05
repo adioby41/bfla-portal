@@ -438,3 +438,28 @@ def test_event_update_answers_204_until_its_own_event_changes(db, admin_client, 
     tag = client.get(url, **hx)["X-Online-Tag"]
     monkeypatch.setattr("time.time", lambda: 1_000_020.0)
     assert client.get(url, HTTP_X_ONLINE_HAVE=tag, **hx).status_code == 200
+
+
+def test_tie_on_last_final_place_gets_q_only_after_final_is_formed(db, admin_client, comp):
+    """Равенство на последнем проходном месте (9.21 и 9.21): q только бесспорным, спорному после состава финала."""
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    admin_client.post(reverse("protocols:toggle_rounds", args=[event.pk]))
+    admin_client.post(reverse("protocols:set_advance", args=[event.pk]), {"mode": "final", "final-time": 4})
+    items = list(HeatEntry.objects.filter(heat__event=event).order_by("heat__number", "position"))
+    for n, item in enumerate(items):
+        item.result_value = D("7") + D(min(n, 3)) / 10 + D(max(n - 3, 0))     # 7.0 7.1 7.2 7.3 7.3 ... 4-й и 5-й равны
+        item.save()
+    items[4].result_value = D("7.3")
+    items[4].save()
+    results_apply.recompute_event(event)
+    event.refresh_from_db()
+    heats = list(event.heats.filter(round=Heat.Round.HEATS).prefetch_related("entries"))
+    marks = board.projected_qualifiers(event, Heat.Round.HEATS, heats)
+    assert set(marks) == {items[0].entry_row_id, items[1].entry_row_id, items[2].entry_row_id}   # спорным нет
+    # финал опубликован с пятым (жребий): q у него, у четвёртого нет, хотя круг ещё неофициальный
+    final = Heat.objects.create(event=event, round=Heat.Round.FINAL, number=1)
+    for lane, item in enumerate([items[0], items[1], items[2], items[4]], start=3):
+        HeatEntry.objects.create(heat=final, entry_row=item.entry_row, athlete=item.athlete, position=lane)
+    assert board.qualifiers(event, Heat.Round.HEATS)[items[4].entry_row_id] == "q"
+    assert items[3].entry_row_id not in board.qualifiers(event, Heat.Round.HEATS)
