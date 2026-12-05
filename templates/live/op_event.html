@@ -7,6 +7,8 @@
   <div class="muted"><a href="{% url 'live:op_home' competition.pk %}">← Все виды</a> · <a href="{% url 'lynx:online_event' competition.pk event.pk %}" target="_blank">как видят зрители</a></div>
   <h1>{{ event.short_label }}</h1>
   {% if rounds|length > 1 %}<nav class="chips">{% for r, label in rounds %}<a class="chip{% if r == round_no %} on{% endif %}" href="?round={{ r }}">{{ label }}</a>{% endfor %}</nav>{% endif %}
+  {% if final_draft %}<a class="btn primary" href="{% url 'live:op_final' competition.pk event.pk %}">Черновик: {{ final_draft.get_round_display|lower }}, сверить и опубликовать</a>
+  {% elif final_next %}<a class="btn" href="{% url 'live:op_final' competition.pk event.pk %}">Сформировать черновик следующего круга</a>{% endif %}
 </section>
 <div id="op-body" data-ws="/ws/online/{{ competition.pk }}/" data-refresh="{% url 'live:op_event' competition.pk event.pk %}?round={{ round_no|default_if_none:'' }}{% if final_order %}&final=1{% endif %}">{% include "live/_op_body.html" %}</div>
 {% endblock %}

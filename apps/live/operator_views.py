@@ -7,6 +7,7 @@ from __future__ import annotations
 from django.core.cache import cache
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -218,6 +219,11 @@ def event_page(request, pk, event_id):
     if request.headers.get("HX-Request"):
         # обновление по сигналу: другой оператор или Lynx что-то ввёл
         return render(request, "live/_op_body.html", context)
+    from apps.protocols.services import round_draft
+
+    draft = round_draft.current(event) if _can_draft(who) else None
+    context["final_draft"] = draft
+    context["final_next"] = _can_draft(who) and draft is None and round_draft.target_round(event) is not None
     return render(request, "live/op_event.html", context)
 
 
@@ -308,3 +314,86 @@ def heights(request, pk, event_id):
     context = _context(competition, who, event, _round(request))
     context.update({"message": message, "ok": not message})
     return render(request, "live/_op_body.html", context)
+
+
+def _who_name(request, who) -> str:
+    if who == "secretary":
+        user = request.user
+        return f"секретарь {user.get_full_name() or user.get_username()}"
+    return f"оператор {who.name}"
+
+
+def _can_draft(who) -> bool:
+    """Черновик и публикацию следующего круга делают секретарь и главный оператор, остальным операторам кнопки нет."""
+    return who == "secretary" or bool(getattr(who, "chief", False))
+
+
+def final_draft(request, pk, event_id):
+    """Черновик финала по правилам выхода: оператор сверяет с секретарём, правит дорожки, добавляет запасных
+    из забегов и публикует. До публикации на сайте и в Lynx финала нет."""
+    from django.contrib import messages
+
+    from apps.protocols.services import round_draft
+
+    competition, who, event = _event_for(request, pk, event_id)
+    if who is None:
+        return redirect("live:op_login", pk=pk)
+    if not _can_draft(who):
+        raise Http404("Финал формирует главный оператор или секретарь")
+    url = redirect("live:op_final", pk=pk, event_id=event.pk)
+    draft = round_draft.current(event)
+    lanes = round_draft.lanes_of(event)
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        name = _who_name(request, who)
+        try:
+            if action == "build":
+                round_draft.create(event, name)
+                messages.success(request, "Черновик сформирован по правилам выхода. На сайте его пока нет.")
+                return url
+            if draft is None:
+                messages.error(request, "Черновика нет: сформируйте его по правилам.")
+                return url
+            if action == "delete":
+                draft.delete()
+                messages.success(request, "Черновик удалён.")
+                return url
+            previous = round_draft.previous_round(event, draft.round)
+            draft.heats = round_draft.apply_form(draft.heats, request.POST, lanes=lanes, previous=previous)
+            draft.updated_by = name
+            draft.save(update_fields=["heats", "updated_by", "updated_at"])
+            if action == "publish":
+                count = round_draft.publish(event, draft, name)
+                messages.success(request, f"Опубликовано: {count} участников. Финал виден на сайте, "
+                                          "секретарю нужно заново скачать lynx.evt.")
+                return redirect(f"{reverse('live:op_event', args=[pk, event.pk])}?round={draft.round}")
+            messages.success(request, "Изменения сохранены в черновике.")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return url
+    context = {"competition": competition, "who": who, "event": event, "draft": draft, "lanes": lanes,
+               "target": round_draft.target_round(event)}
+    if draft is not None:
+        previous = round_draft.previous_round(event, draft.round)
+        errors, notes = round_draft.check(draft.heats, lanes=lanes, previous=previous)
+        heats = []
+        for h in draft.heats:
+            rows = []
+            for r in h["lanes"]:
+                info = previous.get(r["row"], {})
+                item = info.get("item")
+                rows.append({**r, "name": info.get("name", "?"), "bib": info.get("bib"), "result": info.get("result", ""),
+                             "status": info.get("status", ""), "place": info.get("place"), "from_heat": info.get("heat"),
+                             "team": item.entry_row.affiliation(competition) if item else "",
+                             "notes": notes.get(r["row"], [])})
+            heats.append({**h, "rows": rows, "clock": round_draft.start_clock(h),
+                          "title": h.get("name") or ("Финал" if len(draft.heats) == 1 else f"Забег {h['number']}")})
+        spare = round_draft.reserve(previous, draft.heats, event.discipline.lower_is_better)
+        tied = set(draft.heats[0].get("tied", []) if draft.heats else [])
+        for s in spare:
+            s["team"] = s["item"].entry_row.affiliation(competition)
+            s["tied"] = s["row"] in tied
+        in_draft = {r["row"] for h in draft.heats for r in h["lanes"]}
+        context["tied"] = [s for s in spare if s["tied"]] if not tied & in_draft else []
+        context.update(heats=heats, errors=errors, spare=spare, round_name=dict(Heat.Round.choices)[draft.round])
+    return render(request, "live/op_final.html", context)
