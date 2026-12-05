@@ -156,3 +156,40 @@ def test_data_migration_links_existing():
     assert a.person.last_norm == "иванов"
     call_command("people_queue")
     assert PersonMatch.objects.get().reason == INITIALS
+
+
+def test_people_screen_decide_and_undo(db, client):
+    from django.contrib.auth import get_user_model
+    from django.urls import reverse
+
+    from apps.accounts.models import Profile
+    a, c = athlete(), coach(middle="", dob=None)
+    url = reverse("people:people")
+    plain = get_user_model().objects.create_user("rep", password="x")
+    client.force_login(plain)
+    assert client.get(url).status_code == 403
+    fed = get_user_model().objects.create_user("fed", password="x")
+    Profile.objects.create(user=fed, role=Profile.Role.ADMIN)
+    client.force_login(fed)
+    page = client.get(url).content.decode()
+    assert "Иванов Пётр Сергеевич" in page and NO_DATE in page
+    m = PersonMatch.objects.get()
+    client.post(reverse("people:decide", args=[m.pk]), {"action": "same"})
+    c.refresh_from_db(), a.refresh_from_db()
+    assert c.person_id == a.person_id
+    other = Person.objects.get(merged_into__isnull=False)
+    assert "Отменить" in client.get(url).content.decode()
+    client.post(reverse("people:undo", args=[other.pk]))
+    c.refresh_from_db()
+    assert c.person_id == other.pk
+
+
+def test_profiles_show_also_on_portal(db, client):
+    from django.urls import reverse
+    a, c = athlete(), coach()
+    page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
+    assert "Также на портале" in page and reverse("athletes:coach", args=[c.pk]) in page
+    page = client.get(reverse("athletes:coach", args=[c.pk])).content.decode()
+    assert reverse("athletes:detail", args=[a.pk]) in page
+    lone = coach(last="Сидоров")
+    assert "Также на портале" not in client.get(reverse("athletes:coach", args=[lone.pk])).content.decode()

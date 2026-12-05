@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Люди портала · Портал БФЛА{% endblock %}
+{% block nav_review %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <div class="muted"><a href="{% url 'athletes:review' %}">← Правки</a></div>
+  <h1>Люди портала</h1>
+  <div class="muted">Спортсмен, тренер и судья, если это один человек, связаны в одну карточку. Точное совпадение ФИО и даты рождения связывается само, похожие пары ждут решения ниже. Связь можно отменить, данные не удаляются.</div>
+  <div class="stat-chips">
+    <span class="stat-chip total">Людей с несколькими ролями: <b>{{ stats.linked }}</b></span>
+    <span class="stat-chip">Ждут решения: <b>{{ stats.open }}</b></span>
+    <span class="stat-chip">Отменено за 30 дней: <b>{{ stats.undone }}</b></span>
+  </div>
+  <nav class="tabs">
+    <a href="?" class="{% if not kind %}on{% endif %}">Все</a>
+    <a href="?kind=similar" class="{% if kind == 'similar' %}on{% endif %}">Похоже</a>
+    <a href="?kind=few" class="{% if kind == 'few' %}on{% endif %}">Мало данных</a>
+  </nav>
+</section>
+<section class="card stack">
+  <h2>Очередь</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Запись 1</th><th>Запись 2</th><th>Почему не связано</th><th>Решение</th></tr>
+    {% for m in pairs %}
+    <tr>
+      <td><b>{{ m.first.full_name }}</b>{% for r in m.first_roles %}<div class="muted small">{{ r }}</div>{% endfor %}</td>
+      <td><b>{{ m.second.full_name }}</b>{% for r in m.second_roles %}<div class="muted small">{{ r }}</div>{% endfor %}</td>
+      <td><span class="badge">{% if m.few %}Мало данных{% else %}Похоже{% endif %}</span><div class="muted small">{{ m.reason }}</div></td>
+      <td><form method="post" action="{% url 'people:decide' m.pk %}" class="row-gap">{% csrf_token %}<input type="hidden" name="kind" value="{{ kind }}">
+        <button class="btn primary small" name="action" value="same">Это один человек</button>
+        <button class="btn small" name="action" value="different">Разные люди</button></form></td>
+    </tr>
+    {% empty %}<tr><td colspan="4" class="muted">Похожих пар нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+<section class="card stack">
+  <h2>Последние ручные связи</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Когда</th><th>Что</th><th>Кто</th><th></th></tr>
+    {% for e in log %}
+    <tr>
+      <td class="mono">{{ e.at|date:"d.m H:i" }}</td>
+      <td>{{ e.get_action_display }}: {{ e.person.full_name }}{% if e.role %} <span class="muted small">({% if e.role == "athlete" %}спортсмен{% elif e.role == "coach" %}тренер{% else %}учётная запись{% endif %})</span>{% endif %}{% if e.note %}<div class="muted small">{{ e.note }}</div>{% endif %}</td>
+      <td>{% if e.by %}{{ e.by.get_full_name|default:e.by.username }}{% else %}<span class="muted">автоматически</span>{% endif %}</td>
+      <td>{% if e.can_undo %}<form method="post" action="{% url 'people:undo' e.other.pk %}">{% csrf_token %}<button class="btn small" onclick="return confirm('Отменить объединение? Роли вернутся в отдельную карточку.')">Отменить</button></form>{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="4" class="muted">Пока ничего не связывали вручную.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

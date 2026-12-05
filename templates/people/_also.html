@@ -1,0 +1,1 @@
+{% if items %}<div class="also">Также на портале: {% for role, url, pk, name in items %}<a href="{% url url pk %}">{{ role|lower }}{% if items|length > 1 %} {{ name }}{% endif %}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
