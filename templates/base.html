@@ -42,13 +42,14 @@
     <div class="wrap">
       <div class="left">
         <a class="brand" href="{% url 'competitions:home' %}"><img src="{% static 'img/logo-portal-bfla-white.webp' %}" alt="Портал БФЛА" class="brand-logo-wide" width="245" height="40"></a>
+        {# «Онлайн» сразу за логотипом, вне бургер-меню: на телефоне тоже виден в шапке #}
+        {% if online_now %}<div class="nav-live-box">{% for c in online_now %}<a href="{% url 'lynx:online' c.pk %}" class="nav-live" title="{{ c.name }}"><span class="tab-live-dot"></span>Онлайн{% if online_now|length > 1 %}: {{ c.city }}{% endif %}</a>{% endfor %}</div>{% endif %}
         <nav class="site-nav" id="site-menu">
           <a href="{% url 'competitions:home' %}" class="{% block nav_events %}{% endblock %}">Соревнования</a>
           <a href="{% url 'athletes:registry' %}" class="{% block nav_athletes %}{% endblock %}">Спортсмены</a>
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
           <a href="{% url 'athletes:schools' %}" class="{% block nav_schools %}{% endblock %}">СУСУ</a>
           <a href="{% url 'athletes:records' %}" class="{% block nav_records %}{% endblock %}">Рекорды</a>
-          {% for c in online_now %}<a href="{% url 'lynx:online' c.pk %}" class="nav-live" title="{{ c.name }}"><span class="tab-live-dot"></span>Онлайн{% if online_now|length > 1 %}: {{ c.city }}{% endif %}</a>{% endfor %}
           {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
           <a href="{% url 'athletes:my' %}" class="{% block nav_my_athletes %}{% endblock %}">Мои спортсмены</a>{% endif %}
           {% if is_federation_admin %}<a href="{% url 'athletes:review' %}" class="{% block nav_review %}{% endblock %}{% if pending_total %} has-pending{% endif %}" title="{% if pending_total %}Ждут вашего решения: правки {{ pending_changes }}, документы {{ pending_docs }}, новые спортсмены {{ pending_new }}{% endif %}">Правки{% if pending_total %} <span class="pending-badge">{{ pending_total }}</span>{% endif %}</a>{% endif %}
@@ -58,7 +59,7 @@
       </div>
       <nav class="site-nav">
         {# Бургер: на узком экране разделы прячутся в выпадающий список #}
-        <button type="button" class="icon-btn nav-toggle" aria-controls="site-menu" aria-expanded="false" aria-label="Меню" title="Меню"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="bar-top" d="M4 6h16"/><path class="bar-mid" d="M4 12h16"/><path class="bar-bot" d="M4 18h16"/></svg>{% if online_now or pending_total %}<span class="nav-toggle-dot"></span>{% endif %}</button>
+        <button type="button" class="icon-btn nav-toggle" aria-controls="site-menu" aria-expanded="false" aria-label="Меню" title="Меню"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="bar-top" d="M4 6h16"/><path class="bar-mid" d="M4 12h16"/><path class="bar-bot" d="M4 18h16"/></svg>{% if pending_total %}<span class="nav-toggle-dot"></span>{% endif %}</button>
         {% if user.is_authenticated %}
           {% if user.is_staff %}<a class="who" href="{% url 'admin:index' %}" title="Админка">{{ user.get_full_name|default:user.get_username }}{% if user.profile.organization %} · {{ user.profile.organization }}{% endif %}</a>
           {% else %}<span class="who">{{ user.get_full_name|default:user.get_username }}{% if user.profile.organization %} · {{ user.profile.organization }}{% endif %}</span>{% endif %}
