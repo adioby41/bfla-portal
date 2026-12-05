@@ -9,7 +9,9 @@ def roles(request):
     two_factor_missing = False
     if request.user.is_authenticated and not request.path.startswith("/2fa/"):
         from .services import two_factor
-        two_factor_missing = two_factor.needs(request.user) and not two_factor.is_on(request.user)
+        # Пока требование выключено (решение Димы 05.12.2026), никому не напоминаем
+        two_factor_missing = (two_factor.enforced() and two_factor.needs(request.user)
+                              and not two_factor.is_on(request.user))
     pending = pending_docs = pending_new = 0
     if fed:
         from apps.athletes.models import AthleteChangeRequest, DocumentSubmission, NewAthleteRequest
