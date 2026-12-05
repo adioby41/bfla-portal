@@ -203,7 +203,12 @@ for r in rows:
 def show(a):
     return f"#{a.pk} {a.last_name} {a.first_name} {a.birth_date:%d.%m.%Y}"
 
-ALIAS = {}
+# Опечатки в протоколе: та же дата рождения, фамилия/имя отличаются на букву — карточка уже есть
+ALIAS = {("Макей", "Софья", "2012-06-01"): 50805, ("Бохон", "Андрей", "2012-12-13"): 52992,
+         ("Юнчик", "Анна", "2012-11-30"): 47139, ("Багай", "Алисия", "2011-07-07"): 47791,
+         ("Андреенко", "Милана", "2011-11-21"): 18817, ("Траянова", "Кристина", "2011-03-24"): 49799,
+         ("Шингерей", "Анна", "2012-08-29"): 52819, ("Шершинь", "Максим", "2011-07-20"): 14807,
+         ("Вычыкова-Смелякова", "Злата", "2012-11-26"): 15906}
 resolved, unresolved = {}, {}
 for w in want:
     key = (w["last"], w["first"], w["dob"])
@@ -233,6 +238,11 @@ for key, a in resolved.items():
     if a.sex != w["sex"]:
         print("ПОЛ НЕ СОВПАЛ", key, show(a), a.sex)
 
+base = Discipline.objects.get(code="steeple-2000")
+sp, made = Discipline.objects.get_or_create(code="steeple-1500", defaults=dict(
+    name="1500 м с/п", short_name="1500сп", group=base.group, unit=base.unit, sex="", distance_m=1500,
+    short_track=False, implement="", sort_order=max(base.sort_order - 1, 0)))
+print("вид steeple-1500:", "создан" if made else "уже есть", sp.pk, sp.name, "| образец", base.name, base.sex, base.sort_order)
 disc = {d.code: d for d in Discipline.objects.all()}
 for c in {w["code"] for w in want}:
     if c not in disc:
@@ -259,7 +269,7 @@ with transaction.atomic():
         if cand:
             r = cand[0]; free.remove(r)
             ch = {}
-            for f, v in (("round", w["round"]), ("place", w["place"]), ("date", day), ("result", w["result"]), ("event_label", w["header"])):
+            for f, v in (("round", w["round"]), ("place", w["place"]), ("date", day), ("result", w["result"])):
                 if getattr(r, f) != v:
                     ch[f] = (getattr(r, f), v); setattr(r, f, v)
             if ch:
