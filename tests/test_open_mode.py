@@ -440,11 +440,15 @@ def test_test_competition_stays_out_of_athlete_database(open_comp, admin_client)
     assert "Тестовое" in admin_client.get(reverse("competitions:detail", args=[open_comp.pk])).content.decode()
 
 
-def test_header_online_button(open_comp, client):
+def test_header_online_button(open_comp, client, monkeypatch):
+    # кнопка в шапке по расписанию дня (виды в 10, 11 и 12): смотрим в 11:00
+    noon = timezone.make_aware(datetime.combine(timezone.localdate(), datetime.min.time()).replace(hour=11))
+    monkeypatch.setattr(timezone, "now", lambda: noon)
     assert "nav-live" not in client.get("/").content.decode()         # старт не опубликован
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))  # без заявок старт публикуется сам
     page = client.get("/").content.decode()
     assert "nav-live" in page and reverse("lynx:online", args=[open_comp.pk]) in page
+    assert page.index("nav-live") < page.index('id="site-menu"')          # сразу за логотипом, не в бургер-меню
     open_comp.published = False
     open_comp.save()
     assert "nav-live" not in client.get("/").content.decode()

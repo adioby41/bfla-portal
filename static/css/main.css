@@ -552,11 +552,26 @@ table.pub-start th:nth-child(5) { width: 32%; }
   .site-header.nav-open .left > .site-nav { display: flex; }
   .site-header .left > .site-nav a { padding: 10px 2px; border-bottom: 1px solid rgba(255,255,255,.08); }
   .site-header .left > .site-nav a:last-child { border-bottom: 0; }
-  .site-header .left > .site-nav a.nav-live { align-self: flex-start; margin: 8px 0; padding: 6px 14px; border-bottom: 0; }
+  /* «Онлайн» в первой строке рядом с логотипом */
+  .site-header .wrap { grid-template-columns: auto 1fr auto; }
+  .site-header .left > .site-nav { grid-column: 1 / -1; }
+  .site-header .wrap > .site-nav { grid-column: 3; }
+  .site-header .nav-live-box { grid-column: 2; grid-row: 1; justify-self: start; gap: 6px; min-width: 0; }
 }
 @media (max-width: 520px) {
   .site-header .brand-logo-wide { height: 32px; }
   .site-header .wrap > .site-nav .who { display: none; }
+  .site-header .wrap { padding-left: 16px; padding-right: 16px; column-gap: 8px; }
+  .site-header .wrap > .site-nav { gap: 4px; }
+  .site-header a.nav-live { font-size: 13px; padding: 4px 10px; gap: 6px; }
+}
+@media (max-width: 400px) {
+  .site-header .brand-logo-wide { height: 26px; }
+}
+@media (max-width: 370px) {
+  .site-header .wrap { padding-left: 12px; padding-right: 12px; column-gap: 6px; }
+  .site-header .brand-logo-wide { height: 22px; }
+  .site-header a.nav-live { padding: 4px 8px; }
 }
 .photofinish-box summary { cursor: pointer; font-weight: 600; color: #3A3BA8; }
 .photofinish-box img { display: block; max-width: 100%; margin-top: 10px; border-radius: 12px; }
@@ -602,9 +617,10 @@ table.ol-table .att-col { width: 64px; min-width: 64px; text-align: left; white-
 }
 
 /* Кнопка «Онлайн» в шапке: видна, пока идёт соревнование с онлайном */
-.site-nav a.nav-live { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; background: #D92D20; border-radius: 999px; padding: 4px 12px; }
-.site-nav a.nav-live .tab-live-dot { background: #fff; }
-@media (hover: hover) and (pointer: fine) { .site-nav a.nav-live:hover { background: #B42318; color: #fff; } }
+.nav-live-box { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+a.nav-live { text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 700; background: #D92D20; border-radius: 999px; padding: 4px 12px; }
+.site-header a.nav-live .tab-live-dot { background: #fff; }
+@media (hover: hover) and (pointer: fine) { a.nav-live:hover { background: #B42318; color: #fff; } }
 .age-tag { font-family: "IBM Plex Mono", monospace; font-size: 12px; font-weight: 600; background: #EDEDF7; color: var(--navy); border-radius: 6px; padding: 1px 6px; }
 .op-ok { color: #1d6b3a; font-weight: 600; font-size: 13px; }
 .op-now { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; }
