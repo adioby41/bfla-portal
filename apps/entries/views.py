@@ -128,7 +128,7 @@ def _rows_context(request, entry: Entry) -> dict:
         .exclude(event__discipline__group="relay")  # эстафеты составляются отдельно, на своей странице
         .select_related("athlete__region", "athlete__region2", "event__discipline", "event__age_group",
                                   "replaces__athlete")
-        .prefetch_related("athlete__personalbests")
+        .prefetch_related("athlete__personalbests", "athlete__seasonbests")
         .order_by("event__discipline__sort_order", "event__age_group__category", "event_id", "id")
     )
     # Ошибки эстафет команда должна видеть: они блокируют отправку и приём заявки,
@@ -155,7 +155,7 @@ def _rows_context(request, entry: Entry) -> dict:
         row.aff = row.athlete.affiliation_for(entry.competition.affiliation_mode, entry.competition.start_date)
         row.spec = checks.event_spec(row.event)
         row.result_bad = any(i.code.startswith("result") for i in row.errors)
-        row.pb = next((pb for pb in row.athlete.personalbests.all() if pb.discipline_id == row.event.discipline_id), None)
+        row.pb = checks.athlete_pb(row.athlete, row.event, entry.competition.start_date.year)
         row.inactive = row.status in (EntryRow.Status.REPLACED, EntryRow.Status.REMOVED)
 
     active = [r for r in rows if not r.inactive]

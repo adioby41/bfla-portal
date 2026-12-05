@@ -215,3 +215,21 @@ def test_pb_never_worse_than_sb(db, admin_client, comp):
     bench = marks.Benchmarks(run60, [a.pk, b.pk])
     assert bench.flags(a.pk, D("7.35")) == [] and bench.flags(a.pk, D("7.25")) == ["PB"]
     assert bench.flags(b.pk, D("7.30")) == ["SB"] and bench.flags(b.pk, D("7.10")) == ["PB"]
+
+
+def test_entry_pb_not_worse_than_sb(db, comp):
+    """Заявки и список заявленных: ЛР не хуже СБ сезона, проверка «лучше ЛР» идёт по нему же."""
+    from datetime import date
+
+    from apps.athletes.models import Athlete, PersonalBest, SeasonBest
+    from apps.competitions.models import Discipline
+    from apps.entries.services import checks
+
+    event = comp.events.select_related("discipline", "competition").first()
+    athlete = Athlete.objects.first()
+    PersonalBest.objects.create(athlete=athlete, discipline=event.discipline, result="7.50", date=date(2025, 1, 1))
+    SeasonBest.objects.create(athlete=athlete, discipline=event.discipline, result="7.30", date=date(comp.start_date.year, 1, 2))
+    better = "7.30" if event.discipline.lower_is_better else "7.50"
+    assert checks.personal_best(athlete, event).result == better
+    assert checks.athlete_pb(Athlete.objects.prefetch_related("personalbests", "seasonbests").get(pk=athlete.pk),
+                             event).result == better
