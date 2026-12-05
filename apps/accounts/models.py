@@ -78,3 +78,57 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"{self.user} ({self.get_role_display()})"
+
+
+class RoleGrant(models.Model):
+    """Общая таблица ролей портала. Роль выдаётся с охватом: республика, регион, организация или соревнование.
+    У одного человека может быть несколько ролей. Снятая роль не удаляется: остаётся с датой снятия."""
+
+    class Role(models.TextChoices):
+        REPRESENTATIVE = "representative", "Представитель организации"
+        ORGANIZER = "organizer", "Организатор / секретарь"
+        ADMIN = "admin", "Администратор федерации"
+        CANDIDATE = "candidate", "Кандидат в судьи"
+        JUDGE = "judge", "Судья"
+        CHIEF_JUDGE = "chief_judge", "Главный судья"
+        CHIEF_SECRETARY = "chief_secretary", "Главный секретарь"
+        REG_CHAIR = "reg_chair", "Председатель регКС"
+        RKS_MEMBER = "rks_member", "Член РКС"
+        RKS_CHAIR = "rks_chair", "Председатель РКС"
+        METHODIST = "methodist", "Методист"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_grants")
+    role = models.CharField("роль", max_length=20, choices=Role.choices)
+    region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.PROTECT, null=True, blank=True)
+    organization = models.ForeignKey("accounts.Organization", verbose_name="организация", on_delete=models.CASCADE,
+                                     null=True, blank=True)
+    competition = models.ForeignKey("competitions.Competition", verbose_name="соревнование",
+                                    on_delete=models.CASCADE, null=True, blank=True)
+    valid_from = models.DateField("с", null=True, blank=True)
+    valid_to = models.DateField("по", null=True, blank=True)
+    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    note = models.CharField("примечание", max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField("снята", null=True, blank=True)
+    revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    class Meta:
+        ordering = ["user__last_name", "role"]
+        indexes = [models.Index(fields=["user", "role"])]
+        verbose_name = "роль"
+        verbose_name_plural = "роли и доступ"
+
+    def __str__(self):
+        return f"{self.user} · {self.get_role_display()} · {self.scope_label}"
+
+    @property
+    def scope_label(self) -> str:
+        if self.competition_id:
+            return str(self.competition)
+        if self.organization_id:
+            return str(self.organization)
+        if self.region_id:
+            return str(self.region)
+        return "вся республика"

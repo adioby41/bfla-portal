@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path, re_path
 
-from apps.accounts import help_views
+from apps.accounts import help_views, role_views
 from apps.accounts.forms import AdminLoginForm, LoginForm
 from apps.athletes.doc_views import protected_media
 
@@ -28,6 +28,8 @@ urlpatterns = [
     path("", include("apps.live.urls")),
     path("", include("apps.analytics.urls")),
     path("", include("apps.people.urls")),
+    path("federation/roles/", role_views.roles, name="roles"),
+    path("federation/roles/<int:pk>/revoke/", role_views.revoke, name="roles_revoke"),
     # Загруженные файлы: открытые папки отдаёт Caddy, закрытые (документы, договоры) проверяются здесь
     re_path(r"^media/(?P<path>.+)$", protected_media, name="media"),
 ]

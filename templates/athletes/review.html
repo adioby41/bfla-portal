@@ -12,6 +12,7 @@
     <a href="?tab=duplicates" class="{% if tab == 'duplicates' %}on{% endif %}">Дубли</a>
     <a href="?tab=coaches" class="{% if tab == 'coaches' %}on{% endif %}">Тренеры</a>
     <a href="{% url 'people:people' %}">Люди портала</a>
+    <a href="{% url 'roles' %}">Роли и доступ</a>
   </nav>
   {% if tab == "athletes" %}
     <div class="muted">Предложения представителей команд по карточкам спортсменов. «Принять» сразу обновляет карточку.</div>

@@ -1,6 +1,7 @@
 """Права по ролям. Представитель видит только свою организацию, организатор видит всё."""
 
 from .models import Organization, Profile
+from .services.grants import has_role
 
 
 def _profile(user) -> Profile | None:
@@ -17,8 +18,7 @@ def is_organizer(user) -> bool:
         return False
     if user.is_superuser:
         return True
-    profile = _profile(user)
-    return bool(profile and profile.role in (Profile.Role.ORGANIZER, Profile.Role.ADMIN))
+    return has_role(user, "organizer", "admin")
 
 
 def is_federation_admin(user) -> bool:
@@ -27,8 +27,7 @@ def is_federation_admin(user) -> bool:
         return False
     if user.is_superuser:
         return True
-    profile = _profile(user)
-    return bool(profile and profile.role == Profile.Role.ADMIN)
+    return has_role(user, "admin")
 
 
 def user_organization(user) -> Organization | None:
