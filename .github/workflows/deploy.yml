@@ -54,6 +54,22 @@ jobs:
             cat .env.new > .env && rm .env.new
             echo "токен Telegram записан в .env"'
 
+      # Ключи hoster API (секреты HOSTER_ACCESS_KEY, HOSTER_SECRET_KEY) — в .env: бот показывает ресурсы сервера
+      # и по /reboot с кодом перезагружает его. Ключи постоянные, работают только с IP сервера.
+      - name: Ключи hoster API в .env
+        env:
+          AK: ${{ secrets.HOSTER_ACCESS_KEY }}
+          SK: ${{ secrets.HOSTER_SECRET_KEY }}
+        run: |
+          if [ -z "$AK" ] || [ -z "$SK" ]; then echo "ключи hoster API не заданы — кнопка «Сервер» выключена"; exit 0; fi
+          printf '%s\n%s\n' "$AK" "$SK" | ssh prod 'set -e
+            cd /opt/bfla-portal
+            read -r ak; read -r sk
+            grep -v -e "^HOSTER_ACCESS_KEY=" -e "^HOSTER_SECRET_KEY=" .env > .env.new || true
+            printf "HOSTER_ACCESS_KEY=%s\nHOSTER_SECRET_KEY=%s\n" "$ak" "$sk" >> .env.new
+            cat .env.new > .env && rm .env.new
+            echo "ключи hoster API записаны в .env"'
+
       - name: Обновить сайт
         run: |
           ssh prod 'set -e

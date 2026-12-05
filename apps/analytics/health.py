@@ -148,6 +148,11 @@ def alert_text(v: dict, site: str = "portal.bfla.eu") -> str:
         lines += ["", i["title"], i["text"]]
         if i["advice"]:
             lines.append("Что делать: " + i["advice"])
+    if any("ядра" in i["advice"] for i in v["items"]):
+        from . import hoster
+
+        if hoster.enabled():
+            lines += ["", hoster.advice(hoster.vm_info())]
     lines += ["", f"Подробно: https://{site}/analytics/speed/"]
     return "\n".join(lines)
 
