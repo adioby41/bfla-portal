@@ -3,7 +3,9 @@
 # берёт свежий дамп, поднимает отдельный временный PostgreSQL, применяет миграции ветки judging,
 # печатает цифры связывания людей и всё удаляет. Запуск на сервере: sh deploy/judging_check.sh
 set -e
-cd "$(dirname "$0")/.."
+# Запуск из папки портала или как файл deploy/judging_check.sh
+[ -f docker-compose.prod.yml ] || cd "$(dirname "$0")/.."
+[ -f docker-compose.prod.yml ] || { echo "Запустите из папки портала (/opt/bfla-portal)"; exit 1; }
 WORK=$(mktemp -d /tmp/judging-check.XXXX)
 NET=judging-check-net
 DB=judging-check-db
