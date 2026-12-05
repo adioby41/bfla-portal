@@ -233,3 +233,33 @@ def test_entry_pb_not_worse_than_sb(db, comp):
     assert checks.personal_best(athlete, event).result == better
     assert checks.athlete_pb(Athlete.objects.prefetch_related("personalbests", "seasonbests").get(pk=athlete.pk),
                              event).result == better
+
+
+def test_throw_bests_by_event_implement(db, comp):
+    """Метания: ЛР и СБ тем весом снаряда, что на виде (Бушунова: молот 3 кг у девушек U18), результаты соревнований
+    и после них не считаются; вес на виде можно задать вручную («4 кг»)."""
+    from datetime import date
+
+    from apps.athletes.models import Athlete, PersonalBest, ProtocolResult, SeasonBest
+    from apps.athletes.services import records
+    from apps.competitions.models import AgeGroup, CompetitionEvent, Discipline
+    from apps.lynx.services import marks
+
+    u18 = AgeGroup.objects.create(competition=comp, category="U18", birth_year_from=2010)
+    hammer = Discipline.objects.get(code="hammer")
+    ev = CompetitionEvent.objects.create(competition=comp, discipline=hammer, age_group=u18, sex="F")
+    a = Athlete.objects.create(last_name="Бушунова", first_name="Дарья", sex="F", birth_date=date(2010, 2, 22),
+                               region=Athlete.objects.first().region)
+    year = comp.start_date.year
+    for d, res, note in ((date(year - 2, 12, 18), "58.46", ""), (date(year - 2, 11, 21), "60.02", "молот 3 кг (U16)"),
+                         (date(year - 1, 4, 23), "61.61", "молот 3 кг (U18)"),
+                         (date(year, 1, 10), "57.00", "молот 3 кг (U18)"), (comp.start_date, "65.00", "молот 3 кг (U18)")):
+        ProtocolResult.objects.create(athlete=a, discipline=hammer, result=res, value=D(res), date=d, implement=note,
+                                      competition="Т")
+    PersonalBest.objects.create(athlete=a, discipline=hammer, result="58.46", date=date(year - 2, 12, 18))
+    SeasonBest.objects.create(athlete=a, discipline=hammer, result="57.00", date=date(year, 1, 10))
+    assert records.athlete_bests(ev, [a.pk]) == ({a.pk: "61.61"}, {a.pk: "57.00"})
+    bench = marks.Benchmarks(ev, [a.pk])
+    assert bench.flags(a.pk, D("61.19")) == ["SB"] and bench.flags(a.pk, D("62.00")) == ["PB"]
+    ev.implement = "4 кг"
+    assert records.athlete_bests(ev, [a.pk]) == ({a.pk: "58.46"}, {})

@@ -22,6 +22,10 @@ class Benchmarks:
                    if p.value is not None}
         self.sb = {s.athlete_id: s.value for s in SeasonBest.objects.filter(
             athlete_id__in=ids, discipline=event.discipline, season=year) if s.value is not None}
+        by_kg = records.implement_bests(event, ids)
+        if by_kg is not None:             # метания: тем же весом снаряда, что на этом виде
+            self.pb = {a: b.value for a, b in by_kg[0].items() if b.value is not None}
+            self.sb = {a: b.value for a, b in by_kg[1].items() if b.value is not None}
         # ЛР не хуже СБ: ЛР в базе на самом «взрослом» снаряде, а СБ сезона может быть лучше на юношеском
         for a, v in self.sb.items():
             if a in self.pb:
