@@ -77,3 +77,33 @@ class SecurityHeadersMiddleware:
             response[header] = content_security_policy(host, request.is_secure())
         response.setdefault("Permissions-Policy", self.PERMISSIONS)
         return response
+
+
+class TwoFactorMiddleware:
+    """Второй фактор. Кто его настроил, после пароля вводит код (или заходит с доверенного устройства).
+    Пока код не введён, user.two_factor_ok = False, и при включённом TWO_FACTOR_ENFORCE роли председателей,
+    членов РКС и администраторов не действуют (services.grants)."""
+
+    EXEMPT = ("/2fa/", "/logout/", "/static/", "/robots.txt", "/favicon")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            from django.shortcuts import redirect
+            from django.urls import reverse
+            from urllib.parse import quote
+
+            from .services import two_factor as tf
+
+            ok = request.session.get(tf.SESSION_KEY) == user.pk
+            if not ok and tf.is_on(user):
+                if tf.trusted(user, request.COOKIES.get(tf.COOKIE)):
+                    request.session[tf.SESSION_KEY] = user.pk
+                    ok = True
+                elif not request.path.startswith(self.EXEMPT):
+                    return redirect(reverse("two_factor_verify") + "?next=" + quote(request.get_full_path()))
+            user.two_factor_ok = ok
+        return self.get_response(request)

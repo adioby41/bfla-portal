@@ -65,6 +65,9 @@ INSTALLED_APPS = [
     "apps.lynx",
     "apps.live",
     "apps.analytics",
+    "apps.people",
+    "apps.jobs",
+    "apps.judging",
 ]
 
 MIDDLEWARE = [
@@ -78,6 +81,7 @@ MIDDLEWARE = [
     "apps.accounts.middleware.SecurityHeadersMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.middleware.TwoFactorMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -214,5 +218,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 WHITENOISE_MAX_AGE = 31536000
 
 LOGIN_URL = "login"
+# Второй фактор обязателен для председателей РКС и регКС, членов РКС и администраторов: без него эти роли
+# не действуют. Включается после того, как все они настроят код (страница /2fa/).
+TWO_FACTOR_ENFORCE = env_bool("TWO_FACTOR_ENFORCE", False)
 LOGIN_REDIRECT_URL = "entries:my"
 LOGOUT_REDIRECT_URL = "competitions:home"

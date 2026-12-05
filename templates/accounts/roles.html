@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Роли и доступ · Портал БФЛА{% endblock %}
+{% block nav_review %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Роли и доступ</h1>
+  <div class="muted">Одна таблица ролей для всего портала. Роль выдаётся с охватом: республика, регион, организация или соревнование. У одного человека может быть несколько ролей. Снятая роль остаётся в истории.</div>
+  <nav class="tabs"><a href="?" class="{% if not role %}on{% endif %}">Все роли</a>{% for v, label in roles %}<a href="?role={{ v }}" class="{% if role == v %}on{% endif %}">{{ label }}</a>{% endfor %}</nav>
+</section>
+<section class="card stack">
+  <h2>Выдать роль</h2>
+  <form method="post" class="stack" id="grant-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">
+      <label class="lbl">{{ form.who.label }} {{ form.who }}<span class="muted small">{{ form.who.help_text }}</span>{{ form.who.errors }}</label>
+      <label class="lbl">{{ form.role.label }} {{ form.role }}</label>
+      <label class="lbl" data-scope="region">{{ form.region.label }} {{ form.region }}</label>
+      <label class="lbl" data-scope="organization">{{ form.organization.label }} {{ form.organization }}</label>
+      <label class="lbl" data-scope="competition">{{ form.competition.label }} {{ form.competition }}</label>
+      <label class="lbl">{{ form.valid_to.label }} {{ form.valid_to }}<span class="muted small">пусто — бессрочно</span></label>
+    </div>
+    <div class="muted small">Председатель регКС, председатель РКС и главный судья у охвата один: прежний потеряет роль в тот же день. Изменение попадёт в журнал.</div>
+    <div><button class="btn primary">Сохранить</button></div>
+  </form>
+</section>
+<section class="card stack">
+  <h2>Действующие роли</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Человек</th><th>Роль</th><th>Охват</th><th>Срок</th><th></th></tr>
+    {% for g in rows %}
+    <tr>
+      <td>{{ g.user.get_full_name|default:g.user.username }}<div class="muted small">{{ g.user.username }}</div></td>
+      <td>{{ g.get_role_display }}</td>
+      <td>{{ g.scope_label }}</td>
+      <td>{% if not g.valid_from %}<span class="muted">{{ g.note|default:"бессрочно" }}</span>{% else %}<span class="mono">с {{ g.valid_from|date:"d.m.Y" }}{% if g.valid_to %} по {{ g.valid_to|date:"d.m.Y" }}{% endif %}</span>{% endif %}</td>
+      <td>{% if g.role != "representative" and g.role != "organizer" and g.role != "admin" %}<form method="post" action="{% url 'roles_revoke' g.pk %}">{% csrf_token %}<button class="btn small" onclick="return confirm('Снять роль?')">Снять</button></form>{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="muted">Ролей нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+<script>
+(function () {
+  var scope = {{ scope_of|safe }};
+  var form = document.getElementById("grant-form"), role = form.querySelector("[name=role]");
+  function show() {
+    form.querySelectorAll("[data-scope]").forEach(function (el) { el.hidden = el.dataset.scope !== scope[role.value]; });
+  }
+  role.addEventListener("change", show); show();
+})();
+</script>
+{% endblock %}

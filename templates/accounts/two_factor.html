@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Вход по коду · Портал БФЛА{% endblock %}
+{% block content %}
+<section class="card stack" style="max-width:640px;margin:0 auto;width:100%">
+  <h1>Вход по коду</h1>
+  {% if codes %}
+    <div class="flash success">Вход по коду включён.</div>
+    <p>Запасные коды. Каждый срабатывает один раз, если телефона нет под рукой. Сохраните их сейчас: больше они не покажутся.</p>
+    <div class="mono" style="display:grid;grid-template-columns:repeat(2,max-content);gap:6px 32px;font-size:18px">{% for c in codes %}<span>{{ c }}</span>{% endfor %}</div>
+    <div><a class="btn primary" href="/">Готово</a></div>
+  {% elif on %}
+    <p>Вход по коду включён. После пароля портал спрашивает 6 цифр из приложения. Запасных кодов осталось: <b class="mono">{{ left }}</b>.</p>
+    <form method="post" class="stack">{% csrf_token %}
+      <label class="lbl">Код из приложения <input class="field mono" name="code" inputmode="numeric" autocomplete="one-time-code" required style="max-width:200px"></label>
+      <div class="row-gap">
+        <button class="btn small" name="action" value="codes">Новые запасные коды</button>
+        {% if not needs or not enforced %}<button class="btn small" name="action" value="disable" onclick="return confirm('Отключить вход по коду?')">Отключить</button>{% endif %}
+      </div>
+    </form>
+  {% elif secret %}
+    <p>1. Откройте приложение-аутентификатор (Google Authenticator, Яндекс Ключ, Microsoft Authenticator) и отсканируйте код.</p>
+    <div id="qr" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:12px"></div>
+    <p class="muted small">Не сканируется? Добавьте вручную ключ <span class="mono" style="word-break:break-all">{{ secret }}</span></p>
+    <form method="post" class="stack">{% csrf_token %}
+      <label class="lbl">2. Введите 6 цифр из приложения <input class="field mono" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus style="max-width:200px"></label>
+      <div><button class="btn primary" name="action" value="confirm">Включить</button></div>
+    </form>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>new QRCode(document.getElementById("qr"), {text: "{{ uri|escapejs }}", width: 200, height: 200});</script>
+  {% else %}
+    <p>Кроме пароля портал будет спрашивать 6 цифр из приложения на телефоне. Даже если пароль узнают, без телефона войти не получится.</p>
+    {% if needs %}<div class="flash {% if enforced %}error{% else %}info{% endif %}">Для вашей роли вход по коду обязателен{% if enforced %}: пока он не включён, права председателя или администратора не действуют{% else %}. Скоро без него права председателя или администратора действовать не будут{% endif %}.</div>{% endif %}
+    <form method="post">{% csrf_token %}<button class="btn primary" name="action" value="start">Настроить</button></form>
+  {% endif %}
+</section>
+{% endblock %}

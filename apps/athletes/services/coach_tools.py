@@ -70,6 +70,8 @@ def merge_coaches(keep: Coach, others, last: str = "", first: str = "", middle: 
             keep.birth_date = other.birth_date
         keep.first_name = fuller(keep.first_name, other.first_name)
         keep.middle_name = fuller(keep.middle_name, other.middle_name)
+        from apps.people.services.linking import absorb
+        absorb(keep, other)
         other.delete()
         merged += 1
     if last.strip():

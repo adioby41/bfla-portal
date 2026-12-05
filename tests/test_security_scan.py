@@ -19,8 +19,9 @@ PUBLIC_GET = {
     "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
     "competitions:callroom_pdf", "media",
 }
-# Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*)
-SKIP = {"logout", "live:op_logout"}
+# Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*).
+# Вход по коду (2fa) открыт любому вошедшему, но только про свою учётную запись (test_two_factor)
+SKIP = {"logout", "live:op_logout", "two_factor", "two_factor_verify"}
 
 
 def _patterns(resolver=None, prefix=""):

@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ coach }} · тренер · Портал БФЛА{% endblock %}
 {% block nav_coaches %}active{% endblock %}
+{% load people %}
 {% block content %}
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'athletes:coaches' %}">← Тренеры</a></div>
     <h1>{{ coach.last_name }} {{ coach.first_name }} {{ coach.middle_name }}</h1>
     <div class="comp-meta">Тренер{% if coach.category %} · {{ coach.category }}{% endif %}</div>
+    {% also_on_portal coach %}
     {% if coach.school %}<div>Место работы: {{ coach.school }}{% if coach.school.address %}, {{ coach.school.address }}{% endif %}</div>{% endif %}
   </div>
   <div class="comp-side"><span class="badge">Спортсмены: <span class="mono">{{ now|length }}</span></span> <span class="badge">Ранее: <span class="mono">{{ past|length }}</span></span></div>
