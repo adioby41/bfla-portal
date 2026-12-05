@@ -70,12 +70,12 @@ def test_first_writer_becomes_owner_when_none_known(db, client, bot):
 def test_setup_sets_webhook_and_commands(db, bot):
     from django.core.cache import cache
     cache.set(telegram_bot.CHAT_KEY, "555", None)
-    cache.delete("health:tg_keyboard")
+    cache.delete(telegram_bot.KEYBOARD_KEY)
     res = telegram_bot.setup("portal.example")
     methods = {m: p for m, p in bot}
     assert res["ok"] and methods["setWebhook"]["url"] == "https://portal.example/tg/hook/"
     assert methods["setWebhook"]["secret_token"] == telegram_bot.secret("123:abc")
-    assert [c["command"] for c in methods["setMyCommands"]["commands"]] == ["now", "day", "check"]
+    assert [c["command"] for c in methods["setMyCommands"]["commands"]] == ["now", "day", "check", "server", "reboot"]
     assert methods["sendMessage"]["reply_markup"] == telegram_bot.KEYBOARD
 
 
