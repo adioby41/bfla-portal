@@ -23,6 +23,9 @@
 
     // force: спросить без метки (истёк срок плашки, связь вернулась). Иначе сервер, если данные не менялись,
     // отвечает 204 и страница остаётся как есть.
+    // Разброс: по сигналу о новом результате обновляются все зрители сразу. Без разброса сотни запросов приходят
+    // в одну секунду и стоят в очереди (даже ответ 204 ждал больше секунды). Каждый зритель ждёт случайно 0–1,5 с.
+    var SPREAD_MS = 1500;
     function refresh(kind, force) {
       var t = targets[kind];
       if (!t || pending[kind] || !window.htmx) return;
@@ -35,7 +38,7 @@
         if (t.tag) headers["X-Online-Have"] = t.tag;
         htmx.ajax("GET", t.url, { target: t.target, swap: "innerHTML", headers: headers })
           .catch(function () { /* нет связи: следующий опрос повторит */ });
-      }, 150);
+      }, 150 + Math.floor(Math.random() * SPREAD_MS));
     }
     function refreshAll(force) { Object.keys(targets).forEach(function (k) { refresh(k, force === true); }); }
 
