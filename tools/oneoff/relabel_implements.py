@@ -12,29 +12,45 @@ from apps.athletes.models import PersonalBest, ProtocolResult, SeasonBest
 from apps.athletes.services.protocol_results import adult_section, implement_note, rebuild_bests
 
 DRY = True
-UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
-SECTION_KG = re.compile(r"(?<![\d,.])(\d{1,3}(?:[,.]\d{1,3})?)\s*(кг|гр|г)\b\.?(?!\s*р)")
+from apps.athletes.services.protocol_results import _kg_text
+
+SECTION_UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
+SECTION_KG = re.compile(r"(?<![\d,.\-–])(\d{1,3}(?:[,.]\d{1,3})?)\s*(кг|гр|г)\b\.?(?!\s*(р|г))")
 SHORT_RANGE = re.compile(r"\b((?:19|20)\d\d)\s*[-–]\s*(\d\d)\b")
-YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
-THROWS = ("shot-put", "discus", "javelin", "hammer")
+SECTION_YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
 
 
-def section_age(section, day, birth):
-    m = UGROUP.search(section or "")
+def section_weight(section: str) -> str:
+    """Вес снаряда из заголовка вида: «Метание молота (3кг)», «копьё (700гр)», «диск (0,750 гр)». Пусто — не указан."""
+    m = SECTION_KG.search(section or "")
+    if not m:
+        return ""
+    num = float(m[1].replace(",", "."))
+    kg = num if m[2] == "кг" or num < 10 else num / 1000           # «0,750 гр» — это килограммы
+    return _kg_text(kg) if 0.3 <= kg <= 8 else ""
+
+
+def _section_years(text: str, day: date) -> list[int]:
+    text = SHORT_RANGE.sub(lambda m: f"{m[1]}-{int(m[1][:2]) + (int(m[2]) < int(m[1][2:])):02d}{m[2]}", text or "")
+    return [int(y) for y in SECTION_YEARS.findall(text) if 7 <= day.year - int(y) <= 19]
+
+
+def section_age(section: str, day: date, birth: date, competition: str = "") -> int | None:
+    """Возраст группы соревнований (Дима, 05.12.2026: вес снаряда и барьеров — по группе, один вид — один вес).
+    «юноши 2010-2011 г.р.» — по старшему году (2026: 16 лет, U18); «U16» — верхний возраст группы. Годы из заголовка
+    вида, а если их там нет — из названия соревнования (только узкий диапазон, до 3 лет). Младший в старшей группе
+    бросает снаряд группы; старше группы — не его группа. None — группу не понять, снаряд по возрасту спортсмена."""
+    m = SECTION_UGROUP.search(section or "")
     if m:
         top = int(m[1]) - 1
         return top if day.year - birth.year <= top else None
-    text = SHORT_RANGE.sub(lambda m: f"{m[1]}-{m[1][:2]}{m[2]}", section or "")
-    years = [int(y) for y in YEARS.findall(text) if 7 <= day.year - int(y) <= 19]
-    younger = len(years) == 1 and re.search(r"и\s*мол", text, re.I) and birth.year >= years[0]
-    if not years or not (min(years) <= birth.year <= max(years) or younger):
+    years = _section_years(section, day)
+    if not years and not SECTION_UGROUP.search(competition or ""):
+        years = _section_years(competition, day)
+        years = years if years and max(years) - min(years) <= 2 else []
+    if not years or birth.year < min(years):
         return None
     return day.year - min(years)
-
-
-def header_weight(code, header):
-    m = SECTION_KG.search(header or "") if code.removesuffix("-sh") in THROWS else None
-    return f"{m[1]} {'кг' if m[2] == 'кг' else 'г'}" if m else ""
 
 
 qs = (ProtocolResult.objects.filter(discipline__code__regex=r"^(shot-put|discus|javelin|hammer|hurdles|steeple)")
@@ -49,8 +65,8 @@ for r in qs.iterator(chunk_size=5000):
     if r.implement != guess:
         stats["вес из протокола: не трогаем"] += 1
         continue
-    age = section_age(r.event_label, r.date, a.birth_date)
-    weight = header_weight(code, r.event_label)
+    age = section_age(r.event_label, r.date, a.birth_date, r.competition)
+    weight = section_weight(r.event_label) if code.removesuffix("-sh") in ("shot-put", "discus", "javelin", "hammer") else ""
     if age is None and not weight:
         stats["группа не указана"] += 1
         continue
@@ -83,7 +99,7 @@ with transaction.atomic():
     diff = [k for k in pb_before if pb_before[k] != pb_after.get(k)]
     print("PB changed", len(diff))
     from apps.athletes.models import Athlete
-    for name in ("Бушунова", "Сидорович", "Гмызо", "Автомонова"):
+    for name in ("Бушунова", "Сидорович", "Гмызо", "Автомонова", "Анисковец"):
         for p in PersonalBest.objects.filter(athlete__last_name=name, discipline__code__in=["hammer", "shot-put"]):
             print("CHK", name, p.discipline.code, p.result, repr(p.implement))
     if DRY:
