@@ -43,9 +43,9 @@ def test_header_button_follows_schedule(db, client, comp, monkeypatch):
         monkeypatch.setattr(timezone, "now", lambda: now + timedelta(minutes=minutes))
         return "nav-live" in client.get("/").content.decode(), "tab-live" in client.get(detail).content.decode()
 
-    assert shown(0) == (False, False)          # до старта 40 минут
-    assert shown(15) == (True, True)           # осталось 25 минут
+    assert shown(0) == (False, True)           # до старта 40 минут: в шапке нет, вкладка весь день
+    assert shown(15) == (True, True)            # осталось 25 минут
     end = ow.window_for(comp, today)[1]
     minutes = (end - now).total_seconds() / 60
     assert shown(minutes) == (True, True)      # 5 минут после конца вида ещё горит
-    assert shown(minutes + 1) == (False, False)
+    assert shown(minutes + 1) == (False, True)

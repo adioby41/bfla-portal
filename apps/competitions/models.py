@@ -257,12 +257,8 @@ class Competition(models.Model):
     def online_active(self) -> bool:
         """Онлайн идёт: секретарь включил «в эфире» или соревнование сегодня и старт опубликован.
         Тогда вкладка «Онлайн» стоит первой и мигает; в остальное время её нет.
-        В дни соревнования только по расписанию: за 30 минут до первого вида и до 5 минут после последнего."""
-        from .services.online_window import online_open
-
-        if self.status() == "running":
-            return bool((self.lynx_live or self.start_published_at) and online_open(self))
-        return bool(self.lynx_live)
+        Вкладка горит весь день соревнования; по расписанию дня меняется только кнопка в шапке сайта."""
+        return bool(self.lynx_live or (self.start_published_at and self.status() == "running"))
 
     @property
     def is_open_mode(self) -> bool:
