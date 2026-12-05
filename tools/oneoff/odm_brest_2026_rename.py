@@ -14,7 +14,9 @@ with transaction.atomic():
     assert ac.sources.strip() == SRC, ac.sources
     print("ARCH", ac.pk, repr(ac.name), "->", repr(NAME), ac.start_date, ac.end_date, "level", ac.level, "city", ac.city)
     ac.name = NAME
-    ac.save(update_fields=["name"])
+    ac.level = ArchiveCompetition.Level.REGIONAL
+    ac.edited = True  # автоматическая разметка не вернёт «Республиканский»
+    ac.save(update_fields=["name", "level", "edited"])
     qs = ProtocolResult.objects.filter(source=SRC)
     print("ROWS", qs.count(), "other comp names", list(qs.exclude(competition="Олимпийские дни молодежи").values_list("competition", flat=True).distinct()))
     print("UPDATED", qs.update(competition=NAME))
