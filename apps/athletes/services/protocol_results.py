@@ -141,6 +141,8 @@ def adult_section(header: str, competition: str = "") -> bool:
 
 
 SECTION_UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
+SECTION_KG = re.compile(r"(?<![\d,.])(\d{1,3}(?:[,.]\d{1,3})?)\s*(кг|гр|г)\b\.?(?!\s*р)")
+SHORT_RANGE = re.compile(r"\b((?:19|20)\d\d)\s*[-–]\s*(\d\d)\b")
 SECTION_YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
 
 
@@ -152,8 +154,10 @@ def section_age(section: str, day: date, birth: date) -> int | None:
     if m:
         top = int(m[1]) - 1
         return top if day.year - birth.year <= top else None
-    years = [int(y) for y in SECTION_YEARS.findall(section or "") if 7 <= day.year - int(y) <= 19]
-    if not years or not (min(years) <= birth.year <= max(years) or (len(years) == 1 and birth.year >= years[0])):
+    text = SHORT_RANGE.sub(lambda m: f"{m[1]}-{m[1][:2]}{m[2]}", section or "")      # «2001-02» → «2001-2002»
+    years = [int(y) for y in SECTION_YEARS.findall(text) if 7 <= day.year - int(y) <= 19]
+    younger = len(years) == 1 and re.search(r"и\s*мол", text, re.I) and birth.year >= years[0]
+    if not years or not (min(years) <= birth.year <= max(years) or younger):
         return None
     return day.year - min(years)
 
@@ -163,6 +167,9 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
     """Пометка невзрослого снаряда или барьеров с возрастной группой. Пусто — взрослые.
     Вес из протокола главнее всего; без веса во взрослой секции (adult) — взрослый снаряд, иначе — по возрасту
     группы соревнований (section: «юноши 2010-2011 г.р.», «U16»), а если её не понять — по возрасту спортсмена."""
+    if not weight and code.removesuffix("-sh") in THROW_NAMES:
+        m = SECTION_KG.search(section or "")                              # «Метание молота (3кг)» в заголовке
+        weight = f"{m[1]} {'кг' if m[2] == 'кг' else 'г'}" if m else ""
     age = section_age(section, day, birth)
     age = day.year - birth.year if age is None else age
     group = "" if adult and not weight else age_group(date(day.year - age, 1, 1), day)

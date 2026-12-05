@@ -13,7 +13,10 @@ from apps.athletes.services.protocol_results import adult_section, implement_not
 
 DRY = True
 UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
+SECTION_KG = re.compile(r"(?<![\d,.])(\d{1,3}(?:[,.]\d{1,3})?)\s*(кг|гр|г)\b\.?(?!\s*р)")
+SHORT_RANGE = re.compile(r"\b((?:19|20)\d\d)\s*[-–]\s*(\d\d)\b")
 YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
+THROWS = ("shot-put", "discus", "javelin", "hammer")
 
 
 def section_age(section, day, birth):
@@ -21,10 +24,17 @@ def section_age(section, day, birth):
     if m:
         top = int(m[1]) - 1
         return top if day.year - birth.year <= top else None
-    years = [int(y) for y in YEARS.findall(section or "") if 7 <= day.year - int(y) <= 19]
-    if not years or not (min(years) <= birth.year <= max(years) or (len(years) == 1 and birth.year >= years[0])):
+    text = SHORT_RANGE.sub(lambda m: f"{m[1]}-{m[1][:2]}{m[2]}", section or "")
+    years = [int(y) for y in YEARS.findall(text) if 7 <= day.year - int(y) <= 19]
+    younger = len(years) == 1 and re.search(r"и\s*мол", text, re.I) and birth.year >= years[0]
+    if not years or not (min(years) <= birth.year <= max(years) or younger):
         return None
     return day.year - min(years)
+
+
+def header_weight(code, header):
+    m = SECTION_KG.search(header or "") if code.removesuffix("-sh") in THROWS else None
+    return f"{m[1]} {'кг' if m[2] == 'кг' else 'г'}" if m else ""
 
 
 qs = (ProtocolResult.objects.filter(discipline__code__regex=r"^(shot-put|discus|javelin|hammer|hurdles|steeple)")
@@ -40,10 +50,12 @@ for r in qs.iterator(chunk_size=5000):
         stats["вес из протокола: не трогаем"] += 1
         continue
     age = section_age(r.event_label, r.date, a.birth_date)
-    if age is None:
+    weight = header_weight(code, r.event_label)
+    if age is None and not weight:
         stats["группа не указана"] += 1
         continue
-    new = implement_note(code, a.sex, date(r.date.year - age, 1, 1), r.date, "", adult=adult)
+    birth = a.birth_date if age is None else date(r.date.year - age, 1, 1)
+    new = implement_note(code, a.sex, birth, r.date, weight, adult=adult)
     if new == r.implement:
         stats["совпадает"] += 1
         continue
