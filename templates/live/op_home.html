@@ -5,7 +5,8 @@
   <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">{{ competition.name }}</a></div>
   <h1>Ввод результатов</h1>
   <div class="row-gap">
-    <span class="muted">{% if who == "secretary" %}Вы секретарь: доступны все виды.{% else %}Оператор: <b>{{ who.name }}</b>{% endif %}</span>
+    <span class="muted">{% if who == "secretary" %}Вы секретарь: доступны все виды.{% elif who.chief %}Главный оператор: <b>{{ who.name }}</b>, доступны все виды.{% else %}Оператор: <b>{{ who.name }}</b>{% endif %}</span>
+    {% if who != "secretary" and who.chief %}<a class="btn small" href="{% url 'live:op_pins' competition.pk %}">PIN операторов</a>{% endif %}
     {% if who != "secretary" %}<form method="post" action="{% url 'live:op_logout' competition.pk %}" class="inline">{% csrf_token %}<button class="btn small">Выйти</button></form>{% endif %}
   </div>
 </section>

@@ -14,6 +14,8 @@ class Operator(models.Model):
     pin = models.CharField("PIN", max_length=6)
     events = models.ManyToManyField("competitions.CompetitionEvent", verbose_name="виды", blank=True,
                                     related_name="operators", help_text="Пусто: все виды соревнования")
+    chief = models.BooleanField("главный оператор", default=False,
+                                 help_text="Сам выдаёт PIN операторам на сектора и вводит результаты всех видов")
     active = models.BooleanField("действует", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField("последний вход", null=True, blank=True)
@@ -42,5 +44,7 @@ class Operator(models.Model):
         return self.active and (today - self.competition.end_date).days <= 1
 
     def allowed_events(self):
+        if self.chief:
+            return self.competition.events.all()
         chosen = self.events.all()
         return chosen if chosen.exists() else self.competition.events.all()

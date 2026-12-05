@@ -1216,3 +1216,57 @@ def test_operator_screen_refresh_answers_204_until_this_event_changes(open_comp,
     item = heat.entries.first()
     client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,9"})
     assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 200
+
+
+def test_chief_operator_issues_pins_and_sees_all_events(open_comp, client, admin_client):
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    admin_client.post(reverse("live:operators", args=[open_comp.pk]),
+                      {"name": "Главный", "chief": "1", "events": [run.pk]})
+    chief = Operator.objects.get(name="Главный")
+    assert chief.chief and not chief.events.exists()
+    assert set(chief.allowed_events()) == set(open_comp.events.all())
+
+    pins = reverse("live:op_pins", args=[open_comp.pk])
+    assert client.get(pins).status_code == 302                           # без PIN не пускает
+    _login(client, open_comp, chief)
+    home = client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
+    assert "PIN операторов" in home and "100 м" in home and "Прыжок в длину" in home
+    assert client.get(reverse("live:op_event", args=[open_comp.pk, run.pk])).status_code == 200
+
+    # создаёт оператора на сектор; сделать главного не может
+    client.post(pins, {"name": "Сектор длины", "chief": "1", "events": [lj.pk]})
+    op = Operator.objects.get(name="Сектор длины")
+    assert not op.chief and list(op.events.all()) == [lj]
+    page = client.get(pins).content.decode()
+    assert op.pin in page and chief.pin in page
+
+    action = reverse("live:op_pin_action", args=[open_comp.pk, op.pk])
+    client.post(action, {"action": "toggle"})
+    op.refresh_from_db()
+    assert not op.active
+    old = op.pin
+    client.post(action, {"action": "new_pin"})
+    op.refresh_from_db()
+    assert op.pin != old
+
+    # других главных и себя меняет только секретарь
+    other = Operator.objects.create(competition=open_comp, name="Второй", chief=True, pin=Operator.new_pin(open_comp))
+    assert other.pin not in client.get(pins).content.decode()
+    for target in (other, chief):
+        resp = client.post(reverse("live:op_pin_action", args=[open_comp.pk, target.pk]), {"action": "delete"})
+        assert resp.status_code == 404
+    client.post(action, {"action": "delete"})
+    assert not Operator.objects.filter(pk=op.pk).exists()
+
+
+def test_plain_operator_has_no_pin_page(open_comp, client, admin_client):
+    op = _operator(open_comp)
+    _login(client, open_comp, op)
+    pins = reverse("live:op_pins", args=[open_comp.pk])
+    assert client.get(pins).status_code == 302
+    client.post(pins, {"name": "Чужой"})
+    assert not Operator.objects.filter(name="Чужой").exists()
+    resp = client.post(reverse("live:op_pin_action", args=[open_comp.pk, op.pk]), {"action": "delete"})
+    assert resp.status_code == 302 and Operator.objects.filter(pk=op.pk).exists()
+    assert "PIN операторов" not in client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
+    assert admin_client.get(pins).status_code == 302                     # секретарь — на свою страницу

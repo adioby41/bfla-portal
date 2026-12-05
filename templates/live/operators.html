@@ -1,20 +1,25 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Операторы · {{ competition.name }}{% endblock %}
-{% block nav_manage %}active{% endblock %}
+{% block nav_manage %}{% if not by_chief %}active{% endif %}{% endblock %}
 {% block head %}<script src="{% static 'js/operator_filter.js' %}" defer></script>{% endblock %}
 {% block content %}
 <section class="card stack">
-  <div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">{{ competition.name }}</a></div>
+  {% if by_chief %}<div class="muted"><a href="{% url 'live:op_home' competition.pk %}">← Ввод результатов</a> · {{ competition.name }}</div>
+  <h1>PIN операторов</h1>
+  <p class="muted">Вы главный оператор «{{ me.name }}»: выдаёте PIN судьям и волонтёрам на сектора. Дайте оператору ссылку и его PIN. PIN работает только на этом соревновании. Главных операторов назначает секретарь.</p>
+  {% else %}<div class="muted"><a href="{% url 'competitions:detail' competition.pk %}">{{ competition.name }}</a></div>
   <h1>Операторы ввода</h1>
   <p class="muted">Судьи и волонтёры на секторах вводят результаты с телефона или планшета без учётной записи. Дайте оператору ссылку и его PIN. PIN работает только на этом соревновании и перестаёт действовать через сутки после его окончания. Введённое сразу видно в онлайне с пометкой «Неофициально», пока вы не утвердите вид в «Результатах».</p>
+  <p class="muted">Главный оператор вводит результаты всех видов и сам выдаёт PIN операторам на сектора по своей ссылке, без учётной записи на портале.</p>{% endif %}
   <div class="row-gap"><span>Ссылка для операторов:</span> <a class="mono" href="{{ login_url }}">{{ login_url }}</a></div>
 </section>
 
 <section class="card stack">
   <h2>Новый оператор</h2>
-  <form method="post" class="stack">{% csrf_token %}
+  <form method="post" action="{{ form_url }}" class="stack">{% csrf_token %}
     <label class="lbl">Кто вводит <input class="field" name="name" required placeholder="Сектор длины / Судья на финише Иванов"></label>
+    {% if not by_chief %}<label class="op-check"><input type="checkbox" name="chief" value="1"><span><b>Главный оператор</b> <span class="muted small">вводит все виды и сам выдаёт PIN операторам; отметка видов ниже ему не нужна</span></span></label>{% endif %}
     <div class="muted small">Какие виды ему доступны (ничего не отмечено — все виды):</div>
     <div class="op-filter stack" id="op-filter">
       <input class="field" type="search" id="op-filter-q" placeholder="Найти вид: длина, 60, U16…" autocomplete="off" aria-label="Найти вид">
@@ -37,15 +42,15 @@
   <div class="table-scroll"><table class="list">
     <tr><th>Кто</th><th>PIN</th><th>Виды</th><th>Последний вход</th><th></th></tr>
     {% for op in operators %}<tr{% if not op.active %} class="muted"{% endif %}>
-      <td><b>{{ op.name }}</b>{% if not op.active %} · отключён{% endif %}</td>
-      <td class="mono"><b>{{ op.pin }}</b></td>
-      <td class="small">{% for e in op.events.all %}{{ e.short_label }}{% if not forloop.last %}, {% endif %}{% empty %}все виды{% endfor %}</td>
+      <td><b>{{ op.name }}</b>{% if op.chief %} · главный{% endif %}{% if not op.active %} · отключён{% endif %}</td>
+      <td class="mono">{% if by_chief and op.chief %}{% if op == me %}<b>{{ op.pin }}</b>{% else %}—{% endif %}{% else %}<b>{{ op.pin }}</b>{% endif %}</td>
+      <td class="small">{% if op.chief %}все виды · выдаёт PIN{% else %}{% for e in op.events.all %}{{ e.short_label }}{% if not forloop.last %}, {% endif %}{% empty %}все виды{% endfor %}{% endif %}</td>
       <td class="mono small">{{ op.last_seen_at|date:"d.m H:i"|default:"—" }}</td>
-      <td><div class="row-gap">
-        <form method="post" action="{% url 'live:operator_action' competition.pk op.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="toggle"><button class="btn small">{% if op.active %}Отключить{% else %}Включить{% endif %}</button></form>
-        <form method="post" action="{% url 'live:operator_action' competition.pk op.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="new_pin"><button class="btn small">Новый PIN</button></form>
-        <form method="post" action="{% url 'live:operator_action' competition.pk op.pk %}" class="inline" onsubmit="return confirm('Удалить оператора?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn small">Удалить</button></form>
-      </div></td>
+      <td>{% if not by_chief or not op.chief %}<div class="row-gap">
+        <form method="post" action="{% url action_url competition.pk op.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="toggle"><button class="btn small">{% if op.active %}Отключить{% else %}Включить{% endif %}</button></form>
+        <form method="post" action="{% url action_url competition.pk op.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="new_pin"><button class="btn small">Новый PIN</button></form>
+        <form method="post" action="{% url action_url competition.pk op.pk %}" class="inline" onsubmit="return confirm('Удалить оператора?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn small">Удалить</button></form>
+      </div>{% endif %}</td>
     </tr>{% endfor %}
   </table></div>
   {% else %}<div class="muted">Операторов пока нет.</div>{% endif %}

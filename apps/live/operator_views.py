@@ -78,6 +78,47 @@ def login(request, pk):
     return render(request, "live/op_login.html", {"competition": competition, "error": error})
 
 
+def _chief(request, pk):
+    """Главный оператор: вход по своему PIN. Секретарь ведёт PIN на своей странице."""
+    competition = get_object_or_404(Competition, pk=pk)
+    who = _who(request, competition)
+    if who == "secretary":
+        return competition, "secretary"
+    if who is None or not who.chief:
+        return competition, None
+    return competition, who
+
+
+def pins(request, pk):
+    """Главный оператор выдаёт PIN операторам на сектора: создать, отключить, новый PIN, удалить."""
+    from .manage_views import create_operator, operators_context
+
+    competition, who = _chief(request, pk)
+    if who == "secretary":
+        return redirect("live:operators", pk=pk)
+    if who is None:
+        return redirect("live:op_login", pk=pk)
+    if request.method == "POST":
+        create_operator(request, competition, chief_allowed=False)
+        return redirect("live:op_pins", pk=pk)
+    return render(request, "live/operators.html", operators_context(request, competition, chief=who))
+
+
+@require_POST
+def pin_action(request, pk, op_id):
+    from .manage_views import operator_change
+
+    competition, who = _chief(request, pk)
+    if who == "secretary":
+        return redirect("live:operators", pk=pk)
+    if who is None:
+        return redirect("live:op_login", pk=pk)
+    # главных операторов (и себя) меняет только секретарь
+    operator = get_object_or_404(Operator, pk=op_id, competition=competition, chief=False)
+    operator_change(request, operator)
+    return redirect("live:op_pins", pk=pk)
+
+
 @require_POST
 def logout(request, pk):
     request.session.pop(_session_key(pk), None)
