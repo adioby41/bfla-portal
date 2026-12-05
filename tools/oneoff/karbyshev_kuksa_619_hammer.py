@@ -20,7 +20,7 @@ with transaction.atomic():
     src = src[0]
     a = src.athlete
     assert a.last_name.startswith("Кукса"), a.last_name
-    assert not src.result and not src.attempts, "уже есть попытки"
+    assert not src.result and not any(x.get("m") for x in src.attempts), "уже есть попытки"
     cands = list(CompetitionEvent.objects.select_related("discipline", "age_group")
                  .filter(competition_id=6, sex="M", age_group__category="U16", discipline__name__icontains="молот"))
     for c in cands:
