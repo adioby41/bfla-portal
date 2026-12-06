@@ -22,8 +22,9 @@ PUBLIC_GET = {
 }
 # Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*).
 # Вход по коду (2fa) открыт любому вошедшему, но только про свою учётную запись (test_two_factor)
-# Кабинет судьи и поиск старта для своей книжки тоже только про себя (test_judges_registry)
-SKIP = {"logout", "live:op_logout", "two_factor", "two_factor_verify", "judging:me", "judging:search"}
+# Кабинет судьи, доска набора и поиск старта для своей книжки тоже только про себя (test_judges_registry,
+# test_judging_staffing)
+SKIP = {"logout", "live:op_logout", "two_factor", "two_factor_verify", "judging:me", "judging:search", "judging:board"}
 
 
 def _patterns(resolver=None, prefix=""):

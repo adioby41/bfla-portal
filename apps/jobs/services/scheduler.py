@@ -12,10 +12,17 @@ log = logging.getLogger(__name__)
 
 INTERVAL = 600  # секунд
 
+
+def _judging_reply_due() -> str:
+    """Судейство: напоминания о сроке ответа и снятие не ответивших (ТЗ 5.3)."""
+    from apps.judging.services.staffing import expire_due
+    return expire_due()
+
+
 # Задачи: имя → функция без аргументов, возвращает короткую строку для журнала.
-# Дальше сюда добавятся напоминания о сроке ответа судей и снятие назначений.
 JOBS = {
     "email_retry": outbox.retry_due,
+    "judging_reply_due": _judging_reply_due,
 }
 
 

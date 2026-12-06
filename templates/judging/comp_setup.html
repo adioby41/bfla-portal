@@ -1,0 +1,21 @@
+{% extends "judging/layout.html" %}
+{% block title %}Судейство: {{ c.name }}{% endblock %}
+{% block jg_comps %}on{% endblock %}
+{% block content %}
+<div class="jg-head">
+  <div class="jg-back"><a href="{% url 'judging:competitions' %}">← Соревнования</a></div>
+  <h1>{{ c.name }}</h1>
+  <p>{{ c.start_date|date:"d.m.Y" }}{% if c.end_date != c.start_date %}–{{ c.end_date|date:"d.m.Y" }}{% endif %} · {{ c.city }}. Судейство ещё не настроено.</p>
+</div>
+<section class="card stack">
+  <h2>Судейские поля</h2>
+  <div class="muted small">{% if region %}Регион определён по населённому пункту «{{ c.city }}», его можно поменять.{% else %}Населённый пункт «{{ c.city }}» не найден в справочнике: выберите регион вручную.{% endif %} От уровня зависит, кто утверждает состав: областные и районные регКС, остальные председатель РКС.</div>
+  <form method="post" class="stack">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    <div class="form-grid">{% for f in form %}{% if f.name != "official" and f.name != "show_college" %}<label class="lbl">{{ f.label }} {{ f }}{% for e in f.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>{% endif %}{% endfor %}</div>
+    <label class="lbl check"><span>{{ form.official }} {{ form.official.label }}</span></label>
+    <label class="lbl check"><span>{{ form.show_college }} {{ form.show_college.label }}</span></label>
+    <div><button class="jg-btn">Создать</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -7,6 +7,14 @@
   <p>Кабинет судьи · {{ judge.region }} · {% if award %}{{ award.category.name }}{% else %}без категории{% endif %} · <span class="jg-tag{% if judge.status == 'active' %} ok{% elif judge.status == 'rejected' or judge.status == 'suspended' %} err{% endif %}">{{ judge.get_status_display }}</span></p>
   {% if judge.specializations %}<div class="row-gap">{% for s in judge.specialization_labels %}<span class="jg-tag">{{ s }}</span>{% endfor %}</div>{% endif %}
 </div>
+{% if judge.status == "active" %}
+<section class="card stack">
+  <div class="jg-card-head"><h2>Назначения</h2><a class="jg-btn" href="{% url 'judging:board' %}">Доска набора</a></div>
+  {% for a in awaiting %}<div class="flash info">Ждёт вашего ответа до <b>{{ a.reply_by|date:"d.m.Y" }}</b>: {{ a.cj.competition.name }}, {{ a.position }}. <a href="{% url 'judging:board' %}">Ответить</a></div>{% endfor %}
+  {% for a in upcoming %}<div>{{ a.cj.competition.start_date|date:"d.m.Y" }} · <b>{{ a.cj.competition.name }}</b> · {{ a.position }} <span class="jg-tag ok">подтверждено</span></div>{% endfor %}
+  {% if not awaiting and not upcoming %}<div class="jg-empty">Назначений пока нет. Откликайтесь на старты на доске набора: когда главный судья откроет набор, придёт письмо.</div>{% endif %}
+</section>
+{% endif %}
 {% if judge.status == "candidate" %}<div class="flash info">Анкета у председателя коллегии ({{ judge.region }}). Пока её не подтвердили, можно внести прошлые старты: коллегия проверит их вместе с анкетой.</div>{% endif %}
 {% if judge.status == "rejected" %}<div class="flash error">Анкета отклонена: {{ judge.reject_reason }}</div>{% endif %}
 {% if judge.status == "suspended" %}<div class="flash error">Судейство приостановлено до успешной аттестации.</div>{% endif %}

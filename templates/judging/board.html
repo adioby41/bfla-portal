@@ -1,0 +1,51 @@
+{% extends "judging/layout.html" %}
+{% block title %}Доска набора · Судейство{% endblock %}
+{% block jg_board %}on{% endblock %}
+{% block content %}
+<div class="jg-head">
+  <div class="jg-back"><a href="{% url 'judging:me' %}">← Мой кабинет</a></div>
+  <h1>Назначения и <em>доска набора</em></h1>
+  <p>Откликайтесь на старты, где нужны судьи. Когда коллегия утвердит состав, назначение появится здесь: его нужно подтвердить до срока.</p>
+</div>
+
+<section class="card stack">
+  <h2>Мои назначения</h2>
+  {% for a in assignments %}
+  <div class="jg-row">
+    <div class="jg-card-head"><b>{{ a.cj.competition.name }}</b><span>{{ a.cj.competition.start_date|date:"d.m.Y" }}{% if a.cj.competition.end_date != a.cj.competition.start_date %}–{{ a.cj.competition.end_date|date:"d.m.Y" }}{% endif %}</span></div>
+    <div>{{ a.position }} · {{ a.cj.competition.city }} · <span class="jg-tag{% if a.status == 'confirmed' or a.status == 'worked' %} ok{% elif a.status == 'declined' or a.status == 'no_reply' or a.status == 'no_show' or a.status == 'rejected' %} err{% endif %}">{{ a.get_status_display }}{% if a.reserve %} · резерв{% endif %}</span>{% if a.status == 'approved' %} <span class="muted small">ответить до {{ a.reply_by|date:"d.m.Y" }}</span>{% endif %}</div>
+    {% if a.status == 'approved' or a.status == 'confirmed' %}
+    <form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="a" value="{{ a.pk }}">
+      {% if a.status == 'approved' %}<button class="jg-btn" name="action" value="accept">Подтверждаю</button>{% endif %}
+      <input class="field" name="reason" placeholder="Причина, если отказываетесь" style="min-width:240px">
+      <button class="jg-btn ghost" name="action" value="decline">Отказаться</button>
+    </form>
+    {% if a.status == 'confirmed' %}<div class="muted small">Отказ после подтверждения попадёт в личное дело с причиной.</div>{% endif %}
+    {% endif %}
+  </div>
+  {% empty %}<div class="jg-empty">Назначений пока нет. Откликнитесь на старт на доске набора ниже.</div>{% endfor %}
+</section>
+
+<section class="card stack" id="board">
+  <h2>Доска набора</h2>
+  {% if judge.status != 'active' %}<div class="jg-empty">Доска откроется, когда коллегия подтвердит вашу анкету.</div>{% endif %}
+  {% for cj in items %}
+  <div class="jg-row">
+    <div class="jg-card-head"><b>{{ cj.competition.name }}</b><span>{{ cj.competition.start_date|date:"d.m.Y" }}{% if cj.competition.end_date != cj.competition.start_date %}–{{ cj.competition.end_date|date:"d.m.Y" }}{% endif %}</span></div>
+    <div class="muted">{{ cj.competition.city }} · {{ cj.get_level_display|lower }} · свободно мест: <b class="mono">{{ cj.places }}</b>{% if cj.needs.all %} · нужны: {% for n in cj.needs.all %}{{ n.position.name|lower }} {{ n.count }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</div>
+    {% for o in cj.clash %}<div class="jg-tag">у вас уже есть назначение в эти дни: {{ o.cj.competition.name }}</div>{% endfor %}
+    {% if cj.my %}
+      <form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="cj" value="{{ cj.pk }}"><span class="jg-tag ok">вы откликнулись</span><button class="btn small">Отозвать отклик</button></form>
+    {% else %}
+      <details><summary class="jg-btn" style="display:inline-flex">Откликнуться</summary>
+      <form method="post" class="stack" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="action" value="respond"><input type="hidden" name="cj" value="{{ cj.pk }}">
+        <div class="lbl">Где можете работать<div class="row-gap">{% for ch in cj.form.groups %}<label style="display:inline-flex;gap:6px;align-items:center;border:1px solid #E3E3EA;border-radius:10px;padding:8px 12px">{{ ch.tag }} {{ ch.choice_label }}</label>{% endfor %}</div></div>
+        <div class="lbl">Дни (не отмечено: все дни)<div class="row-gap">{% for ch in cj.form.days %}<label style="display:inline-flex;gap:6px;align-items:center">{{ ch.tag }} {{ ch.choice_label }}</label>{% endfor %}</div></div>
+        <label class="lbl">Комментарий {{ cj.form.comment }}</label>
+        <div><button class="jg-btn">Отправить отклик</button></div>
+      </form></details>
+    {% endif %}
+  </div>
+  {% empty %}{% if judge.status == 'active' %}<div class="jg-empty">Сейчас набора нет. Мы пришлём письмо, когда главный судья откроет набор в вашем регионе.</div>{% endif %}{% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "judging/layout.html" %}
+{% block title %}Соревнования · Судейство{% endblock %}
+{% block jg_comps %}on{% endblock %}
+{% block content %}
+<div class="jg-head">
+  <h1>Соревнования</h1>
+  <p>Судейство соревнований календаря: потребность в судьях, набор, состав и утверждение. {% if show_past %}<a href="?">Ближайшие</a>{% else %}<a href="?past=1">Прошедшие</a>{% endif %}</p>
+</div>
+<section class="card stack">
+  <div class="table-scroll"><table class="jg-table">
+    <tr><th>Даты</th><th>Соревнование</th><th>Регион и уровень</th><th>Судейство</th><th></th></tr>
+    {% for r in rows %}<tr>
+      <td class="mono" style="white-space:nowrap">{{ r.c.start_date|date:"d.m" }}{% if r.c.end_date != r.c.start_date %}–{{ r.c.end_date|date:"d.m" }}{% endif %}<span class="sub">{{ r.c.start_date|date:"Y" }}</span></td>
+      <td class="name">{{ r.c.name }}<span class="sub">{{ r.c.city }}</span></td>
+      {% if r.cj %}
+      <td>{{ r.cj.region }}<span class="sub">{{ r.cj.get_level_display }}</span></td>
+      <td>{% if r.cj.staffed %}<span class="jg-tag ok">судьи набраны</span>{% elif r.cj.board_open %}<span class="jg-tag">набор открыт</span> <span class="sub">свободно мест: {{ r.places }}</span>{% else %}<span class="sub">набор не открыт</span>{% endif %}</td>
+      <td><a class="jg-btn dark" href="{% url 'judging:comp' r.c.pk %}">Открыть</a></td>
+      {% else %}
+      <td><span class="sub">{{ r.region|default:"регион не определён" }}</span></td>
+      <td><span class="sub">не настроено</span></td>
+      <td><a class="jg-btn ghost" href="{% url 'judging:comp' r.c.pk %}">Настроить</a></td>
+      {% endif %}
+    </tr>{% empty %}<tr><td colspan="5" class="jg-empty">Соревнований нет.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

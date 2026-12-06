@@ -20,7 +20,11 @@ def roles(request):
         pending_docs = DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count()
         pending_new = NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count()
     from apps.judging.services.access import can_open_review
-    return {"is_judging_chair": request.user.is_authenticated and can_open_review(request.user),
+    from .services import grants
+    chair = request.user.is_authenticated and can_open_review(request.user)
+    staff = chair or (request.user.is_authenticated and grants.active(request.user).filter(
+        role__in=("rks_member", "chief_judge", "chief_secretary")).exists())
+    return {"is_judging_chair": chair, "is_judging_staff": staff,
             "two_factor_missing": two_factor_missing, "online_now": online_now(), "is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,

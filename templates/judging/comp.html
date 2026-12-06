@@ -1,0 +1,133 @@
+{% extends "judging/layout.html" %}
+{% block title %}Судейство: {{ c.name }}{% endblock %}
+{% block jg_comps %}on{% endblock %}
+{% block content %}
+<div class="jg-head">
+  <div class="jg-back"><a href="{% url 'judging:competitions' %}">← Соревнования</a></div>
+  <h1>{{ c.name }}</h1>
+  <p>{{ c.start_date|date:"d.m.Y" }}{% if c.end_date != c.start_date %}–{{ c.end_date|date:"d.m.Y" }}{% endif %} · {{ c.city }} · {{ cj.region }} · {{ cj.get_level_display|lower }}{% if not cj.official %} · не в календарном плане{% endif %}
+  · {% if cj.staffed %}<span class="jg-tag ok">судьи набраны</span>{% elif cj.board_open %}<span class="jg-tag">набор открыт</span>{% else %}<span class="jg-tag">набор не открыт</span>{% endif %}</p>
+  <p style="font-size:15px">Главный судья: <b>{{ chief_judge.get_full_name|default:"не назначен" }}</b> · главный секретарь: <b>{{ chief_secretary.get_full_name|default:"не назначен" }}</b> · ответить на назначение до <b class="mono">{{ cj.reply_by|date:"d.m.Y"|default:"—" }}</b></p>
+</div>
+<div class="jg-stats">
+  <div class="jg-stat"><span class="n">{{ places }}</span><span class="t">свободных мест</span></div>
+  <div class="jg-stat"><span class="n">{{ proposed|length }}</span><span class="t">предложено, ждёт утверждения</span></div>
+  <div class="jg-stat"><span class="n">{{ responses|length }}</span><span class="t">откликов с доски</span></div>
+</div>
+
+{% if r.propose %}
+<section class="card stack">
+  <h2>Набор</h2>
+  <form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="board">
+    {% if not cj.board_open or cj.staffed %}<button class="jg-btn" name="open" value="1">Открыть набор</button>
+    <span class="muted small">Старт появится на доске набора{% if cj.regional %} у судей региона «{{ cj.region }}»{% else %} у всех судей{% endif %}, им придёт письмо.</span>{% endif %}
+    {% if cj.board_open and not cj.staffed %}<input type="hidden" name="open" value="1"><button class="jg-btn dark" name="staffed" value="1">Судьи набраны</button><span class="muted small">Старт уйдёт с доски, новые отклики не принимаются.</span>{% endif %}
+  </form>
+</section>
+{% endif %}
+
+<section class="card stack" id="staff">
+  <h2>Состав</h2>
+  {% for n in needs %}
+  <div class="jg-row">
+    <div class="jg-card-head"><b>{{ n.position }} · {{ n.filled }} из {{ n.count }}{% if n.min_category %} <span class="sub" style="display:inline">· не ниже {{ n.min_category.short }}</span>{% endif %}</b>
+      {% if r.propose %}<a class="jg-btn ghost" href="?pick={{ n.pk }}#pick">Подобрать</a>{% endif %}</div>
+    {% for a in n.rows %}<div class="row-gap" style="justify-content:space-between">
+      <span><b>{{ a.judge.person.full_name }}</b> <span class="jg-tag{% if a.status == 'confirmed' or a.status == 'worked' %} ok{% elif a.status == 'declined' or a.status == 'no_reply' or a.status == 'no_show' or a.status == 'rejected' %} err{% endif %}">{{ a.get_status_display }}{% if a.reserve %} · резерв{% endif %}</span>
+        {% if a.status == 'approved' %}<span class="muted small">до {{ a.reply_by|date:"d.m.Y" }}</span>{% endif %}{% if a.reason and not a.reserve %}<span class="muted small"> · {{ a.reason }}</span>{% endif %}</span>
+      <span class="row-gap">
+        {% if a.status == 'proposed' and r.propose %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="unpropose"><input type="hidden" name="a" value="{{ a.pk }}"><button class="btn small">Убрать</button></form>{% endif %}
+        {% if r.approve and a.status == 'approved' %}<form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="reject"><input type="hidden" name="a" value="{{ a.pk }}"><input class="field" name="comment" placeholder="Комментарий"><button class="btn small">Отклонить</button></form>{% endif %}
+      </span>
+    </div>{% empty %}<div class="muted small">Пока никого.</div>{% endfor %}
+  </div>
+  {% empty %}<div class="jg-empty">Потребность в судьях не задана.{% if r.setup %} Добавьте должности в «Настройках» ниже.{% endif %}</div>{% endfor %}
+  {% if extra %}<div class="jg-row"><b>Вне потребности</b>{% for a in extra %}<div>{{ a.judge.person.full_name }} · {{ a.position }} · {{ a.get_status_display }}</div>{% endfor %}</div>{% endif %}
+</section>
+
+{% if pick %}
+<section class="card stack" id="pick">
+  <div class="jg-card-head"><h2>Подбор: {{ pick.position }}</h2><a href="?#staff" class="small">Закрыть</a></div>
+  <div class="muted small">Сначала откликнувшиеся, потом без пересечений и пометок, потом кто давно не судил. Решение за вами: можно предложить больше судей, чем мест, лишние при утверждении уйдут в резерв.</div>
+  <div class="table-scroll"><table class="jg-table">
+    <tr><th>Судья</th><th>Категория</th><th>Отклик</th><th>Внимание</th><th>Судил</th><th></th></tr>
+    {% for x in pick.cands %}<tr>
+      <td class="name">{{ x.judge.person.full_name }}<span class="sub">{{ x.judge.region }}</span></td>
+      <td>{{ x.award.category.short|default:"—" }}</td>
+      <td>{% if x.response %}{{ x.response.group_labels|join:", " }}<span class="sub">{{ x.response.days|length }} дн.{% if x.response.comment %} · {{ x.response.comment }}{% endif %}</span>{% else %}<span class="sub">нет</span>{% endif %}</td>
+      <td>{% for o in x.overlaps %}<span class="jg-tag">пересечение: {{ o.cj.competition.name|truncatechars:28 }}</span> {% endfor %}{% for b in x.busy %}<span class="jg-tag">занят {{ b.date_from|date:"d.m" }}–{{ b.date_to|date:"d.m" }}</span> {% endfor %}{% for nt in x.notes %}<span class="jg-tag err">{{ nt.get_kind_display|lower }}</span> {% endfor %}{% if x.stale %}<span class="jg-tag">давно не судил</span>{% endif %}</td>
+      <td class="mono">{{ x.last|date:"m.Y"|default:"—" }}</td>
+      <td>{% if x.taken %}<span class="sub">уже в составе</span>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="propose"><input type="hidden" name="judge" value="{{ x.judge.pk }}"><input type="hidden" name="position" value="{{ pick.position_id }}"><button class="jg-btn">Предложить</button></form>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="jg-empty">Подходящих действующих судей нет{% if cj.regional %} в регионе «{{ cj.region }}»{% endif %}{% if pick.min_category %} с категорией не ниже {{ pick.min_category.short }}{% endif %}.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+{% if r.approve and proposed %}
+<section class="card stack">
+  <h2>Утверждение состава</h2>
+  <div class="muted small">Отметьте, кого утверждаете. Утверждённым придёт письмо, ответить нужно до {{ cj.reply_by|date:"d.m.Y"|default:"срока" }}. Неотмеченные на те же должности уйдут в резерв.</div>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="approve">
+    {% for a in proposed %}<label class="lbl check"><span><input type="checkbox" name="a" value="{{ a.pk }}" checked> <b>{{ a.judge.person.full_name }}</b> · {{ a.position }}</span></label>{% endfor %}
+    <div><button class="jg-btn">Утвердить</button></div>
+  </form>
+</section>
+{% elif proposed %}
+<section class="card stack"><h2>Ждёт утверждения</h2><div class="muted small">{% if cj.regional %}Состав утверждает председатель регКС региона (пока его нет, председатель РКС){% else %}Состав утверждает председатель РКС{% endif %}.</div></section>
+{% endif %}
+
+{% if responses %}
+<section class="card stack">
+  <h2>Отклики с доски</h2>
+  <div class="table-scroll"><table class="jg-table">
+    <tr><th>Судья</th><th>Где может</th><th>Дни</th><th>Комментарий</th></tr>
+    {% for x in responses %}<tr><td class="name">{{ x.judge.person.full_name }}<span class="sub">{{ x.judge.region }}</span></td><td>{{ x.group_labels|join:", " }}</td><td class="mono">{% for d in x.days %}{{ d|slice:"8:10" }}.{{ d|slice:"5:7" }} {% endfor %}</td><td>{{ x.comment }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+{% if r.mark and started and to_mark %}
+<section class="card stack">
+  <h2>Факт работы</h2>
+  <div class="muted small">Отработанное сразу попадает в книжку судьи и считается к категории. «Не явился» ставит пометку в личное дело. Отзыв видят судья и коллегии.</div>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="mark">
+    <div class="table-scroll"><table class="jg-table">
+      <tr><th>Судья</th><th>Итог</th><th>Дни работы</th><th>Отзыв</th></tr>
+      {% for a in to_mark %}<tr>
+        <td class="name">{{ a.judge.person.full_name }}<span class="sub">{{ a.position }}</span></td>
+        <td style="white-space:nowrap"><label><input type="radio" name="res-{{ a.pk }}" value="worked"{% if a.status != 'no_show' %} checked{% endif %}> отработал</label><br><label><input type="radio" name="res-{{ a.pk }}" value="no_show"{% if a.status == 'no_show' %} checked{% endif %}> не явился</label></td>
+        <td>{% for d in days %}<label style="white-space:nowrap;margin-right:8px"><input type="checkbox" name="days-{{ a.pk }}" value="{{ d|date:'Y-m-d' }}"{% if d|date:'Y-m-d' in a.days or not a.days %} checked{% endif %}> {{ d|date:"d.m" }}</label>{% endfor %}</td>
+        <td><input class="field" name="review-{{ a.pk }}" value="{{ a.review }}" placeholder="по желанию"></td>
+      </tr>{% endfor %}
+    </table></div>
+    <div><button class="jg-btn">Сохранить</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if r.setup %}
+<section class="card stack">
+  <h2>Настройки</h2>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="setup">
+    <div class="form-grid">{% for f in setup_form %}{% if f.name != "official" and f.name != "show_college" %}<label class="lbl">{{ f.label }} {{ f }}</label>{% endif %}{% endfor %}</div>
+    <label class="lbl check"><span>{{ setup_form.official }} {{ setup_form.official.label }}</span></label>
+    <label class="lbl check"><span>{{ setup_form.show_college }} {{ setup_form.show_college.label }}</span></label>
+    <div><button class="jg-btn dark">Сохранить</button></div>
+  </form>
+  <div class="form-grid">
+    <form method="post" class="lbl">{% csrf_token %}<input type="hidden" name="action" value="chief_judge">Главный судья
+      <select class="field" name="judge" onchange="this.form.submit()"><option value="">не назначен</option>{% for j in judges %}<option value="{{ j.pk }}"{% if chief_judge and j.person.user_id == chief_judge.pk %} selected{% endif %}>{{ j.person.full_name }} · {{ j.region }}</option>{% endfor %}</select></form>
+    <form method="post" class="lbl">{% csrf_token %}<input type="hidden" name="action" value="chief_secretary">Главный секретарь
+      <select class="field" name="judge" onchange="this.form.submit()"><option value="">не назначен</option>{% for j in judges %}<option value="{{ j.pk }}"{% if chief_secretary and j.person.user_id == chief_secretary.pk %} selected{% endif %}>{{ j.person.full_name }} · {{ j.region }}</option>{% endfor %}</select></form>
+  </div>
+  <h3 style="margin:8px 0 0;color:#232357">Потребность в судьях</h3>
+  <div class="table-scroll"><table class="jg-table">
+    {% for n in needs %}<tr><td>{{ n.position }}</td><td class="mono">{{ n.count }}</td><td>{{ n.min_category.short|default:"любая" }}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="need_del"><input type="hidden" name="need" value="{{ n.pk }}"><button class="btn small">Убрать</button></form></td></tr>{% endfor %}
+  </table></div>
+  <form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="need_add">
+    {% for f in need_form %}<label class="lbl">{{ f.label }} {{ f }}</label>{% endfor %}
+    <div class="lbl" style="justify-content:flex-end"><button class="jg-btn dark">Добавить</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
