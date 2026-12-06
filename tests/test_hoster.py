@@ -25,7 +25,7 @@ def api(settings, monkeypatch):
             return {"payload": {"accessToken": "tok"}}
         assert headers == {"Access-Token": "tok"}
         if path == "/cloud/orders":
-            return {"payload": [{"id": 13800, "balance": "1671.77"}]}
+            return {"payload": {"orders": [{"id": 13800, "balance": "1671.77"}]}}   # как отвечает hoster.by
         if path == "/cloud/orders/13800/vm":
             return {"payload": {"vm": [OTHER, VM]}}
         if path.endswith("/reboot"):

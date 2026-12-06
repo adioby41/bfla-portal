@@ -24,7 +24,9 @@ def test_failed_mail_is_retried_then_sent(db):
     assert m.sent_at is None and m.attempts == 1 and "SMTP" in m.error
     assert outbox.retry_due() == "отправлено 0, не удалось 0"     # ещё рано
     OutboxEmail.objects.filter(pk=m.pk).update(next_try=timezone.now())
-    call_command("run_scheduler", "--once")
+    # В тесте всё идёт внутри транзакции: на PostgreSQL close_old_connections закрыл бы подключение посреди неё
+    with mock.patch("apps.jobs.management.commands.run_scheduler.close_old_connections"):
+        call_command("run_scheduler", "--once")
     m.refresh_from_db()
     assert m.sent_at and len(mail.outbox) == 1
     assert JobRun.objects.get(name="email_retry").ok
