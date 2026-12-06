@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Region
@@ -14,7 +15,7 @@ from apps.competitions.models import Competition
 
 from .forms import BecomeForm, BusyForm, CheckForm, PastForm
 from .models import Judge, JudgeCategory, PastCompetition, Unavailability
-from .services import access, registry
+from .services import access, notify, registry
 
 
 def _my_judge(request):
@@ -75,6 +76,7 @@ def become(request):
         else:
             if not logged_in:
                 login(request, judge.person.user, backend="django.contrib.auth.backends.ModelBackend")
+            notify.new_candidate(judge, request.build_absolute_uri(reverse("judging:review")))
             messages.success(request, f"Анкета отправлена. Её рассмотрит председатель коллегии: {judge.region}.")
             return redirect("judging:me")
     return render(request, "judging/become.html", {"form": form, "logged_in": logged_in,
@@ -160,6 +162,7 @@ def review(request):
         "regions": sorted(Region.objects.filter(pk__in=access.chair_region_ids(request.user)).values_list(
             "name", flat=True)),
         "republic": access.is_republic(request.user),
+        "all_regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),
     })
 
 
@@ -171,6 +174,7 @@ def decide(request, pk):
         raise PermissionDenied
     if request.POST.get("action") == "confirm":
         registry.confirm(judge, request.user)
+        notify.decided(judge, request.build_absolute_uri(reverse("judging:me")))
         messages.success(request, f"{judge}: подтверждён судьёй.")
     else:
         reason = request.POST.get("reason", "").strip()
@@ -178,6 +182,7 @@ def decide(request, pk):
             messages.error(request, "Укажите причину отклонения: судья её увидит.")
             return redirect("judging:review")
         registry.reject(judge, request.user, reason)
+        notify.decided(judge, request.build_absolute_uri(reverse("judging:become")))
         messages.success(request, f"{judge}: анкета отклонена.")
     return redirect("judging:review")
 
@@ -199,5 +204,42 @@ def check(request, pk):
         return redirect("judging:review")
     registry.check_past(item, request.user, ok=ok, comment=d["comment"], level=d["level"], kind=d["kind"],
                         official=d["official"])
+    if not ok:
+        notify.past_returned(item, request.build_absolute_uri(reverse("judging:me")))
     messages.success(request, f"{item}: {'подтверждено' if ok else 'возвращено судье'}.")
+    return redirect("judging:review")
+
+
+@login_required
+@require_POST
+def invite(request):
+    """Приглашение по email (ТЗ 7.2, путь 1): учётная запись без пароля и ссылка задать пароль."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.validators import validate_email
+    from django.core.exceptions import ValidationError
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    if not access.can_open_review(request.user):
+        raise PermissionDenied
+    email = request.POST.get("email", "").strip().lower()
+    region_ids = access.chair_region_ids(request.user)
+    region = Region.objects.filter(pk=request.POST.get("region") or 0).first() if access.is_republic(request.user) \
+        else Region.objects.filter(pk__in=region_ids).first()
+    try:
+        validate_email(email)
+    except ValidationError:
+        messages.error(request, "Проверьте email.")
+        return redirect("judging:review")
+    User = get_user_model()
+    user = User.objects.filter(email__iexact=email).first() or User.objects.filter(username__iexact=email).first()
+    if user is None:
+        user = User.objects.create_user(email, email=email)
+        user.set_unusable_password()
+        user.save()
+    link = request.build_absolute_uri(reverse("password_reset_confirm", kwargs={
+        "uidb64": urlsafe_base64_encode(force_bytes(user.pk)), "token": default_token_generator.make_token(user)}))
+    notify.invite(email, region or "", link)
+    messages.success(request, f"Приглашение отправлено на {email}.")
     return redirect("judging:review")

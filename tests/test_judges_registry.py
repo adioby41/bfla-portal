@@ -140,3 +140,30 @@ def test_reject_needs_reason(db, client):
     client.post(reverse("judging:decide", args=[j.pk]), {"action": "reject", "reason": "Не из лёгкой атлетики"})
     j.refresh_from_db()
     assert j.status == "rejected"
+
+
+def test_notifications_and_invite(db, client):
+    from django.core import mail
+    from django.urls import reverse
+    brest, _ = regions()
+    chair = user("chair")
+    chair.email = "chair@example.org"
+    chair.save()
+    grants.grant(chair, "reg_chair", region=brest)
+    client.post(reverse("judging:become"), {
+        "last": "Сидорова", "first": "Анна", "birth": "1990-05-06", "sex": "F", "region": brest.pk,
+        "email": "anna@example.org", "phone": "1", "password": "Pass-12345", "consent": "on"})
+    assert [m.to for m in mail.outbox] == [["chair@example.org"]]
+    client.force_login(chair)
+    j = Judge.objects.get()
+    client.post(reverse("judging:decide", args=[j.pk]), {"action": "confirm"})
+    assert mail.outbox[-1].to == ["anna@example.org"] and "подтверждены" in mail.outbox[-1].subject
+    client.post(reverse("judging:invite"), {"email": "New@Example.org"})
+    m = mail.outbox[-1]
+    assert m.to == ["new@example.org"] and "/password/reset/" in m.body
+    link = m.body.split("http://testserver")[1].split()[0]
+    client.logout()
+    r = client.get(link, follow=True)
+    r = client.post(r.redirect_chain[-1][0], {"new_password1": "Strong-Pass-1", "new_password2": "Strong-Pass-1"})
+    assert r.status_code == 302
+    assert client.login(username="new@example.org", password="Strong-Pass-1")

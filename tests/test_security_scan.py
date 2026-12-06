@@ -18,6 +18,7 @@ PUBLIC_GET = {
     "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "lynx:online",
     "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
     "competitions:callroom_pdf", "media", "judging:registry", "judging:become",
+    "password_reset", "password_reset_done", "password_reset_confirm", "password_reset_complete",
 }
 # Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*).
 # Вход по коду (2fa) открыт любому вошедшему, но только про свою учётную запись (test_two_factor)
