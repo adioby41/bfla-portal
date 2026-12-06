@@ -14,6 +14,7 @@ urlpatterns = [
     path("judges/invite/", views.invite, name="invite"),
     path("judges/board/", views_staff.board, name="board"),
     path("judges/competitions/", views_staff.competitions, name="competitions"),
+    path("judges/reports.xlsx", views_staff.reports, name="reports"),
     path("judges/c/<int:pk>/", views_staff.comp, name="comp"),
     path("judges/<int:pk>/", views.card, name="card"),
     path("judges/<int:pk>/decide/", views.decide, name="decide"),

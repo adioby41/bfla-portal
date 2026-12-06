@@ -279,6 +279,9 @@ class CompetitionJudging(models.Model):
     board_open = models.BooleanField("набор открыт", default=False)
     staffed = models.BooleanField("судьи набраны", default=False)
     show_college = models.BooleanField("показывать судейскую коллегию на странице соревнования", default=False)
+    cancelled = models.BooleanField("соревнование отменено", default=False)
+    dates = models.CharField("даты, на которые утверждён состав", max_length=25, blank=True,
+                             help_text="Для переноса: если даты соревнования поменялись, подтверждения сбрасываются")
     created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -358,9 +361,10 @@ class Assignment(models.Model):
         CANCELLED = "cancelled", "Отменено"
         WORKED = "worked", "Отработано"
         NO_SHOW = "no_show", "Не явился"
+        ONSITE = "onsite", "Замена на месте, ждёт решения"
 
     # Действующие назначения: занимают место
-    LIVE = (Status.PROPOSED, Status.APPROVED, Status.CONFIRMED, Status.WORKED)
+    LIVE = (Status.PROPOSED, Status.APPROVED, Status.CONFIRMED, Status.WORKED, Status.ONSITE)
 
     cj = models.ForeignKey(CompetitionJudging, on_delete=models.CASCADE, related_name="assignments")
     judge = models.ForeignKey(Judge, on_delete=models.PROTECT, related_name="assignments")
@@ -376,6 +380,9 @@ class Assignment(models.Model):
     was_confirmed = models.BooleanField(default=False)
     reason = models.CharField("причина или комментарий", max_length=255, blank=True)
     review = models.TextField("отзыв главного судьи", blank=True)
+    replaces = models.ForeignKey("self", verbose_name="заменил", on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="+")
+    onsite_reminded = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -399,3 +406,19 @@ class AssignmentLog(models.Model):
 
     class Meta:
         ordering = ["at", "pk"]
+
+
+class ChiefReport(models.Model):
+    """Отчёт главного судьи после соревнования (ТЗ 5.6). Видят председатели регКС и РКС."""
+
+    cj = models.OneToOneField(CompetitionJudging, on_delete=models.CASCADE, related_name="report")
+    staff = models.TextField("состав и работа судей", blank=True)
+    organization = models.TextField("замечания к организации", blank=True)
+    equipment = models.TextField("замечания к оборудованию", blank=True)
+    other = models.TextField("прочее", blank=True)
+    author = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "отчёт главного судьи"
+        verbose_name_plural = "отчёты главных судей"

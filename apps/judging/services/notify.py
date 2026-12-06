@@ -120,3 +120,41 @@ def board_opened(cj, emails: list[str]) -> None:
         outbox.queue([e], f"Нужны судьи: {c.name}",
                      f"Открыт набор судей.\n\n{c.name}\n{_dates(c)}, {c.city}\n\nОткликнуться: {_me()}",
                      try_now=False)
+
+
+def _approver_emails(cj) -> list[str]:
+    from apps.judging.models import REGIONAL_LEVELS
+    if cj.level in REGIONAL_LEVELS:
+        return chair_emails(cj.region)
+    return sorted(g.user.email for g in grants.active().filter(role="rks_chair").select_related("user")
+                  if g.user.email)
+
+
+def onsite(a, reminder=False) -> None:
+    to = _approver_emails(a.cj)
+    if not to:
+        return
+    c = a.cj.competition
+    head = "Напоминание: " if reminder else ""
+    outbox.queue(to, f"{head}Замена на месте ждёт решения: {c.name}",
+                 f"Главный судья поставил на место {a.judge} ({a.position})"
+                 + (f" вместо {a.replaces.judge}" if a.replaces_id else "") + ".\n\n"
+                 "Если за 14 дней замену не отклонить, она засчитается сама и пойдёт в книжку судьи.\n\n"
+                 f"{_staff_url(a.cj)}")
+
+
+def moved(a) -> None:
+    if not a.judge.email:
+        return
+    c = a.cj.competition
+    outbox.queue([a.judge.email], f"Перенос: {c.name}, новые даты {_dates(c)}",
+                 f"Соревнование «{c.name}» перенесено на {_dates(c)}. Ваше назначение ({a.position}) сохранено, "
+                 f"но его нужно подтвердить заново до {a.reply_by:%d.%m.%Y}.\n\n{_me()}")
+
+
+def cancelled(a) -> None:
+    if not a.judge.email:
+        return
+    c = a.cj.competition
+    outbox.queue([a.judge.email], f"Отменено: {c.name}",
+                 f"Соревнование «{c.name}» ({_dates(c)}) отменено. Назначение закрыто, пометок в личном деле нет.")

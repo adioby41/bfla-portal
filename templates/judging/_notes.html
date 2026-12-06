@@ -1,5 +1,6 @@
 <div class="table-scroll"><table class="jg-table">
-  <tr><th>Дата</th><th>Пометка</th><th>Причина</th></tr>
-  {% for n in notes %}<tr><td class="mono">{{ n.created_at|date:"d.m.Y" }}</td><td>{{ n.get_kind_display }}{% if n.removed_at %} <span class="muted small">(снята{% if n.removed_reason %}: {{ n.removed_reason }}{% endif %})</span>{% endif %}</td><td>{{ n.text }}</td></tr>
+  <tr><th>Дата</th><th>Пометка</th><th>Причина или текст</th>{% if removable %}<th></th>{% endif %}</tr>
+  {% for n in notes %}<tr><td class="mono">{{ n.created_at|date:"d.m.Y" }}</td><td>{{ n.get_kind_display }}{% if n.competition %}<span class="sub">{{ n.competition.name }}</span>{% endif %}{% if n.removed_at %} <span class="muted small">(снята{% if n.removed_reason %}: {{ n.removed_reason }}{% endif %})</span>{% endif %}</td><td>{{ n.text }}</td>
+    {% if removable %}<td>{% if n.pk in removable %}<form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="remove_note"><input type="hidden" name="note" value="{{ n.pk }}"><input class="field" name="reason" placeholder="Почему снимаете" required><button class="btn small">Снять</button></form>{% endif %}</td>{% endif %}</tr>
   {% empty %}<tr><td colspan="3" class="muted">Пометок нет.</td></tr>{% endfor %}
 </table></div>

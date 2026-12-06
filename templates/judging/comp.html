@@ -6,7 +6,7 @@
   <div class="jg-back"><a href="{% url 'judging:competitions' %}">← Соревнования</a></div>
   <h1>{{ c.name }}</h1>
   <p>{{ c.start_date|date:"d.m.Y" }}{% if c.end_date != c.start_date %}–{{ c.end_date|date:"d.m.Y" }}{% endif %} · {{ c.city }} · {{ cj.region }} · {{ cj.get_level_display|lower }}{% if not cj.official %} · не в календарном плане{% endif %}
-  · {% if cj.staffed %}<span class="jg-tag ok">судьи набраны</span>{% elif cj.board_open %}<span class="jg-tag">набор открыт</span>{% else %}<span class="jg-tag">набор не открыт</span>{% endif %}</p>
+  · {% if cj.cancelled %}<span class="jg-tag err">соревнование отменено</span>{% elif cj.staffed %}<span class="jg-tag ok">судьи набраны</span>{% elif cj.board_open %}<span class="jg-tag">набор открыт</span>{% else %}<span class="jg-tag">набор не открыт</span>{% endif %}</p>
   <p style="font-size:15px">Главный судья: <b>{{ chief_judge.get_full_name|default:"не назначен" }}</b> · главный секретарь: <b>{{ chief_secretary.get_full_name|default:"не назначен" }}</b> · ответить на назначение до <b class="mono">{{ cj.reply_by|date:"d.m.Y"|default:"—" }}</b></p>
 </div>
 <div class="jg-stats">
@@ -15,7 +15,7 @@
   <div class="jg-stat"><span class="n">{{ responses|length }}</span><span class="t">откликов с доски</span></div>
 </div>
 
-{% if r.propose %}
+{% if r.propose and not cj.cancelled %}
 <section class="card stack">
   <h2>Набор</h2>
   <form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="board">
@@ -105,6 +105,51 @@
 </section>
 {% endif %}
 
+
+{% if onsite and r.approve %}
+<section class="card stack">
+  <h2>Замены на месте ждут решения</h2>
+  <div class="muted small">Если за 14 дней замену не отклонить, она засчитается сама и пойдёт в книжку судьи.</div>
+  {% for a in onsite %}<form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="a" value="{{ a.pk }}">
+    <span><b>{{ a.judge.person.full_name }}</b> · {{ a.position }}{% if a.replaces %} · вместо {{ a.replaces.judge.person.full_name }}{% endif %} <span class="muted small">с {{ a.created_at|date:"d.m.Y" }}</span></span>
+    <button class="jg-btn" name="action" value="onsite_ok">Подтвердить</button><input class="field" name="comment" placeholder="Комментарий, если отклоняете"><button class="jg-btn ghost" name="action" value="onsite_no">Отклонить</button>
+  </form>{% endfor %}
+</section>
+{% endif %}
+
+{% if r.mark and started and not cj.cancelled %}
+<section class="card stack">
+  <h2>Замена на месте</h2>
+  <div class="muted small">Если судья выбыл в дни соревнования, поставьте на его место другого. Замену подтверждает {% if cj.regional %}председатель регКС (пока его нет, председатель РКС){% else %}председатель РКС{% endif %}.</div>
+  <form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="onsite">
+    <label class="lbl">Кого ставим<select class="field" name="judge" required><option value="">выберите судью</option>{% for j in all_judges %}<option value="{{ j.pk }}">{{ j.person.full_name }} · {{ j.region }}</option>{% endfor %}</select></label>
+    <label class="lbl">Должность<select class="field" name="position" required>{% for p in positions %}<option value="{{ p.pk }}">{{ p }}</option>{% endfor %}</select></label>
+    <label class="lbl">Вместо кого<select class="field" name="replaces"><option value="">новое место</option>{% for a in replaceable %}<option value="{{ a.pk }}">{{ a.judge.person.full_name }} · {{ a.position }}</option>{% endfor %}</select></label>
+    <div class="lbl" style="justify-content:flex-end"><button class="jg-btn dark">Поставить</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if r.mark and ended or report and r.setup %}
+<section class="card stack">
+  <h2>Отчёт главного судьи</h2>
+  {% if r.mark %}
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="report">
+    <label class="lbl">Состав и работа судей<textarea class="field" name="staff" rows="3">{{ report.staff }}</textarea></label>
+    <label class="lbl">Замечания к организации<textarea class="field" name="organization" rows="3">{{ report.organization }}</textarea></label>
+    <label class="lbl">Замечания к оборудованию<textarea class="field" name="equipment" rows="3">{{ report.equipment }}</textarea></label>
+    <label class="lbl">Прочее<textarea class="field" name="other" rows="2">{{ report.other }}</textarea></label>
+    <div><button class="jg-btn">Сохранить отчёт</button>{% if report %} <span class="muted small">сохранён {{ report.updated_at|date:"d.m.Y H:i" }}</span>{% endif %}</div>
+  </form>
+  {% else %}
+    <div><b>Состав и работа судей.</b> {{ report.staff|default:"—"|linebreaksbr }}</div>
+  <div><b>Организация.</b> {{ report.organization|default:"—"|linebreaksbr }}</div>
+  <div><b>Оборудование.</b> {{ report.equipment|default:"—"|linebreaksbr }}</div>
+  <div><b>Прочее.</b> {{ report.other|default:"—"|linebreaksbr }}</div>
+  <div class="muted small">{{ report.author.get_full_name }} · {{ report.updated_at|date:"d.m.Y H:i" }}</div>
+  {% endif %}
+</section>
+{% endif %}
 {% if r.setup %}
 <section class="card stack">
   <h2>Настройки</h2>
@@ -128,6 +173,13 @@
     {% for f in need_form %}<label class="lbl">{{ f.label }} {{ f }}</label>{% endfor %}
     <div class="lbl" style="justify-content:flex-end"><button class="jg-btn dark">Добавить</button></div>
   </form>
+  {% if not cj.cancelled %}
+  <details><summary class="btn small">Отменить соревнование</summary>
+    <form method="post" class="row-gap" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+      <span class="muted small">Все назначения закроются без пометок и без записи в книжку, судьям уйдёт письмо. Перенос дат делать не здесь: поменяйте даты соревнования, назначения обновятся сами.</span>
+      <input class="field" name="confirm" placeholder="впишите ОТМЕНА"><button class="jg-btn ghost">Отменить</button>
+    </form></details>
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}
