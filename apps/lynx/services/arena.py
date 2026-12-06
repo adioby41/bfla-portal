@@ -1,6 +1,7 @@
 """Справка о спортсменах для LIMIT Арены (представление участников на большом экране).
 
-Архив athletes.zip: athletes.csv (номер;фамилия;имя;вид;PB;SB;команда;фото) и photos/<номер>.<ext>.
+Архив athletes.zip: athletes.csv (номер;фамилия;имя;вид;PB;SB;команда;фото), photos/<номер>.<ext>
+и records.csv (вид;рекорд;кто;подпись) — рекорд РБ по видам: линейка в секторе прыжков в длину.
 Одна строка на спортсмена в виде: «вид» — номер вида в Lynx, PB и SB — в этой дисциплине.
 Контроллер Арены распаковывает архив в свою папку athletes.
 """
@@ -50,6 +51,41 @@ def arena_rows(competition) -> list[dict]:
     return out
 
 
+def arena_records(competition) -> list[dict]:
+    """Рекорд РБ (или ВНД по возрасту) для каждого вида соревнования с номером Lynx."""
+    from apps.athletes.models import NationalRecord
+    from apps.athletes.services.records import CATEGORY_FOR_AGE
+
+    number_events(competition)
+    out = []
+    for ev in competition.events.select_related("discipline", "age_group").exclude(lynx_number=None):
+        category = CATEGORY_FOR_AGE.get(ev.age_group.category) if ev.age_group_id else "RB"
+        if category is None:
+            continue
+        cands = list(NationalRecord.objects.filter(category=category, sex=ev.sex, discipline=ev.discipline)
+                     .order_by("variant", "id"))
+        # манеж — рекорд шорт-трека, если он есть
+        cands.sort(key=lambda r: r.short_track != competition.is_indoor)
+        if cands:
+            r = cands[0]
+            out.append({"вид": ev.lynx_number, "рекорд": r.result.strip(), "кто": r.athletes.strip(),
+                        "подпись": "Рекорд РБ" if r.category == "RB" else
+                        ("ВНД" if r.category == "VND" else f"ВНД {r.category}")})
+    return out
+
+
+RECORD_HEADER = ["вид", "рекорд", "кто", "подпись"]
+
+
+def records_csv(rows: list[dict]) -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+    writer.writerow(RECORD_HEADER)
+    for row in rows:
+        writer.writerow([row[h] for h in RECORD_HEADER])
+    return buf.getvalue()
+
+
 def arena_csv(rows: list[dict]) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
@@ -64,6 +100,7 @@ def arena_zip(competition) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("athletes.csv", arena_csv(rows).encode("utf-8-sig"))
+        z.writestr("records.csv", records_csv(arena_records(competition)).encode("utf-8-sig"))
         done = set()
         for row in rows:
             name = row["фото"]

@@ -45,3 +45,17 @@ def test_zip_download_for_organizer(comp, admin_client, client):
     rows = list(csv.reader(io.StringIO(text), delimiter=";"))
     assert rows[0] == ["номер", "фамилия", "имя", "вид", "PB", "SB", "команда", "фото"]
     assert len(rows) == 1 + 16        # 11 на 60 м и 5 в длину, черновик не идёт
+
+
+def test_records_for_events(comp):
+    from apps.athletes.models import NationalRecord
+    from apps.lynx.services.arena import arena_records
+    lj = comp.events.get(discipline__code="long-jump")
+    NationalRecord.objects.create(category="RB", sex="M", source_name="Прыжок в длину", discipline=lj.discipline,
+                                  result="8.38", athletes="Корнелюк С.")
+    NationalRecord.objects.create(category="RB", sex="M", source_name="Прыжок в длину (ш/т)", discipline=lj.discipline,
+                                  short_track=True, result="8.21", athletes="Шулепов")
+    rows = {r["вид"]: r for r in arena_records(comp)}
+    lj.refresh_from_db()
+    assert rows[lj.lynx_number]["рекорд"] == "8.21"          # манеж — шорт-трек
+    assert rows[lj.lynx_number]["подпись"] == "Рекорд РБ"
