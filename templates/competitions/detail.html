@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load judging_tags %}
 {% block title %}{{ competition.name }} · Портал БФЛА{% endblock %}
 {% block og_title %}{{ competition.name }}{% endblock %}
 {% block og_description %}{{ competition.start_date|date:"d.m" }}–{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}{% if competition.venue %}, {{ competition.venue }}{% endif %}{% if competition.age_groups_label %} · {{ competition.age_groups_label }}{% endif %}{% endblock %}
@@ -72,6 +73,7 @@
   </div>{% endfor %}
   </div>
   {% endif %}
+  {% judging_college competition %}
   {% if teams %}
   <h2>{% if competition.is_open_mode %}Участники{% else %}Подали заявки{% endif %}</h2>
   {% if stats.total %}<div class="stat-chips">

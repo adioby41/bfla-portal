@@ -95,3 +95,16 @@ def can_mark(user, cj) -> bool:
 def judge_sees(judge, cj) -> bool:
     """Доска набора: областные и районные старты только судьям своего региона."""
     return cj.on_board and (not cj.regional or judge.region_id == cj.region_id)
+
+
+def can_remove_note(user, note) -> bool:
+    """Снять пометку (ТЗ 3.2): «не явился» ГС своего соревнования, регКС региона, РКС; остальные регКС и РКС.
+    Отзывы ГС и неаттестацию здесь не снимают."""
+    if note.kind in ("review", "failed_att"):
+        return False
+    if can_review(user, note.judge):
+        return True
+    if note.kind == "no_show" and note.competition_id:
+        cj = getattr(note.competition, "judging", None)
+        return bool(cj and is_chief(user, cj))
+    return False

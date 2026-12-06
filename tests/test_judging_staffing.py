@@ -165,3 +165,102 @@ def test_pages(client, db):
     assert client.get(reverse("judging:comp", args=[cj.competition_id])).status_code == 403
     client.post(reverse("judging:board"), {"action": "accept", "a": cj.assignments.first().pk})
     assert cj.assignments.first().status == S.CONFIRMED
+
+
+# ───── этап 2б ─────
+
+def test_onsite_replacement(db):
+    j1, j2, j3 = judge(1), judge(2), judge(3)
+    cj = make_cj(start=TODAY, days=2)
+    a1 = staffing.propose(cj, j1, POS())
+    Assignment.objects.filter(pk=a1.pk).update(status=S.CONFIRMED)
+    a1.refresh_from_db()
+    rks = user("rks")
+    grants.grant(rks, "rks_chair")
+    rks.email = "rks@example.org"
+    rks.save()
+    rep = staffing.onsite_add(cj, j2, POS(), replaces=a1)
+    assert rep.status == S.ONSITE and any("Замена на месте" in m.subject for m in OutboxEmail.objects.all())
+    staffing.onsite_decide(rep, True, by=rks)
+    assert rep.status == S.WORKED and PastCompetition.objects.filter(assignment=rep).exists()
+    late = staffing.onsite_add(cj, j3, POS())
+    Assignment.objects.filter(pk=late.pk).update(created_at=timezone.now() - timedelta(days=8))
+    assert staffing.onsite_due() == (1, 0)
+    Assignment.objects.filter(pk=late.pk).update(created_at=timezone.now() - timedelta(days=15))
+    assert staffing.onsite_due() == (0, 1)
+    late.refresh_from_db()
+    assert late.status == S.WORKED
+
+
+def test_postpone_and_cancel(db):
+    j1, j2 = judge(1), judge(2)
+    cj = make_cj(start=TODAY + timedelta(days=30))
+    a1, a2 = staffing.propose(cj, j1, POS()), staffing.propose(cj, j2, Position.objects.get(name="Главный секретарь"))
+    staffing.approve(cj, [a1, a2])
+    staffing.reply(a1, True)
+    cj.refresh_from_db()
+    c = cj.competition
+    c.start_date += timedelta(days=7)
+    c.end_date += timedelta(days=7)
+    c.save()
+    staffing.expire_due()
+    a1.refresh_from_db()
+    assert a1.status == S.APPROVED and a1.reply_by == c.start_date - timedelta(days=5)
+    assert not j1.notes.exists()
+    assert any(m.subject.startswith("Перенос") for m in OutboxEmail.objects.all())
+    assert staffing.cancel(cj) == 2
+    a1.refresh_from_db()
+    assert a1.status == S.CANCELLED and not j1.notes.exists() and not PastCompetition.objects.exists()
+
+
+def test_remove_note_rights(db):
+    j1 = judge(1)
+    cj = make_cj(start=TODAY - timedelta(days=1))
+    a = staffing.propose(cj, j1, POS())
+    Assignment.objects.filter(pk=a.pk).update(status=S.CONFIRMED)
+    a.refresh_from_db()
+    staffing.mark(a, False)
+    note = j1.notes.get(kind=JudgeNote.Kind.NO_SHOW)
+    chief, stranger = user("chief"), user("stranger")
+    staffing.set_chief(cj, "chief_judge", chief)
+    assert access.can_remove_note(chief, note) and not access.can_remove_note(stranger, note)
+    with pytest.raises(staffing.StaffingError):
+        staffing.remove_note(note, chief, "")
+    staffing.remove_note(note, chief, "болезнь, справка")
+    assert note.removed_at and note.removed_reason == "болезнь, справка"
+
+
+def test_college_and_reports(client, db):
+    j1 = judge(1)
+    cj = make_cj()
+    a = staffing.propose(cj, j1, POS())
+    Assignment.objects.filter(pk=a.pk).update(status=S.CONFIRMED)
+    from apps.judging.templatetags.judging_tags import judging_college
+    assert judging_college(cj.competition)["rows"] == []
+    cj.show_college = True
+    cj.save()
+    assert [x.pk for x in judging_college(cj.competition)["rows"]] == [a.pk]
+    rks = user("rks")
+    grants.grant(rks, "rks_chair")
+    client.force_login(rks)
+    r = client.get(reverse("judging:reports"))
+    assert r.status_code == 200 and r["Content-Type"].startswith("application/vnd.openxml")
+    client.force_login(j1.person.user)
+    assert client.get(reverse("judging:reports")).status_code == 403
+
+
+def test_started_comp_page_for_chief(client, db):
+    j1 = judge(1)
+    cj = make_cj(start=TODAY - timedelta(days=1))
+    a = staffing.propose(cj, j1, POS())
+    Assignment.objects.filter(pk=a.pk).update(status=S.CONFIRMED)
+    chief = user("chief")
+    staffing.set_chief(cj, "chief_judge", chief)
+    client.force_login(chief)
+    page = client.get(reverse("judging:comp", args=[cj.competition_id])).content.decode()
+    assert "Факт работы" in page and "Замена на месте" in page and "Отчёт главного судьи" in page
+    client.post(reverse("judging:comp", args=[cj.competition_id]), {"action": "report", "organization": "свет"})
+    assert cj.report.organization == "свет"
+    cj.show_college = True
+    cj.save()
+    assert "Судейская коллегия" in client.get(reverse("competitions:detail", args=[cj.competition_id])).content.decode()

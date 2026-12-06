@@ -178,10 +178,24 @@ def card(request, pk):
     private = access.can_see_private(request.user, judge)
     if not private and not (judge.public and judge.status == Judge.Status.ACTIVE):
         raise PermissionDenied
+    if request.method == "POST" and request.POST.get("action") == "remove_note":
+        from .models import JudgeNote
+        from .services import staffing
+        note = get_object_or_404(JudgeNote, pk=request.POST.get("note"), judge=judge, removed_at__isnull=True)
+        if not access.can_remove_note(request.user, note):
+            raise PermissionDenied
+        try:
+            staffing.remove_note(note, request.user, request.POST.get("reason", ""))
+            messages.success(request, "Пометка снята.")
+        except staffing.StaffingError as exc:
+            messages.error(request, str(exc))
+        return redirect("judging:card", pk)
     return render(request, "judging/card.html", {
         "judge": judge, "private": private, "award": judge.current_award(),
         "awards": judge.awards.select_related("category") if private else [],
-        "notes": judge.notes.all() if private else [],
+        "notes": [n for n in judge.notes.select_related("competition")] if private else [],
+        "removable": {n.pk for n in judge.notes.filter(removed_at__isnull=True)
+                      if access.can_remove_note(request.user, n)} if private else set(),
         "history": judge.history.select_related("position") if private else [],
         "can_review": access.can_review(request.user, judge),
     })

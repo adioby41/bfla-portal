@@ -163,6 +163,9 @@ def approve(cj: CompetitionJudging, chosen: list[Assignment], by=None, link="") 
              reminded=False)
         notify.assigned(a, link)
         n += 1
+    if not cj.dates:
+        cj.dates = dates_key(cj.competition)
+        cj.save(update_fields=["dates"])
     positions = {a.position_id for a in chosen}
     chosen_ids = {a.pk for a in chosen}
     for a in cj.assignments.filter(status=S.PROPOSED, position_id__in=positions).exclude(pk__in=chosen_ids):
@@ -218,7 +221,14 @@ def expire_due(today=None) -> str:
                                      text=f"не ответил до {a.reply_by:%d.%m.%Y}")
             notify.no_reply(a)
         expired += 1
-    return f"напоминаний {reminded}, снято {expired}"
+    onsite_reminded, onsite_auto = onsite_due()
+    for cj in CompetitionJudging.objects.filter(cancelled=False).exclude(dates="") \
+            .select_related("competition"):
+        if cj.dates != dates_key(cj.competition):
+            sync_dates(cj)
+    return (f"напоминаний {reminded}, снято {expired}"
+            + (f", замены: напоминаний {onsite_reminded}, засчитано само {onsite_auto}"
+               if onsite_reminded or onsite_auto else ""))
 
 
 # ───── после соревнования ─────
@@ -226,7 +236,7 @@ def expire_due(today=None) -> str:
 @transaction.atomic
 def mark(a: Assignment, worked: bool, days=None, review="", by=None):
     """Факт работы (ТЗ 5.3): отработано идёт в книжку и прогресс, неявка в личное дело."""
-    if a.status not in (S.CONFIRMED, S.APPROVED, S.WORKED, S.NO_SHOW):
+    if a.status not in (S.CONFIRMED, S.APPROVED, S.WORKED, S.NO_SHOW, S.ONSITE):
         raise StaffingError(f"{a.judge}: отметить можно только назначенного судью.")
     c = a.cj.competition
     if days is not None:
@@ -291,3 +301,105 @@ def open_places(cj: CompetitionJudging) -> int:
     need = sum(n.count for n in cj.needs.all())
     taken = cj.assignments.filter(status__in=(S.APPROVED, S.CONFIRMED, S.WORKED), reserve=False).count()
     return max(need - taken, 0)
+
+
+# ───── этап 2б: замена на месте, перенос, отмена (ТЗ 5.3) ─────
+
+ONSITE_REMIND_DAYS, ONSITE_AUTO_DAYS = 7, 14
+
+
+def dates_key(competition) -> str:
+    return f"{competition.start_date:%Y-%m-%d}..{competition.end_date:%Y-%m-%d}"
+
+
+@transaction.atomic
+def onsite_add(cj: CompetitionJudging, judge: Judge, position, by=None, replaces: Assignment | None = None,
+               days=None) -> Assignment:
+    """ГС в дни соревнования ставит судью на место выбывшего. Ждёт решения председателя (регКС или РКС)."""
+    if judge.status != Judge.Status.ACTIVE:
+        raise StaffingError(f"{judge}: не действующий судья.")
+    if cj.assignments.filter(judge=judge, position=position, status__in=Assignment.LIVE).exists():
+        raise StaffingError(f"{judge} уже в составе на эту должность.")
+    a = Assignment.objects.create(cj=cj, judge=judge, position=position, status=S.ONSITE, proposed_by=by,
+                                  replaces=replaces, days=days or [timezone.localdate().isoformat()])
+    _log(a, by, "замена на месте" + (f" вместо {replaces.judge}" if replaces else ""))
+    notify.onsite(a)
+    return a
+
+
+@transaction.atomic
+def onsite_decide(a: Assignment, accept: bool, by=None, comment=""):
+    if a.status != S.ONSITE:
+        raise StaffingError("Эта замена уже решена.")
+    if accept:
+        a.approved_by, a.approved_at = by, timezone.now()
+        a.save(update_fields=["approved_by", "approved_at"])
+        mark(a, True, by=by)
+        _log(a, by, comment or "замена на месте подтверждена")
+    else:
+        _set(a, S.REJECTED, by, comment or "замена на месте отклонена", reason=comment[:255])
+
+
+def onsite_due(today=None) -> tuple[int, int]:
+    """Через 7 дней без решения напоминание председателю, через 14 замена засчитывается сама."""
+    now = timezone.now()
+    reminded = auto = 0
+    for a in Assignment.objects.filter(status=S.ONSITE).select_related("cj__competition", "judge__person"):
+        age = (now - a.created_at).days
+        if age >= ONSITE_AUTO_DAYS:
+            mark(a, True)
+            _log(a, None, "засчитано само: 14 дней без решения")
+            auto += 1
+        elif age >= ONSITE_REMIND_DAYS and not a.onsite_reminded:
+            notify.onsite(a, reminder=True)
+            a.onsite_reminded = True
+            a.save(update_fields=["onsite_reminded"])
+            reminded += 1
+    return reminded, auto
+
+
+@transaction.atomic
+def sync_dates(cj: CompetitionJudging) -> int:
+    """Перенос соревнования (ТЗ 5.3): подтверждённые назначения снова ждут ответа, новый срок, без пометок."""
+    key = dates_key(cj.competition)
+    if not cj.dates:
+        cj.dates = key
+        cj.save(update_fields=["dates"])
+        return 0
+    if cj.dates == key:
+        return 0
+    cj.dates = key
+    new_reply = default_reply_by(cj.competition)
+    if cj.reply_by and cj.reply_by > new_reply:
+        cj.reply_by = new_reply
+    cj.save(update_fields=["dates", "reply_by"])
+    n = 0
+    for a in cj.assignments.filter(status__in=(S.APPROVED, S.CONFIRMED)).select_related("judge__person", "position"):
+        _set(a, S.APPROVED, None, "перенос соревнования: подтвердите заново",
+             reply_by=cj.reply_by or new_reply, reminded=False, approved_at=timezone.now())
+        notify.moved(a)
+        n += 1
+    return n
+
+
+@transaction.atomic
+def cancel(cj: CompetitionJudging, by=None) -> int:
+    """Отмена соревнования: назначения закрываются без пометок и без книжки."""
+    n = 0
+    for a in cj.assignments.filter(status__in=(S.PROPOSED, S.APPROVED, S.CONFIRMED, S.ONSITE)) \
+            .select_related("judge__person", "cj__competition"):
+        notify_judge = a.status in (S.APPROVED, S.CONFIRMED)
+        _set(a, S.CANCELLED, by, "соревнование отменено")
+        if notify_judge:
+            notify.cancelled(a)
+        n += 1
+    cj.cancelled, cj.board_open = True, False
+    cj.save(update_fields=["cancelled", "board_open"])
+    return n
+
+
+def remove_note(note, by, reason: str):
+    if not reason.strip():
+        raise StaffingError("Напишите, почему пометка снимается.")
+    note.removed_at, note.removed_by, note.removed_reason = timezone.now(), by, reason.strip()[:255]
+    note.save(update_fields=["removed_at", "removed_by", "removed_reason"])

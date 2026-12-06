@@ -4,7 +4,7 @@
 {% block content %}
 <div class="jg-head">
   <h1>Соревнования</h1>
-  <p>Судейство соревнований календаря: потребность в судьях, набор, состав и утверждение. {% if show_past %}<a href="?">Ближайшие</a>{% else %}<a href="?past=1">Прошедшие</a>{% endif %}</p>
+  <p>Судейство соревнований календаря: потребность в судьях, набор, состав и утверждение. {% if show_past %}<a href="?">Ближайшие</a>{% else %}<a href="?past=1">Прошедшие</a>{% endif %}{% if is_judging_chair %} · <a href="{% url 'judging:reports' %}">Отчёт в Excel</a>{% endif %}</p>
 </div>
 <section class="card stack">
   <div class="table-scroll"><table class="jg-table">

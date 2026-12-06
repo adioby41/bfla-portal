@@ -113,6 +113,12 @@ def comp(request, pk):
         "c": c, "cj": cj, "r": rights, "needs": needs, "extra": extra, "pick": pick, "started": started,
         "proposed": [a for a in live if a.status == S.PROPOSED],
         "to_mark": [a for a in live if a.status in (S.APPROVED, S.CONFIRMED, S.WORKED, S.NO_SHOW)],
+        "onsite": [a for a in live if a.status == S.ONSITE],
+        "replaceable": [a for a in live if a.status in (S.APPROVED, S.CONFIRMED, S.DECLINED, S.NO_REPLY, S.NO_SHOW)],
+        "all_judges": Judge.objects.filter(status=Judge.Status.ACTIVE).select_related("person", "region")
+        if rights["mark"] and started else [],
+        "positions": Position.objects.filter(active=True) if rights["mark"] and started else [],
+        "report": getattr(cj, "report", None), "ended": c.end_date <= timezone.localdate(),
         "responses": cj.responses.select_related("judge__person", "judge__region"),
         "setup_form": SetupForm(instance=cj) if rights["setup"] else None,
         "need_form": NeedForm() if rights["setup"] else None,
@@ -183,6 +189,25 @@ def _handle(request, cj, r):
                 staffing.mark(a, res == "worked", days=p.getlist(f"days-{a.pk}"),
                               review=p.get(f"review-{a.pk}", ""), by=user)
             messages.success(request, "Факт работы сохранён: отработанное ушло в книжки судей.")
+        elif act == "onsite" and r["mark"]:
+            judge = get_object_or_404(Judge, pk=p.get("judge"))
+            pos = get_object_or_404(Position, pk=p.get("position"))
+            old = cj.assignments.filter(pk=p.get("replaces") or 0).first()
+            staffing.onsite_add(cj, judge, pos, by=user, replaces=old)
+            messages.success(request, f"{judge} поставлен на место. Замену подтвердит председатель коллегии.")
+        elif act in ("onsite_ok", "onsite_no") and r["approve"]:
+            staffing.onsite_decide(get_object_or_404(Assignment, pk=p.get("a"), cj=cj), act == "onsite_ok",
+                                   by=user, comment=p.get("comment", ""))
+        elif act == "cancel" and r["setup"]:
+            if p.get("confirm") != "ОТМЕНА":
+                raise StaffingError("Чтобы отменить, впишите слово ОТМЕНА.")
+            n = staffing.cancel(cj, by=user)
+            messages.success(request, f"Соревнование отменено: закрыто назначений {n}, судьям ушли письма.")
+        elif act == "report" and r["mark"]:
+            from .models import ChiefReport
+            ChiefReport.objects.update_or_create(cj=cj, defaults={
+                k: p.get(k, "").strip() for k in ("staff", "organization", "equipment", "other")} | {"author": user})
+            messages.success(request, "Отчёт сохранён. Его видят председатели коллегий.")
         else:
             raise PermissionDenied
     except StaffingError as exc:
@@ -228,3 +253,86 @@ def board(request):
                        .filter(cj__competition__end_date__gte=today - timedelta(days=30))
                        .exclude(status=S.PROPOSED).order_by("cj__competition__start_date"))
     return render(request, "judging/board.html", {"judge": judge, "items": items, "assignments": assignments})
+
+
+@login_required
+def reports(request):
+    """Отчёты в Excel (ТЗ 9): состав судей, кто не судил за год, назначения по соревнованиям, нарушения."""
+    from io import BytesIO
+
+    from django.http import HttpResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    from .models import JudgeNote, PastCompetition
+
+    user = request.user
+    if not (access.can_open_review(user) or "rks_member" in grants.active_roles(user)):
+        raise PermissionDenied("Отчёты для коллегий")
+    judges = Judge.objects.select_related("person", "region")
+    judges = judges if (access.is_republic(user) or "rks_member" in grants.active_roles(user)) \
+        else access.reviewable(user, judges)
+    judges = list(judges.order_by("region__name", "person__last_name"))
+    year_ago = timezone.localdate() - timedelta(days=365)
+
+    wb = Workbook()
+    bold = Font(bold=True)
+
+    def sheet(ws, head, rows, widths):
+        ws.append(head)
+        for c in ws[1]:
+            c.font = bold
+        for r in rows:
+            ws.append(r)
+        for i, w in enumerate(widths):
+            ws.column_dimensions[chr(65 + i)].width = w
+        ws.freeze_panes = "A2"
+
+    staff = []
+    stale = []
+    for j in judges:
+        award = j.current_award()
+        last = j.history.filter(status=PastCompetition.Status.CONFIRMED).order_by("-date_to").first()
+        staff.append([j.person.full_name, str(j.region), award.category.name if award else "без категории",
+                      award.date if award else None, j.get_status_display(), j.email, j.phone,
+                      last.date_to if last else None])
+        if j.status == Judge.Status.ACTIVE and (not last or last.date_to < year_ago):
+            stale.append([j.person.full_name, str(j.region), award.category.short if award else "—",
+                          last.date_to if last else None, last.name if last else "не судил на портале"])
+    ws = wb.active
+    ws.title = "Состав судей"
+    sheet(ws, ["ФИО", "Регион", "Категория", "Присвоена", "Статус", "Email", "Телефон", "Последнее судейство"],
+          staff, [34, 18, 40, 12, 26, 28, 18, 18])
+    sheet(wb.create_sheet("Не судили за год"), ["ФИО", "Регион", "Категория", "Последнее судейство", "Где"], stale,
+          [34, 18, 10, 18, 50])
+
+    ids = {j.pk for j in judges}
+    comps = []
+    for cj in CompetitionJudging.objects.select_related("competition", "region").order_by("-competition__start_date"):
+        if not (access.can_setup(user, cj) or access.can_approve(user, cj)):
+            continue
+        a = cj.assignments.all()
+        cnt = {s: a.filter(status=s).count() for s in S.values}
+        comps.append([cj.competition.name, cj.competition.start_date, str(cj.region), cj.get_level_display(),
+                      sum(n.count for n in cj.needs.all()), cnt["approved"] + cnt["confirmed"], cnt["worked"],
+                      cnt["declined"], cnt["no_reply"], cnt["no_show"], "отменено" if cj.cancelled else ""])
+    sheet(wb.create_sheet("Назначения"), ["Соревнование", "Начало", "Регион", "Уровень", "Нужно", "Утверждено",
+                                          "Отработали", "Отказы", "Не ответили", "Не явились", ""],
+          comps, [44, 12, 18, 26, 8, 11, 11, 9, 11, 11, 10])
+    bad = [[n.judge.person.full_name, str(n.judge.region), n.get_kind_display(), n.created_at.date(),
+            n.competition.name if n.competition else "", n.text, "снята" if n.removed_at else ""]
+           for n in JudgeNote.objects.filter(judge_id__in=ids, kind__in=("no_reply", "no_show", "refused"))
+           .select_related("judge__person", "judge__region", "competition").order_by("-created_at")]
+    sheet(wb.create_sheet("Нарушения"), ["ФИО", "Регион", "Пометка", "Дата", "Соревнование", "Причина", ""], bad,
+          [34, 18, 26, 12, 44, 40, 8])
+    for w in wb.worksheets:
+        for row in w.iter_rows(min_row=2):
+            for c in row:
+                if isinstance(c.value, date):
+                    c.number_format = "DD.MM.YYYY"
+    buf = BytesIO()
+    wb.save(buf)
+    resp = HttpResponse(buf.getvalue(),
+                        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="sudeystvo-{timezone.localdate():%Y-%m-%d}.xlsx"'
+    return resp

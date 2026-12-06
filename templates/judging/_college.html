@@ -1,0 +1,6 @@
+{% if rows %}
+<h2>Судейская коллегия</h2>
+<div class="table-scroll"><table class="list">
+  {% for a in rows %}<tr><td>{{ a.position }}</td><td>{% if a.judge.public %}<a href="{% url 'judging:card' a.judge.pk %}">{{ a.judge.person.full_name }}</a>{% else %}{{ a.judge.person.full_name }}{% endif %}</td><td class="muted">{{ a.judge.region }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
