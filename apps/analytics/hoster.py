@@ -88,6 +88,8 @@ def find_vm() -> dict:
     """Машина портала: по имени HOSTER_VM_NAME (bfla-portal) во всех облачных заказах."""
     name = getattr(settings, "HOSTER_VM_NAME", "bfla-portal")
     orders = _api("GET", "/cloud/orders").get("payload") or []
+    if isinstance(orders, dict):            # настоящий ответ хостера: {"payload": {"orders": [...]}}
+        orders = orders.get("orders") or []
     for order in orders if isinstance(orders, list) else []:
         vms = (_api("GET", f"/cloud/orders/{order['id']}/vm").get("payload") or {}).get("vm") or []
         for vm in vms:
