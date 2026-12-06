@@ -10,7 +10,7 @@
     <label class="lbl">Пароль <input class="field" type="password" name="password" autocomplete="current-password" required></label>
     <input type="hidden" name="next" value="{{ next }}">
     <button class="btn primary">Войти</button>
-    <p class="muted"><a href="{% url 'password_reset' %}">Забыли пароль?</a> · Судьям: <a href="{% url 'judging:become' %}">стать судьёй</a>. Представителям организаций вход выдаёт администратор федерации.</p>
+    <p class="muted"><a href="{% url 'password_reset' %}">Забыли пароль?</a> Представителям организаций вход выдаёт администратор федерации.</p>
   </form>
 </section>
 {% endblock %}

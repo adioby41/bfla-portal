@@ -50,7 +50,7 @@
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
           <a href="{% url 'athletes:schools' %}" class="{% block nav_schools %}{% endblock %}">СУСУ</a>
           <a href="{% url 'athletes:records' %}" class="{% block nav_records %}{% endblock %}">Рекорды</a>
-          <a href="{% url 'judging:registry' %}" class="{% block nav_judges %}{% endblock %}">Судьи</a>
+          {# «Судьи» в шапке пока скрыты (Дима, 06.12.2026): раздел открыт по прямым ссылкам /judges/ #}
           {% if is_judging_chair %}<a href="{% url 'judging:review' %}">Коллегия</a>{% endif %}
           {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
           <a href="{% url 'athletes:my' %}" class="{% block nav_my_athletes %}{% endblock %}">Мои спортсмены</a>{% endif %}
