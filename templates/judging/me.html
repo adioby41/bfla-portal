@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Кабинет судьи · Портал БФЛА{% endblock %}
+{% block nav_judges %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'judging:registry' %}">← Реестр судей</a></div>
+    <h1>{{ judge.person.full_name }}</h1>
+    <div class="comp-meta">{{ judge.region }} · {% if award %}{{ award.category.name }}{% else %}без категории{% endif %}</div>
+    {% if judge.specializations %}<div class="row-gap">{% for s in judge.specialization_labels %}<span class="badge">{{ s }}</span>{% endfor %}</div>{% endif %}
+  </div>
+  <div class="comp-side"><span class="badge{% if judge.status == 'rejected' or judge.status == 'suspended' %} err{% endif %}">{{ judge.get_status_display }}</span></div>
+</section>
+{% if judge.status == "candidate" %}<div class="flash info">Анкета у председателя коллегии ({{ judge.region }}). Пока её не подтвердили, можно внести прошлые старты: коллегия проверит их вместе с анкетой.</div>{% endif %}
+{% if judge.status == "rejected" %}<div class="flash error">Анкета отклонена: {{ judge.reject_reason }}</div>{% endif %}
+{% if judge.status == "suspended" %}<div class="flash error">Судейство приостановлено до успешной аттестации.</div>{% endif %}
+<section class="card stack">
+  <h2>Категории</h2>
+  {% include "judging/_awards.html" %}
+</section>
+<section class="card stack">
+  <h2>Книжка: прошлые старты</h2>
+  <div class="muted">Внесите старты за последние 5 лет, чтобы прогресс к категории считался с первого дня. Пока коллегия не проверит старт, он в статусе «На проверке» и в прогресс не идёт.</div>
+  {% include "judging/_history.html" %}
+  <details{% if past_form.errors %} open{% endif %}>
+    <summary class="btn small">Добавить прошлый старт</summary>
+    <form method="post" enctype="multipart/form-data" class="stack" style="margin-top:12px" id="past-form">
+      {% csrf_token %}<input type="hidden" name="action" value="past">
+      <label class="lbl">Шаг 1 · найдите в календаре портала <input class="field" type="search" name="q" placeholder="Название или город" hx-get="{% url 'judging:search' %}" hx-trigger="input changed delay:400ms" hx-target="#comp-found"></label>
+      <div class="row-gap" id="comp-found"></div>
+      <div class="muted small">Шаг 2 · если не нашли, заполните вручную</div>
+      {{ past_form.competition }}
+      <div class="form-grid">{% for f in past_form %}{% if f.name != "competition" and f.name != "official" %}<label class="lbl">{{ f.label }} {{ f }}{% for e in f.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>{% endif %}{% endfor %}</div>
+      <label class="lbl check"><span>{{ past_form.official }} {{ past_form.official.label }}</span></label>
+      <div class="muted small">Работа в ГСК определяется по должности. Подтверждение (приказ, протокол, фото книжки) необязательно, но ускорит проверку.</div>
+      <div><button class="btn primary">Отправить на проверку</button></div>
+    </form>
+  </details>
+</section>
+<section class="card stack">
+  <h2>Занятость</h2>
+  <div class="muted">Даты, когда вы не можете судить. Председатели увидят это при подборе.</div>
+  <div class="table-scroll"><table class="list">
+    {% for b in busy %}<tr><td class="mono">{{ b.date_from|date:"d.m.Y" }}–{{ b.date_to|date:"d.m.Y" }}</td><td>{{ b.reason }}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="busy_delete"><input type="hidden" name="pk" value="{{ b.pk }}"><button class="btn small">Убрать</button></form></td></tr>
+    {% empty %}<tr><td class="muted">Не указана.</td></tr>{% endfor %}
+  </table></div>
+  <form method="post" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="busy">
+    {% for f in busy_form %}<label class="lbl">{{ f.label }} {{ f }}</label>{% endfor %}
+    <div class="lbl" style="justify-content:flex-end"><button class="btn small">Добавить</button></div>
+  </form>
+</section>
+<section class="card stack">
+  <h2>Личное дело</h2>
+  <div class="muted">Видите вы, председатель вашей коллегии и РКС.</div>
+  {% include "judging/_notes.html" %}
+</section>
+<section class="card stack">
+  <h2>Публичный реестр</h2>
+  <form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="public">
+    {% if judge.public %}<span>Ваши ФИО, регион и категория видны в реестре.</span><button class="btn small" name="public" value="0">Скрыть</button>
+    {% else %}<span>Вас нет в публичном реестре.</span><button class="btn small" name="public" value="1">Показывать</button>{% endif %}
+  </form>
+</section>
+<script>
+document.getElementById("comp-found").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-comp]"); if (!b) return;
+  var f = document.getElementById("past-form");
+  f.querySelector("[name=past-competition]").value = b.dataset.comp;
+  f.querySelector("[name=past-name]").value = b.dataset.name;
+  f.querySelector("[name=past-date_from]").value = b.dataset.from;
+  f.querySelector("[name=past-date_to]").value = b.dataset.to;
+  f.querySelector("[name=past-place]").value = b.dataset.place;
+  document.querySelectorAll("#comp-found [data-comp]").forEach(function (x) { x.classList.toggle("primary", x === b); });
+});
+</script>
+{% endblock %}

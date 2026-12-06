@@ -82,3 +82,61 @@ def test_check_past_fixes_level(db):
     registry.check_past(item, user("cb"), ok=True, level=Level.REPUBLIC, official=False)
     item.refresh_from_db()
     assert item.status == "confirmed" and item.level == "republic" and not item.official
+
+
+def test_become_page_flow(db, client):
+    from django.urls import reverse
+    brest, _ = regions()
+    assert client.get(reverse("judging:become")).status_code == 200
+    r = client.post(reverse("judging:become"), {
+        "last": "Сидорова", "first": "Анна", "middle": "", "birth": "1990-05-06", "sex": "F", "region": brest.pk,
+        "email": "anna@example.org", "phone": "+375291112233", "password": "Pass-12345",
+        "specializations": ["run", "jumps"], "category": JudgeCategory.objects.get(code="first").pk,
+        "category_date": "2022-03-01", "document": "77", "public": "on", "consent": "on"})
+    assert r.status_code == 302 and r.url == reverse("judging:me")
+    page = client.get(reverse("judging:me")).content.decode()
+    assert "Анкета у председателя коллегии" in page and "ждёт сверки" in page
+    # прошлый старт из кабинета
+    pos = Position.objects.get(name="Главный секретарь")
+    client.post(reverse("judging:me"), {"action": "past", "past-name": "Кубок области", "past-date_from": "2024-06-01",
+                                        "past-date_to": "2024-06-02", "past-place": "Брест", "past-level": "region",
+                                        "past-kind": "cup", "past-official": "on", "past-position": pos.pk})
+    item = PastCompetition.objects.get()
+    assert item.status == "pending" and item.judge.person.last_name == "Сидорова"
+    # не в реестре, пока кандидат
+    assert reverse("judging:card", args=[item.judge.pk]) not in client.get(reverse("judging:registry")).content.decode()
+
+    chair = user("chair")
+    grants.grant(chair, "reg_chair", region=brest)
+    stranger = user("x")
+    client.force_login(stranger)
+    assert client.get(reverse("judging:review")).status_code == 403
+    assert client.get(reverse("judging:card", args=[item.judge.pk])).status_code == 403
+    client.force_login(chair)
+    page = client.get(reverse("judging:review")).content.decode()
+    assert "Сидорова Анна" in page and "Кубок области" in page
+    client.post(reverse("judging:check", args=[item.pk]), {f"p{item.pk}-level": "republic", f"p{item.pk}-kind": "cup",
+                                                         f"p{item.pk}-official": "on", "action": "confirm"})
+    client.post(reverse("judging:decide", args=[item.judge.pk]), {"action": "confirm"})
+    item.refresh_from_db()
+    assert item.status == "confirmed" and item.level == "republic" and item.judge.status == "active"
+    client.logout()
+    page = client.get(reverse("judging:registry")).content.decode()
+    assert "Сидорова Анна" in page and "1К" in page and "anna@example.org" not in page
+    card = client.get(reverse("judging:card", args=[item.judge.pk])).content.decode()
+    assert "anna@example.org" not in card and "Кубок области" not in card
+
+
+def test_reject_needs_reason(db, client):
+    from django.urls import reverse
+    brest, _ = regions()
+    j = reg()
+    chair = user("chair")
+    grants.grant(chair, "reg_chair", region=brest)
+    client.force_login(chair)
+    client.post(reverse("judging:decide", args=[j.pk]), {"action": "reject"})
+    j.refresh_from_db()
+    assert j.status == "candidate"
+    client.post(reverse("judging:decide", args=[j.pk]), {"action": "reject", "reason": "Не из лёгкой атлетики"})
+    j.refresh_from_db()
+    assert j.status == "rejected"

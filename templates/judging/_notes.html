@@ -1,0 +1,5 @@
+<div class="table-scroll"><table class="list">
+  <tr><th>Дата</th><th>Пометка</th><th>Причина</th></tr>
+  {% for n in notes %}<tr><td class="mono">{{ n.created_at|date:"d.m.Y" }}</td><td>{{ n.get_kind_display }}{% if n.removed_at %} <span class="muted small">(снята{% if n.removed_reason %}: {{ n.removed_reason }}{% endif %})</span>{% endif %}</td><td>{{ n.text }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="muted">Пометок нет.</td></tr>{% endfor %}
+</table></div>

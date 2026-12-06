@@ -19,7 +19,9 @@ def roles(request):
         pending = AthleteChangeRequest.objects.filter(status=AthleteChangeRequest.Status.PENDING).count()
         pending_docs = DocumentSubmission.objects.filter(status=DocumentSubmission.Status.PENDING).count()
         pending_new = NewAthleteRequest.objects.filter(status=NewAthleteRequest.Status.PENDING).count()
-    return {"two_factor_missing": two_factor_missing, "online_now": online_now(), "is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
+    from apps.judging.services.access import can_open_review
+    return {"is_judging_chair": request.user.is_authenticated and can_open_review(request.user),
+            "two_factor_missing": two_factor_missing, "online_now": online_now(), "is_organizer": is_organizer(request.user), "is_federation_admin": fed, "pending_changes": pending,
             "pending_docs": pending_docs, "pending_new": pending_new,
             "pending_total": pending + pending_docs + pending_new,
             "my_organization": user_organization(request.user), "site_version": settings.SITE_VERSION,

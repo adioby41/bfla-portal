@@ -169,7 +169,14 @@ def protected_media(request, path: str):
         raise Http404
     if not full.is_file():
         raise Http404
-    if not path.startswith(PUBLIC_PREFIXES):
+    if path.startswith("judging/"):
+        # Подтверждения судей видят сам судья, его регКС, РКС и администратор (ТЗ 7.1)
+        from apps.judging.models import PastCompetition
+        from apps.judging.services.access import can_see_private
+        item = PastCompetition.objects.select_related("judge__person").filter(proof=path).first()
+        if not item or not can_see_private(request.user, item.judge):
+            raise PermissionDenied("Файл закрыт")
+    elif not path.startswith(PUBLIC_PREFIXES):
         user = request.user
         allowed = user.is_authenticated and (user.is_staff or is_federation_admin(user) or is_organizer(user))
         if not allowed and user.is_authenticated:

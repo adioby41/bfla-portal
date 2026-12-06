@@ -1,0 +1,203 @@
+"""Реестр судей: «Стать судьёй», кабинет судьи, проверка регКС, публичный реестр."""
+
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from apps.accounts.models import Region
+from apps.competitions.models import Competition
+
+from .forms import BecomeForm, BusyForm, CheckForm, PastForm
+from .models import Judge, JudgeCategory, PastCompetition, Unavailability
+from .services import access, registry
+
+
+def _my_judge(request):
+    person = getattr(request.user, "person", None) if request.user.is_authenticated else None
+    return getattr(person, "judge", None) if person else None
+
+
+def registry_list(request):
+    """Публичный реестр: только действующие судьи, которые разрешили показ. Без контактов."""
+    qs = (Judge.objects.filter(status=Judge.Status.ACTIVE, public=True)
+          .select_related("person", "region"))
+    q = request.GET.get("q", "").strip()
+    region = request.GET.get("region", "")
+    if q:
+        qs = qs.filter(person__last_norm__startswith=q.lower().replace("ё", "е"))
+    if region.isdecimal():
+        qs = qs.filter(region_id=int(region))
+    judges = list(qs)
+    for j in judges:
+        j.award = j.current_award()
+    cat = request.GET.get("cat", "")
+    if cat:
+        judges = [j for j in judges if j.award and j.award.category.code == cat]
+    counts = {}
+    for j in judges:
+        if j.award:
+            counts[j.award.category.code] = counts.get(j.award.category.code, 0) + 1
+    page = Paginator(judges, 50).get_page(request.GET.get("page"))
+    return render(request, "judging/registry.html", {
+        "page": page, "q": q, "region": region, "cat": cat, "total": len(judges),
+        "regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),
+        "categories": [(c, counts.get(c.code, 0)) for c in JudgeCategory.objects.order_by("-order")],
+        "my_judge": _my_judge(request),
+    })
+
+
+def become(request):
+    if _my_judge(request):
+        return redirect("judging:me")
+    logged_in = request.user.is_authenticated
+    person = getattr(request.user, "person", None) if logged_in else None
+    initial = {}
+    if person:
+        initial = {"last": person.last_name, "first": person.first_name, "middle": person.middle_name,
+                   "birth": person.birth_date, "sex": person.sex}
+    form = BecomeForm(request.POST or None, initial=initial, logged_in=logged_in)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        try:
+            judge = registry.register(
+                user=request.user if logged_in else None, email=request.user.email if logged_in else d["email"],
+                password=d.get("password"), last=d["last"].strip(), first=d["first"].strip(),
+                middle=d["middle"].strip(), birth=d["birth"], sex=d["sex"], region=d["region"],
+                workplace=d["workplace"], phone=d["phone"], specializations=d["specializations"], public=d["public"],
+                category=d["category"], category_date=d["category_date"], document=d["document"])
+        except registry.RegistrationError as exc:
+            form.add_error(None, str(exc))
+        else:
+            if not logged_in:
+                login(request, judge.person.user, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(request, f"Анкета отправлена. Её рассмотрит председатель коллегии: {judge.region}.")
+            return redirect("judging:me")
+    return render(request, "judging/become.html", {"form": form, "logged_in": logged_in,
+                                                   "categories": JudgeCategory.objects.all()})
+
+
+@login_required
+def me(request):
+    judge = _my_judge(request)
+    if judge is None:
+        return redirect("judging:become")
+    past_form = PastForm(prefix="past")
+    busy_form = BusyForm(prefix="busy")
+    if request.method == "POST":
+        if request.POST.get("action") == "past":
+            past_form = PastForm(request.POST, request.FILES, prefix="past")
+            if past_form.is_valid():
+                item = past_form.save(commit=False)
+                item.judge = judge
+                item.save()
+                messages.success(request, "Старт отправлен на проверку коллегии.")
+                return redirect("judging:me")
+        elif request.POST.get("action") == "busy":
+            busy_form = BusyForm(request.POST, prefix="busy")
+            if busy_form.is_valid():
+                item = busy_form.save(commit=False)
+                item.judge = judge
+                item.save()
+                return redirect("judging:me")
+        elif request.POST.get("action") == "busy_delete":
+            Unavailability.objects.filter(judge=judge, pk=request.POST.get("pk")).delete()
+            return redirect("judging:me")
+        elif request.POST.get("action") == "public":
+            judge.public = request.POST.get("public") == "1"
+            judge.save(update_fields=["public"])
+            return redirect("judging:me")
+    return render(request, "judging/me.html", {
+        "judge": judge, "award": judge.current_award(), "awards": judge.awards.select_related("category"),
+        "history": judge.history.select_related("position", "competition"),
+        "notes": judge.notes.filter(removed_at__isnull=True), "busy": judge.busy.all(),
+        "past_form": past_form, "busy_form": busy_form,
+    })
+
+
+@login_required
+def competition_search(request):
+    """Поиск старта в календаре портала для истории (HTMX)."""
+    q = request.GET.get("q", "").strip()
+    items = []
+    if len(q) >= 3:
+        items = list(Competition.objects.filter(Q(name__icontains=q) | Q(city__icontains=q))
+                     .order_by("-start_date")[:10])
+    return render(request, "judging/_competition_search.html", {"items": items, "q": q})
+
+
+def card(request, pk):
+    judge = get_object_or_404(Judge.objects.select_related("person", "region"), pk=pk)
+    private = access.can_see_private(request.user, judge)
+    if not private and not (judge.public and judge.status == Judge.Status.ACTIVE):
+        raise PermissionDenied
+    return render(request, "judging/card.html", {
+        "judge": judge, "private": private, "award": judge.current_award(),
+        "awards": judge.awards.select_related("category") if private else [],
+        "notes": judge.notes.all() if private else [],
+        "history": judge.history.select_related("position") if private else [],
+        "can_review": access.can_review(request.user, judge),
+    })
+
+
+@login_required
+def review(request):
+    if not access.can_open_review(request.user):
+        raise PermissionDenied("Только для председателей коллегий")
+    judges = access.reviewable(request.user, Judge.objects.select_related("person", "region"))
+    candidates = list(judges.filter(status=Judge.Status.CANDIDATE).prefetch_related("awards__category"))
+    pending = list(PastCompetition.objects.filter(judge__in=judges, status=PastCompetition.Status.PENDING)
+                   .select_related("judge__person", "position", "competition"))
+    for p in pending:
+        p.form = CheckForm(prefix=f"p{p.pk}", initial={"level": p.level, "kind": p.kind, "official": p.official})
+    return render(request, "judging/review.html", {
+        "candidates": candidates, "pending": pending,
+        "active": judges.filter(status=Judge.Status.ACTIVE).count(),
+        "regions": sorted(Region.objects.filter(pk__in=access.chair_region_ids(request.user)).values_list(
+            "name", flat=True)),
+        "republic": access.is_republic(request.user),
+    })
+
+
+@login_required
+@require_POST
+def decide(request, pk):
+    judge = get_object_or_404(Judge, pk=pk)
+    if not access.can_review(request.user, judge):
+        raise PermissionDenied
+    if request.POST.get("action") == "confirm":
+        registry.confirm(judge, request.user)
+        messages.success(request, f"{judge}: подтверждён судьёй.")
+    else:
+        reason = request.POST.get("reason", "").strip()
+        if not reason:
+            messages.error(request, "Укажите причину отклонения: судья её увидит.")
+            return redirect("judging:review")
+        registry.reject(judge, request.user, reason)
+        messages.success(request, f"{judge}: анкета отклонена.")
+    return redirect("judging:review")
+
+
+@login_required
+@require_POST
+def check(request, pk):
+    item = get_object_or_404(PastCompetition.objects.select_related("judge"), pk=pk)
+    if not access.can_review(request.user, item.judge):
+        raise PermissionDenied
+    form = CheckForm(request.POST, prefix=f"p{pk}")
+    if not form.is_valid():
+        messages.error(request, "Проверьте уровень и тип.")
+        return redirect("judging:review")
+    d = form.cleaned_data
+    ok = request.POST.get("action") == "confirm"
+    if not ok and not d["comment"]:
+        messages.error(request, "Напишите, почему старт возвращён.")
+        return redirect("judging:review")
+    registry.check_past(item, request.user, ok=ok, comment=d["comment"], level=d["level"], kind=d["kind"],
+                        official=d["official"])
+    messages.success(request, f"{item}: {'подтверждено' if ok else 'возвращено судье'}.")
+    return redirect("judging:review")

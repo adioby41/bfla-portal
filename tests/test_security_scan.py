@@ -17,11 +17,12 @@ PUBLIC_GET = {
     "competitions:home", "competitions:detail", "athletes:registry", "athletes:detail", "athletes:schools",
     "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "lynx:online",
     "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
-    "competitions:callroom_pdf", "media",
+    "competitions:callroom_pdf", "media", "judging:registry", "judging:become",
 }
 # Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*).
 # Вход по коду (2fa) открыт любому вошедшему, но только про свою учётную запись (test_two_factor)
-SKIP = {"logout", "live:op_logout", "two_factor", "two_factor_verify"}
+# Кабинет судьи и поиск старта для своей книжки тоже только про себя (test_judges_registry)
+SKIP = {"logout", "live:op_logout", "two_factor", "two_factor_verify", "judging:me", "judging:search"}
 
 
 def _patterns(resolver=None, prefix=""):

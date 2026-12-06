@@ -1,0 +1,2 @@
+{% for c in items %}<button type="button" class="btn small" data-comp="{{ c.pk }}" data-name="{{ c.name }}" data-from="{{ c.start_date|date:'Y-m-d' }}" data-to="{{ c.end_date|date:'Y-m-d' }}" data-place="{{ c.city }}">{{ c.name }} · {{ c.city }} · {{ c.start_date|date:"d.m.Y" }}</button>
+{% empty %}{% if q|length >= 3 %}<span class="muted small">В календаре портала не нашли. Заполните поля ниже вручную.</span>{% endif %}{% endfor %}

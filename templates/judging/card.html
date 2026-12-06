@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ judge.person.full_name }} · судья · Портал БФЛА{% endblock %}
+{% block nav_judges %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'judging:registry' %}">← Реестр судей</a></div>
+    <h1>{{ judge.person.full_name }}</h1>
+    <div class="comp-meta">Судья · {{ judge.region }} · {% if award %}{{ award.category.name }} с {{ award.date.year }}{% else %}без категории{% endif %}</div>
+    {% if private %}
+      <div class="muted small">{% if judge.person.birth_date %}{{ judge.person.birth_date|date:"d.m.Y" }} · {% endif %}{{ judge.email }} · {{ judge.phone }}{% if judge.workplace %} · {{ judge.workplace }}{% endif %}</div>
+      {% if judge.specializations %}<div class="row-gap">{% for s in judge.specialization_labels %}<span class="badge">{{ s }}</span>{% endfor %}</div>{% endif %}
+    {% endif %}
+  </div>
+  {% if private %}<div class="comp-side"><span class="badge">{{ judge.get_status_display }}</span></div>{% endif %}
+</section>
+{% if private %}
+<section class="card stack"><h2>Категории</h2>{% include "judging/_awards.html" %}</section>
+<section class="card stack"><h2>Книжка</h2>{% include "judging/_history.html" %}</section>
+<section class="card stack"><h2>Личное дело</h2>{% include "judging/_notes.html" %}</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Стать судьёй · Портал БФЛА{% endblock %}
+{% block nav_judges %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Стать судьёй</h1>
+  <div class="muted">Заполните анкету, и председатель коллегии вашего региона откроет кабинет. Опыт не обязателен: начинают с помощника на секторе.</div>
+  <div class="form-grid cols-3">
+    <div><b class="mono">01</b> Анкета<div class="muted small">5 минут, без документов</div></div>
+    <div><b class="mono">02</b> Подтверждение коллегии<div class="muted small">обычно 3–5 дней</div></div>
+    <div><b class="mono">03</b> Первые старты и семинар<div class="muted small">два соревнования и семинар за год дают категорию «судья по спорту»</div></div>
+  </div>
+  {% if not logged_in %}<div class="muted small">Уже есть вход на портал? <a href="{% url 'login' %}?next={% url 'judging:become' %}">Войдите</a>, и анкета заполнится быстрее.</div>{% endif %}
+</section>
+<section class="card stack">
+  <h2>Анкета кандидата</h2>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    <div class="form-grid">
+      {% for f in form %}{% if f.name in "last,first,middle,birth,sex,region,email,phone,password,workplace" %}
+      <label class="lbl">{{ f.label }} {{ f }}{% if f.help_text %}<span class="muted small">{{ f.help_text }}</span>{% endif %}{% for e in f.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="stack" style="gap:4px"><span class="muted" style="font-size:12px">{{ form.specializations.label }}</span><div class="row-gap" style="color:var(--text);font-size:14px">{% for c in form.specializations %}<label style="display:inline-flex;gap:6px;align-items:center;border:1px solid #E3E3EA;border-radius:10px;padding:8px 12px">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div></div>
+    <div class="form-grid">
+      <label class="lbl">{{ form.category.label }} {{ form.category }}</label>
+      <label class="lbl">{{ form.category_date.label }} {{ form.category_date }}{% for e in form.category_date.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
+      <label class="lbl">{{ form.document.label }} {{ form.document }}</label>
+    </div>
+    <div class="muted small">Если категория есть, коллегия сверит её с документом. Категории, присвоенные до 2026 года, остаются действующими.</div>
+    <label class="lbl check"><span>{{ form.public }} {{ form.public.label }}</span></label>
+    <label class="lbl check"><span>{{ form.consent }} {{ form.consent.label }}</span>{% for e in form.consent.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
+    <div><button class="btn primary">Отправить анкету</button></div>
+  </form>
+</section>
+{% endblock %}
