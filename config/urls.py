@@ -28,6 +28,7 @@ urlpatterns = [
     path("", include("apps.live.urls")),
     path("", include("apps.analytics.urls")),
     path("", include("apps.people.urls")),
+    path("", include("apps.judging.urls")),
     path("federation/roles/", role_views.roles, name="roles"),
     path("2fa/", two_factor_views.setup, name="two_factor"),
     path("2fa/verify/", two_factor_views.verify, name="two_factor_verify"),
