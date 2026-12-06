@@ -1,17 +1,19 @@
-{% extends "base.html" %}
+{% extends "judging/layout.html" %}
 {% block title %}Стать судьёй · Портал БФЛА{% endblock %}
-{% block nav_judges %}active{% endblock %}
 {% block content %}
-<section class="card stack">
-  <h1>Стать судьёй</h1>
-  <div class="muted">Заполните анкету, и председатель коллегии вашего региона откроет кабинет. Опыт не обязателен: начинают с помощника на секторе.</div>
-  <div class="form-grid cols-3">
-    <div><b class="mono">01</b> Анкета<div class="muted small">5 минут, без документов</div></div>
-    <div><b class="mono">02</b> Подтверждение коллегии<div class="muted small">обычно 3–5 дней</div></div>
-    <div><b class="mono">03</b> Первые старты и семинар<div class="muted small">два соревнования и семинар за год дают категорию «судья по спорту»</div></div>
-  </div>
-  {% if not logged_in %}<div class="muted small">Уже есть вход на портал? <a href="{% url 'login' %}?next={% url 'judging:become' %}">Войдите</a>, и анкета заполнится быстрее.</div>{% endif %}
-</section>
+<div class="jg-split">
+<div>
+  <div class="jg-head"><h1 style="font-size:clamp(36px,4.4vw,56px)">Стать<br><em>судьёй</em></h1>
+  <p>Заполните анкету, и председатель коллегии вашего региона откроет кабинет. Опыт не обязателен: начинают с помощника на секторе.</p></div>
+  <ol class="jg-steps">
+    <li><span class="n">01</span><div><h3>Анкета</h3><p>5 минут, без документов</p></div></li>
+    <li><span class="n">02</span><div><h3>Подтверждение коллегии</h3><p>обычно 3–5 дней</p></div></li>
+    <li><span class="n">03</span><div><h3>Первые старты и семинар</h3><p>два старта и семинар за год дают категорию «судья по спорту»</p></div></li>
+  </ol>
+  {% if not logged_in %}<div class="jg-callout">Уже есть профиль спортсмена, тренера или вход на portal.bfla.eu? <a href="{% url 'login' %}?next={% url 'judging:become' %}">Войдите</a>, и ФИО с датой рождения подставятся сами.</div>{% endif %}
+  <div class="jg-track" aria-hidden="true"></div>
+</div>
+<div>
 <section class="card stack">
   <h2>Анкета кандидата</h2>
   <form method="post" class="stack">
@@ -31,7 +33,9 @@
     <div class="muted small">Если категория есть, коллегия сверит её с документом. Категории, присвоенные до 2026 года, остаются действующими.</div>
     <label class="lbl check"><span>{{ form.public }} {{ form.public.label }}</span></label>
     <label class="lbl check"><span>{{ form.consent }} {{ form.consent.label }}</span>{% for e in form.consent.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
-    <div><button class="btn primary">Отправить анкету</button></div>
+    <div><button class="jg-btn big">Отправить анкету</button></div>
   </form>
 </section>
+</div>
+</div>
 {% endblock %}

@@ -1,4 +1,4 @@
-<div class="table-scroll"><table class="list">
+<div class="table-scroll"><table class="jg-table">
   <tr><th>Соревнование</th><th>Даты</th><th>Уровень</th><th>Должность</th><th>Статус</th></tr>
   {% for h in history %}<tr><td>{{ h.name }}<div class="muted small">{{ h.place }} · {{ h.get_kind_display }}{% if not h.official %} · не в календарном плане{% endif %}</div></td><td class="mono">{{ h.date_from|date:"d.m.Y" }}{% if h.date_to != h.date_from %}–{{ h.date_to|date:"d.m.Y" }}{% endif %}</td><td>{{ h.get_level_display }}</td><td>{{ h.position.name }}{% if h.position.gsk %} <span class="badge">ГСК</span>{% endif %}</td><td>{{ h.get_status_display }}{% if h.comment %}<div class="muted small">{{ h.comment }}</div>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="5" class="muted">Прошлых стартов пока нет.</td></tr>{% endfor %}

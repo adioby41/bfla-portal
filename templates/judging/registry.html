@@ -1,25 +1,26 @@
-{% extends "base.html" %}
+{% extends "judging/layout.html" %}
 {% block title %}Реестр судей · Портал БФЛА{% endblock %}
-{% block nav_judges %}active{% endblock %}
+{% block jg_registry %}on{% endblock %}
 {% block content %}
-<section class="card stack">
+<div class="jg-head">
   <h1>Реестр судей</h1>
-  <div class="muted">Действующие судьи по лёгкой атлетике и их категории. Контакты не публикуются, судья сам решает, показываться ли здесь.</div>
-  <div class="stat-chips">{% for c, n in categories %}<a class="stat-chip{% if cat == c.code %} total{% endif %}" href="?cat={{ c.code }}">{{ c.short }}: <b>{{ n }}</b></a>{% endfor %}</div>
+  <p>Действующие судьи по лёгкой атлетике и их категории. Контакты не публикуются, судья сам решает, показываться ли здесь.</p>
+</div>
+<div class="jg-stats">{% for c, n in categories %}<a class="jg-stat" href="?cat={{ c.code }}"><span class="n">{{ n }}</span><span class="t">{% for k, v in labels.items %}{% if k == c.code %}{{ v }}{% endif %}{% endfor %}</span></a>{% endfor %}</div>
+<section class="card stack">
   <form method="get" class="form-grid">
-    <label class="lbl">Фамилия <input class="field" name="q" value="{{ q }}"></label>
+    <label class="lbl">Поиск по фамилии <input class="field" name="q" value="{{ q }}" placeholder="Например, Ковалёва"></label>
     <label class="lbl">Регион <select class="field" name="region"><option value="">Все регионы</option>{% for r in regions %}<option value="{{ r.pk }}"{% if region == r.pk|stringformat:"s" %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
     <label class="lbl">Категория <select class="field" name="cat"><option value="">Все категории</option>{% for c, n in categories %}<option value="{{ c.code }}"{% if cat == c.code %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
-    <div class="lbl" style="justify-content:flex-end"><button class="btn">Показать</button></div>
+    <div class="lbl" style="justify-content:flex-end"><button class="jg-btn dark">Показать</button></div>
   </form>
-  <div class="row-gap">{% if my_judge %}<a class="btn small" href="{% url 'judging:me' %}">Мой кабинет судьи</a>{% else %}<a class="btn primary small" href="{% url 'judging:become' %}">Стать судьёй</a>{% endif %}</div>
-</section>
-<section class="card stack">
-  <div class="table-scroll"><table class="list">
+  <div class="table-scroll"><table class="jg-table">
     <tr><th>ФИО</th><th>Регион</th><th>Категория</th><th>Присвоена</th></tr>
-    {% for j in page %}<tr><td><a href="{% url 'judging:card' j.pk %}">{{ j.person.full_name }}</a></td><td>{{ j.region }}</td><td>{% if j.award %}{{ j.award.category.short }}{% else %}<span class="muted">без категории</span>{% endif %}</td><td class="mono">{{ j.award.date.year|default:"" }}</td></tr>
-    {% empty %}<tr><td colspan="4" class="muted">Пока никого. Реестр наполняется по мере того, как судьи регистрируются и коллегии их подтверждают.</td></tr>{% endfor %}
+    {% for j in page %}<tr><td class="name"><a href="{% url 'judging:card' j.pk %}">{{ j.person.full_name }}</a></td><td>{{ j.region }}</td><td>{% if j.award %}{{ j.award.category.short }}{% else %}<span class="muted">без категории</span>{% endif %}</td><td class="mono">{{ j.award.date.year|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="jg-empty">Пока никого. Реестр наполняется по мере того, как судьи регистрируются и коллегии их подтверждают.{% if not my_judge %} <a href="{% url 'judging:become' %}">Стать судьёй</a>{% endif %}</td></tr>{% endfor %}
   </table></div>
-  {% if page.has_other_pages %}<div class="row-gap muted small">Показано {{ page|length }} из {{ total }}{% if page.has_previous %} · <a href="?q={{ q|urlencode }}&region={{ region }}&cat={{ cat }}&page={{ page.previous_page_number }}">Назад</a>{% endif %}{% if page.has_next %} · <a href="?q={{ q|urlencode }}&region={{ region }}&cat={{ cat }}&page={{ page.next_page_number }}">Дальше</a>{% endif %}</div>{% endif %}
+  <div class="jg-pager"><span>Показано {{ page|length }} из {{ total }}</span>
+    {% if page.has_other_pages %}<span class="row-gap">{% if page.has_previous %}<a class="jg-btn ghost" href="?q={{ q|urlencode }}&region={{ region }}&cat={{ cat }}&page={{ page.previous_page_number }}">Назад</a>{% endif %}{% if page.has_next %}<a class="jg-btn ghost" href="?q={{ q|urlencode }}&region={{ region }}&cat={{ cat }}&page={{ page.next_page_number }}">Дальше</a>{% endif %}</span>{% endif %}
+  </div>
 </section>
 {% endblock %}

@@ -37,8 +37,8 @@
   <noscript><div><img src="https://mc.yandex.ru/watch/{{ metrika_id }}" style="position:absolute; left:-9999px;" alt=""></div></noscript>
   <!-- /Yandex.Metrika counter -->{% endif %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <header class="site-header">
+<body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% block header %}<header class="site-header">
     <div class="wrap">
       <div class="left">
         <a class="brand" href="{% url 'competitions:home' %}"><img src="{% static 'img/logo-portal-bfla-white.webp' %}" alt="Портал БФЛА" class="brand-logo-wide" width="245" height="40"></a>
@@ -50,7 +50,7 @@
           <a href="{% url 'athletes:coaches' %}" class="{% block nav_coaches %}{% endblock %}">Тренеры</a>
           <a href="{% url 'athletes:schools' %}" class="{% block nav_schools %}{% endblock %}">СУСУ</a>
           <a href="{% url 'athletes:records' %}" class="{% block nav_records %}{% endblock %}">Рекорды</a>
-          {# «Судьи» в шапке пока скрыты (Дима, 06.12.2026): раздел открыт по прямым ссылкам /judges/ #}
+          {# «Судьи» в шапке пока скрыты (Дима, 06.12.2026): раздел открыт по прямой ссылке /judges/ (главная раздела) #}
           {% if is_judging_chair %}<a href="{% url 'judging:review' %}">Коллегия</a>{% endif %}
           {% if my_organization %}<a href="{% url 'entries:my' %}" class="{% block nav_entries %}{% endblock %}">Мои заявки</a>
           <a href="{% url 'athletes:my' %}" class="{% block nav_my_athletes %}{% endblock %}">Мои спортсмены</a>{% endif %}
@@ -71,7 +71,7 @@
         {% endif %}
       </nav>
     </div>
-  </header>
+  </header>{% endblock %}
 
   <main class="wrap">
     {% if two_factor_missing %}<div class="flash info">Для вашей роли нужен вход по коду из приложения. <a href="{% url 'two_factor' %}">Настроить за 2 минуты</a></div>{% endif %}
@@ -81,7 +81,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="site-footer">
+  {% block footer %}<footer class="site-footer">
     <div class="wrap">
       <div class="footer-left">
         <div>© Белорусская федерация лёгкой атлетики</div>
@@ -95,6 +95,6 @@
         <a class="dev-logo-link" href="https://www.instagram.com/dziamidzikdzmitry/" target="_blank" rel="noopener" title="Instagram Dziamidzik"><img class="dev-logo" src="{% static 'img/developed-by-dziamidzik.webp' %}" alt="developed by Dziamidzik" width="83" height="40" loading="lazy"></a>
       </div>
     </div>
-  </footer>
+  </footer>{% endblock %}
 </body>
 </html>

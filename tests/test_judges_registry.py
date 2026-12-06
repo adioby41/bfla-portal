@@ -167,3 +167,11 @@ def test_notifications_and_invite(db, client):
     r = client.post(r.redirect_chain[-1][0], {"new_password1": "Strong-Pass-1", "new_password2": "Strong-Pass-1"})
     assert r.status_code == 302
     assert client.login(username="new@example.org", password="Strong-Pass-1")
+
+
+@pytest.mark.django_db
+def test_judging_home(client):
+    from django.urls import reverse
+    page = client.get(reverse("judging:home")).content.decode()
+    assert reverse("judging:registry") in page and reverse("judging:become") in page
+    assert "Коллегию" not in page

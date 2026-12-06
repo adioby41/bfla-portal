@@ -23,6 +23,43 @@ def _my_judge(request):
     return getattr(person, "judge", None) if person else None
 
 
+# Требования по дорожкам категорий на главной (макет «Главная раздела», по Положению № 14)
+LANE_TEXT = {
+    "sport": "За год: не меньше двух соревнований и семинар.",
+    "first": "Два года: не меньше шести официальных соревнований в каждом и семинар каждый год.",
+    "national": "Три года: 12 республиканских соревнований, из них 6 в составе главной судейской коллегии.",
+    "higher": "Пять лет: 25 республиканских, из них 10 в ГСК чемпионатов, первенств и Кубков РБ.",
+}
+
+
+# Подписи плиток реестра (макет «Публичный реестр судей»)
+CATEGORY_LABEL = {"higher": "высшая национальная", "national": "национальная", "first": "первая",
+                  "sport": "судья по спорту"}
+
+
+def home(request):
+    """Главная раздела: что здесь есть, сколько судей, что делать именно этому человеку."""
+    active = list(Judge.objects.filter(status=Judge.Status.ACTIVE).select_related("region"))
+    counts = {}
+    for j in active:
+        award = j.current_award()
+        if award:
+            counts[award.category.code] = counts.get(award.category.code, 0) + 1
+    chair = request.user.is_authenticated and access.can_open_review(request.user)
+    todo = {}
+    if chair:
+        mine = access.reviewable(request.user, Judge.objects.all())
+        todo = {"candidates": mine.filter(status=Judge.Status.CANDIDATE).count(),
+                "pending": PastCompetition.objects.filter(judge__in=mine,
+                                                          status=PastCompetition.Status.PENDING).count()}
+    return render(request, "judging/home.html", {
+        "total": len(active), "regions": len({j.region_id for j in active}),
+        "categories": [(c, counts.get(c.code, 0)) for c in JudgeCategory.objects.order_by("-order")],
+        "lanes": [(c, LANE_TEXT.get(c.code, "")) for c in JudgeCategory.objects.order_by("order")],
+        "my_judge": _my_judge(request), "chair": chair, "todo": todo,
+    })
+
+
 def registry_list(request):
     """Публичный реестр: только действующие судьи, которые разрешили показ. Без контактов."""
     qs = (Judge.objects.filter(status=Judge.Status.ACTIVE, public=True)
@@ -48,7 +85,7 @@ def registry_list(request):
         "page": page, "q": q, "region": region, "cat": cat, "total": len(judges),
         "regions": Region.objects.exclude(kind=Region.Kind.COUNTRY),
         "categories": [(c, counts.get(c.code, 0)) for c in JudgeCategory.objects.order_by("-order")],
-        "my_judge": _my_judge(request),
+        "labels": CATEGORY_LABEL, "my_judge": _my_judge(request),
     })
 
 

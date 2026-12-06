@@ -1,0 +1,77 @@
+{% extends "judging/layout.html" %}
+{% block title %}Судейство · Портал БФЛА{% endblock %}
+{% block og_title %}Судейство БФЛА{% endblock %}
+{% block og_description %}Реестр судей по лёгкой атлетике, анкета судьи, судейская книжка и путь к категории{% endblock %}
+{% block jg_home %}on{% endblock %}
+{% block content %}
+<section class="jg-hero">
+  <div>
+    <h1>Каждый старт<br><em>засчитан.</em></h1>
+    <p class="jg-lead">Реестр судей, судейская книжка и прогресс к категории. Анкеты и старты проверяют коллегии: областные и республиканская.</p>
+    <div class="jg-actions">
+      {% if my_judge %}<a class="jg-btn big" href="{% url 'judging:me' %}">Мой кабинет</a>
+      {% else %}<a class="jg-btn big" href="{% url 'judging:become' %}">Стать судьёй</a>{% endif %}
+      <a class="plain" href="{% url 'judging:registry' %}">Реестр судей</a>
+    </div>
+  </div>
+  {% if chair %}
+  <div class="card">
+    <div class="jg-card-head"><h2>Коллегия</h2><span>ждёт решения</span></div>
+    <table class="jg-table">
+      <tr><td>Анкеты кандидатов</td><td class="mono" style="text-align:right"><b>{{ todo.candidates }}</b></td></tr>
+      <tr><td>Прошлые старты на проверке</td><td class="mono" style="text-align:right"><b>{{ todo.pending }}</b></td></tr>
+    </table>
+    <div><a class="jg-btn dark" href="{% url 'judging:review' %}">Открыть «Коллегию»</a></div>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="jg-card-head"><h2>Нужны судьи</h2><span>доска набора</span></div>
+    <div class="jg-empty">Сейчас набора нет. Доска откроется вместе с назначениями: здесь будут старты, на которые нужны судьи, с датой и числом свободных мест.</div>
+    <table class="jg-table">
+      <tr><td>Действующих судей</td><td class="mono" style="text-align:right"><b>{{ total }}</b></td></tr>
+      <tr><td>Регионов</td><td class="mono" style="text-align:right"><b>{{ regions }}</b></td></tr>
+    </table>
+    <a href="{% url 'judging:registry' %}" style="color:#3A3BA8;font-weight:600">Весь реестр судей</a>
+  </div>
+  {% endif %}
+</section>
+
+<section class="jg-section">
+  <h2>Что в кабинете</h2>
+  <div class="jg-features">
+    <div><h3>Судейская книжка</h3><p>Прошлые старты с должностью. Коллегия проверяет их, подтверждённые идут в прогресс.</p></div>
+    <div><h3>Прогресс</h3><p>Сколько стартов и работы в ГСК осталось до следующей категории.</p></div>
+    <div><h3>Занятость</h3><p>Отметьте дни, когда не можете судить: председатели увидят это при подборе.</p></div>
+    <div><h3>Назначения <span class="jg-soon">скоро</span></h3><p>Отклик на старты доски набора и подтверждение назначения в один тап.</p></div>
+  </div>
+</section>
+
+<section class="jg-band" id="path">
+  <div class="jg-section" style="padding:0">
+    <div class="jg-split" style="align-items:flex-end">
+      <h2>Четыре категории.<br><em>Одна дорожка.</em></h2>
+      <p class="jg-lead" style="font-size:16px">Требования из Положения о судьях по спорту (постановление Минспорта № 14), действует с 1 января 2026 года. Портал считает их по вашей книжке сам.</p>
+    </div>
+    <ol class="jg-lanes">
+      {% for c, text in lanes %}<li><span class="num" aria-hidden="true">{{ forloop.counter }}</span><div class="body"><h3>{{ c.name }}</h3><p>{{ text }}</p></div><span class="flag" aria-hidden="true"></span></li>{% endfor %}
+    </ol>
+    <p class="jg-note">Ещё для каждой категории: семинар и аттестация. Не прошёл аттестацию: судейство приостанавливается до успешной.</p>
+  </div>
+</section>
+
+<section class="jg-section" id="become">
+ <div class="jg-split">
+  <div>
+    <h2>Как стать судьёй</h2>
+    <p class="jg-lead">Опыт не нужен. Нужны внимательность и готовность провести на стадионе выходные.</p>
+    <div class="jg-actions">{% if not my_judge %}<a class="jg-btn" href="{% url 'judging:become' %}">Заполнить анкету</a>{% endif %}</div>
+  </div>
+  <ol class="jg-steps">
+    <li><span class="n">1</span><div><h3>Анкета на портале</h3><p>Регион, контакты, где учитесь или работаете. Вход тот же, что на portal.bfla.eu.</p></div></li>
+    <li><span class="n">2</span><div><h3>Подтверждение коллегии</h3><p>Председатель региональной коллегии судей проверяет анкету и открывает кабинет.</p></div></li>
+    <li><span class="n">3</span><div><h3>Первые старты</h3><p>Начинают обычно с помощника на секторе или в Call Room. Прошлые старты за 5 лет можно внести в книжку сразу.</p></div></li>
+    <li><span class="n">4</span><div><h3>Семинар и категория</h3><p>Два старта и семинар за год, аттестация, и категория «судья по спорту».</p></div></li>
+  </ol>
+ </div>
+</section>
+{% endblock %}
