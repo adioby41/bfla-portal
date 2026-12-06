@@ -11,7 +11,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from apps.accounts.services import grants
-from apps.judging.services import notify
+from apps.jobs.services import outbox
 
 EMAIL = "athleticsbsupc@gmail.com"
 LAST, FIRST = "Терлюкевич", "Александр"
@@ -38,10 +38,15 @@ try:
             raise Rollback
         link = SITE + reverse("password_reset_confirm", kwargs={
             "uidb64": urlsafe_base64_encode(force_bytes(user.pk)), "token": default_token_generator.make_token(user)})
-        transaction.on_commit(lambda: notify.invite(EMAIL, "председатель РКС", link))
+        body = (f"Здравствуйте, {FIRST}!\n\n"
+                "На портале БФЛА открылся раздел «Судейство». Вам выдана роль председателя РКС: вы подтверждаете "
+                "анкеты судей, проверяете их прошлые старты и приглашаете судей.\n\n"
+                f"Задайте пароль по ссылке (действует 3 дня):\n{link}\n\n"
+                f"Логин: {EMAIL}\nПосле входа раздел «Коллегия» в шапке сайта: {SITE}/judges/review/")
+        transaction.on_commit(lambda: outbox.queue([EMAIL], "Портал БФЛА: доступ председателя РКС", body))
 except Rollback:
     print("Пробный прогон: откатено, письмо не отправлено")
 else:
     from apps.jobs.models import OutboxEmail
-    m = OutboxEmail.objects.filter(to__contains=EMAIL).order_by("-pk").first()
+    m = OutboxEmail.objects.filter(to__contains=[EMAIL]).order_by("-pk").first()
     print(f"Письмо: {'отправлено' if m and m.sent_at else 'в очереди на повтор: ' + (m.error if m else 'нет')}")
