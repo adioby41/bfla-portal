@@ -27,6 +27,7 @@
     {% endif %}
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track" title="Беговые виды для FinishLynx. На ноутбуке файл называется lynx.evt">lynx.evt: беговые (FinishLynx)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field" title="Технические виды для FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: технические (FieldLynx)</a>
+    <a class="btn small" href="{% url 'protocols:arena_zip' competition.pk %}" title="Для LIMIT Арены: номера, PB и SB по видам, фото. Распаковать в папку athletes рядом с Контроллером">Спортсмены для Арены (zip)</a>
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые протоколы</a>
     <a class="btn small" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические для судей</a>
     <form method="post" action="{% url 'protocols:publish_start' competition.pk %}">{% csrf_token %}

@@ -531,6 +531,17 @@ def lynx_evt(request, competition_id):
     return response
 
 
+def arena_zip(request, competition_id):
+    """Справка о спортсменах для LIMIT Арены: athletes.csv с PB/SB по видам и фото."""
+    from apps.lynx.services.arena import arena_zip as build
+
+    competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
+    response = HttpResponse(build(competition), content_type="application/zip")
+    response["Content-Disposition"] = 'attachment; filename="athletes.zip"'
+    return response
+
+
 TEMPLATES = {
     ProtocolIssue.Kind.START: "protocols/start_pdf.html",
     ProtocolIssue.Kind.RESULTS: "protocols/results_pdf.html",
