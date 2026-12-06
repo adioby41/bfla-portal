@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Region
@@ -155,6 +156,9 @@ def me(request):
         "history": judge.history.select_related("position", "competition"),
         "notes": judge.notes.filter(removed_at__isnull=True), "busy": judge.busy.all(),
         "past_form": past_form, "busy_form": busy_form,
+        "awaiting": judge.assignments.filter(status="approved").select_related("cj__competition", "position"),
+        "upcoming": judge.assignments.filter(status="confirmed", cj__competition__end_date__gte=timezone.localdate())
+        .select_related("cj__competition", "position"),
     })
 
 

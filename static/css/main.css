@@ -871,3 +871,4 @@ a.jg-stat:hover { background: #2C2D6B; }
   .jg-lanes .flag { display: none; }
   .jg-band { padding: 48px 16px; }
 }
+.jg-table .sub, .jg-row .sub { text-transform: none; letter-spacing: 0; }

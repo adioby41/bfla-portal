@@ -236,6 +236,8 @@ class PastCompetition(models.Model):
     comment = models.CharField("комментарий проверяющего", max_length=255, blank=True)
     checked_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     checked_at = models.DateTimeField(null=True, blank=True)
+    assignment = models.OneToOneField("Assignment", on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name="book_entry", help_text="Запись из назначения портала")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -257,3 +259,143 @@ class Unavailability(models.Model):
         ordering = ["date_from"]
         verbose_name = "занятость"
         verbose_name_plural = "занятость"
+
+
+# ───────────── Этап 2: соревнования и назначения (ТЗ 5) ─────────────
+
+class CompetitionJudging(models.Model):
+    """Судейские поля соревнования портала (ТЗ 5.1)."""
+
+    competition = models.OneToOneField("competitions.Competition", verbose_name="соревнование",
+                                       on_delete=models.CASCADE, related_name="judging")
+    region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.PROTECT, related_name="+")
+    settlement = models.ForeignKey(Settlement, verbose_name="населённый пункт", on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+    level = models.CharField("уровень по календарному плану", max_length=15, choices=Level.choices)
+    kind = models.CharField("тип", max_length=15, choices=Kind.choices, default=Kind.OTHER)
+    official = models.BooleanField("официальное (в календарном плане)", default=True)
+    reply_by = models.DateField("ответить на назначение до", null=True, blank=True,
+                                help_text="Не позже чем за 5 суток до начала")
+    board_open = models.BooleanField("набор открыт", default=False)
+    staffed = models.BooleanField("судьи набраны", default=False)
+    show_college = models.BooleanField("показывать судейскую коллегию на странице соревнования", default=False)
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "судейство соревнования"
+        verbose_name_plural = "судейство соревнований"
+
+    def __str__(self):
+        return str(self.competition)
+
+    @property
+    def regional(self) -> bool:
+        return self.level in REGIONAL_LEVELS
+
+    @property
+    def on_board(self) -> bool:
+        return self.board_open and not self.staffed
+
+
+class JudgeNeed(models.Model):
+    """Потребность в судьях: должность, сколько, минимальная категория."""
+
+    cj = models.ForeignKey(CompetitionJudging, on_delete=models.CASCADE, related_name="needs")
+    position = models.ForeignKey(Position, verbose_name="должность", on_delete=models.PROTECT)
+    count = models.PositiveSmallIntegerField("сколько", default=1)
+    min_category = models.ForeignKey(JudgeCategory, verbose_name="мин. категория", on_delete=models.PROTECT,
+                                     null=True, blank=True)
+
+    class Meta:
+        ordering = ["position__order", "pk"]
+        constraints = [models.UniqueConstraint(fields=["cj", "position"], name="unique_need")]
+        verbose_name = "потребность в судьях"
+        verbose_name_plural = "потребность в судьях"
+
+    def __str__(self):
+        return f"{self.position} × {self.count}"
+
+
+# Группы должностей для отклика (ТЗ 5.3): судья выбирает, где может работать
+RESPONSE_GROUPS = [
+    ("run", "Беговая бригада"), ("jumps", "Прыжки"), ("throws", "Метания"), ("secretariat", "Секретариат"),
+    ("photofinish", "Фотофиниш"), ("callroom", "Call Room"), ("lead", "Руководство (ГСК)"),
+]
+
+
+class Response(models.Model):
+    """Отклик судьи с доски набора."""
+
+    cj = models.ForeignKey(CompetitionJudging, on_delete=models.CASCADE, related_name="responses")
+    judge = models.ForeignKey(Judge, on_delete=models.CASCADE, related_name="responses")
+    groups = models.JSONField("группы должностей", default=list)
+    days = models.JSONField("дни", default=list, help_text="Даты ISO, когда может работать")
+    comment = models.CharField("комментарий", max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [models.UniqueConstraint(fields=["cj", "judge"], name="unique_response")]
+        verbose_name = "отклик"
+        verbose_name_plural = "отклики"
+
+    def group_labels(self) -> list[str]:
+        names = dict(RESPONSE_GROUPS)
+        return [names[g] for g in self.groups if g in names]
+
+
+class Assignment(models.Model):
+    """Назначение судьи на должность (ТЗ 5.3)."""
+
+    class Status(models.TextChoices):
+        PROPOSED = "proposed", "Предложен"
+        APPROVED = "approved", "Утверждён, ждёт ответа"
+        CONFIRMED = "confirmed", "Подтвердил"
+        NO_REPLY = "no_reply", "Не ответил в срок"
+        DECLINED = "declined", "Отказ"
+        REJECTED = "rejected", "Отклонён"
+        CANCELLED = "cancelled", "Отменено"
+        WORKED = "worked", "Отработано"
+        NO_SHOW = "no_show", "Не явился"
+
+    # Действующие назначения: занимают место
+    LIVE = (Status.PROPOSED, Status.APPROVED, Status.CONFIRMED, Status.WORKED)
+
+    cj = models.ForeignKey(CompetitionJudging, on_delete=models.CASCADE, related_name="assignments")
+    judge = models.ForeignKey(Judge, on_delete=models.PROTECT, related_name="assignments")
+    position = models.ForeignKey(Position, verbose_name="должность", on_delete=models.PROTECT)
+    status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.PROPOSED)
+    reserve = models.BooleanField("резерв", default=False)
+    days = models.JSONField("дни работы", default=list, blank=True)
+    proposed_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    approved_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    reply_by = models.DateField("ответить до", null=True, blank=True)
+    reminded = models.BooleanField(default=False)
+    was_confirmed = models.BooleanField(default=False)
+    reason = models.CharField("причина или комментарий", max_length=255, blank=True)
+    review = models.TextField("отзыв главного судьи", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position__order", "judge__person__last_name"]
+        verbose_name = "назначение"
+        verbose_name_plural = "назначения"
+
+    def __str__(self):
+        return f"{self.judge} · {self.position} · {self.cj}"
+
+
+class AssignmentLog(models.Model):
+    """История статусов назначения (журнал действий)."""
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="log")
+    status = models.CharField(max_length=10, choices=Assignment.Status.choices)
+    by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["at", "pk"]

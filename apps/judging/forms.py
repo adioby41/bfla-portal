@@ -2,7 +2,8 @@ from django import forms
 
 from apps.accounts.models import Region
 
-from .models import SPECIALIZATIONS, JudgeCategory, Kind, Level, PastCompetition, Position, Unavailability
+from .models import (SPECIALIZATIONS, CompetitionJudging, JudgeCategory, Kind, Level, PastCompetition, Position,
+                     Unavailability)
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 
@@ -77,3 +78,43 @@ class BusyForm(forms.ModelForm):
         model = Unavailability
         fields = ["date_from", "date_to", "reason"]
         widgets = {"date_from": DATE, "date_to": DATE}
+
+
+# ───── этап 2 ─────
+
+class SetupForm(forms.ModelForm):
+    class Meta:
+        model = CompetitionJudging
+        fields = ["region", "level", "kind", "official", "reply_by", "show_college"]
+        widgets = {"reply_by": DATE}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["region"].queryset = Region.objects.exclude(kind=Region.Kind.COUNTRY)
+
+    def clean_reply_by(self):
+        d = self.cleaned_data.get("reply_by")
+        start = getattr(getattr(self.instance, "competition", None), "start_date", None)
+        if d and start and (start - d).days < 5:
+            raise forms.ValidationError("Срок ответа не позже чем за 5 суток до начала соревнования.")
+        return d
+
+
+class NeedForm(forms.Form):
+    position = forms.ModelChoiceField(Position.objects.filter(active=True), label="Должность")
+    count = forms.IntegerField(label="Сколько", min_value=1, max_value=50, initial=1)
+    min_category = forms.ModelChoiceField(JudgeCategory.objects.all(), label="Мин. категория", required=False,
+                                          empty_label="Любая")
+
+
+class RespondForm(forms.Form):
+    groups = forms.MultipleChoiceField(label="Где можете работать", widget=forms.CheckboxSelectMultiple)
+    days = forms.MultipleChoiceField(label="Дни", widget=forms.CheckboxSelectMultiple, required=False)
+    comment = forms.CharField(label="Комментарий", max_length=255, required=False,
+                              widget=forms.TextInput(attrs={"class": "field"}))
+
+    def __init__(self, *args, days=(), **kwargs):
+        from .models import RESPONSE_GROUPS
+        super().__init__(*args, **kwargs)
+        self.fields["groups"].choices = RESPONSE_GROUPS
+        self.fields["days"].choices = [(d.isoformat(), f"{d:%d.%m}") for d in days]
