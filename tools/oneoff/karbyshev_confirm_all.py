@@ -1,5 +1,7 @@
 # Карбышев (№6), 06.12.2026: утвердить все ещё не утверждённые виды по команде Димы («загружай»),
 # после правок по итоговому протоколу. Результаты уходят в карточки спортсменов (portal_results).
+from decimal import Decimal
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -14,6 +16,9 @@ with transaction.atomic():
         i = HeatEntry.objects.select_related("athlete").get(heat__event__competition_id=6, heat__event__discipline__code="run-300-sh",
                                                            heat__event__age_group__category="U16", heat__event__sex="M", entry_row__bib=bib)
         print("TIE", bib, i.athlete.full_name, i.result_value, i.result, i.place, i.thousandths)
+        if i.result_value == Decimal("39.840") and i.place == 6:
+            i.place = 5          # одинаковое время без тысячных: делят 5-е место (как в протоколе)
+            i.save(update_fields=["place"])
     qs = CompetitionEvent.objects.filter(competition_id=6, results_official_at__isnull=True).select_related("discipline", "age_group")
     for e in qs.order_by("pk"):
         last = advance.last_round(e)
