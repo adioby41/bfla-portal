@@ -254,11 +254,31 @@ def athlete_bests(event, athlete_ids) -> tuple[dict, dict]:
     from apps.athletes.models import PersonalBest, SeasonBest
 
     ids = list(athlete_ids)
-    pb = {p.athlete_id: p.result.strip() for p in PersonalBest.objects.filter(athlete_id__in=ids,
-                                                                              discipline=event.discipline)}
-    sb = {s.athlete_id: s.result.strip() for s in SeasonBest.objects.filter(
+    pbs = {p.athlete_id: p for p in PersonalBest.objects.filter(athlete_id__in=ids, discipline=event.discipline)}
+    sbs = {s.athlete_id: s for s in SeasonBest.objects.filter(
         athlete_id__in=ids, discipline=event.discipline, season=event.competition.start_date.year)}
+    by_kg = implement_bests(event, ids)
+    if by_kg is not None:                 # метания: ЛР и СБ тем снарядом, которым бросают здесь
+        pbs, sbs = by_kg
+    lower = event.discipline.lower_is_better
+    pb = {a: _shown_pb(p, sbs.get(a), lower).result.strip() for a, p in pbs.items()}
+    sb = {a: s.result.strip() for a, s in sbs.items()}
     return pb, sb
+
+
+def _shown_pb(pb, sb, lower: bool):
+    """ЛР для показа рядом с СБ: не хуже СБ. В базе ЛР хранится на самом «взрослом» снаряде, а СБ сезона может быть
+    на юношеском (Бушунова: ЛР 58.46 «взрослым» молотом, СБ 61.61 молотом 3 кг) — тогда показываем СБ."""
+    return pb_or_sb(pb, sb, lower, value=lambda b: b.value)
+
+
+def pb_or_sb(pb, sb, lower: bool, value=lambda v: v):
+    """Лучшее из ЛР и СБ (СБ не может быть лучше ЛР). None — нет значения."""
+    if sb is None or value(sb) is None:
+        return pb
+    if pb is None or value(pb) is None:
+        return sb
+    return sb if (value(sb) < value(pb) if lower else value(sb) > value(pb)) else pb
 
 
 def records_box(event, record) -> list[dict]:
@@ -287,3 +307,46 @@ def season_label(event) -> str:
     """«Лучший результат сезона» у взрослых, «Лучший результат сезона U18» у групп."""
     category = event.age_group.category
     return "Лучший результат сезона" + ("" if category == "SEN" else f" {category}")
+
+
+def event_kg(event) -> float | None:
+    """Вес снаряда на этом виде, кг: из вида («600 г»), иначе обычный для группы (взрослым — взрослый). None — не метание."""
+    from .protocol_results import ADULT_KG, AGE_KG, _parse_kg
+
+    key = (event.discipline.code.removesuffix("-sh"), event.sex)
+    if key not in ADULT_KG:
+        return None
+    kg = _parse_kg(getattr(event, "implement", "") or "")
+    if kg:
+        return kg
+    return AGE_KG[key].get(event.age_group.category, ADULT_KG[key])
+
+
+def implement_bests(event, athlete_ids):
+    """Метания: ЛР и СБ (сезон соревнований) из результатов протоколов тем же весом снаряда, что на этом виде,
+    до начала соревнований. ЛР в базе хранится на самом «взрослом» снаряде, а юноши бросают свой — сравнивать
+    нужно с тем же весом. Спортсмен без результатов этим весом (например, ЛР с WA) — ЛР и СБ как в базе.
+    None — не метание."""
+    from .protocol_results import ADULT_KG, _parse_kg
+    from apps.athletes.models import PersonalBest, ProtocolResult, SeasonBest
+
+    kg = event_kg(event)
+    if kg is None:
+        return None
+    adult = ADULT_KG[(event.discipline.code.removesuffix("-sh"), event.sex)]
+    ids = list(athlete_ids)
+    start, lower = event.competition.start_date, event.discipline.lower_is_better
+    rows = ProtocolResult.objects.filter(athlete_id__in=ids, discipline=event.discipline).exclude(value=None)
+    pbs, sbs = {}, {}
+    for r in rows.order_by("date", "pk"):
+        if r.date >= start or abs((_parse_kg(r.implement) or adult) - kg) > 0.001:
+            continue
+        pbs[r.athlete_id] = pb_or_sb(pbs.get(r.athlete_id), r, lower, value=lambda b: b.value)
+        if r.date.year == start.year:
+            sbs[r.athlete_id] = pb_or_sb(sbs.get(r.athlete_id), r, lower, value=lambda b: b.value)
+    rest = [a for a in ids if a not in pbs]
+    if rest:
+        pbs.update({p.athlete_id: p for p in PersonalBest.objects.filter(athlete_id__in=rest, discipline=event.discipline)})
+        sbs.update({s.athlete_id: s for s in SeasonBest.objects.filter(athlete_id__in=rest, discipline=event.discipline,
+                                                                         season=start.year)})
+    return pbs, sbs

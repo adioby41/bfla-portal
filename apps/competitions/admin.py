@@ -33,7 +33,7 @@ class CompetitionEventInline(admin.TabularInline):
     model = CompetitionEvent
     extra = 0
     autocomplete_fields = ["discipline"]
-    fields = ["discipline", "sex", "age_group", "start_at", "team_limit", "standard"]
+    fields = ["discipline", "sex", "age_group", "start_at", "team_limit", "standard", "implement"]
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # В программе выбираются только группы этого соревнования

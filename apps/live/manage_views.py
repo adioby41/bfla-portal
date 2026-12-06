@@ -180,16 +180,28 @@ def template(request, pk):
 def operators(request, pk):
     competition = _competition(request, pk)
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()[:100]
-        if not name:
-            messages.error(request, "Укажите, кто будет вводить: например, «Сектор длины».")
-        else:
-            operator = Operator.objects.create(competition=competition, name=name,
-                                               pin=Operator.new_pin(competition))
-            ids = [int(x) for x in request.POST.getlist("events") if x.isdecimal()]
-            operator.events.set(competition.events.filter(pk__in=ids))
-            messages.success(request, f"Оператор «{name}» создан, PIN {operator.pin}.")
+        create_operator(request, competition, chief_allowed=True)
         return redirect("live:operators", pk=pk)
+    return render(request, "live/operators.html", operators_context(request, competition))
+
+
+def create_operator(request, competition, *, chief_allowed: bool) -> None:
+    """Новый PIN. Главного оператора назначает только секретарь; главному виды не нужны, ему открыты все."""
+    name = request.POST.get("name", "").strip()[:100]
+    if not name:
+        messages.error(request, "Укажите, кто будет вводить: например, «Сектор длины».")
+        return
+    chief = chief_allowed and request.POST.get("chief") == "1"
+    operator = Operator.objects.create(competition=competition, name=name, chief=chief,
+                                       pin=Operator.new_pin(competition))
+    if not chief:
+        ids = [int(x) for x in request.POST.getlist("events") if x.isdecimal()]
+        operator.events.set(competition.events.filter(pk__in=ids))
+    messages.success(request, f"{'Главный оператор' if chief else 'Оператор'} «{name}» создан, PIN {operator.pin}.")
+
+
+def operators_context(request, competition, chief=None) -> dict:
+    """Страница PIN: у секретаря (chief=None) и у главного оператора (chief — он сам)."""
     events = list(competition.events.select_related("discipline", "age_group").order_by("start_at", "pk"))
     for e in events:
         e.kind = KINDS.get(e.discipline.group, "Другое")
@@ -206,11 +218,14 @@ def operators(request, pk):
         ("age", "Группа", sorted({e.age_group.get_category_display() for e in events})),
         ("day", "День", values("day")),
     ]
-    return render(request, "live/operators.html", {
-        "competition": competition,
+    by_chief = chief is not None
+    return {
+        "competition": competition, "by_chief": by_chief, "me": chief,
+        "form_url": reverse("live:op_pins" if by_chief else "live:operators", args=[competition.pk]),
+        "action_url": "live:op_pin_action" if by_chief else "live:operator_action",
         "operators": competition.operators.prefetch_related("events__discipline", "events__age_group"),
         "events": events, "filters": [f for f in filters if len(f[2]) > 1],
-        "login_url": request.build_absolute_uri(reverse("live:op_login", args=[pk]))})
+        "login_url": request.build_absolute_uri(reverse("live:op_login", args=[competition.pk]))}
 
 
 KINDS = {"run": "Бег", "hurdles": "Бег", "steeple": "Бег", "walk": "Ходьба", "relay": "Эстафеты",
@@ -222,17 +237,21 @@ KIND_ORDER = ["Бег", "Ходьба", "Эстафеты", "Прыжки", "М�
 @require_POST
 def operator_action(request, pk, op_id):
     competition = _competition(request, pk)
-    operator = get_object_or_404(Operator, pk=op_id, competition=competition)
+    operator_change(request, get_object_or_404(Operator, pk=op_id, competition=competition))
+    return redirect("live:operators", pk=pk)
+
+
+def operator_change(request, operator) -> None:
+    """Отключить или включить PIN, выдать новый, удалить."""
     action = request.POST.get("action")
     if action == "toggle":
         operator.active = not operator.active
         operator.save(update_fields=["active"])
         messages.success(request, f"«{operator.name}»: PIN {'включён' if operator.active else 'отключён'}.")
     elif action == "new_pin":
-        operator.pin = Operator.new_pin(competition)
+        operator.pin = Operator.new_pin(operator.competition)
         operator.save(update_fields=["pin"])
         messages.success(request, f"«{operator.name}»: новый PIN {operator.pin}. Старый больше не работает.")
     elif action == "delete":
         operator.delete()
         messages.success(request, f"Оператор «{operator.name}» удалён.")
-    return redirect("live:operators", pk=pk)

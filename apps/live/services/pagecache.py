@@ -52,6 +52,22 @@ def respond(request, content: bytes, stale: bool = False) -> HttpResponse:
     return response
 
 
+def online_mark() -> str:
+    """Какие соревнования сейчас с кнопкой «Онлайн» в шапке: кнопка появляется и исчезает по расписанию,
+    и готовая страница с прежней шапкой не должна жить дольше этого.
+    Считается раз в 10 секунд, а не на каждый запрос из кеша."""
+    from apps.accounts.context_processors import online_now
+
+    try:
+        mark = cache.get("pc:online-mark")
+        if mark is None:
+            mark = "-".join(str(c.pk) for c in online_now())
+            cache.set("pc:online-mark", mark, 10)
+        return mark
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def guest_cache(version=None, window: int = 10, keep: int = 60):
     """Декоратор вьюхи. version(request, *args, **kwargs) -> строка версии данных (или None: без версии).
     window: окно времени в секундах, через которое страница считается заново даже без изменений."""
@@ -64,6 +80,9 @@ def guest_cache(version=None, window: int = 10, keep: int = 60):
             hx = "hx" if request.headers.get("HX-Request") else "full"
             path = request.get_full_path()
             ver = f"{version(request, *args, **kwargs) if version else ''}.{int(time.time() // window)}"
+            mark = online_mark()
+            if mark:
+                ver += f".on{mark}"
             key, last_key, lock = f"pc:{ver}:{hx}:{path}", f"pc:last:{hx}:{path}", f"pc:lock:{ver}:{hx}:{path}"
             try:
                 hit = cache.get(key)

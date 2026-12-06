@@ -140,17 +140,62 @@ def adult_section(header: str, competition: str = "") -> bool:
     return bool(ADULT_COMPETITION.search(competition or "")) and not re.search(r"первенств|юниор|юнош|U\d\d", competition or "", re.I)
 
 
-def implement_note(code: str, sex: str, birth: date, day: date, weight: str = "", adult: bool = False) -> str:
+SECTION_UGROUP = re.compile(r"\bU\s?(14|16|18|20)\b", re.I)
+SECTION_KG = re.compile(r"(?<![\d,.\-–])(\d{1,3}(?:[,.]\d{1,3})?)\s*(кг|гр|г)\b\.?(?!\s*(р|г))")
+SHORT_RANGE = re.compile(r"\b((?:19|20)\d\d)\s*[-–]\s*(\d\d)\b")
+SECTION_YEARS = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
+
+
+def section_weight(section: str) -> str:
+    """Вес снаряда из заголовка вида: «Метание молота (3кг)», «копьё (700гр)», «диск (0,750 гр)». Пусто — не указан."""
+    m = SECTION_KG.search(section or "")
+    if not m:
+        return ""
+    num = float(m[1].replace(",", "."))
+    kg = num if m[2] == "кг" or num < 10 else num / 1000           # «0,750 гр» — это килограммы
+    return _kg_text(kg) if 0.3 <= kg <= 8 else ""
+
+
+def _section_years(text: str, day: date) -> list[int]:
+    text = SHORT_RANGE.sub(lambda m: f"{m[1]}-{int(m[1][:2]) + (int(m[2]) < int(m[1][2:])):02d}{m[2]}", text or "")
+    return [int(y) for y in SECTION_YEARS.findall(text) if 7 <= day.year - int(y) <= 19]
+
+
+def section_age(section: str, day: date, birth: date, competition: str = "") -> int | None:
+    """Возраст группы соревнований (Дима, 05.12.2026: вес снаряда и барьеров — по группе, один вид — один вес).
+    «юноши 2010-2011 г.р.» — по старшему году (2026: 16 лет, U18); «U16» — верхний возраст группы. Годы из заголовка
+    вида, а если их там нет — из названия соревнования (только узкий диапазон, до 3 лет). Младший в старшей группе
+    бросает снаряд группы; старше группы — не его группа. None — группу не понять, снаряд по возрасту спортсмена."""
+    m = SECTION_UGROUP.search(section or "")
+    if m:
+        top = int(m[1]) - 1
+        return top if day.year - birth.year <= top else None
+    years = _section_years(section, day)
+    if not years and not SECTION_UGROUP.search(competition or ""):
+        years = _section_years(competition, day)
+        years = years if years and max(years) - min(years) <= 2 else []
+    if not years or birth.year < min(years):
+        return None
+    return day.year - min(years)
+
+
+def implement_note(code: str, sex: str, birth: date, day: date, weight: str = "", adult: bool = False,
+                   section: str = "", competition: str = "") -> str:
     """Пометка невзрослого снаряда или барьеров с возрастной группой. Пусто — взрослые.
-    Вес из протокола главнее всего; без веса во взрослой секции (adult) — взрослый снаряд, иначе — по возрасту."""
-    group = "" if adult and not weight else age_group(birth, day)
+    Вес из протокола главнее всего; без веса во взрослой секции (adult) — взрослый снаряд, иначе — по возрасту
+    группы соревнований (section: «юноши 2010-2011 г.р.», «U16»), а если её не понять — по возрасту спортсмена."""
+    if not weight and code.removesuffix("-sh") in THROW_NAMES:
+        weight = section_weight(section)                                  # «Метание молота (3кг)» в заголовке
+    age = section_age(section, day, birth, competition)
+    age = day.year - birth.year if age is None else age
+    group = "" if adult and not weight else age_group(date(day.year - age, 1, 1), day)
     code = code.removesuffix("-sh")
     if code.startswith("hurdles"):
         limit = HURDLES_YOUTH.get((code, sex))
-        return hurdles_text(code, sex, group) if limit and group and day.year - birth.year < limit else ""
+        return hurdles_text(code, sex, group) if limit and group and age < limit else ""
     if code.startswith("steeple"):
         # у юношей до 18 лет препятствия ниже (0,838 м), у женщин высота одна для всех
-        return hurdles_text(code, sex, group) if sex == "M" and group and day.year - birth.year < 18 else ""
+        return hurdles_text(code, sex, group) if sex == "M" and group and age < 18 else ""
     if code not in THROW_NAMES or (code, sex) not in ADULT_KG:
         return ""
     adult, name = ADULT_KG[(code, sex)], THROW_NAMES[code]
@@ -356,7 +401,8 @@ def load(records, *, dry_run: bool = False) -> Counter:
             athlete_id=pk, discipline=discipline, result=rec["result"][:20], value=value, wind=wind, date=day,
             competition=(rec.get("comp") or rec.get("file", ""))[:250], event_label=rec.get("header", "")[:150],
             round=key[4], implement=implement_note(rec["code"], sex, birth, day, rec.get("weight", ""),
-                                                adult=adult_section(rec.get("header", ""), rec.get("comp", ""))),
+                                                adult=adult_section(rec.get("header", ""), rec.get("comp", "")),
+                                                section=rec.get("header", ""), competition=rec.get("comp", "")),
             place=rec.get("place") if rec.get("place") and rec["place"] < 1000 else None,
             source=rec.get("file", "")[:200]))
         stats["добавлено"] += 1

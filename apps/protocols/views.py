@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import can_manage, is_federation_admin, is_organizer
-from apps.athletes.services import records
+from apps.athletes.services import portal_results, records
 from apps.lynx.services.lif_apply import apply_lif
 from apps.competitions.models import Competition, CompetitionEvent
 
@@ -156,6 +156,7 @@ def confirm_results(request, event_id):
         event.results_official_at = None
         event.official_round = None
         event.save(update_fields=["results_official_at", "official_round"])
+        portal_results.sync_event_safely(event)          # из карточек спортсменов тоже убираются
         messages.info(request, "Утверждение снято: результаты вида скрыты с публичной страницы.")
     else:
         _confirm_event(request, event)
@@ -170,6 +171,7 @@ def _confirm_event(request, event) -> None:
     event.official_round = last
     event.save(update_fields=["results_official_at", "official_round"])
     text = advance.after_confirm(event)
+    portal_results.sync_event_safely(event)              # в «Результаты» карточек, ЛР и СБ
     messages.success(request, "Результаты утверждены и опубликованы." + (f" {text}" if text else ""))
 
 
@@ -293,6 +295,9 @@ def event_start(request, event_id):
     context["is_tech"] = event.discipline.group in advance.TECH
     context["tech_rule"] = by_dest.get("final", {})
     context["problems"] = advance.setup_problems(event)
+    from .services import round_draft
+
+    context["round_draft"] = round_draft.current(event)
     plan = round_service.plan(event)
     context["plan_mode"] = bool(plan)
     context["missing_rules"] = advance.planned_without_rules(event)

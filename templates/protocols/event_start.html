@@ -12,6 +12,7 @@
     <a class="btn primary small" href="{% url 'protocols:event_pdf' event.pk %}" target="_blank">Стартовый протокол</a>
     <form method="post" action="{% url 'protocols:toggle_rounds' event.pk %}">{% csrf_token %}<button class="btn accent small" title="Вид идёт в несколько кругов: забеги, полуфинал, финал или квалификация и финал. Откроются правила выхода в следующий круг">{% if event.multi_round %}Убрать правила выхода{% else %}Правила выхода{% endif %}</button></form>
     <a class="btn small" href="{% url 'protocols:results' event.pk %}">Результаты</a>
+    {% if round_draft %}<a class="btn small" href="{% url 'live:op_final' competition.pk event.pk %}" title="Подготовил {{ round_draft.updated_by }}, на сайте его пока нет">Черновик: {{ round_draft.get_round_display|lower }}</a>{% endif %}
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый бланк</a>
     <a class="btn small" href="{% url 'protocols:event_tech_pdf' event.pk %}" target="_blank">Технический для судей</a>
   </div>

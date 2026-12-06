@@ -190,3 +190,28 @@ class MeetRecord(models.Model):
         except ValueError:
             self.value = None
         super().save(*args, **kwargs)
+
+
+class RoundDraft(models.Model):
+    """Черновик следующего круга (финала), который оператор формирует по правилам выхода, сверяет с секретарём
+    и публикует. Пока не опубликован, на сайте, в протоколах и в Lynx его нет: это не забеги, а отдельная запись.
+    heats: [{"round": 3, "number": 1, "name": "", "start": "2026-12-05T11:35:00+03:00",
+             "lanes": [{"row": id строки заявки, "athlete": id, "pos": дорожка, "qual": "Q"/"q"/""}]}]"""
+
+    event = models.ForeignKey(CompetitionEvent, verbose_name="вид", on_delete=models.CASCADE, related_name="round_drafts")
+    round = models.PositiveSmallIntegerField("круг", choices=Heat.Round.choices)
+    heats = models.JSONField("забеги", default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.CharField("кто менял", max_length=120, blank=True)
+    published_at = models.DateTimeField("опубликован", null=True, blank=True)
+    published_by = models.CharField("кто опубликовал", max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["event", "round"]
+        constraints = [models.UniqueConstraint(fields=["event", "round"], name="unique_round_draft")]
+        verbose_name = "черновик круга"
+        verbose_name_plural = "черновики кругов"
+
+    def __str__(self):
+        return f"{self.event} · черновик {self.get_round_display()}"

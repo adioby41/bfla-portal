@@ -21,6 +21,7 @@ CPU_BUSY = 0.85             # загрузка процессора (load averag
 DB_LIMIT = 100              # предел подключений PostgreSQL
 SITE_CEILING = 60           # потолок ограничителя (deploy/nginx/portal.conf): запросов в работе
 ALERT_REPEAT = 30 * 60      # одну и ту же тревогу не чаще раза в полчаса
+ALERT_SLOW_MS = 2000        # в Telegram «медленно» только если 95% дольше 2 с (на странице «Скорость» — от 1 с)
 DAY_REPORT_HOUR = 20        # итог дня в 20:00 по Минску
 
 
@@ -57,6 +58,7 @@ def verdict(stats: dict, load: dict) -> dict:
             cause = ", ".join(busy) if busy else "сервер не перегружен, страница тяжёлая сама по себе"
             items.append({
                 "level": "bad" if p95 > 3 * SLOW_P95_MS else "warn", "key": f"slow:{group}",
+                "alert": bool(busy) or p95 >= ALERT_SLOW_MS,
                 "title": f"Медленно: «{speed.label_of(group)}», 95% за {_sec(p95)}",
                 "text": f"Причина: {cause}. Открытий за {WINDOW_MIN} минут: {s.n}, обычно {_sec(s.p50 or 0)}.",
                 "advice": "Если это наплыв зрителей и держится дольше 10 минут — добавить ядра у хостера."
@@ -148,6 +150,11 @@ def alert_text(v: dict, site: str = "portal.bfla.eu") -> str:
         lines += ["", i["title"], i["text"]]
         if i["advice"]:
             lines.append("Что делать: " + i["advice"])
+    if any("ядра" in i["advice"] for i in v["items"]):
+        from . import hoster
+
+        if hoster.enabled():
+            lines += ["", hoster.advice(hoster.vm_info())]
     lines += ["", f"Подробно: https://{site}/analytics/speed/"]
     return "\n".join(lines)
 
@@ -193,11 +200,16 @@ def watch(now: float | None = None, send_fn=None) -> None:
         return
     v = current(now)
     _remember_peak(now)
-    if v["level"] != "ok":
-        keys = [i["key"] for i in v["items"] if i["level"] != "ok"]
-        fresh = [k for k in keys if cache.add(f"health:sent:{k}", 1, ALERT_REPEAT)]
-        if fresh:
-            send_fn(alert_text(v))
+    # В Telegram — только то, что стоит внимания: ошибки, перегрузка, страницы с 95% дольше 2 с.
+    # Каждая тревога не чаще раза в 30 минут, и всё сообщение тоже не чаще раза в 30 минут,
+    # кроме случая, когда появилась новая ошибка (🔴).
+    items = [i for i in v["items"] if i["level"] != "ok" and i.get("alert", True)]
+    if items:
+        fresh = [i for i in items if cache.add(f"health:sent:{i['key']}", 1, ALERT_REPEAT)]
+        urgent = any(i["key"].startswith("err:") for i in fresh)
+        if fresh and (urgent or cache.add("health:sent:any", 1, ALERT_REPEAT)):
+            level = "bad" if any(i["level"] == "bad" for i in items) else "warn"
+            send_fn(alert_text({"level": level, "items": items}))
     local = timezone.localtime()
     if local.hour >= DAY_REPORT_HOUR and cache.add(f"health:day:{local.date()}", 1, 2 * 24 * 3600):
         start = local.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()

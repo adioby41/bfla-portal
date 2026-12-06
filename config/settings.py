@@ -203,6 +203,11 @@ SITE_VERSION = read_version(BASE_DIR)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 SITE_HOST = os.environ.get("SITE_HOST", "portal.bfla.eu").strip()   # адрес сайта для вебхука Telegram
+# hoster API (apps/analytics/hoster.py): ядра, память, расход и перезагрузка сервера из бота. Ключи постоянные,
+# работают только с IP сервера. Без ключей выключено.
+HOSTER_ACCESS_KEY = os.environ.get("HOSTER_ACCESS_KEY", "").strip()
+HOSTER_SECRET_KEY = os.environ.get("HOSTER_SECRET_KEY", "").strip()
+HOSTER_VM_NAME = os.environ.get("HOSTER_VM_NAME", "bfla-portal").strip()
 YANDEX_METRIKA_ID = os.environ.get("YANDEX_METRIKA_ID", "" if DEBUG else "114215885").strip()
 
 LYNX_LOG_DIR = Path(os.environ.get("LYNX_LOG_DIR", BASE_DIR / "lynx_logs"))

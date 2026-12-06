@@ -3,7 +3,8 @@
 Telegram присылает нажатия на /tg/hook/ (вебхук, его ставит `manage.py telegram_setup` при выкладке).
 Отвечаем только чату администратора (тот же, куда идут тревоги). Внизу чата постоянно висят три кнопки:
 «Сейчас» — вывод за 15 минут и нагрузка; «Итог дня» — итог с полуночи; «Проверить страницы» — разовая проверка
-основных страниц, как кнопка на странице «Скорость»."""
+основных страниц, как кнопка на странице «Скорость»; «Сервер» — ядра, память и расход у hoster.by.
+/reboot перезагружает сервер через hoster API, только после ответа кодом подтверждения."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import hashlib
 import hmac
 import json
 import logging
+import secrets
 import threading
 
 from django.conf import settings
@@ -20,17 +22,22 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import health, speed
+from . import health, hoster, speed
 
 log = logging.getLogger(__name__)
 
 BTN_NOW = "📊 Сейчас"
 BTN_DAY = "📅 Итог дня"
 BTN_CHECK = "🔎 Проверить страницы"
-KEYBOARD = {"keyboard": [[{"text": BTN_NOW}, {"text": BTN_DAY}], [{"text": BTN_CHECK}]],
+BTN_SERVER = "🖥 Сервер"
+KEYBOARD = {"keyboard": [[{"text": BTN_NOW}, {"text": BTN_DAY}], [{"text": BTN_CHECK}, {"text": BTN_SERVER}]],
             "resize_keyboard": True, "is_persistent": True}
-COMMANDS = [("now", "Как сайт работает сейчас"), ("day", "Итог дня"), ("check", "Проверить основные страницы")]
+COMMANDS = [("now", "Как сайт работает сейчас"), ("day", "Итог дня"), ("check", "Проверить основные страницы"),
+            ("server", "Ядра, память и расход сервера"), ("reboot", "Перезагрузить сервер (с подтверждением)")]
 CHAT_KEY = "health:tg_chat"
+KEYBOARD_KEY = "health:tg_keyboard:2"   # новая клавиатура (кнопка «Сервер»): отправить один раз заново
+REBOOT_KEY = "hoster:reboot_code"
+REBOOT_TTL = 120                        # код подтверждения перезагрузки живёт 2 минуты
 CHECK_OK_MS = 700       # «Проверить страницы»: до 0,7 с нормально
 CHECK_SLOW_MS = 2000    # от 2 с медленно (пока страницы нет в кеше, первое открытие дольше обычного)
 
@@ -105,21 +112,72 @@ def check_text() -> str:
     return "\n".join(lines)
 
 
+def server_text() -> str:
+    if not hoster.enabled():
+        return "Ключи hoster API не заданы (секреты HOSTER_ACCESS_KEY и HOSTER_SECRET_KEY)."
+    info = hoster.vm_info(cached=False)
+    if not info:
+        return "Хостер сейчас не ответил. Попробуйте через минуту или посмотрите в кабинете hoster.by."
+    cpu, ram = hoster.recommend(info)
+    return "\n".join([
+        "🖥 " + hoster.summary(info), "",
+        f"Если не хватает (наплыв, Чемпионат РБ): {cpu} ядер / {ram} ГБ. Ядра и память меняются только "
+        f"в кабинете hoster.by: напишите Claude «поставь {cpu}/{ram}», он сделает после вашего «да».",
+        "Сайт завис и не отвечает: /reboot перезагрузит сервер (спрошу подтверждение)."])
+
+
+def reboot_ask() -> str:
+    if not hoster.enabled():
+        return "Ключи hoster API не заданы, перезагрузить отсюда нельзя."
+    code = f"{secrets.randbelow(9000) + 1000}"
+    cache.set(REBOOT_KEY, code, REBOOT_TTL)
+    return (f"⚠️ Перезагрузить сервер портала? Сайт, онлайн-результаты и приём Lynx будут недоступны 2–5 минут.\n"
+            f"Во время соревнований лучше в перерыве.\n\n"
+            f"Чтобы подтвердить, отправьте код {code} в течение 2 минут. Любое другое сообщение отменяет.")
+
+
+def reboot_confirm(text: str) -> str | None:
+    """Ответ на код перезагрузки. None — ожидаемого кода нет, сообщение обычное."""
+    code = cache.get(REBOOT_KEY)
+    if not code:
+        return None
+    cache.delete(REBOOT_KEY)                      # код одноразовый: и верный, и неверный ответ его гасит
+    if text != code:
+        if text.isdigit() and len(text) == 4:
+            return "Код не тот, перезагрузку отменил. Нужна — отправьте /reboot ещё раз."
+        return None
+    info = hoster.vm_info(cached=False)
+    if not info:
+        return "Хостер не ответил, сервер не перезагружен. Можно перезагрузить в кабинете hoster.by."
+    log.warning("hoster: перезагрузка сервера %s по команде из Telegram", info["id"])
+    try:
+        hoster.reboot(info)
+    except hoster.HosterError as e:
+        return f"Хостер отказал: {e}. Сервер не перезагружен."
+    return "🔄 Сервер перезагружается. Через 3–5 минут нажмите «📊 Сейчас», чтобы проверить, что сайт поднялся."
+
+
 def help_text() -> str:
     return ("Кнопки внизу:\n"
             f"{BTN_NOW} — работает ли сайт нормально и какая нагрузка\n"
             f"{BTN_DAY} — сколько открытий, пик и ошибки с полуночи\n"
-            f"{BTN_CHECK} — открыть основные страницы и замерить время\n\n"
+            f"{BTN_CHECK} — открыть основные страницы и замерить время\n"
+            f"{BTN_SERVER} — ядра, память и расход сервера у hoster.by\n\n"
             "Тревоги приходят сами, когда что-то не так.")
 
 
 ANSWERS = {BTN_NOW: now_text, "/now": now_text, "/status": now_text,
            BTN_DAY: day_text, "/day": day_text, "/today": day_text,
-           BTN_CHECK: check_text, "/check": check_text}
+           BTN_CHECK: check_text, "/check": check_text,
+           BTN_SERVER: server_text, "/server": server_text, "/reboot": reboot_ask}
 
 
 def reply_for(text: str) -> str:
     cmd = (text or "").strip().split("@")[0]
+    if cmd != "/reboot":
+        confirmed = reboot_confirm(cmd)
+        if confirmed is not None:
+            return confirmed
     fn = ANSWERS.get(cmd)
     if fn is None:
         return help_text()
@@ -186,9 +244,9 @@ def setup(site_host: str | None = None) -> dict:
     cmds = health._call(token, "setMyCommands",
                         {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})
     keyboard = False
-    if owner and not cache.get("health:tg_keyboard"):
+    if owner and not cache.get(KEYBOARD_KEY):
         keyboard = bool(health._call(token, "sendMessage", {"chat_id": owner, "text": help_text(),
                                                             "reply_markup": KEYBOARD}))
-        cache.set("health:tg_keyboard", 1, None)
+        cache.set(KEYBOARD_KEY, 1, None)
     return {"ok": bool(hook and hook.get("ok")), "commands": bool(cmds and cmds.get("ok")),
             "chat": bool(owner), "keyboard_sent": keyboard}

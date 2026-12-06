@@ -440,11 +440,15 @@ def test_test_competition_stays_out_of_athlete_database(open_comp, admin_client)
     assert "Тестовое" in admin_client.get(reverse("competitions:detail", args=[open_comp.pk])).content.decode()
 
 
-def test_header_online_button(open_comp, client):
+def test_header_online_button(open_comp, client, monkeypatch):
+    # кнопка в шапке по расписанию дня (виды в 10, 11 и 12): смотрим в 11:00
+    noon = timezone.make_aware(datetime.combine(timezone.localdate(), datetime.min.time()).replace(hour=11))
+    monkeypatch.setattr(timezone, "now", lambda: noon)
     assert "nav-live" not in client.get("/").content.decode()         # старт не опубликован
     open_start.import_rows(open_comp, open_start.read_table(text=TABLE))  # без заявок старт публикуется сам
     page = client.get("/").content.decode()
     assert "nav-live" in page and reverse("lynx:online", args=[open_comp.pk]) in page
+    assert page.index("nav-live") < page.index('id="site-menu"')          # сразу за логотипом, не в бургер-меню
     open_comp.published = False
     open_comp.save()
     assert "nav-live" not in client.get("/").content.decode()
@@ -1216,3 +1220,57 @@ def test_operator_screen_refresh_answers_204_until_this_event_changes(open_comp,
     item = heat.entries.first()
     client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]), {f"time-{item.pk}": "10,9"})
     assert client.get(url, HTTP_HX_REQUEST="true", HTTP_X_ONLINE_HAVE=tag).status_code == 200
+
+
+def test_chief_operator_issues_pins_and_sees_all_events(open_comp, client, admin_client):
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    admin_client.post(reverse("live:operators", args=[open_comp.pk]),
+                      {"name": "Главный", "chief": "1", "events": [run.pk]})
+    chief = Operator.objects.get(name="Главный")
+    assert chief.chief and not chief.events.exists()
+    assert set(chief.allowed_events()) == set(open_comp.events.all())
+
+    pins = reverse("live:op_pins", args=[open_comp.pk])
+    assert client.get(pins).status_code == 302                           # без PIN не пускает
+    _login(client, open_comp, chief)
+    home = client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
+    assert "PIN операторов" in home and "100 м" in home and "Прыжок в длину" in home
+    assert client.get(reverse("live:op_event", args=[open_comp.pk, run.pk])).status_code == 200
+
+    # создаёт оператора на сектор; сделать главного не может
+    client.post(pins, {"name": "Сектор длины", "chief": "1", "events": [lj.pk]})
+    op = Operator.objects.get(name="Сектор длины")
+    assert not op.chief and list(op.events.all()) == [lj]
+    page = client.get(pins).content.decode()
+    assert op.pin in page and chief.pin in page
+
+    action = reverse("live:op_pin_action", args=[open_comp.pk, op.pk])
+    client.post(action, {"action": "toggle"})
+    op.refresh_from_db()
+    assert not op.active
+    old = op.pin
+    client.post(action, {"action": "new_pin"})
+    op.refresh_from_db()
+    assert op.pin != old
+
+    # других главных и себя меняет только секретарь
+    other = Operator.objects.create(competition=open_comp, name="Второй", chief=True, pin=Operator.new_pin(open_comp))
+    assert other.pin not in client.get(pins).content.decode()
+    for target in (other, chief):
+        resp = client.post(reverse("live:op_pin_action", args=[open_comp.pk, target.pk]), {"action": "delete"})
+        assert resp.status_code == 404
+    client.post(action, {"action": "delete"})
+    assert not Operator.objects.filter(pk=op.pk).exists()
+
+
+def test_plain_operator_has_no_pin_page(open_comp, client, admin_client):
+    op = _operator(open_comp)
+    _login(client, open_comp, op)
+    pins = reverse("live:op_pins", args=[open_comp.pk])
+    assert client.get(pins).status_code == 302
+    client.post(pins, {"name": "Чужой"})
+    assert not Operator.objects.filter(name="Чужой").exists()
+    resp = client.post(reverse("live:op_pin_action", args=[open_comp.pk, op.pk]), {"action": "delete"})
+    assert resp.status_code == 302 and Operator.objects.filter(pk=op.pk).exists()
+    assert "PIN операторов" not in client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
+    assert admin_client.get(pins).status_code == 302                     # секретарь — на свою страницу

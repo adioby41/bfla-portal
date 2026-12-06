@@ -25,6 +25,7 @@ CITY = re.compile(r"(чемпионат|первенство|спартакиа�
 CITY_FIX = {"Витбеск": "Витебск", "Могилжв": "Могилев", "Лидского": "Лида", "Светлогорска": "Светлогорск",
             "Воложинский": "Воложин", "Гомель Дворец": "Гомель", "Семиборье": "", "Берёза": "Береза"}
 SKIP_SOURCES = {"", "WA", "EA"}
+PORTAL = "portal:"          # соревнования портала: они и так на портале, в архив не входят
 
 
 def level_of(name: str, files: str = "") -> str:
@@ -67,9 +68,11 @@ def build(headers: dict | None = None) -> dict:
     headers = headers or {}
     stats: dict[str, dict] = {}
     athletes = Athlete.objects.in_bulk(ProtocolResult.objects.exclude(source__in=SKIP_SOURCES)
+                                       .exclude(source__startswith=PORTAL)
                                        .values_list("athlete_id", flat=True).distinct())
     points: dict[str, list] = defaultdict(list)
-    for r in (ProtocolResult.objects.exclude(source__in=SKIP_SOURCES).select_related("discipline")
+    for r in (ProtocolResult.objects.exclude(source__in=SKIP_SOURCES).exclude(source__startswith=PORTAL)
+              .select_related("discipline")
               .only("athlete_id", "discipline", "result", "value", "wind", "date", "competition", "implement", "source")
               .iterator(chunk_size=20000)):
         st = stats.setdefault(r.source, {"name": r.competition, "d1": r.date, "d2": r.date, "n": 0, "ath": set(), "sh": 0})
