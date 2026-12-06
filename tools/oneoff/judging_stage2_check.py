@@ -12,7 +12,7 @@ from apps.jobs.models import JobRun
 from apps.judging.models import CompetitionJudging
 from apps.judging.services import staffing
 
-print("Миграция 0005:", MigrationRecorder.Migration.objects.filter(app="judging", name="0005_assignments").exists())
+print("Миграция 0006:", MigrationRecorder.Migration.objects.filter(app="judging", name="0006_stage2b").exists())
 print("Адреса:", reverse("judging:competitions"), reverse("judging:board"))
 print("Судейство настроено у соревнований:", CompetitionJudging.objects.count())
 print("Последний запуск задачи judging_reply_due:",
