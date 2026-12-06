@@ -21,6 +21,17 @@
 <section class="card stack">
   <h2>Категории</h2>
   {% include "judging/_awards.html" %}
+  <div class="muted small">Новую категорию присваивает коллегия. Если у вас есть категория, а здесь её нет, напишите председателю коллегии.</div>
+</section>
+<section class="card stack">
+  <h2>Курс WARECS</h2>
+  <div class="muted">Онлайн-курс World Athletics обязателен для всех судей: <a href="https://elearning.worldathletics.org" target="_blank" rel="noopener">elearning.worldathletics.org</a>.</div>
+  {% if judge.warecs_at %}<div><span class="jg-tag ok">пройден {{ judge.warecs_at|date:"d.m.Y" }}</span>{% if judge.warecs_file %} · <a href="{{ judge.warecs_file.url }}" target="_blank" rel="noopener">сертификат</a>{% endif %}</div>
+  {% else %}<div><span class="jg-tag err">не отмечен</span></div>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="form-grid">{% csrf_token %}<input type="hidden" name="action" value="warecs">
+    {% for f in warecs_form %}<label class="lbl">{{ f.label }} {{ f }}{% for e in f.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>{% endfor %}
+    <div class="lbl" style="justify-content:flex-end"><button class="btn small">Сохранить</button></div>
+  </form>
 </section>
 <section class="card stack">
   <h2>Книжка: прошлые старты</h2>

@@ -175,3 +175,50 @@ def test_judging_home(client):
     page = client.get(reverse("judging:home")).content.decode()
     assert reverse("judging:registry") in page and reverse("judging:become") in page
     assert "Коллегию" not in page
+
+
+def test_category_file_and_warecs(db, client, settings, tmp_path):
+    """Подтверждение категории и сертификат WARECS: загрузка и кто видит файл."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.urls import reverse
+    settings.MEDIA_ROOT = tmp_path
+    brest, _ = regions()
+    pdf = SimpleUploadedFile("cat.pdf", b"%PDF-1.4 test", content_type="application/pdf")
+    r = client.post(reverse("judging:become"), {
+        "last": "Сидорова", "first": "Анна", "middle": "", "birth": "1990-05-06", "sex": "F", "region": brest.pk,
+        "email": "anna@example.org", "phone": "+375291112233", "password": "Pass-12345",
+        "category": JudgeCategory.objects.get(code="first").pk, "category_date": "2022-03-01", "document": "77",
+        "category_file": pdf, "warecs_at": "2025-01-10", "public": "on", "consent": "on"})
+    assert r.status_code == 302
+    j = Judge.objects.get()
+    award = j.awards.get()
+    assert award.file.name.startswith("judging/awards/") and j.warecs_at == date(2025, 1, 10)
+    # не тот формат
+    bad = SimpleUploadedFile("x.exe", b"MZ", content_type="application/octet-stream")
+    client.post(reverse("judging:me"), {"action": "award_file", "award": award.pk, "file": bad})
+    award.refresh_from_db()
+    assert award.file.name.endswith(".pdf")
+    # сертификат WARECS из кабинета
+    img = SimpleUploadedFile("w.png", b"\x89PNG\r\n", content_type="image/png")
+    client.post(reverse("judging:me"), {"action": "warecs", "w-warecs_at": "2025-02-01", "w-warecs_file": img})
+    j.refresh_from_db()
+    assert j.warecs_at == date(2025, 2, 1) and j.warecs_file.name.startswith("judging/warecs/")
+    page = client.get(reverse("judging:me")).content.decode()
+    assert "пройден 01.02.2025" in page and award.file.url in page
+    # файл видит сам судья и председатель, чужой нет
+    assert client.get(award.file.url).status_code == 200
+    client.force_login(user("x"))
+    assert client.get(award.file.url).status_code == 403
+    assert client.get(j.warecs_file.url).status_code == 403
+    chair = user("chair")
+    grants.grant(chair, "reg_chair", region=brest)
+    client.force_login(chair)
+    assert client.get(j.warecs_file.url).status_code == 200
+    assert award.file.url in client.get(reverse("judging:review")).content.decode()
+
+
+def test_levels_and_kinds():
+    assert [c for c, _ in Level.choices] == ["international", "republic", "region", "minsk"]
+    labels = dict(Kind.choices).values()
+    for k in ("Универсиада", "Турнир", "Спартакиада", "ОДМ"):
+        assert k in labels

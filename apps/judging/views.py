@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.models import Region
 from apps.competitions.models import Competition
 
-from .forms import BecomeForm, BusyForm, CheckForm, PastForm
+from .forms import AwardFileForm, BecomeForm, BusyForm, CheckForm, PastForm, WarecsForm
 from .models import Judge, JudgeCategory, PastCompetition, Unavailability
 from .services import access, notify, registry
 
@@ -26,10 +26,15 @@ def _my_judge(request):
 
 # Требования по дорожкам категорий на главной (макет «Главная раздела», по Положению № 14)
 LANE_TEXT = {
-    "sport": "За год: не меньше двух соревнований и семинар.",
-    "first": "Два года: не меньше шести официальных соревнований в каждом и семинар каждый год.",
-    "national": "Три года: 12 республиканских соревнований, из них 6 в составе главной судейской коллегии.",
-    "higher": "Пять лет: 25 республиканских, из них 10 в ГСК чемпионатов, первенств и Кубков РБ.",
+    "sport": "Судейства в течение года: не меньше 2 спортивных соревнований и участие в судейском семинаре.",
+    "first": "Судейства в течение двух лет: ежегодно не менее 6 официальных спортивных соревнований и ежегодное "
+             "участие в судейском семинаре.",
+    "national": "Судейства в течение трёх лет: ежегодно не менее 12 официальных соревнований республиканского "
+                "уровня, в том числе не менее 6 в составе главной судейской коллегии, и ежегодное участие в "
+                "судейских семинарах.",
+    "higher": "Судейства в течение пяти лет: ежегодно не менее 25 официальных соревнований республиканского "
+              "уровня, в том числе не менее 10 в составе главной судейской коллегии первенств, чемпионатов, "
+              "розыгрышей Кубков Республики Беларусь, и ежегодное участие в судейских семинарах.",
 }
 
 
@@ -99,7 +104,7 @@ def become(request):
     if person:
         initial = {"last": person.last_name, "first": person.first_name, "middle": person.middle_name,
                    "birth": person.birth_date, "sex": person.sex}
-    form = BecomeForm(request.POST or None, initial=initial, logged_in=logged_in)
+    form = BecomeForm(request.POST or None, request.FILES or None, initial=initial, logged_in=logged_in)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
@@ -108,7 +113,8 @@ def become(request):
                 password=d.get("password"), last=d["last"].strip(), first=d["first"].strip(),
                 middle=d["middle"].strip(), birth=d["birth"], sex=d["sex"], region=d["region"],
                 workplace=d["workplace"], phone=d["phone"], specializations=d["specializations"], public=d["public"],
-                category=d["category"], category_date=d["category_date"], document=d["document"])
+                category=d["category"], category_date=d["category_date"], document=d["document"],
+                category_file=d.get("category_file"), warecs_at=d.get("warecs_at"), warecs_file=d.get("warecs_file"))
         except registry.RegistrationError as exc:
             form.add_error(None, str(exc))
         else:
@@ -128,8 +134,30 @@ def me(request):
         return redirect("judging:become")
     past_form = PastForm(prefix="past")
     busy_form = BusyForm(prefix="busy")
+    warecs_form = WarecsForm(prefix="w", initial={"warecs_at": judge.warecs_at})
     if request.method == "POST":
-        if request.POST.get("action") == "past":
+        if request.POST.get("action") == "award_file":
+            f = AwardFileForm(request.POST, request.FILES)
+            award = judge.awards.filter(pk=request.POST.get("award")).first()
+            if award and f.is_valid():
+                award.file = f.cleaned_data["file"]
+                award.save(update_fields=["file"])
+                messages.success(request, "Подтверждение категории загружено.")
+            else:
+                messages.error(request, "; ".join(e for errs in f.errors.values() for e in errs) or "Не получилось")
+            return redirect("judging:me")
+        elif request.POST.get("action") == "warecs":
+            warecs_form = WarecsForm(request.POST, request.FILES, prefix="w")
+            if warecs_form.is_valid():
+                judge.warecs_at = warecs_form.cleaned_data["warecs_at"]
+                fields = ["warecs_at"]
+                if warecs_form.cleaned_data.get("warecs_file"):
+                    judge.warecs_file = warecs_form.cleaned_data["warecs_file"]
+                    fields.append("warecs_file")
+                judge.save(update_fields=fields)
+                messages.success(request, "Отметка о курсе WARECS сохранена.")
+                return redirect("judging:me")
+        elif request.POST.get("action") == "past":
             past_form = PastForm(request.POST, request.FILES, prefix="past")
             if past_form.is_valid():
                 item = past_form.save(commit=False)
@@ -155,7 +183,7 @@ def me(request):
         "judge": judge, "award": judge.current_award(), "awards": judge.awards.select_related("category"),
         "history": judge.history.select_related("position", "competition"),
         "notes": judge.notes.filter(removed_at__isnull=True), "busy": judge.busy.all(),
-        "past_form": past_form, "busy_form": busy_form,
+        "past_form": past_form, "busy_form": busy_form, "warecs_form": warecs_form, "can_upload": True,
         "awaiting": judge.assignments.filter(status="approved").select_related("cj__competition", "position"),
         "upcoming": judge.assignments.filter(status="confirmed", cj__competition__end_date__gte=timezone.localdate())
         .select_related("cj__competition", "position"),

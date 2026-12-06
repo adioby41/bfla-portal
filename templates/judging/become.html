@@ -16,7 +16,7 @@
 <div>
 <section class="card stack">
   <h2>Анкета кандидата</h2>
-  <form method="post" class="stack">
+  <form method="post" enctype="multipart/form-data" class="stack">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors.0 }}</div>{% endif %}
     <div class="form-grid">
@@ -29,6 +29,12 @@
       <label class="lbl">{{ form.category.label }} {{ form.category }}</label>
       <label class="lbl">{{ form.category_date.label }} {{ form.category_date }}{% for e in form.category_date.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
       <label class="lbl">{{ form.document.label }} {{ form.document }}</label>
+      <label class="lbl">{{ form.category_file.label }} {{ form.category_file }}<span class="muted small">PDF или фото удостоверения, до 10 МБ</span>{% for e in form.category_file.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
+    </div>
+    <div class="muted small">Курс World Athletics WARECS обязателен для всех судей: <a href="https://elearning.worldathletics.org" target="_blank" rel="noopener">elearning.worldathletics.org</a>. Если уже прошли, укажите дату и приложите сертификат; если нет, это можно сделать позже в кабинете.</div>
+    <div class="form-grid">
+      <label class="lbl">{{ form.warecs_at.label }} {{ form.warecs_at }}</label>
+      <label class="lbl">{{ form.warecs_file.label }} {{ form.warecs_file }}{% for e in form.warecs_file.errors %}<span class="flash error small">{{ e }}</span>{% endfor %}</label>
     </div>
     <div class="muted small">Если категория есть, коллегия сверит её с документом. Категории, присвоенные до 2026 года, остаются действующими.</div>
     <label class="lbl check"><span>{{ form.public }} {{ form.public.label }}</span></label>
