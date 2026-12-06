@@ -75,7 +75,7 @@ def comp(request, pk):
             raise PermissionDenied
         form = SetupForm(request.POST or None, instance=CompetitionJudging(competition=c), initial={
             "region": region, "reply_by": staffing.default_reply_by(c),
-            "level": Level.REPUBLIC if c.level in ("championship", "cup") else Level.REPUBLIC_YOUTH})
+            "level": Level.MINSK if "минск" in c.city.lower() else Level.REPUBLIC})
         if request.method == "POST" and form.is_valid():
             new = form.save(commit=False)
             if not access.can_setup(user, region_id=new.region_id, regional=new.regional):

@@ -12,7 +12,8 @@
   {% endif %}
 </div>
 {% if private %}
-<section class="card stack"><h2>Категории</h2>{% include "judging/_awards.html" %}</section>
+<section class="card stack"><h2>Категории</h2>{% include "judging/_awards.html" %}
+  <div class="small">WARECS: {% if judge.warecs_at %}пройден {{ judge.warecs_at|date:"d.m.Y" }}{% if judge.warecs_file %} · <a href="{{ judge.warecs_file.url }}" target="_blank" rel="noopener">сертификат</a>{% endif %}{% else %}<span class="muted">не отмечен</span>{% endif %}</div></section>
 <section class="card stack"><h2>Книжка</h2>{% include "judging/_history.html" %}</section>
 <section class="card stack"><h2>Личное дело</h2>{% include "judging/_notes.html" %}</section>
 {% endif %}

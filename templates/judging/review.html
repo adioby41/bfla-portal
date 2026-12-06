@@ -25,7 +25,8 @@
   {% for j in candidates %}
   <div class="jg-row">
     <div><a href="{% url 'judging:card' j.pk %}"><b>{{ j.person.full_name }}</b></a> <span class="muted small">{{ j.person.birth_date|date:"d.m.Y" }} · {{ j.region }} · {{ j.email }}{% if j.phone %} · {{ j.phone }}{% endif %} · анкета от {{ j.created_at|date:"d.m.Y" }}</span></div>
-    {% for a in j.awards.all %}<div>Заявлена категория: <b>{{ a.category.name }}</b> с {{ a.date|date:"d.m.Y" }}, документ <span class="mono">{{ a.document|default:"—" }}</span></div>{% empty %}<div class="muted small">Без категории</div>{% endfor %}
+    {% for a in j.awards.all %}<div>Заявлена категория: <b>{{ a.category.name }}</b> с {{ a.date|date:"d.m.Y" }}, документ <span class="mono">{{ a.document|default:"—" }}</span>{% if a.file %} · <a href="{{ a.file.url }}" target="_blank" rel="noopener">подтверждение</a>{% else %} · <span class="muted small">без файла</span>{% endif %}</div>{% empty %}<div class="muted small">Без категории</div>{% endfor %}
+    <div class="small">WARECS: {% if j.warecs_at %}пройден {{ j.warecs_at|date:"d.m.Y" }}{% if j.warecs_file %} · <a href="{{ j.warecs_file.url }}" target="_blank" rel="noopener">сертификат</a>{% endif %}{% else %}<span class="muted">не отмечен</span>{% endif %}</div>
     <form method="post" action="{% url 'judging:decide' j.pk %}" class="row-gap">{% csrf_token %}
       <button class="jg-btn" name="action" value="confirm">Подтвердить{% if j.awards.all %} и сверить категорию{% endif %}</button>
       <input class="field" name="reason" placeholder="Причина, если отклоняете" style="min-width:260px">

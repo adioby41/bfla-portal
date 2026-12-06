@@ -7,23 +7,26 @@ from apps.accounts.models import Region
 
 class Level(models.TextChoices):
     """Уровень соревнования по календарному плану (ТЗ 5.1)."""
-    INTERNATIONAL = "international", "Международное в РБ"
+    INTERNATIONAL = "international", "Международное"
     REPUBLIC = "republic", "Республиканское"
-    REPUBLIC_YOUTH = "republic_youth", "Республиканское юношеское"
-    REGION = "region", "Областное или г. Минска"
-    DISTRICT = "district", "Районное или городское"
+    REGION = "region", "Областное"
+    MINSK = "minsk", "г. Минск"
 
 
-# Республиканские юношеские засчитываются как республиканский уровень (ТЗ 4.2)
-REPUBLIC_LEVELS = (Level.INTERNATIONAL, Level.REPUBLIC, Level.REPUBLIC_YOUTH)
-# Состав областных и районных утверждает регКС, остальных председатель РКС (ТЗ 5.2)
-REGIONAL_LEVELS = (Level.REGION, Level.DISTRICT)
+# Уровни по решению Димы 06.12.2026: международное, республиканское, областное, г. Минск
+REPUBLIC_LEVELS = (Level.INTERNATIONAL, Level.REPUBLIC)
+# Состав областных и минских утверждает регКС, остальных председатель РКС (ТЗ 5.2)
+REGIONAL_LEVELS = (Level.REGION, Level.MINSK)
 
 
 class Kind(models.TextChoices):
     CHAMPIONSHIP = "championship", "Чемпионат"
     YOUTH_CHAMPIONSHIP = "youth", "Первенство"
     CUP = "cup", "Кубок"
+    UNIVERSIADE = "universiade", "Универсиада"
+    TOURNAMENT = "tournament", "Турнир"
+    SPARTAKIAD = "spartakiad", "Спартакиада"
+    ODM = "odm", "ОДМ"
     OTHER = "other", "Другое"
 
 
@@ -129,6 +132,9 @@ class Judge(models.Model):
     phone = models.CharField("телефон", max_length=30, blank=True)
     telegram = models.CharField("Telegram", max_length=50, blank=True)
     specializations = models.JSONField("специализация", default=list, blank=True)
+    warecs_at = models.DateField("курс WARECS пройден", null=True, blank=True,
+                                 help_text="Обучение для судей на elearning.worldathletics.org обязательно всем судьям")
+    warecs_file = models.FileField("сертификат WARECS", upload_to="judging/warecs/", blank=True)
     consent_at = models.DateTimeField("согласие на обработку ПДн", null=True, blank=True)
     public = models.BooleanField("показывать в публичном реестре", default=True)
     status = models.CharField("статус", max_length=10, choices=Status.choices, default=Status.CANDIDATE)
@@ -171,6 +177,7 @@ class CategoryAward(models.Model):
     date = models.DateField("дата присвоения")
     document = models.CharField("номер билета или удостоверения", max_length=50, blank=True)
     order = models.CharField("приказ", max_length=100, blank=True)
+    file = models.FileField("подтверждение (документ или фото)", upload_to="judging/awards/", blank=True)
     source = models.CharField("источник", max_length=15, choices=Source.choices, default=Source.REGISTRATION)
     verified = models.BooleanField("сверено", default=False)
     verified_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")

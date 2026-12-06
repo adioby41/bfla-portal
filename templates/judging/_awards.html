@@ -1,5 +1,5 @@
 <div class="table-scroll"><table class="jg-table">
-  <tr><th>Категория</th><th>Дата</th><th>Документ</th><th>Статус</th></tr>
-  {% for a in awards %}<tr><td>{{ a.category.name }}</td><td class="mono">{{ a.date|date:"d.m.Y" }}</td><td class="mono">{{ a.document|default:"—" }}</td><td>{% if a.verified %}сверено{% else %}<span class="muted">ждёт сверки коллегией</span>{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="4" class="muted">Категории пока нет. Путь к первой: два соревнования за год и семинар.</td></tr>{% endfor %}
+  <tr><th>Категория</th><th>Дата</th><th>Документ</th><th>Подтверждение</th><th>Статус</th></tr>
+  {% for a in awards %}<tr><td>{{ a.category.name }}</td><td class="mono">{{ a.date|date:"d.m.Y" }}</td><td class="mono">{{ a.document|default:"—" }}</td><td>{% if a.file %}<a href="{{ a.file.url }}" target="_blank" rel="noopener">файл</a>{% endif %}{% if can_upload %}<form method="post" enctype="multipart/form-data" class="row-gap" style="margin-top:4px">{% csrf_token %}<input type="hidden" name="action" value="award_file"><input type="hidden" name="award" value="{{ a.pk }}"><input type="file" name="file" accept=".pdf,image/*" required><button class="btn small">{% if a.file %}Заменить{% else %}Загрузить{% endif %}</button></form>{% elif not a.file %}<span class="muted">—</span>{% endif %}</td><td>{% if a.verified %}сверено{% else %}<span class="muted">ждёт сверки коллегией</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">Категории пока нет. Путь к первой: два соревнования за год и семинар.</td></tr>{% endfor %}
 </table></div>

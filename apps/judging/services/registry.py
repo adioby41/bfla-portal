@@ -35,7 +35,8 @@ def person_for(user, last, first, middle, birth, sex="") -> Person:
 
 @transaction.atomic
 def register(*, user=None, email, password=None, last, first, middle, birth, sex, region, workplace="", phone="",
-             telegram="", specializations=(), public=True, category=None, category_date=None, document="") -> Judge:
+             telegram="", specializations=(), public=True, category=None, category_date=None, document="", category_file=None, warecs_at=None,
+             warecs_file=None) -> Judge:
     User = get_user_model()
     email = email.strip().lower()
     if user is None:
@@ -47,9 +48,15 @@ def register(*, user=None, email, password=None, last, first, middle, birth, sex
         raise RegistrationError("Вы уже зарегистрированы как судья.")
     judge = Judge.objects.create(person=person, region=region, workplace=workplace, email=email, phone=phone,
                                  telegram=telegram, specializations=list(specializations), public=public,
-                                 consent_at=timezone.now())
+                                 consent_at=timezone.now(), warecs_at=warecs_at)
+    if warecs_file:
+        judge.warecs_file = warecs_file
+        judge.save(update_fields=["warecs_file"])
     if category is not None:
-        CategoryAward.objects.create(judge=judge, category=category, date=category_date, document=document)
+        award = CategoryAward(judge=judge, category=category, date=category_date, document=document)
+        if category_file:
+            award.file = category_file
+        award.save()
     grants.grant(user, "candidate", note="регистрация «Стать судьёй»")
     return judge
 

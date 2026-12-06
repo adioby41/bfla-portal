@@ -8,8 +8,8 @@ from django.utils import timezone
 
 from apps.accounts.services import grants
 
-from ..models import (Assignment, AssignmentLog, CompetitionJudging, Judge, JudgeNote, Level, PastCompetition,
-                      Settlement)
+from ..models import (REPUBLIC_LEVELS, Assignment, AssignmentLog, CompetitionJudging, Judge, JudgeNote,
+                      PastCompetition, Settlement)
 from . import notify
 
 S = Assignment.Status
@@ -294,7 +294,7 @@ def visible_for(judge: Judge, today=None):
     qs = (CompetitionJudging.objects.filter(board_open=True, staffed=False, competition__end_date__gte=today)
           .select_related("competition", "region").prefetch_related("needs__position")
           .order_by("competition__start_date"))
-    return qs.filter(Q(level__in=[Level.INTERNATIONAL, Level.REPUBLIC, Level.REPUBLIC_YOUTH]) | Q(region=judge.region))
+    return qs.filter(Q(level__in=REPUBLIC_LEVELS) | Q(region=judge.region))
 
 
 def open_places(cj: CompetitionJudging) -> int:

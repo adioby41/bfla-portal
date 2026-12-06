@@ -6,6 +6,22 @@ from .models import (SPECIALIZATIONS, CompetitionJudging, JudgeCategory, Kind, L
                      Unavailability)
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+PROOF_EXT = ["pdf", "jpg", "jpeg", "png", "webp", "heic"]
+PROOF_MAX = 10 * 1024 * 1024
+
+
+def check_proof(f):
+    """Документ или фото: pdf или картинка не больше 10 МБ."""
+    if f and f.size > PROOF_MAX:
+        raise forms.ValidationError("Файл больше 10 МБ")
+    return f
+
+
+def proof_field(label):
+    from django.core.validators import FileExtensionValidator
+    return forms.FileField(label=label, required=False, validators=[FileExtensionValidator(PROOF_EXT), check_proof],
+                           help_text="PDF или фото, до 10 МБ",
+                           widget=forms.ClearableFileInput(attrs={"accept": ".pdf,image/*"}))
 
 
 class BecomeForm(forms.Form):
@@ -27,6 +43,9 @@ class BecomeForm(forms.Form):
                                       required=False, empty_label="Нет категории")
     category_date = forms.DateField(label="Дата присвоения", widget=DATE, required=False)
     document = forms.CharField(label="Номер билета или удостоверения", max_length=50, required=False)
+    category_file = proof_field("Документ или фото, подтверждающие категорию")
+    warecs_at = forms.DateField(label="Курс WARECS пройден (дата)", widget=DATE, required=False)
+    warecs_file = proof_field("Сертификат WARECS")
     public = forms.BooleanField(label="Показывать моё ФИО, регион и категорию в публичном реестре", required=False,
                                 initial=True)
     consent = forms.BooleanField(label="Согласен на обработку персональных данных по Закону № 99-З. Согласие можно "
@@ -46,6 +65,22 @@ class BecomeForm(forms.Form):
         if d.get("category") and not d.get("category_date"):
             self.add_error("category_date", "Укажите дату присвоения категории")
         return d
+
+
+class AwardFileForm(forms.Form):
+    award = forms.IntegerField(widget=forms.HiddenInput)
+    file = proof_field("Документ или фото")
+
+    def clean_file(self):
+        f = self.cleaned_data.get("file")
+        if not f:
+            raise forms.ValidationError("Выберите файл")
+        return f
+
+
+class WarecsForm(forms.Form):
+    warecs_at = forms.DateField(label="Дата прохождения курса", widget=DATE)
+    warecs_file = proof_field("Сертификат (PDF или фото)")
 
 
 class PastForm(forms.ModelForm):
