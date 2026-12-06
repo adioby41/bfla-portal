@@ -23,6 +23,28 @@ def _my_judge(request):
     return getattr(person, "judge", None) if person else None
 
 
+def home(request):
+    """Главная раздела: что здесь есть, сколько судей, что делать именно этому человеку."""
+    active = list(Judge.objects.filter(status=Judge.Status.ACTIVE).select_related("region"))
+    counts = {}
+    for j in active:
+        award = j.current_award()
+        if award:
+            counts[award.category.code] = counts.get(award.category.code, 0) + 1
+    chair = request.user.is_authenticated and access.can_open_review(request.user)
+    todo = {}
+    if chair:
+        mine = access.reviewable(request.user, Judge.objects.all())
+        todo = {"candidates": mine.filter(status=Judge.Status.CANDIDATE).count(),
+                "pending": PastCompetition.objects.filter(judge__in=mine,
+                                                          status=PastCompetition.Status.PENDING).count()}
+    return render(request, "judging/home.html", {
+        "total": len(active), "regions": len({j.region_id for j in active}),
+        "categories": [(c, counts.get(c.code, 0)) for c in JudgeCategory.objects.order_by("-order")],
+        "my_judge": _my_judge(request), "chair": chair, "todo": todo,
+    })
+
+
 def registry_list(request):
     """Публичный реестр: только действующие судьи, которые разрешили показ. Без контактов."""
     qs = (Judge.objects.filter(status=Judge.Status.ACTIVE, public=True)

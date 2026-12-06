@@ -777,3 +777,17 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; }
   .op-draft-row.spare { grid-template-columns: auto 1fr auto; }
   .op-draft-drop, .op-draft-row select { grid-column: 2 / -1; }
 }
+
+/* Судейство: главная раздела */
+.jg-lead { max-width: 80ch; line-height: 1.5; }
+.jg-counters { border-bottom: 0; padding: 4px 0 0; }
+.jg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
+.jg-tile { display: flex; flex-direction: column; gap: 8px; color: inherit; text-decoration: none; margin: 0; transition: box-shadow .15s; }
+.jg-tile h2 { margin: 0; }
+@media (hover: hover) and (pointer: fine) { .jg-tile:hover { box-shadow: 0 4px 14px rgba(35, 35, 87, .18); } }
+.jg-main { background: #232357; color: #fff; }
+.jg-main .muted, .jg-main .linklike { color: #D6D6EC; }
+.jg-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8A8AA8; font-weight: 600; }
+.jg-main .jg-kicker { color: #EDC168; }
+.jg-chair { border-left: 6px solid #EDC168; }
+.jg-steps { margin: 0; padding-left: 20px; line-height: 1.55; display: flex; flex-direction: column; gap: 6px; max-width: 80ch; }

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Судейство · Портал БФЛА{% endblock %}
+{% block nav_judges %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Судейство</h1>
+  <div class="muted jg-lead">Раздел судей по лёгкой атлетике БФЛА: реестр судей, регистрация, личная книжка со стартами и путь к категории. Анкеты и старты проверяют судейские коллегии: областные (регКС) и республиканская (РКС).</div>
+  <div class="counters jg-counters">
+    <div class="counter"><div class="n">{{ total }}</div><div class="muted small">действующих судей</div></div>
+    <div class="counter"><div class="n">{{ regions }}</div><div class="muted small">регионов</div></div>
+    {% for c, n in categories %}{% if n %}<div class="counter"><div class="n">{{ n }}</div><div class="muted small">{{ c.short }}</div></div>{% endif %}{% endfor %}
+  </div>
+</section>
+
+{% if chair %}
+<section class="card stack jg-chair">
+  <h2>Коллегия</h2>
+  <div>{% if todo.candidates or todo.pending %}Ждут решения: анкет <b class="mono">{{ todo.candidates }}</b>, стартов на проверке <b class="mono">{{ todo.pending }}</b>.{% else %}Новых анкет и стартов на проверке нет.{% endif %}</div>
+  <div class="row-gap"><a class="btn primary" href="{% url 'judging:review' %}">Открыть «Коллегию»</a></div>
+</section>
+{% endif %}
+
+<section class="jg-grid">
+  {% if my_judge %}
+  <a class="card jg-tile jg-main" href="{% url 'judging:me' %}">
+    <div class="jg-kicker">Вы в разделе</div>
+    <h2>Мой кабинет судьи</h2>
+    <div class="muted">Статус: {{ my_judge.get_status_display|lower }}. Категории, книжка прошлых стартов, даты, когда вы не можете судить.</div>
+  </a>
+  {% else %}
+  <a class="card jg-tile jg-main" href="{% url 'judging:become' %}">
+    <div class="jg-kicker">Для судей</div>
+    <h2>Стать судьёй</h2>
+    <div class="muted">Заполните анкету: регион, категория, специализация. Председатель коллегии вашего региона проверит её и подтвердит. Уже есть учётная запись на портале? Сначала <span class="linklike">войдите</span>, анкета привяжется к ней.</div>
+  </a>
+  {% endif %}
+  <a class="card jg-tile" href="{% url 'judging:registry' %}">
+    <div class="jg-kicker">Для всех</div>
+    <h2>Реестр судей</h2>
+    <div class="muted">Действующие судьи и их категории, поиск по фамилии, региону и категории. Контакты не публикуются.</div>
+  </a>
+  {% if not user.is_authenticated %}
+  <a class="card jg-tile" href="{% url 'login' %}?next={% url 'judging:home' %}">
+    <div class="jg-kicker">Уже зарегистрированы</div>
+    <h2>Войти</h2>
+    <div class="muted">Логин это ваш email. Забыли пароль или пришло приглашение от коллегии: задайте пароль по ссылке «Забыли пароль?».</div>
+  </a>
+  {% endif %}
+</section>
+
+<section class="card stack">
+  <h2>Как это работает</h2>
+  <ol class="jg-steps">
+    <li><b>Анкета.</b> Судья регистрируется сам или коллегия приглашает его по email.</li>
+    <li><b>Проверка.</b> Председатель регКС (по республике председатель РКС) подтверждает анкету и категорию.</li>
+    <li><b>Книжка.</b> Судья вносит старты за последние 5 лет, коллегия их проверяет. Из подтверждённых стартов считается прогресс к следующей категории.</li>
+    <li><b>Категория и аттестация.</b> Набрал нужное число стартов, проходит аттестацию. Не прошёл: судейство приостанавливается до успешной аттестации.</li>
+  </ol>
+  <div class="muted small">Скоро здесь появятся старты, на которые нужны судьи, и назначения на соревнования.</div>
+</section>
+
+<section class="card stack">
+  <h2>Категории и требования</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Категория</th><th>Стартов</th><th>За сколько лет</th><th>Из них в ГСК</th><th>Аттестует</th></tr>
+    {% for c, n in categories %}<tr><td>{{ c.name }}</td><td class="mono">{{ c.min_competitions }}{% if c.every_12_months %} в год{% endif %}</td><td class="mono">{{ c.window_years }}</td><td class="mono">{{ c.min_gsk|default:"—" }}</td><td>{{ c.get_attested_by_display }}</td></tr>{% endfor %}
+  </table></div>
+  <div class="muted small">По Положению о судьях по спорту (постановление Минспорта № 14 от 27.06.2025). ГСК: главный судья, главный секретарь, их заместители, директор соревнований.</div>
+</section>
+{% endblock %}

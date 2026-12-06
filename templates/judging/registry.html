@@ -3,6 +3,7 @@
 {% block nav_judges %}active{% endblock %}
 {% block content %}
 <section class="card stack">
+  <div class="muted"><a href="{% url 'judging:home' %}">← Судейство</a></div>
   <h1>Реестр судей</h1>
   <div class="muted">Действующие судьи по лёгкой атлетике и их категории. Контакты не публикуются, судья сам решает, показываться ли здесь.</div>
   <div class="stat-chips">{% for c, n in categories %}<a class="stat-chip{% if cat == c.code %} total{% endif %}" href="?cat={{ c.code }}">{{ c.short }}: <b>{{ n }}</b></a>{% endfor %}</div>
