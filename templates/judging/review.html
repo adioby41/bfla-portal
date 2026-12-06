@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Коллегия: проверка · Портал БФЛА{% endblock %}
+{% block nav_judges %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Проверка судей</h1>
+  <div class="muted">{% if republic %}Все регионы{% else %}{{ regions|join:", " }}{% endif %} · действующих судей: <b class="mono">{{ active }}</b>. Подтвердите кандидатов и сверьте заявленные категории, проверьте прошлые старты: подтверждённые идут в прогресс к категории.</div>
+</section>
+<section class="card stack">
+  <h2>Пригласить судью</h2>
+  <div class="muted small">Человеку придёт письмо со ссылкой: он задаст пароль и заполнит анкету, а вы её подтвердите.</div>
+  <form method="post" action="{% url 'judging:invite' %}" class="form-grid">{% csrf_token %}
+    <label class="lbl">Email <input class="field" type="email" name="email" required></label>
+    {% if republic %}<label class="lbl">Регион <select class="field" name="region">{% for r in all_regions %}<option value="{{ r.pk }}">{{ r }}</option>{% endfor %}</select></label>{% endif %}
+    <div class="lbl" style="justify-content:flex-end"><button class="btn small">Отправить приглашение</button></div>
+  </form>
+</section>
+<section class="card stack">
+  <h2>Кандидаты · {{ candidates|length }}</h2>
+  {% for j in candidates %}
+  <div class="stack" style="border-top:1px solid #E3E3EA;padding-top:12px">
+    <div><a href="{% url 'judging:card' j.pk %}"><b>{{ j.person.full_name }}</b></a> <span class="muted small">{{ j.person.birth_date|date:"d.m.Y" }} · {{ j.region }} · {{ j.email }} · {{ j.phone }} · анкета от {{ j.created_at|date:"d.m.Y" }}</span></div>
+    {% for a in j.awards.all %}<div>Заявлена категория: <b>{{ a.category.name }}</b> с {{ a.date|date:"d.m.Y" }}, документ <span class="mono">{{ a.document|default:"—" }}</span></div>{% empty %}<div class="muted small">Без категории</div>{% endfor %}
+    <form method="post" action="{% url 'judging:decide' j.pk %}" class="row-gap">{% csrf_token %}
+      <button class="btn primary small" name="action" value="confirm">Подтвердить{% if j.awards.all %} и сверить категорию{% endif %}</button>
+      <input class="field" name="reason" placeholder="Причина, если отклоняете" style="min-width:260px">
+      <button class="btn small" name="action" value="reject">Отклонить</button>
+    </form>
+  </div>
+  {% empty %}<div class="muted">Новых анкет нет.</div>{% endfor %}
+</section>
+<section class="card stack">
+  <h2>Прошлые старты на проверке · {{ pending|length }}</h2>
+  {% for p in pending %}
+  <form method="post" action="{% url 'judging:check' p.pk %}" class="stack" style="border-top:1px solid #E3E3EA;padding-top:12px">{% csrf_token %}
+    <div><b>{{ p.judge.person.full_name }}</b>: {{ p.name }} <span class="muted small">{{ p.place }} · {{ p.date_from|date:"d.m.Y" }}{% if p.date_to != p.date_from %}–{{ p.date_to|date:"d.m.Y" }}{% endif %} · {{ p.position.name }}{% if p.position.gsk %} (ГСК){% endif %}{% if p.competition %} · есть в календаре портала{% endif %}{% if p.proof %} · <a href="{{ p.proof.url }}" target="_blank" rel="noopener">подтверждение</a>{% endif %}</span></div>
+    <div class="form-grid">{% for f in p.form %}{% if f.name != "official" %}<label class="lbl">{{ f.label }} {{ f }}</label>{% endif %}{% endfor %}<label class="lbl check"><span>{{ p.form.official }} Официальное</span></label></div>
+    <div class="row-gap"><button class="btn primary small" name="action" value="confirm">Подтвердить</button><button class="btn small" name="action" value="return">Вернуть с комментарием</button></div>
+  </form>
+  {% empty %}<div class="muted">Нечего проверять.</div>{% endfor %}
+</section>
+{% endblock %}

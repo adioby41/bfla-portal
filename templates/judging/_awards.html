@@ -1,0 +1,5 @@
+<div class="table-scroll"><table class="list">
+  <tr><th>Категория</th><th>Дата</th><th>Документ</th><th>Статус</th></tr>
+  {% for a in awards %}<tr><td>{{ a.category.name }}</td><td class="mono">{{ a.date|date:"d.m.Y" }}</td><td class="mono">{{ a.document|default:"—" }}</td><td>{% if a.verified %}сверено{% else %}<span class="muted">ждёт сверки коллегией</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">Категории пока нет. Путь к первой: два соревнования за год и семинар.</td></tr>{% endfor %}
+</table></div>
