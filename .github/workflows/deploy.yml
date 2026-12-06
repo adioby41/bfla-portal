@@ -70,6 +70,22 @@ jobs:
             cat .env.new > .env && rm .env.new
             echo "ключи hoster API записаны в .env"'
 
+      # Почта портала (письма судьям, «Забыли пароль?», решения по заявкам): ящик judges@bfla.eu на Яндекс 360.
+      # Пароль приложения Яндекса — секрет EMAIL_HOST_PASSWORD; остальные настройки не секретные и заданы здесь.
+      - name: Почта в .env
+        env:
+          PW: ${{ secrets.EMAIL_HOST_PASSWORD }}
+        run: |
+          if [ -z "$PW" ]; then echo "секрет EMAIL_HOST_PASSWORD не задан — письма не отправляются"; exit 0; fi
+          printf '%s\n' "$PW" | ssh prod 'set -e
+            cd /opt/bfla-portal
+            read -r pw
+            grep -v -e "^EMAIL_HOST=" -e "^EMAIL_PORT=" -e "^EMAIL_HOST_USER=" -e "^EMAIL_HOST_PASSWORD=" \
+              -e "^EMAIL_USE_SSL=" -e "^EMAIL_USE_TLS=" -e "^DEFAULT_FROM_EMAIL=" .env > .env.new || true
+            printf "EMAIL_HOST=smtp.yandex.ru\nEMAIL_PORT=465\nEMAIL_USE_SSL=1\nEMAIL_USE_TLS=0\nEMAIL_HOST_USER=judges@bfla.eu\nEMAIL_HOST_PASSWORD=%s\nDEFAULT_FROM_EMAIL=Портал БФЛА <judges@bfla.eu>\n" "$pw" >> .env.new
+            cat .env.new > .env && rm .env.new
+            echo "почта записана в .env"'
+
       - name: Обновить сайт
         run: |
           ssh prod 'set -e
