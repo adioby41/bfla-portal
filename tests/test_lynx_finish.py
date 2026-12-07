@@ -251,9 +251,9 @@ def test_throw_bests_by_event_implement(db, comp):
     a = Athlete.objects.create(last_name="Бушунова", first_name="Дарья", sex="F", birth_date=date(2010, 2, 22),
                                region=Athlete.objects.first().region)
     year = comp.start_date.year
-    for d, res, note in ((date(year - 2, 12, 18), "58.46", ""), (date(year - 2, 11, 21), "60.02", "молот 3 кг (U16)"),
-                         (date(year - 1, 4, 23), "61.61", "молот 3 кг (U18)"),
-                         (date(year, 1, 10), "57.00", "молот 3 кг (U18)"), (comp.start_date, "65.00", "молот 3 кг (U18)")):
+    for d, res, note in ((date(year - 2, 12, 18), "58.46", ""), (date(year - 2, 11, 21), "60.02", "молот 3 кг"),
+                         (date(year - 1, 4, 23), "61.61", "молот 3 кг"),
+                         (date(year, 1, 10), "57.00", "молот 3 кг"), (comp.start_date, "65.00", "молот 3 кг")):
         ProtocolResult.objects.create(athlete=a, discipline=hammer, result=res, value=D(res), date=d, implement=note,
                                       competition="Т")
     PersonalBest.objects.create(athlete=a, discipline=hammer, result="58.46", date=date(year - 2, 12, 18))

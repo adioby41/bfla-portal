@@ -97,10 +97,10 @@ def test_implement_by_competition_group_not_athlete_age():
     young = SimpleNamespace(sex="F", birth_date=date(2013, 5, 1))
     shot = SimpleNamespace(code="shot-put-sh")
     u18 = SimpleNamespace(discipline=shot, age_group=SimpleNamespace(category="U18"))
-    assert portal_results._implement(u18, young, date(2026, 12, 4)) == "ядро 3 кг (U18)"
+    assert portal_results._implement(u18, young, date(2026, 12, 4)) == "ядро 3 кг"
     sen = SimpleNamespace(discipline=shot, age_group=SimpleNamespace(category="SEN"))
     assert portal_results._implement(sen, young, date(2026, 12, 4)) == ""
     given = SimpleNamespace(discipline=SimpleNamespace(code="javelin"), age_group=SimpleNamespace(category="U18"),
                             implement="600 г")
     boy = SimpleNamespace(sex="M", birth_date=date(2010, 1, 1))
-    assert portal_results._implement(given, boy, date(2026, 12, 4)) == "копьё 600 г (U18)"
+    assert portal_results._implement(given, boy, date(2026, 12, 4)) == "копьё 600 г"

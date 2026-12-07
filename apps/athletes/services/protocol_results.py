@@ -105,7 +105,8 @@ GROUP_RANK = {"U14": 0.1, "U16": 0.2, "U18": 0.3, "U20": 0.35}
 
 def hurdles_text(code: str, sex: str, group: str) -> str:
     cm = HURDLE_CM.get((code, sex), {}).get(group)
-    return f"барьеры {cm:g} см ({group})".replace(".", ",") if cm else f"барьеры {group}"
+    # Один снаряд — одна пометка: высота без группы («барьеры 76,2 см»); группа — только если высота неизвестна
+    return f"барьеры {cm:g} см".replace(".", ",") if cm else f"барьеры {group}"
 
 
 YOUTH_SECTION = re.compile(r"юниор|юнош|девуш|подрост|мальч|девоч|\bU\s?\d\d|\d{4}\s*(-|–|и|,)\s*\d{4}|\d{4}\s*г\.?\s*р|и\s+моложе|младш|старш", re.I)
@@ -199,14 +200,14 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
     if code not in THROW_NAMES or (code, sex) not in ADULT_KG:
         return ""
     adult, name = ADULT_KG[(code, sex)], THROW_NAMES[code]
-    tail = f" ({group})" if group else ""
+    # Пометка — только вес («молот 4 кг»): один снаряд у U16 и U18 — одна строка ЛР (Дима, 07.12.2026)
     kg = _parse_kg(weight)
     if kg is not None and kg <= adult + 0.001:
-        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}{tail}"
+        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}"
     if not group:                                 # веса в протоколе нет (или он невозможен): по возрасту
         return ""
     kg = AGE_KG[(code, sex)][group]
-    return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group})"
+    return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}"
 
 
 def implement_rank(note: str) -> float:
