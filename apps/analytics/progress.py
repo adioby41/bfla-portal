@@ -584,3 +584,110 @@ def _gap(label: str, limit: Decimal, value: Decimal, d: Discipline) -> dict:
 
 __all__ = ["GROUP_LABELS", "ORG_SORTS", "athlete_curve", "athlete_goals", "curves", "data_readiness", "duplicate_candidates",
            "fmt", "implements", "organizations", "peers", "relative_age", "signals"]
+
+
+# --- Сборная (составы национальной и сборной команд по годам) --------------------------------------------------------
+
+SQUADS = ["НК основной", "НК переменный", "Стажёрский постоянный", "Стажёрский переменный", "Резервный постоянный",
+          "Резервный переменный"]
+LEVEL = {"НК": 0, "Стажёрский": 1, "Резервный": 2}
+
+
+def short_squad(section: str) -> str:
+    """Полное название из приказа («Сборная команда - стажерский состав (постоянный)») → короткое («Стажёрский постоянный»)."""
+    s = section.lower().replace("ё", "е")
+    kind = "постоянный" if "постоян" in s else "переменный" if "перемен" in s else "основной" if "основн" in s else ""
+    for key, name in (("стажер", "Стажёрский"), ("резерв", "Резервный"), ("национальн", "НК")):
+        if key in s:
+            return f"{name} {kind}".strip()
+    return section
+
+
+def squad_level(section: str) -> int:
+    """0 — национальная команда, 1 — стажёрский, 2 — резервный состав (другое — 3)."""
+    return next((v for k, v in LEVEL.items() if section.startswith(k)), 3)
+
+
+def squads() -> dict:
+    """{спортсмен: {год: состав}} из составов НК."""
+    from apps.athletes.models import NationalTeamEntry
+
+    out = defaultdict(dict)
+    for a, y, sec in NationalTeamEntry.objects.values_list("athlete_id", "year", "section"):
+        out[a][y] = short_squad(sec)
+    return out
+
+
+def team_of(year: int) -> dict:
+    """{спортсмен: состав} в году."""
+    return {a: ys[year] for a, ys in squads().items() if year in ys}
+
+
+@cached("pg_team")
+def national_team(year: int, by: str = "region") -> dict:
+    """Составы по годам; путь резерв → стажёрский → НК; возраст входа в НК; приход и выбытие; вклад областей,
+    учреждений и тренеров (текущих по карточке); сигналы по составу этого года."""
+    team = squads()
+    if not team:
+        return {"empty": True}
+    years = sorted({y for ys in team.values() for y in ys})
+    births = dict(Athlete.objects.filter(pk__in=list(team)).values_list("pk", "birth_date"))
+    counts = {s: [sum(1 for ys in team.values() if ys.get(y) == s) for y in years] for s in SQUADS}
+    flow = []
+    for y in years[1:]:
+        now = {a for a, ys in team.items() if y in ys}
+        before = {a for a, ys in team.items() if y - 1 in ys}
+        up = sum(1 for a in now & before if squad_level(team[a][y]) < squad_level(team[a][y - 1]))
+        down = sum(1 for a in now & before if squad_level(team[a][y]) > squad_level(team[a][y - 1]))
+        flow.append({"year": y, "new": len(now - before), "left": len(before - now), "up": up, "down": down})
+    # путь из резерва: первые годы в списках — резервный состав, первый год не первый в данных (иначе не видно начала)
+    start = [a for a, ys in team.items() if min(ys) > years[0] and squad_level(ys[min(ys)]) == 2]
+    reached = {lvl: sum(1 for a in start if any(squad_level(s) <= lvl for s in team[a].values())) for lvl in (1, 0)}
+    into_nk = []
+    for a, ys in team.items():
+        nk = [y for y, s in ys.items() if squad_level(s) == 0]
+        if nk and min(ys) > years[0] and a in births:
+            into_nk.append(min(nk) - births[a].year)
+    pipe = {"start": len(start), "staj": reached[1], "nk": reached[0],
+            "staj_pct": round(reached[1] / len(start) * 100) if start else None,
+            "nk_pct": round(reached[0] / len(start) * 100) if start else None,
+            "nk_age": statistics.median(into_nk) if into_nk else None, "nk_age_n": len(into_nk),
+            "nk_age_hist": sorted(Counter(into_nk).items())}
+    ages = {}
+    if year in years:
+        for s in SQUADS:
+            vals = [year - births[a].year for a, ys in team.items() if ys.get(year) == s and a in births]
+            ages[s] = statistics.median(vals) if vals else None
+    # вклад: сколько в составах года, из них в НК, и новых в НК за год
+    members, names = defaultdict(set), {}
+    ids = [a for a, ys in team.items() if year in ys]
+    if by == "coach":
+        for a, c in Coach.athletes.through.objects.filter(athlete_id__in=ids).values_list("athlete_id", "coach_id"):
+            members[c].add(a)
+        names = {c.pk: str(c) for c in Coach.objects.filter(pk__in=list(members))}
+    elif by == "school":
+        from apps.athletes.models import SportsSchool
+
+        for a, sc in Athlete.objects.filter(pk__in=ids).exclude(school=None).values_list("pk", "school_id"):
+            members[sc].add(a)
+        names = {x.pk: str(x) for x in SportsSchool.objects.filter(pk__in=list(members))}
+    else:
+        from apps.accounts.models import Region
+
+        for a, r in Athlete.objects.filter(pk__in=ids).values_list("pk", "region_id"):
+            members[r].add(a)
+        names = {r.pk: r.name for r in Region.objects.filter(pk__in=list(members))}
+    orgs = []
+    for k, ms in members.items():
+        nk = [a for a in ms if squad_level(team[a][year]) == 0]
+        new_nk = [a for a in nk if not any(squad_level(s) == 0 for y, s in team[a].items() if y < year)]
+        orgs.append({"name": names.get(k, "—"), "all": len(ms), "nk": len(nk), "new_nk": len(new_nk),
+                     "staj": sum(1 for a in ms if squad_level(team[a][year]) == 1),
+                     "res": sum(1 for a in ms if squad_level(team[a][year]) == 2)})
+    orgs.sort(key=lambda r: (-r["nk"], -r["all"]))
+    # состав года без стартов в базе за этот год — вероятно травма или старты не внесены
+    started = set(ProtocolResult.objects.filter(date__year=year, athlete_id__in=ids).values_list("athlete_id", flat=True))
+    silent = Athlete.objects.filter(pk__in=[a for a in ids if a not in started]).select_related("region").order_by("last_name")
+    return {"empty": False, "years": years, "counts": counts, "totals": [sum(c[i] for c in counts.values())
+            for i in range(len(years))], "flow": flow, "pipe": pipe, "ages": ages, "orgs": orgs[:100],
+            "silent": [(a, team[a.pk][year]) for a in silent], "in_year": len(ids)}

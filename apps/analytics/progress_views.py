@@ -19,12 +19,12 @@ from . import services as s
 
 TABS = [("data", "Готовность данных"), ("curves", "Возрастные кривые"), ("peers", "Отбор в резерв"),
         ("rae", "Относительный возраст"), ("signals", "Ранние сигналы"), ("orgs", "Тренеры и регионы"),
-        ("goal", "Цель спортсмена")]
+        ("goal", "Цель спортсмена"), ("team", "Сборная")]
 # Меню подраздела по порядку плана: свои вкладки (page) и перенесённые из общей аналитики (index)
 NAV = [("data", "page"), ("quality", "index"), ("curves", "page"), ("age", "index"), ("depth", "index"),
        ("peers", "page"), ("talents", "index"), ("reserve", "index"), ("juniors", "index"), ("rae", "page"),
        ("stability", "index"), ("standards", "index"), ("signals", "page"), ("orgs", "page"), ("coaches", "index"),
-       ("goal", "page")]
+       ("team", "page"), ("goal", "page")]
 
 
 def nav(current: str, where: str) -> list[tuple[str, str, bool]]:
@@ -71,6 +71,15 @@ def page(request):
         impl = g.get("impl", "") if g.get("impl", "") in {i for i, _ in impls} else impls[0][0]
         ctx.update(discipline=discipline, impls=impls, impl=impl)
 
+    def mark_squads(rows, key="athlete"):
+        team = p.squads()
+        if not team:
+            return
+        last = max(y for ys in team.values() for y in ys)
+        for r in rows:
+            r["squad"] = team.get(r[key].pk, {}).get(last, "")
+        ctx["squad_year"] = last
+
     if tab == "data":
         ctx.update(data=p.data_readiness(), hide_seasons=True)
     elif tab == "curves" and discipline:
@@ -83,18 +92,24 @@ def page(request):
         ctx.update(data=data, chart=chart, picked=a, hide_seasons=True)
     elif tab == "peers" and discipline:
         only = g.get("all") != "1"
-        ctx.update(data=p.peers(season, discipline.pk, sex, ctx["impl"], only_candidates=only), only=only)
+        data = p.peers(season, discipline.pk, sex, ctx["impl"], only_candidates=only)
+        mark_squads(data["rows"])
+        ctx.update(data=data, only=only)
     elif tab == "rae":
         ctx["data"] = p.relative_age(season)
     elif tab == "signals":
         kind = g.get("kind") if g.get("kind") in ("gone", "drop", "flat") else ""
         data = p.signals(seasons[0])
         rows = [r for r in data["rows"] if not kind or kind in r["kinds"]]
+        mark_squads(rows)
         ctx.update(data=data, rows=rows, kind=kind, season=seasons[0], hide_seasons=True)
     elif tab == "orgs":
         by = g.get("by") if g.get("by") in dict(ORG_BY) else "region"
         sort = g.get("sort") if g.get("sort") in p.ORG_SORTS else "top"
         ctx.update(by=by, org_by=ORG_BY, sort=sort, sorts=p.ORG_SORTS, data=p.organizations(season, by, sort))
+    elif tab == "team":
+        by = g.get("by") if g.get("by") in dict(ORG_BY) else "region"
+        ctx.update(by=by, org_by=ORG_BY, data=p.national_team(season, by))
     elif tab == "goal":
         q = g.get("q", "").strip()
         if q:
@@ -105,7 +120,8 @@ def page(request):
         ctx["q"] = q
         a = Athlete.objects.select_related("region", "school").filter(pk=_int(g.get("a"))).first() if _int(g.get("a")) else None
         if a:
-            ctx.update(athlete=a, goals=p.athlete_goals(a, season), group=s.group_of(a.birth_date, season))
+            ctx.update(athlete=a, goals=p.athlete_goals(a, season), group=s.group_of(a.birth_date, season),
+                       squad_hist=sorted(p.squads().get(a.pk, {}).items()))
     return render(request, "analytics/progress.html", ctx)
 
 

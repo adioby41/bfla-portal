@@ -41,12 +41,12 @@
   <nav class="an-tabs">{% for url, label, on in nav %}<a class="btn small{% if on %} dark{% endif %}" href="{{ url }}{% if '?' in url %}&{% else %}?{% endif %}season={{ season }}">{{ label }}</a>{% endfor %}</nav>
 </section>
 
-{% if tab in "curves peers rae orgs goal" %}
+{% if tab in "curves peers rae orgs goal team" %}
 <section class="card stack">
   <div class="an-filters">
     {% if not hide_seasons %}<div class="row-gap">{% for y in seasons|slice:":12" %}<a class="btn small{% if y == season %} dark{% endif %}" href="{% querystring season=y %}">{{ y }}</a>{% endfor %}</div>{% endif %}
     {% if tab in "curves peers" %}<div class="row-gap">{% for code, label in sexes %}<a class="btn small{% if code == sex %} dark{% endif %}" href="{% querystring sex=code impl=None a=None %}">{{ label }}</a>{% endfor %}</div>{% endif %}
-    {% if tab == "orgs" %}<div class="row-gap">{% for code, label in org_by %}<a class="btn small{% if code == by %} dark{% endif %}" href="{% querystring by=code %}">{{ label }}</a>{% endfor %}</div>{% endif %}
+    {% if tab == "orgs" or tab == "team" %}<div class="row-gap">{% for code, label in org_by %}<a class="btn small{% if code == by %} dark{% endif %}" href="{% querystring by=code %}">{{ label }}</a>{% endfor %}</div>{% endif %}
   </div>
   {% if tab in "curves peers" %}
   <form method="get" class="an-filters">
@@ -174,7 +174,7 @@ document.addEventListener("DOMContentLoaded", function () {
     {% for r in data.rows %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.born }}</td><td>{{ r.athlete.region }}</td>
       <td class="num"><b>{{ r.result }}</b></td><td class="num">{{ r.place }} из {{ r.cohort }}</td><td class="num">{{ r.prev|default:"—" }}</td>
       <td class="num">{% if r.growth is not None %}{% if r.growth > 0 %}+{% endif %}{{ r.growth }}%{% else %}—{% endif %}</td><td class="num">{% if r.typical is not None %}{% if r.typical > 0 %}+{% endif %}{{ r.typical }}%{% else %}—{% endif %}</td>
-      <td>{% if r.in_top %}<span class="pg-tag top">топ-{{ r.top_pct }}% г.р.</span>{% endif %}{% if r.fast %}<span class="pg-tag fast">быстрый рост</span>{% endif %} <a class="small" href="?tab=goal&season={{ season }}&a={{ r.athlete.pk }}">цель</a></td></tr>
+      <td>{% if r.squad %}<span class="pg-tag flat" title="Состав {{ squad_year }}">{{ r.squad }}</span>{% endif %}{% if r.in_top %}<span class="pg-tag top">топ-{{ r.top_pct }}% г.р.</span>{% endif %}{% if r.fast %}<span class="pg-tag fast">быстрый рост</span>{% endif %} <a class="small" href="?tab=goal&season={{ season }}&a={{ r.athlete.pk }}">цель</a></td></tr>
     {% empty %}<tr><td colspan="9" class="muted">Нет спортсменов 12–19 лет с результатами в этом виде.</td></tr>{% endfor %}
   </table></div>
 </section>
@@ -199,7 +199,7 @@ document.addEventListener("DOMContentLoaded", function () {
   <p class="muted small">Резерв — спортсмены 14–23 лет, которые в {{ season|add:"-1" }} или {{ season }} году были в лучших 20% своего года рождения хотя бы в одном виде ({{ data.reserve }} человек). Сигналы на {{ data.today|date:"d.m.Y" }}: нет стартов 6 месяцев и больше; резко хуже прошлого сезона в основном виде (бег и ходьба — на 3%, прыжки и метания — на 5%, минимум 2 старта); два сезона подряд без нового личного рекорда. Травмы и пропуски сезона база не видит — уточняйте у тренера.</p>
   <div class="row-gap"><a class="btn small{% if not kind %} dark{% endif %}" href="{% querystring kind=None %}">Все · {{ data.rows|length }}</a><a class="btn small{% if kind == 'gone' %} dark{% endif %}" href="{% querystring kind='gone' %}">Нет стартов · {{ data.counts.gone }}</a><a class="btn small{% if kind == 'drop' %} dark{% endif %}" href="{% querystring kind='drop' %}">Резко хуже · {{ data.counts.drop }}</a><a class="btn small{% if kind == 'flat' %} dark{% endif %}" href="{% querystring kind='flat' %}">Застой · {{ data.counts.flat }}</a></div>
   <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Возраст</th><th>Регион</th><th>Тренеры</th><th>Сигнал</th></tr>
-    {% for r in rows %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.athlete.region }}</td><td class="wrap small">{{ r.athlete.coaches_text|default:"—" }}</td>
+    {% for r in rows %}<tr><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a></td><td class="mono">{{ r.age }}</td><td>{{ r.athlete.region }}</td><td class="wrap small">{{ r.athlete.coaches_text|default:"—" }}{% if r.squad %}<br><span class="pg-tag flat">{{ r.squad }} {{ squad_year }}</span>{% endif %}</td>
       <td class="wrap">{% for k, text in r.flags %}<span class="pg-tag {{ k }}">{% if k == "gone" %}нет стартов{% elif k == "drop" %}хуже{% else %}застой{% endif %}</span> {{ text }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>
     {% empty %}<tr><td colspan="5" class="muted">Сигналов нет.</td></tr>{% endfor %}</table></div>
 </section>
@@ -219,6 +219,51 @@ document.addEventListener("DOMContentLoaded", function () {
 </section>
 {% endif %}
 
+
+{% if tab == "team" %}
+{% if data.empty %}<section class="card"><p class="muted">Составы национальной и сборной команд ещё не загружены.</p></section>{% else %}
+<section class="card stack">
+  <h2>Составы по годам</h2>
+  <p class="muted small">Из списков национальной и сборной команд (приказы) {{ data.years.0 }}–{{ data.years|last }}, сопоставленных с карточками спортсменов. Регион, учреждение и тренер — текущие по карточке.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Состав</th>{% for y in data.years %}<th class="num">{{ y }}</th>{% endfor %}</tr>
+    {% for s, vals in data.counts.items %}<tr><td>{{ s }}</td>{% for v in vals %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}
+    <tr><td><b>Всего</b></td>{% for v in data.totals %}<td class="num"><b>{{ v }}</b></td>{% endfor %}</tr></table></div>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Год</th><th class="num">Пришли</th><th class="num">Выбыли</th><th class="num">Поднялись выше</th><th class="num">Опустились</th></tr>
+    {% for r in data.flow %}<tr><td class="mono">{{ r.year }}</td><td class="num">{{ r.new }}</td><td class="num">{{ r.left }}</td><td class="num">{{ r.up }}</td><td class="num">{{ r.down }}</td></tr>{% endfor %}</table></div>
+  <p class="muted small">«Поднялись» — из резервного в стажёрский или из сборной в национальную команду; «опустились» — наоборот.</p>
+</section>
+<div class="an-grid">
+<section class="card stack">
+  <h2>Путь из резерва</h2>
+  <div class="an-tiles">
+    <div class="an-tile"><b>{{ data.pipe.start }}</b>впервые попали в резервный состав (после {{ data.years.0 }})</div>
+    <div class="an-tile"><b>{{ data.pipe.staj_pct|default:"—" }}%</b>дошли до стажёрского ({{ data.pipe.staj }})</div>
+    <div class="an-tile"><b>{{ data.pipe.nk_pct|default:"—" }}%</b>дошли до национальной команды ({{ data.pipe.nk }})</div>
+    <div class="an-tile"><b>{{ data.pipe.nk_age|default:"—" }}</b>лет — медиана возраста первого включения в НК ({{ data.pipe.nk_age_n }})</div>
+  </div>
+  <p class="muted small">История короткая: часть из резерва ещё в пути, доля дошедших будет расти с каждым годом.</p>
+</section>
+<section class="card stack">
+  <h2>Возраст составов · {{ season }}</h2>
+  {% if data.ages %}<table class="list results-table"><tr><th>Состав</th><th class="num">Медиана возраста</th></tr>
+    {% for s, a in data.ages.items %}<tr><td>{{ s }}</td><td class="num">{{ a|default:"—" }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">Нет состава на {{ season }} год.</p>{% endif %}
+</section>
+</div>
+<section class="card stack">
+  <h2>{% for code, label in org_by %}{% if code == by %}{{ label }}{% endif %}{% endfor %} в составах · {{ season }}</h2>
+  <div class="table-scroll"><table class="list results-table"><tr><th>#</th><th>Название</th><th class="num">Всего</th><th class="num">НК</th><th class="num">Новых в НК</th><th class="num">Стажёрский</th><th class="num">Резервный</th></tr>
+    {% for r in data.orgs %}<tr><td class="mono">{{ forloop.counter }}</td><td class="wrap">{{ r.name }}</td><td class="num">{{ r.all }}</td><td class="num"><b>{{ r.nk }}</b></td><td class="num">{{ r.new_nk }}</td><td class="num">{{ r.staj }}</td><td class="num">{{ r.res }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">Нет состава на {{ season }} год.</td></tr>{% endfor %}</table></div>
+</section>
+{% if data.silent %}<section class="card stack">
+  <h2>В составе {{ season }}, но без результатов в базе за {{ season }} · {{ data.silent|length }}</h2>
+  <p class="muted small">Травма, пропуск сезона или старты не внесены в базу — уточнить у тренера.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Г.р.</th><th>Регион</th><th>Состав</th></tr>
+    {% for a, s in data.silent %}<tr><td><a href="{% url 'athletes:detail' a.pk %}">{{ a.full_name }}</a></td><td class="mono">{{ a.birth_date.year }}</td><td>{{ a.region }}</td><td>{{ s }}</td></tr>{% endfor %}</table></div>
+</section>{% endif %}
+{% endif %}
+{% endif %}
+
 {% if tab == "goal" %}
 <section class="card stack">
   <form method="get" class="an-filters"><input type="hidden" name="tab" value="goal"><input type="hidden" name="season" value="{{ season }}">
@@ -228,6 +273,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% if athlete %}
 <section class="card stack">
   <h2><a href="{% url 'athletes:detail' athlete.pk %}">{{ athlete.full_name }}</a> <span class="muted small">{{ athlete.birth_date.year }} · {{ athlete.region }} · {{ group }} в {{ season }}{% if athlete.coaches_text %} · тренеры: {{ athlete.coaches_text }}{% endif %}</span></h2>
+  {% if squad_hist %}<div class="row-gap">{% for y, sq in squad_hist %}<span class="pg-tag flat">{{ y }}: {{ sq }}</span>{% endfor %}</div>{% endif %}
   <p class="muted small">Виды {{ season|add:"-1" }}–{{ season }} годов. Форма — среднее 3 лучших результатов за последние 12 месяцев. Место — среди ровесников того же года рождения в {{ season }}. Цель на следующий сезон — лучший результат сезона, улучшенный на типичный прирост в следующем возрасте (медиана по стране); у взрослых, где типичного роста нет, цель — удержать уровень. Зелёным — уже выполнено.</p>
   <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th class="num">СБ {{ season }}</th><th class="num">ЛР</th><th class="num">Форма</th><th class="num">Место в г.р.</th><th class="num">Типичный прирост</th><th class="num">Цель</th><th>До разрядов и нормативов</th><th></th></tr>
     {% for r in goals %}<tr><td>{{ r.discipline.name }}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td>
