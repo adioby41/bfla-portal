@@ -2874,6 +2874,18 @@ for k, v in clash.items():
 
 before = Counter(NationalTeamEntry.objects.values_list("year", flat=True))
 print("Уже в базе по годам:", dict(sorted(before.items())))
+mine = defaultdict(set)
+for (y, name), (a, sec, kind) in found.items():
+    mine[y].add(a.pk)
+for y in sorted(before):
+    have = set(NationalTeamEntry.objects.filter(year=y).values_list("athlete_id", flat=True))
+    secs = Counter(NationalTeamEntry.objects.filter(year=y).values_list("section", flat=True))
+    print(f"  {y}: в базе {len(have)}; совпадает со списком {y}: {len(have & mine.get(y, set()))}, "
+          f"со списком {y-1}: {len(have & mine.get(y-1, set()))}; составы: {dict(secs)}")
+    if y == max(before):
+        extra = NationalTeamEntry.objects.filter(year=y).exclude(athlete_id__in=mine.get(y - 1, set())).select_related("athlete")[:15]
+        for e in extra:
+            print("     нет в списке", y - 1, ":", e.athlete_id, e.athlete.last_name, e.athlete.first_name, e.athlete.birth_date, e.section)
 with transaction.atomic():
     years = sorted({int(r[0]) for r in ROWS})
     NationalTeamEntry.objects.filter(year__in=years).delete()
