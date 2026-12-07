@@ -58,7 +58,7 @@ def test_only_federation_admin(client, django_user_model, data):
     assert client.get(reverse("analytics:progress_export")).status_code == 403
 
 
-@pytest.mark.parametrize("tab", ["data", "curves", "peers", "rae", "signals", "orgs", "goal"])
+@pytest.mark.parametrize("tab", ["data", "curves", "peers", "rae", "signals", "orgs", "goal", "team"])
 def test_all_tabs_render(admin_client, data, tab):
     r = admin_client.get(reverse("analytics:progress"), {"tab": tab, "season": 2026, "a": data["youth"][0].pk, "q": "Юный"})
     assert r.status_code == 200
@@ -132,3 +132,27 @@ def test_export_csv(admin_client, data):
     lines = body.strip().splitlines()
     assert lines[0].lstrip("﻿").startswith("ID спортсмена;Фамилия")
     assert len(lines) == 1 + 6 * 2 and "Тренеров Иван" in body
+
+
+def test_national_team_tab(admin_client, data):
+    from apps.athletes.models import NationalTeamEntry
+
+    y0, y1 = data["youth"][0], data["youth"][1]
+    NationalTeamEntry.objects.create(athlete=y0, year=2024, section="Резервный постоянный")
+    NationalTeamEntry.objects.create(athlete=y0, year=2025, section="Стажёрский переменный")
+    NationalTeamEntry.objects.create(athlete=y0, year=2026, section="НК переменный")
+    NationalTeamEntry.objects.create(athlete=data["vet"], year=2026, section="НК основной")
+    NationalTeamEntry.objects.create(athlete=y1, year=2025, section="Резервный переменный")
+    res = p.national_team(2026)
+    assert res["years"] == [2024, 2025, 2026] and res["totals"] == [1, 2, 2]
+    assert res["flow"][1] == {"year": 2026, "new": 1, "left": 1, "up": 1, "down": 0}
+    assert res["pipe"]["start"] == 1 and res["pipe"]["nk"] == 0          # Юный0 впервые в 2024 — это первый год данных
+    brest = next(r for r in res["orgs"] if r["name"] == "Брестская")
+    assert brest["nk"] == 2 and brest["new_nk"] == 2
+    assert [a.last_name for a, _ in res["silent"]] == ["Старый"]           # в составе 2026, но стартов нет
+    r = admin_client.get(reverse("analytics:progress"), {"tab": "team", "season": 2026})
+    assert r.status_code == 200 and "Путь из резерва" in r.content.decode()
+    r = admin_client.get(reverse("analytics:progress"), {"tab": "peers", "season": 2026})
+    assert "НК переменный" in r.content.decode()
+    r = admin_client.get(reverse("analytics:progress"), {"tab": "goal", "season": 2026, "a": y0.pk})
+    assert "2025: Стажёрский переменный" in r.content.decode()
