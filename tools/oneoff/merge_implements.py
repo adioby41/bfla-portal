@@ -67,11 +67,12 @@ for key, items in groups.items():
     if len(c) < 2:
         continue
     stats["2. смешанных видов"] += 1
-    target = weight_note(code, sex, section_weight(label))
+    wrong_sex = re.search(r"девуш|девоч|женщ|юниорк", label, re.I) if sex == "M" else re.search(r"юнош|мальч|мужч|юниор(?!к)", label, re.I)
+    target = None if wrong_sex else weight_note(code, sex, section_weight(label))
     how = "вес в заголовке"
-    if target is None and adult_section(label, comp):
+    if target is None and not wrong_sex and adult_section(label, comp):
         target, how = "", "взрослая секция"
-    if target is None:
+    if target is None and not wrong_sex:
         top, n = c.most_common(1)[0]
         if n / len(items) >= SHARE:
             target = next(new[r.pk] for r in items if phys(code, sex, new[r.pk]) == top)
