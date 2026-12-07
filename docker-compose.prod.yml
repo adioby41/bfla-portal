@@ -106,7 +106,8 @@ services:
       VOTE_BOT_NAME: ${VOTE_BOT_NAME:-vote_bfla_bot}
       VOTE_SECRET: ${VOTE_SECRET:-}
       VOTE_ADMIN_PASSWORD: ${VOTE_ADMIN_PASSWORD:-}
-      VOTE_START: ${VOTE_START:-}
+      # Старт закреплён здесь (07.12.2026): в .env на сервере оставался тестовый VOTE_START с 8 ноября.
+      VOTE_START: "2026-12-12T13:00:00+03:00"
       VOTE_END: ${VOTE_END:-}
     volumes:
       - ./deploy/vote-api:/app:ro

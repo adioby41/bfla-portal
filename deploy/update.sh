@@ -19,6 +19,17 @@ if [ -f .env ] && ! grep -q '^DJANGO_ADMIN_URL=' .env; then
 fi
 docker compose -f docker-compose.prod.yml up -d --build
 docker image prune -f >/dev/null
+# vote-api и life-api читают код из смонтированной папки: Python держит старую версию в памяти,
+# пока контейнер не перезапущен. Перезапускаем, только если server.py изменился с прошлой выкладки.
+for svc in vote-api life-api; do
+  src="deploy/$svc/server.py"; stamp=".deployed-$svc.sha"
+  [ -f "$src" ] || continue
+  new="$(sha256sum "$src" | cut -d' ' -f1)"
+  if [ "$(cat "$stamp" 2>/dev/null)" != "$new" ]; then
+    echo "$src изменился: перезапускаю $svc"
+    docker compose -f docker-compose.prod.yml restart "$svc" && echo "$new" > "$stamp"
+  fi
+done
 # Caddyfile подключён в контейнер файлом: после pull Caddy видит старую версию, пока контейнер не пересоздан.
 # Пересоздаём только если файл изменился и новая версия проходит проверку (иначе работает старый Caddy).
 COMPOSE="docker compose -f docker-compose.prod.yml"
