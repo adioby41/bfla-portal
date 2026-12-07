@@ -468,6 +468,8 @@ $("#nom-body").addEventListener("click",e=>{
  const who=n.p[pending.i];
  const pick=`<div class="pick"><span class="mini"></span><div><b>${esc(who[0])}</b><small>${esc(n.t)}</small></div></div>`;
  if(API.on)return apiVoteFlow(pick);
+ /* на настоящем сайте без ответа сервера не показываем демо: голос бы не сохранился */
+ if(LIVE)return retryState().then(ok=>ok?apiVoteFlow(pick):msgSheet("Сервер голосования не ответил","Голос не отправлен. Подождите минуту и нажмите «Голосовать» ещё раз."));
  if(!authed){
   openM(`<button class="close" aria-label="Закрыть">×</button><h3 id="m-title">Подтвердите голос</h3>
    <p>Войдите через Telegram, чтобы голос засчитался. Это займёт пару секунд и защищает от накрутки.</p>${pick}
@@ -546,6 +548,12 @@ function thanks(){
  openM(`<button class="close" aria-label="Закрыть">×</button><div class="ok">Спасибо</div>
    <p style="text-align:center;margin-top:12px">Голос за ${esc(pending.n.p[pending.i][0])} принят. ${left?"Осталось номинаций: "+left+".":"Вы проголосовали во всех номинациях."}</p>
    <button class="btn" id="next" style="width:100%">${left?"Следующая номинация":"Закрыть"}</button>`);
+}
+const LIVE=!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&location.protocol!=="file:";
+async function retryState(){
+ try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store"});
+  if(r.ok&&(r.headers.get("content-type")||"").includes("json")){applyState(await r.json());API.on=true;render();return true}}catch(e){}
+ return false;
 }
 async function boot(){
  try{const r=await fetch("nominations.json",{cache:"no-store"});
