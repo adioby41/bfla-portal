@@ -40,8 +40,12 @@ def short(note: str, code: str = "", sex: str = "") -> str:
         return f"{THROW_NAMES[base]} {_kg_text(kg)}" + (f" ({tail})" if tail else "")
     cm = re.search(r"(\d+(?:,\d+)?)\s*см", note)
     if cm:
-        tail = max_group(HURDLE_CM.get((base, sex), {}), float(cm[1].replace(",", ".")))
-        return f"барьеры {cm[1]} см" + (f" ({tail})" if tail else "")
+        val = float(cm[1].replace(",", "."))
+        for norm in (76.2, 83.8, 91.4, 99.1):           # «99 см», «84 см» в протоколах — это 99,1 и 83,8
+            if abs(val - norm) <= 0.5:
+                val = norm
+        tail = max_group(HURDLE_CM.get((base, sex), {}), val)
+        return f"барьеры {val:g} см".replace(".", ",") + (f" ({tail})" if tail else "")
     return note
 
 
@@ -111,7 +115,32 @@ for key, items in groups.items():
                       repr(new[r.pk]), "→", repr(target))
             new[r.pk] = target
 
-# Проверка по возрасту: спортсмен старше группы снаряда (девушка U20 с молотом 3 кг) — показать, не менять
+# 3) Проверка по возрасту (Дима: U20 не может бросать молот 3 кг): спортсмен старше группы снаряда, а веса в протоколе
+#    нет — снаряд его возраста по нормам. Вес из протокола не трогаем (прав протокол), ветеранов 35+ тоже.
+from datetime import date as _date  # noqa: E402
+from apps.athletes.services.protocol_results import implement_note  # noqa: E402
+
+age_fix = Counter()
+for r in rows:
+    m = re.search(r"\((U\d\d)\)$", new[r.pk])
+    b = r.athlete.birth_date
+    if not (m and b) or section_weight(r.event_label):
+        continue
+    age = r.date.year - b.year
+    if age <= TOP_AGE[m[1]] or age >= 35:
+        continue
+    own = short(implement_note(r.discipline.code, r.athlete.sex, b, r.date), r.discipline.code, r.athlete.sex)
+    if own != new[r.pk]:
+        age_fix[(r.discipline.code.removesuffix("-sh"), r.athlete.sex, new[r.pk], own or "взрослый")] += 1
+        if r.date.year >= 2025:
+            print("AGEFIX", r.date, r.competition[:50], "|", r.event_label[:45], "|", r.athlete, b, r.result,
+                  repr(new[r.pk]), "→", repr(own))
+        new[r.pk] = own
+for k, v in sorted(age_fix.items()):
+    print("AGEFIXKIND", v, k)
+print("STAT 3. снаряд по возрасту (старше группы, веса в протоколе нет)", sum(age_fix.values()))
+
+# Остались старше группы (вес из протокола или ветераны) — показать
 old = Counter()
 for r in rows:
     m = re.search(r"\((U\d\d)\)$", new[r.pk])
