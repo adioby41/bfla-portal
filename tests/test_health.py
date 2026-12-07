@@ -60,6 +60,7 @@ def test_telegram_stays_quiet_on_mild_slowness_and_new_pages_dont_resend(db, set
     from django.core.cache import cache
     settings.TELEGRAM_BOT_TOKEN = "x"
     monkeypatch.setattr(health, "_remember_peak", lambda now: None)
+    monkeypatch.setattr(health, "DAY_REPORT_HOUR", 24)            # вечером тест не должен ловить «Итог дня»
     for k in ("health:watch", "health:sent:any"):
         cache.delete(k)
     sent = []
