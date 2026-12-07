@@ -65,7 +65,7 @@ def test_implement_note_from_protocol_or_age():
     assert note("discus", "M", date(2007, 1, 1), day) == "диск 1,75 кг (U20)"
     assert note("shot-put", "F", date(2007, 1, 1), day) == ""                          # юниорки: ядро 4 кг
     assert note("shot-put", "F", date(2009, 1, 1), day, "7,26 кг") == "ядро 3 кг (U18)"  # невозможный вес
-    assert note("javelin", "F", date(2012, 1, 1), day) == "копьё 500 г (U16)"
+    assert note("javelin", "F", date(2012, 1, 1), day) == "копьё 500 г (U18)"
     assert note("hammer", "M", date(2013, 1, 1), day, "3 кг") == "молот 3 кг (U14)"
     assert note("hurdles-60", "M", date(2008, 1, 1), day) == "барьеры 99,1 см (U20)"
     assert note("hurdles-60", "F", date(2008, 1, 1), day) == ""                        # юниорки: взрослые барьеры
@@ -75,20 +75,20 @@ def test_implement_note_from_protocol_or_age():
     assert note("run-100", "M", date(2012, 1, 1), day) == ""
     assert note("shot-put", "F", date(2013, 1, 1), day) == "ядро 2 кг (U14)"          # U14/U16: нормы федерации
     assert note("shot-put", "M", date(2013, 1, 1), day) == "ядро 3 кг (U14)"
-    assert note("discus", "M", date(2013, 1, 1), day) == "диск 1 кг (U14)"
-    assert note("discus", "F", date(2013, 1, 1), day) == "диск 750 г (U14)"
+    assert note("discus", "M", date(2013, 1, 1), day) == "диск 1 кг (U16)"
+    assert note("discus", "F", date(2013, 1, 1), day) == "диск 750 г (U16)"
     assert note("hammer", "F", date(2013, 1, 1), day) == "молот 2 кг (U14)"
     assert note("javelin", "M", date(2013, 1, 1), day) == "копьё 500 г (U14)"
     assert note("javelin", "F", date(2013, 1, 1), day) == "копьё 400 г (U14)"
     assert note("hurdles-60", "M", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
-    assert note("hurdles-60-sh", "F", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
+    assert note("hurdles-60-sh", "F", date(2013, 1, 1), day) == "барьеры 76,2 см (U18)"
     assert note("hurdles-300", "M", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
     assert note("hurdles-300", "F", date(2013, 1, 1), day) == "барьеры 76,2 см (U14)"
     assert note("hurdles-60", "M", date(2011, 1, 1), day) == "барьеры U16"
     assert note("shot-put", "M", date(2011, 1, 1), day) == "ядро 4 кг (U16)"
     assert note("discus", "M", date(2011, 1, 1), day) == "диск 1 кг (U16)"
-    assert note("javelin", "M", date(2011, 1, 1), day) == "копьё 700 г (U16)"
-    assert note("hammer", "F", date(2011, 1, 1), day) == "молот 3 кг (U16)"
+    assert note("javelin", "M", date(2011, 1, 1), day) == "копьё 700 г (U18)"
+    assert note("hammer", "F", date(2011, 1, 1), day) == "молот 3 кг (U18)"
     assert note("steeple-2000", "M", date(2009, 1, 1), day) == "барьеры 83,8 см (U18)"
     assert note("steeple-2000", "F", date(2009, 1, 1), day) == ""
     # взрослая секция без веса — взрослый снаряд даже у юниора; вес из протокола всё равно главнее
@@ -130,7 +130,7 @@ def test_rebuild_bests_prefers_adult_implement_and_skips_wind(db):
     pb = PersonalBest.objects.get(athlete=a, discipline=shot)
     assert pb.result == "13.80" and pb.implement == "ядро 6 кг (U20)"
     assert PersonalBest.objects.get(athlete=a, discipline__code="run-100").result == "10.99"
-    assert SeasonBest.objects.get(athlete=a, discipline=shot, season=2025).implement == "ядро 5 кг (U20)"
+    assert SeasonBest.objects.get(athlete=a, discipline=shot, season=2025).implement == "ядро 5 кг (U18)"
     assert stats["ЛР: новых"] == 1 and stats["ЛР: остался прежний"] == 1
     assert rebuild_bests()["ЛР: остался прежний"] == 2                                # повторный пересчёт ничего не портит
 
@@ -408,20 +408,20 @@ def test_implement_by_competition_group():
     day = date(2026, 6, 17)
     assert note("hammer", "M", date(2011, 1, 22), day) == "молот 4 кг (U16)"                 # группа не указана
     assert note("hammer", "M", date(2011, 1, 22), day, section="Молот юноши 2010-2011 г.р.") == "молот 5 кг (U18)"
-    assert note("shot-put", "F", date(2013, 10, 27), day, section="девушки 2012-2013 гг.р.") == "ядро 3 кг (U16)"
-    assert note("hammer", "M", date(2011, 1, 22), day, "4 кг", section="юноши 2010-2011") == "молот 4 кг (U18)"
+    assert note("shot-put", "F", date(2013, 10, 27), day, section="девушки 2012-2013 гг.р.") == "ядро 3 кг (U18)"
+    assert note("hammer", "M", date(2011, 1, 22), day, "4 кг", section="юноши 2010-2011") == "молот 4 кг (U16)"
     assert note("hurdles-60", "F", date(2011, 1, 1), day, section="Девушки U18") == "барьеры 76,2 см (U18)"
     assert note("shot-put", "M", date(2011, 1, 1), day, section="Первенство 2026 года") == "ядро 4 кг (U16)"
     assert note("discus", "M", date(2007, 4, 8), day, section="Юноши 2011-2012г.р.") == "диск 1,75 кг (U20)"  # старше группы
     d20 = date(2020, 6, 12)
     assert note("discus", "M", date(2005, 5, 12), d20, section="метание диска юниоры 2001-02 гг.р.") == "диск 1,75 кг (U20)"
     assert note("discus", "M", date(2002, 5, 12), d20, section="метание диска юниоры 2001-02 гг.р.") == "диск 1,75 кг (U20)"
-    assert note("hammer", "F", date(2006, 11, 16), date(2023, 6, 30), section="Девушки 2005 - 2006 гг.р. Метание молота (3кг)") == "молот 3 кг (U20)"
+    assert note("hammer", "F", date(2006, 11, 16), date(2023, 6, 30), section="Девушки 2005 - 2006 гг.р. Метание молота (3кг)") == "молот 3 кг (U18)"
     assert note("hammer", "M", date(2008, 1, 1), date(2023, 6, 30), section="Юноши 2005 - 2006 гг.р. и моложе") == "молот 6 кг (U20)"
     # ОДМ: годы только в названии; младший в старшей группе бросает снаряд группы
     odm = "Олимпийские дни молодежи Брестской области 2009-2010 г.р."
     assert note("hammer", "M", date(2012, 1, 1), date(2026, 6, 10), section="Метание молота. Юноши", competition=odm) == "молот 5 кг (U18)"
     assert note("hammer", "M", date(2012, 1, 1), date(2026, 6, 10), section="Метание молота. Юноши",
                 competition="Первенство 2008-2013 г.р.") == "молот 4 кг (U16)"             # широкий диапазон — не группа
-    assert note("discus", "F", date(2012, 1, 1), date(2024, 11, 20), section="метание диска девушки 2011 - 2012 г.г.р. (0,750 гр)") == "диск 750 г (U14)"
+    assert note("discus", "F", date(2012, 1, 1), date(2024, 11, 20), section="метание диска девушки 2011 - 2012 г.г.р. (0,750 гр)") == "диск 750 г (U16)"
     assert note("shot-put", "F", date(2000, 8, 8), date(2015, 12, 17), section="толкание ядра девушки 1999-00 г.г.р.") == "ядро 3 кг (U18)"

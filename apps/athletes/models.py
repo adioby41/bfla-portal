@@ -289,7 +289,7 @@ class BestResult(models.Model):
     date = models.DateField("дата")
     competition = models.CharField("соревнование", max_length=200, blank=True)
     source = models.URLField("источник", blank=True)
-    # Невзрослый снаряд в метаниях: «ядро 3 кг», «ядро 5 кг (U18)», «ядро 4 кг (U16)»; пусто — взрослый
+    # Невзрослый снаряд в метаниях: «ядро 3 кг», «ядро 5 кг», «барьеры U16»; пусто — взрослый
     implement = models.CharField("снаряд", max_length=60, blank=True)
 
     class Meta:
