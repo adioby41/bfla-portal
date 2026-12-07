@@ -1,4 +1,5 @@
 # Составы национальной и сборной команд 2020–2026 → NationalTeamEntry (Дима, 07.12.2026).
+# 2022–2027 уже были в базе — дописываются только отсутствующие годы (2020, 2021).
 # Источник: /mnt/project-files/nk/Составы НК 2020-2026.xlsx (сканы 2020/21/22/24 переписаны вручную, 2023/25/26 из xls).
 # Сопоставление с карточками: дата рождения + фамилия (в т.ч. прежние, в скобках) + имя; иначе ФИО + год рождения.
 # DRY = True — только отчёт.
@@ -23,6 +24,19 @@ def parts(name):
     surn.add(norm(p[0]))
     first = norm(p[1]) if len(p) > 1 else ""
     return surn, SAME_FIRST.get(first, first), p
+
+
+def close(a, b):
+    # фамилии отличаются не больше чем на 2 буквы (Шиманец/Шимонец, Барщевский/Борщевский)
+    if abs(len(a) - len(b)) > 2:
+        return False
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1] <= 2
 
 
 def card_surnames(a):
@@ -2841,6 +2855,10 @@ for y, sec, name, dob in ROWS:
     if not c:
         c = [a for a in by_dob[dob] if card_surnames(a) & surn]
         kind = "дата+фамилия (имя в карточке другое)"
+    if not c:
+        c = [a for a in by_dob[dob] if any(close(x, y) for x in card_surnames(a) for y in surn)
+             and SAME_FIRST.get(norm(a.first_name), norm(a.first_name)) == first]
+        kind = "дата+имя, фамилия с опечаткой"
     if len(c) == 1:
         found[(int(y), name)] = (c[0], sec, kind)
         how[kind] += 1
@@ -2887,10 +2905,13 @@ for y in sorted(before):
         for e in extra:
             print("     нет в списке", y - 1, ":", e.athlete_id, e.athlete.last_name, e.athlete.first_name, e.athlete.birth_date, e.section)
 with transaction.atomic():
-    years = sorted({int(r[0]) for r in ROWS})
-    NationalTeamEntry.objects.filter(year__in=years).delete()
+    # Годы, которые уже есть в базе (2022–2027, загружены раньше), не трогаем: пишем только недостающие.
+    years = sorted({int(r[0]) for r in ROWS} - set(before))
+    print("Пишем годы:", years)
     objs = {}
     for (y, name), (a, sec, kind) in found.items():
+        if y not in years:
+            continue
         objs[(a.pk, y)] = NationalTeamEntry(athlete=a, year=y, section=sec)
     NationalTeamEntry.objects.bulk_create(objs.values())
     print("Записано:", len(objs))
