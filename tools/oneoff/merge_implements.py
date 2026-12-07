@@ -1,5 +1,6 @@
 # Объединение снарядов в базе результатов (Дима, 07.12.2026). DRY = True — только показать.
-# 1) Пометка снаряда — только вес/высота: «молот 4 кг (U16)» и «молот 4 кг (U18)» → «молот 4 кг» (результаты, ЛР, СБ).
+# 1) Пометка снаряда — вес/высота и старшая группа этого веса по нормам (WA для U18/U20): «молот 3 кг (U14)»,
+#    «(U16)», «(U18)» у девушек → «молот 3 кг (U18)» (результаты, ЛР, СБ). Дима, 07.12.2026.
 # 2) Один вид одного соревнования — один снаряд:
 #    вес в заголовке вида («(7,26кг)», «(700гр)») — у всех он; взрослая секция без веса — взрослый у всех;
 #    иначе снаряд большинства, если у него не меньше 75 % участников вида. Остальные смешанные виды не трогаем — список.
@@ -10,18 +11,38 @@ from collections import Counter, defaultdict
 from django.db import transaction
 
 from apps.athletes.models import PersonalBest, ProtocolResult, SeasonBest
-from apps.athletes.services.protocol_results import (ADULT_KG, THROW_NAMES, _kg_text, _parse_kg, adult_section,
-                                                     rebuild_bests, section_weight)
+from apps.athletes.services.protocol_results import (ADULT_KG, AGE_KG, HURDLE_CM, THROW_NAMES, _kg_text, _parse_kg,
+                                                     adult_section, rebuild_bests, section_weight)
 
 DRY = True
 THROWS = r"^(shot-put|discus|javelin|hammer|hurdles|steeple)"
-GROUP_TAIL = re.compile(r"^(.*\d\s*(?:кг|г|см))\s*\(U\d\d\)$")
 SHARE = 0.75
+GROUPS = ("U14", "U16", "U18", "U20")
+TOP_AGE = {"U14": 13, "U16": 15, "U18": 17, "U20": 19}
 
 
-def short(note: str) -> str:
-    m = GROUP_TAIL.match(note or "")
-    return m[1] if m else (note or "")
+def max_group(norms: dict, value: float) -> str:
+    same = [g for g in GROUPS if g in norms and abs(norms[g] - value) < 0.001]
+    if same:
+        return same[-1]
+    heavier = [g for g in GROUPS if g in norms and norms[g] > value + 0.001]
+    return heavier[0] if heavier else ""
+
+
+def short(note: str, code: str = "", sex: str = "") -> str:
+    """Пометка в новом виде: вес/высота + старшая группа этого веса."""
+    if not note:
+        return ""
+    base = code.removesuffix("-sh")
+    kg = _parse_kg(note)
+    if kg is not None and base in THROW_NAMES:
+        tail = max_group(AGE_KG.get((base, sex), {}), kg)
+        return f"{THROW_NAMES[base]} {_kg_text(kg)}" + (f" ({tail})" if tail else "")
+    cm = re.search(r"(\d+(?:,\d+)?)\s*см", note)
+    if cm:
+        tail = max_group(HURDLE_CM.get((base, sex), {}), float(cm[1].replace(",", ".")))
+        return f"барьеры {cm[1]} см" + (f" ({tail})" if tail else "")
+    return note
 
 
 def phys(code: str, sex: str, note: str) -> str:
@@ -42,7 +63,7 @@ def weight_note(code: str, sex: str, weight: str) -> str | None:
     adult = ADULT_KG[(base, sex)]
     if kg is None or kg > adult + 0.001:
         return None
-    return "" if kg >= adult - 0.001 else f"{THROW_NAMES[base]} {_kg_text(kg)}"
+    return "" if kg >= adult - 0.001 else short(f"{kg:g} кг".replace(".", ","), code, sex)
 
 
 rows = list(ProtocolResult.objects.filter(discipline__code__regex=THROWS)
@@ -52,7 +73,7 @@ rows = list(ProtocolResult.objects.filter(discipline__code__regex=THROWS)
 stats = Counter()
 new = {}
 for r in rows:
-    new[r.pk] = short(r.implement)
+    new[r.pk] = short(r.implement, r.discipline.code, r.athlete.sex)
     if new[r.pk] != r.implement:
         stats["1. пометка без группы"] += 1
 
@@ -90,6 +111,21 @@ for key, items in groups.items():
                       repr(new[r.pk]), "→", repr(target))
             new[r.pk] = target
 
+# Проверка по возрасту: спортсмен старше группы снаряда (девушка U20 с молотом 3 кг) — показать, не менять
+old = Counter()
+for r in rows:
+    m = re.search(r"\((U\d\d)\)$", new[r.pk])
+    if m and r.athlete.birth_date and r.date.year - r.athlete.birth_date.year > TOP_AGE[m[1]]:
+        hdr = bool(section_weight(r.event_label))
+        old[(r.discipline.code.removesuffix("-sh"), r.athlete.sex, new[r.pk], r.date.year - r.athlete.birth_date.year,
+             "вес в заголовке" if hdr else "вес не указан")] += 1
+        if r.date.year >= 2025:
+            print("OLDER", r.date, r.competition[:50], "|", r.event_label[:50], "|", r.athlete, r.athlete.birth_date,
+                  r.result, repr(new[r.pk]))
+for k, v in sorted(old.items()):
+    print("AGE", v, k)
+print("AGE TOTAL", sum(old.values()))
+
 changed = [r for r in rows if new[r.pk] != r.implement]
 for r in changed:
     r.implement = new[r.pk]
@@ -112,14 +148,14 @@ with transaction.atomic():
     print("REBUILD", dict(rebuild_bests(ids)))
     # пометки у ЛР/СБ с WA и внесённых вручную — тоже без группы
     for model in (PersonalBest, SeasonBest):
-        fix = [b for b in model.objects.filter(implement__regex=r"\(U\d\d\)$") if short(b.implement) != b.implement]
+        fix = [b for b in model.objects.exclude(implement="").select_related("discipline", "athlete")
+               if short(b.implement, b.discipline.code, b.athlete.sex) != b.implement]
         for b in fix:
-            b.implement = short(b.implement)
+            b.implement = short(b.implement, b.discipline.code, b.athlete.sex)
         model.objects.bulk_update(fix, ["implement"], batch_size=2000)
         print("LABELS", model.__name__, len(fix))
-    left = (ProtocolResult.objects.filter(implement__regex=r"\d\s*(кг|г|см)\s*\(U\d\d\)$").count(),
-            PersonalBest.objects.filter(implement__regex=r"\d\s*(кг|г|см)\s*\(U\d\d\)$").count())
-    print("LEFT WITH GROUP", left)
+    print("LABELS NOW", sorted(Counter(ProtocolResult.objects.exclude(implement="").values_list(
+        "discipline__code", "athlete__sex", "implement")).items()))
     pb_after = {(p.athlete_id, p.discipline_id, p.implement): p.result
                 for p in PersonalBest.objects.filter(athlete_id__in=ids)}
     print("PB строк было", len(pb_before), "стало", len(pb_after))

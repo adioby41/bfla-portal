@@ -31,8 +31,8 @@ def test_points_only_where_table_fits(db):
     assert best_points(pb(youth, "hurdles-110", "14.20", "14.20", implement="барьеры U18"), youth) is None      # юношеские барьеры
     assert best_points(pb(youth, "hammer", "60.00", "60.00"), youth) > 0          # юниор со взрослым снарядом (взрослая секция)
     assert best_points(pb(adult, "shot-put", "18.00", "18.00"), adult) > 0
-    assert best_points(pb(youth, "shot-put", "18.00", "18.00", implement="ядро 5 кг"), youth) is None     # 5 кг
-    assert best_points(pb(adult, "discus", "50.00", "50.00", implement="диск 1,75 кг"), adult) is None
+    assert best_points(pb(youth, "shot-put", "18.00", "18.00", implement="ядро 5 кг (U18)"), youth) is None     # 5 кг
+    assert best_points(pb(adult, "discus", "50.00", "50.00", implement="диск 1,75 кг (U20)"), adult) is None
     assert best_points(pb(youth, "steeple-2000", "6:00.00", "360"), youth) is None
     assert best_points(pb(adult, "run-200", "20.90", "20.90", wind=Decimal("2.5")), adult) is None             # попутный
     assert best_points(pb(adult, "run-60", "6.8", "6.8"), adult) == wa.points("M", "run-60", "6.8", manual=True)
@@ -41,7 +41,7 @@ def test_points_only_where_table_fits(db):
 def test_profile_shows_wa_column_and_best(db, client):
     a = mk(date(1998, 1, 1))
     pb(a, "run-100", "10.40", "10.40")
-    pb(a, "shot-put", "15.00", "15.00", implement="ядро 5 кг")
+    pb(a, "shot-put", "15.00", "15.00", implement="ядро 5 кг (U18)")
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Очки WA" in page and f"<b>{wa.points('M', 'run-100', '10.40')}</b>" in page and "Лучшие очки WA" in page
 
@@ -71,7 +71,7 @@ def test_main_disciplines_by_wa_points(db):
     pb(dec, "hurdles-110", "14.22", "14.22")
     assert [d.code for d in main_disciplines(dec)][0] == "combined-10"
     kid = mk(date(2013, 1, 1))
-    pb(kid, "shot-put", "12.00", "12.00", implement="ядро 3 кг")
+    pb(kid, "shot-put", "12.00", "12.00", implement="ядро 3 кг (U14)")
     kid.main_disciplines.set([Discipline.objects.get(code="shot-put")])
     stats = update_main_disciplines([sprinter, dec, kid])
     assert stats["нет очков WA: без изменений"] == 1 and set(sprinter.main_disciplines.values_list("code", flat=True)) == {"run-100", "run-200"}
@@ -99,9 +99,9 @@ def test_main_disciplines_follow_what_athlete_does(db):
         ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code=code), result=value,
                                       value=Decimal(value), date=day, competition="Старт", implement=implement)
     for i in range(8):
-        res("javelin", f"5{i}.00", date(2026, 3 + i, 1), "копьё 700 г")
+        res("javelin", f"5{i}.00", date(2026, 3 + i, 1), "копьё 700 г (U18)")
     for i in range(5):
-        res("shot-put", f"1{i}.00", date(2026, 3 + i, 2), "ядро 5 кг")
+        res("shot-put", f"1{i}.00", date(2026, 3 + i, 2), "ядро 5 кг (U18)")
     res("long-jump", "5.31", date(2026, 1, 8))
     res("long-jump", "5.18", date(2026, 1, 20))
     assert [d.code for d in main_disciplines(a)] == ["javelin", "shot-put"]
