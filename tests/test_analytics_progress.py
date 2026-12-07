@@ -138,10 +138,10 @@ def test_national_team_tab(admin_client, data):
     from apps.athletes.models import NationalTeamEntry
 
     y0, y1 = data["youth"][0], data["youth"][1]
-    NationalTeamEntry.objects.create(athlete=y0, year=2024, section="Резервный постоянный")
+    NationalTeamEntry.objects.create(athlete=y0, year=2024, section="Сборная команда - резервный состав (постоянный)")
     NationalTeamEntry.objects.create(athlete=y0, year=2025, section="Стажёрский переменный")
     NationalTeamEntry.objects.create(athlete=y0, year=2026, section="НК переменный")
-    NationalTeamEntry.objects.create(athlete=data["vet"], year=2026, section="НК основной")
+    NationalTeamEntry.objects.create(athlete=data["vet"], year=2026, section="Национальная команда (основной состав)")
     NationalTeamEntry.objects.create(athlete=y1, year=2025, section="Резервный переменный")
     res = p.national_team(2026)
     assert res["years"] == [2024, 2025, 2026] and res["totals"] == [1, 2, 2]
@@ -156,3 +156,12 @@ def test_national_team_tab(admin_client, data):
     assert "НК переменный" in r.content.decode()
     r = admin_client.get(reverse("analytics:progress"), {"tab": "goal", "season": 2026, "a": y0.pk})
     assert "2025: Стажёрский переменный" in r.content.decode()
+
+
+def test_short_squad():
+    from apps.analytics.progress import short_squad
+    assert short_squad("Национальная команда (основной состав)") == "НК основной"
+    assert short_squad("Национальная команда (переменный состав)") == "НК переменный"
+    assert short_squad("Сборная команда - стажерский состав (постоянный)") == "Стажёрский постоянный"
+    assert short_squad("Сборная команда - резервный состав (переменный)") == "Резервный переменный"
+    assert short_squad("Стажёрский переменный") == "Стажёрский переменный"

@@ -593,6 +593,16 @@ SQUADS = ["НК основной", "НК переменный", "Стажёрс�
 LEVEL = {"НК": 0, "Стажёрский": 1, "Резервный": 2}
 
 
+def short_squad(section: str) -> str:
+    """Полное название из приказа («Сборная команда - стажерский состав (постоянный)») → короткое («Стажёрский постоянный»)."""
+    s = section.lower().replace("ё", "е")
+    kind = "постоянный" if "постоян" in s else "переменный" if "перемен" in s else "основной" if "основн" in s else ""
+    for key, name in (("стажер", "Стажёрский"), ("резерв", "Резервный"), ("национальн", "НК")):
+        if key in s:
+            return f"{name} {kind}".strip()
+    return section
+
+
 def squad_level(section: str) -> int:
     """0 — национальная команда, 1 — стажёрский, 2 — резервный состав (другое — 3)."""
     return next((v for k, v in LEVEL.items() if section.startswith(k)), 3)
@@ -604,7 +614,7 @@ def squads() -> dict:
 
     out = defaultdict(dict)
     for a, y, sec in NationalTeamEntry.objects.values_list("athlete_id", "year", "section"):
-        out[a][y] = sec
+        out[a][y] = short_squad(sec)
     return out
 
 
