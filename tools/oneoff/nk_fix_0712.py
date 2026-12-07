@@ -2947,6 +2947,13 @@ with transaction.atomic():
                 old.delete()
                 NationalTeamEntry.objects.update_or_create(athlete=c[0], year=y, defaults={"section": FULL[sec]})
                 print("   ", y, FULL[sec], "->", c[0].pk)
+    # Позднякова Анастасия 2020: две карточки одного человека (Негода №45176 и Позднякова №35786, обе 1998-09-11),
+    # ставим на основную (Негода, больше результатов).
+    NationalTeamEntry.objects.update_or_create(athlete_id=45176, year=2020, defaults={"section": FULL["Стажёрский постоянный"]})
+    print("Позднякова 2020 -> №45176 (Негода)")
+    # 2022: в списке Литвинов Алексей Евгеньевич 2005-06-17, а в базе стоял Литвинов Алексей Игоревич 2006 (другой человек).
+    d = NationalTeamEntry.objects.filter(athlete_id=54486, year=2022).delete()
+    print("Убрано у Литвинова А.И. 2022 (в списке Литвинов А.Е.):", d)
     print("Итого по годам:", dict(sorted(Counter(NationalTeamEntry.objects.values_list("year", flat=True)).items())))
     if DRY:
         transaction.set_rollback(True)
