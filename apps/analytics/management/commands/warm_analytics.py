@@ -44,6 +44,13 @@ def warm(log=print) -> dict:
                              {"hand": False, "implement": ""}))
         if season - 1 in seasons:
             jobs.append((f"dropout {season}", s.dropout, (season,)))
+    # подраздел «Прогресс и отбор»
+    from apps.analytics import progress as pg
+
+    jobs += [("progress data", pg.data_readiness, ()), ("progress signals", pg.signals, (last,)),
+             ("progress rae", pg.relative_age, (last,))]
+    for by in ("region", "school", "coach"):
+        jobs.append((f"progress orgs {by}", pg.organizations, (last, by, "top")))
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]
