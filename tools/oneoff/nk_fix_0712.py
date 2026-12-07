@@ -2901,7 +2901,7 @@ FULL = {
     "Резервный постоянный": "Сборная команда - резервный состав (постоянный)",
     "Резервный переменный": "Сборная команда - резервный состав (переменный)",
 }
-from apps.protocols.models import ProtocolResult  # noqa: E402
+from apps.athletes.models import ProtocolResult  # noqa: E402
 
 
 def show(a):
