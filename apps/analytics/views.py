@@ -13,11 +13,14 @@ from apps.competitions.models import Discipline
 from . import services as s
 
 TABS = [("pulse", "Пульс"), ("overview", "Обзор"), ("leaders", "Лидеры сезона"), ("athlete", "Спортсмен"), ("regions", "Регионы"),
-        ("ranks", "Разряды"), ("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"),
-        ("depth", "Глубина вида"), ("standards", "Нормативы отбора"), ("calendar", "Календарь формы"),
-        ("stability", "Стабильность"), ("competitions", "Соревнования"), ("rank_audit", "Разряды к оформлению"),
-        ("records", "Охота за рекордами"), ("champs", "Чемпионаты"), ("alltime", "Все времена"), ("juniors", "Юниоры → взрослые"),
-        ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("control", "Контроль"), ("quality", "Аномалии результатов")]
+        ("ranks", "Разряды"), ("calendar", "Календарь формы"), ("competitions", "Соревнования"),
+        ("rank_audit", "Разряды к оформлению"), ("records", "Охота за рекордами"), ("champs", "Чемпионаты"),
+        ("alltime", "Все времена"), ("control", "Контроль")]
+# Вкладки, перенесённые в подраздел «Прогресс и отбор» (план аналитики 07.12.2026): считаются здесь же,
+# а в меню показываются вместе с вкладками подраздела.
+PROGRESS_TABS = [("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"), ("depth", "Глубина вида"),
+                 ("standards", "Нормативы отбора"), ("stability", "Стабильность"), ("juniors", "Юниоры → взрослые"),
+                 ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("quality", "Аномалии результатов")]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 # «Все времена»: стандартные виды кнопками (стадион, затем манеж); остальные — в списке «Другие виды»
 _STD = [("run-100", "100 м"), ("run-200", "200 м"), ("run-400", "400 м"), ("run-800", "800 м"), ("run-1500", "1500 м"),
@@ -45,7 +48,7 @@ def analytics(request):
         s.mark_anomalies_ok(ids, request.user)
         return redirect(request.get_full_path())
     g = request.GET
-    tab = g.get("tab") if g.get("tab") in dict(TABS) else "pulse"
+    tab = g.get("tab") if g.get("tab") in dict(TABS + PROGRESS_TABS) else "pulse"
     seasons = s.seasons() or [2026]
     season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
     sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
@@ -54,7 +57,11 @@ def analytics(request):
     disciplines = list(s.disciplines_with_results())
     discipline_id = _int(g.get("d")) or (next((d.pk for d in disciplines if d.code == "run-100"), None)
                                           or (disciplines[0].pk if disciplines else None))
-    ctx = {"tabs": TABS, "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
+    from .progress_views import nav
+
+    in_progress = tab in dict(PROGRESS_TABS)
+    ctx = {"nav": nav(tab, "index") if in_progress else [(f"?tab={c}", label, c == tab) for c, label in TABS],
+           "in_progress": in_progress, "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
            "group": group, "groups": [(c, s.GROUP_LABELS[c]) for c in s.GROUPS], "region": region_id,
            "regions": Region.objects.order_by("sort_order", "name"), "disciplines": disciplines, "d": discipline_id,
            "query": g.copy(), "built_at": s.built_at()}

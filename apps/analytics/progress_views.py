@@ -1,0 +1,167 @@
+"""Подраздел «Прогресс и отбор»: страница с вкладками и выгрузка всей базы результатов в CSV (только администраторы)."""
+
+import csv
+from collections import defaultdict
+
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from django.http import StreamingHttpResponse
+from django.shortcuts import render
+from django.utils import timezone
+
+from apps.accounts.roles import is_federation_admin
+from apps.athletes.models import Athlete, Coach, ProtocolResult, is_hand_timed
+from apps.competitions.models import Discipline
+
+from . import progress as p
+from . import services as s
+
+TABS = [("data", "Готовность данных"), ("curves", "Возрастные кривые"), ("peers", "Отбор в резерв"),
+        ("rae", "Относительный возраст"), ("signals", "Ранние сигналы"), ("orgs", "Тренеры и регионы"),
+        ("goal", "Цель спортсмена")]
+# Меню подраздела по порядку плана: свои вкладки (page) и перенесённые из общей аналитики (index)
+NAV = [("data", "page"), ("quality", "index"), ("curves", "page"), ("age", "index"), ("depth", "index"),
+       ("peers", "page"), ("talents", "index"), ("reserve", "index"), ("juniors", "index"), ("rae", "page"),
+       ("stability", "index"), ("standards", "index"), ("signals", "page"), ("orgs", "page"), ("coaches", "index"),
+       ("goal", "page")]
+
+
+def nav(current: str, where: str) -> list[tuple[str, str, bool]]:
+    """Ссылки меню подраздела: (адрес, название, текущая)."""
+    from django.urls import reverse
+
+    from .views import PROGRESS_TABS
+
+    labels = dict(TABS + PROGRESS_TABS)
+    out = []
+    for code, view in NAV:
+        url = f"?tab={code}" if view == where else f"{reverse('analytics:' + ('progress' if view == 'page' else 'index'))}?tab={code}"
+        out.append((url, labels[code], code == current))
+    return out
+SEXES = [("M", "Мужчины"), ("F", "Женщины")]
+ORG_BY = [("region", "Области"), ("school", "Учреждения"), ("coach", "Тренеры")]
+
+
+def _int(value):
+    return int(value) if value and str(value).isdecimal() else None
+
+
+def _admin(request):
+    if not is_federation_admin(request.user):
+        raise PermissionDenied("Аналитика доступна администраторам федерации")
+
+
+@login_required
+def page(request):
+    _admin(request)
+    g = request.GET
+    tab = g.get("tab") if g.get("tab") in dict(TABS) else "data"
+    seasons = s.seasons() or [timezone.localdate().year]
+    season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
+    disciplines = [d for d in s.disciplines_with_results() if d.group != "relay"]
+    d_id = _int(g.get("d")) if _int(g.get("d")) in {d.pk for d in disciplines} else None
+    d_id = d_id or next((d.pk for d in disciplines if d.code == "run-100"), disciplines[0].pk if disciplines else None)
+    ctx = {"nav": nav(tab, "page"), "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
+           "disciplines": disciplines, "d": d_id, "query": g.copy(), "built_at": s.built_at()}
+    discipline = Discipline.objects.filter(pk=d_id).first()
+    if tab in ("curves", "peers") and discipline:
+        impls = p.implements(discipline, sex)
+        impl = g.get("impl", "") if g.get("impl", "") in {i for i, _ in impls} else impls[0][0]
+        ctx.update(discipline=discipline, impls=impls, impl=impl)
+
+    if tab == "data":
+        ctx.update(data=p.data_readiness(), hide_seasons=True)
+    elif tab == "curves" and discipline:
+        data = p.curves(discipline.pk, sex, ctx["impl"])
+        a = Athlete.objects.filter(pk=_int(g.get("a"))).first() if _int(g.get("a")) else None
+        chart = {"ages": [r["age"] for r in data["rows"]], "median": [float(r["median"]) for r in data["rows"]],
+                 "top10": [float(r["top10"]) for r in data["rows"]], "lower": data["lower"], "unit": data["unit"],
+                 "athlete": p.athlete_curve(a, discipline, ctx["impl"]) if a and a.sex == sex else [],
+                 "name": a.full_name if a else ""}
+        ctx.update(data=data, chart=chart, picked=a, hide_seasons=True)
+    elif tab == "peers" and discipline:
+        only = g.get("all") != "1"
+        ctx.update(data=p.peers(season, discipline.pk, sex, ctx["impl"], only_candidates=only), only=only)
+    elif tab == "rae":
+        ctx["data"] = p.relative_age(season)
+    elif tab == "signals":
+        kind = g.get("kind") if g.get("kind") in ("gone", "drop", "flat") else ""
+        data = p.signals(seasons[0])
+        rows = [r for r in data["rows"] if not kind or kind in r["kinds"]]
+        ctx.update(data=data, rows=rows, kind=kind, season=seasons[0], hide_seasons=True)
+    elif tab == "orgs":
+        by = g.get("by") if g.get("by") in dict(ORG_BY) else "region"
+        sort = g.get("sort") if g.get("sort") in p.ORG_SORTS else "top"
+        ctx.update(by=by, org_by=ORG_BY, sort=sort, sorts=p.ORG_SORTS, data=p.organizations(season, by, sort))
+    elif tab == "goal":
+        q = g.get("q", "").strip()
+        if q:
+            qs = Athlete.objects.exclude(status=Athlete.Status.GUEST)
+            for w in q.split():
+                qs = qs.filter(Q(last_name__icontains=w) | Q(first_name__icontains=w) | Q(last_name__icontains=w.capitalize()))
+            ctx["found"] = qs.select_related("region").order_by("last_name", "first_name")[:30]
+        ctx["q"] = q
+        a = Athlete.objects.select_related("region", "school").filter(pk=_int(g.get("a"))).first() if _int(g.get("a")) else None
+        if a:
+            ctx.update(athlete=a, goals=p.athlete_goals(a, season), group=s.group_of(a.birth_date, season))
+    return render(request, "analytics/progress.html", ctx)
+
+
+class _Echo:
+    def write(self, value):
+        return value
+
+
+EXPORT_HEADER = ["ID спортсмена", "Фамилия", "Имя", "Отчество", "Пол", "Дата рождения", "Регион", "Учреждение",
+                 "Тренеры", "Вид", "Код вида", "Снаряд/барьеры", "Результат", "Значение", "Ветер", "Ручное время",
+                 "Дата", "Сезон", "Соревнование", "Уровень", "Помещение", "Раунд", "Место", "Файл протокола"]
+
+
+def export_rows(season=None):
+    """Вся база результатов одной таблицей: спортсмен, вид, результат и всё, что нужно для аналитики."""
+    from apps.athletes.models import ArchiveCompetition
+
+    coaches = defaultdict(list)
+    names = {c.pk: str(c) for c in Coach.objects.all()}
+    current = defaultdict(set)
+    for a, c in Coach.current_athletes.through.objects.values_list("athlete_id", "coach_id"):
+        current[a].add(c)
+    for a, c in Coach.athletes.through.objects.values_list("athlete_id", "coach_id"):
+        coaches[a].append(names.get(c, "") + ("" if not current.get(a) or c in current[a] else " (прежний)"))
+    disciplines = {d.pk: d for d in Discipline.objects.all()}
+    levels = dict(ArchiveCompetition.Level.choices)
+    qs = ProtocolResult.objects.exclude(athlete__status=Athlete.Status.GUEST).order_by("date", "id")
+    if season:
+        qs = qs.filter(date__year=season)
+    yield EXPORT_HEADER
+    for row in qs.values_list("athlete_id", "athlete__last_name", "athlete__first_name", "athlete__middle_name",
+                              "athlete__sex", "athlete__birth_date", "athlete__region__name", "athlete__school__name",
+                              "discipline_id", "implement", "result", "value", "wind", "date", "competition",
+                              "archive_competition__level", "archive_competition__indoor", "round", "place",
+                              "source").iterator(chunk_size=5000):
+        (a, last, first, middle, sex, birth, region, school, d_id, impl, result, value, wind, day, comp, level, indoor,
+         rnd, place, source) = row
+        d = disciplines[d_id]
+        yield [a, last, first, middle, sex, birth.strftime("%d.%m.%Y"), region or "", school or "", "; ".join(coaches.get(a, [])),
+               d.name, d.code, impl, result, "" if value is None else str(value).replace(".", ","),
+               "" if wind is None else str(wind).replace(".", ","), "да" if is_hand_timed(d, result) else "",
+               day.strftime("%d.%m.%Y"), day.year, comp, levels.get(level, ""),
+               "" if indoor is None else ("да" if indoor else "нет"), rnd, "" if place is None else place, source]
+
+
+@login_required
+def export(request):
+    _admin(request)
+    season = _int(request.GET.get("season"))
+    writer = csv.writer(_Echo(), delimiter=";")
+
+    def stream():
+        yield "﻿"                                   # Excel открывает UTF-8 только с BOM
+        for row in export_rows(season):
+            yield writer.writerow(row)
+    name = f"bfla-results-{season or 'all'}-{timezone.localdate():%Y%m%d}.csv"
+    response = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    return response
