@@ -94,7 +94,7 @@ from apps.competitions.models import CompetitionEvent  # noqa: E402
 
 for e in (CompetitionEvent.objects.filter(discipline__code__regex=THROWS)
           .select_related("competition", "discipline", "age_group").order_by("competition_id", "discipline__sort_order")):
-    impls = Counter(ProtocolResult.objects.filter(source__startswith=f"portal:{e.competition_id}:{e.pk}")
+    impls = Counter(ProtocolResult.objects.filter(source=f"portal:{e.competition_id}:{e.pk}")
                     .values_list("implement", flat=True))
     print("PORTAL", e.competition_id, e.competition.name[:50], "|", e.discipline.code, e.sex,
           e.age_group.category, e.age_group.birth_year_from, e.age_group.birth_year_to, "| implement=", repr(e.implement), "|", dict(impls))
