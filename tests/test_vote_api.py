@@ -75,3 +75,34 @@ def test_admin_session_cookie(vote, monkeypatch):
     assert not vote.read_admin_session(vote.make_admin_session(now=time.time() - 8 * 86400))
     monkeypatch.setattr(vote, "ADMIN_PASSWORD", "changed")
     assert not vote.read_admin_session(c)
+
+
+def test_keep_alive_after_unread_post(vote):
+    """HTTP/1.1: после POST, тело которого не нужно (выход, чужой сайт), следующий запрос в том же соединении работает."""
+    import http.client
+    import threading
+
+    vote.db()
+    srv = vote.Server(("127.0.0.1", 0), vote.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+        c.request("POST", "/api/logout", body=json.dumps({"x": "y" * 500}), headers={"Content-Type": "application/json"})
+        assert c.getresponse().read()
+        c.request("POST", "/api/vote", body="{}", headers={"Origin": "https://evil.example"})
+        r = c.getresponse()
+        r.read()
+        assert r.status == 403
+        c.request("GET", "/api/state")
+        r = c.getresponse()
+        assert r.status == 200 and json.loads(r.read())["configured"] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_rate_limit_keys_are_cleaned(vote):
+    vote._hits["old"] = [time.time() - 7200]
+    vote._hits_gc[0] = 0
+    assert vote.limited("new", 5, 600) is False
+    assert "old" not in vote._hits and "new" in vote._hits

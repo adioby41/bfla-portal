@@ -169,11 +169,17 @@ def read_admin_session(value, now=None):
 # --- ограничение частоты ---------------------------------------------------
 _hits = {}
 _hits_lock = threading.Lock()
+_hits_gc = [time.time()]
 
 
 def limited(key, limit, window):
     now = time.time()
     with _hits_lock:
+        # раз в 10 минут выбрасываем старые ключи, иначе словарь растёт с каждым новым IP
+        if now - _hits_gc[0] > 600:
+            for k in [k for k, q in _hits.items() if not q or now - q[-1] > 3600]:
+                del _hits[k]
+            _hits_gc[0] = now
         q = [t for t in _hits.get(key, []) if now - t < window]
         if len(q) >= limit:
             _hits[key] = q
@@ -372,6 +378,10 @@ def results_csv(r):
 # --- HTTP ------------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
     server_version = "bfla-vote"
+    # HTTP/1.1: Caddy держит соединения открытыми и не открывает новое на каждый запрос.
+    # Все ответы идут через send() с Content-Length, поэтому keep-alive безопасен.
+    protocol_version = "HTTP/1.1"
+    timeout = 60
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.client_ip(), fmt % args))
@@ -400,12 +410,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def read_body(self):
+        """Читаем тело POST сразу целиком: при keep-alive непрочитанный остаток сломал бы следующий запрос."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > 10000:
+            self.close_connection = True
+            return b""
+        return self.rfile.read(n) if n else b""
+
     def body_json(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n <= 0 or n > 10000:
+        if not self._raw:
             return None
         try:
-            return json.loads(self.rfile.read(n))
+            return json.loads(self._raw)
         except ValueError:
             return None
 
@@ -460,13 +480,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlparse(self.path)
         ip = self.client_ip()
+        self._raw = self.read_body()
         if not self.same_origin():
             return self.send(403, {"error": "Запрос с чужого сайта"})
         if url.path == "/api/admin/login":
             if limited("admin:" + ip, 10, 600):
                 return self.send(429, admin_login_html("Слишком много попыток, подождите 10 минут"), "text/html; charset=utf-8")
-            n = int(self.headers.get("Content-Length") or 0)
-            form = parse_qs(self.rfile.read(n).decode("utf-8", "replace")) if 0 < n <= 2000 else {}
+            form = parse_qs(self._raw.decode("utf-8", "replace")) if 0 < len(self._raw) <= 2000 else {}
             pw = (form.get("password") or [""])[0]
             if not ADMIN_PASSWORD or not hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()):
                 return self.send(401, admin_login_html("Неверный пароль"), "text/html; charset=utf-8")
@@ -528,6 +548,12 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, results_html(r), "text/html; charset=utf-8")
 
 
+class Server(ThreadingHTTPServer):
+    # По умолчанию очередь входящих соединений 5: при наплыве лишние ждут повтора 1-3 с.
+    request_queue_size = 1024
+    daemon_threads = True
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "stats":
         print(json.dumps(results(), ensure_ascii=False, indent=1))
@@ -542,7 +568,7 @@ def main():
     if not BOT_TOKEN:
         print("VOTE_BOT_TOKEN не задан: вход через Telegram выключен", file=sys.stderr)
     print(f"vote api on :{port}", file=sys.stderr)
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    Server(("0.0.0.0", port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
