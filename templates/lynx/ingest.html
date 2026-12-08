@@ -35,7 +35,6 @@
   <h2>Приём</h2>
   <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="settings">
     <label class="lbl check"><span><input type="checkbox" name="lynx_live" {% if competition.lynx_live %}checked{% endif %}> Приём Lynx включён (в эфире)</span></label>
-    <label class="lbl check"><span><input type="checkbox" name="lynx_ports" {% if competition.lynx_ports %}checked{% endif %}> Старые порты 2001–2231 тоже принимаются (на время перехода)</span></label>
     <div><button class="btn small primary">Сохранить</button></div>
   </form>
   {% if refusal == "not_today" %}<div class="flash error small">Сегодня не дни соревнования: Сборщики получают отказ «не сегодня».</div>
