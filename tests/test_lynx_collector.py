@@ -239,20 +239,28 @@ def test_monitor_lists_keys_of_own_competitions(db, client, comp):
     assert "Ключи для Сборщиков LIMIT" in page and reverse("lynx:ingest", args=[comp.pk]) in page
 
 
-def test_test_competition_listed_and_accepts_any_day(db, client, comp):
+
+def test_test_key_accepts_any_day_and_writes_nothing(db, client, comp):
+    from apps.lynx.models import IngestTestFeed
+    from apps.lynx.services import ingest_test
+
+    assert _refused(_hello, ingest_test.TestSession("BFLA-TEST-nope"))["code"] == "bad_key"
+    key = ingest_test.issue()
+    s = ingest_test.open_session(key)
+    assert isinstance(s, ingest_test.TestSession) and s.valid
+    assert _hello(s)["t"] == "welcome"
+    line = "Results;1;100;1;1;1;Тест;\r\n"
+    assert _data(s, "field", 1, line.encode("utf-16-le"), nb=1)["seq"] == 1
+    assert _data(s, "field", 1, b"repeat", nb=1)["seq"] == 1                    # повтор: только ack
+    feed = IngestTestFeed.objects.get()
+    assert feed.packets == 1 and "Тест" in feed.tail and feed.node == "Сектор 1"
+    assert not LiveAttempt.objects.exists() and not LiveRun.objects.exists() and not IngestCursor.objects.exists()
     User = get_user_model()
-    sec = User.objects.create_user("sec3", password="x-test-123")
-    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
-    today = timezone.localdate()
-    comp.start_date = comp.end_date = today - timedelta(days=100)
-    comp.lynx_live, comp.is_test = True, False
-    comp.save()
-    comp.secretaries.add(sec)
-    assert ingest_key.refusal(comp) == "not_today"
-    client.force_login(sec)
-    url = reverse("lynx:ingest", args=[comp.pk])
-    assert url not in client.get(reverse("lynx:monitor")).content.decode()
-    comp.is_test = True
-    comp.save()
-    assert ingest_key.refusal(comp) is None
-    assert url in client.get(reverse("lynx:monitor")).content.decode()
+    u = User.objects.create_user("org9", password="x-test-123")
+    Profile.objects.create(user=u, role=Profile.Role.ORGANIZER)
+    client.force_login(u)
+    page = client.get(reverse("lynx:monitor")).content.decode()
+    assert key in page and "Тест" in page
+    client.post(reverse("lynx:test_key"), {"action": "issue"})
+    assert _refused(s.heartbeat)["code"] == "bad_key"                          # старый ключ отозван
+    assert not IngestTestFeed.objects.exists()

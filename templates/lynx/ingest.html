@@ -28,7 +28,7 @@
     {% if competition.lynx_key_at %}<input type="hidden" name="had_key" value="1">{% endif %}
     <button class="btn {% if not competition.lynx_key_at %}primary{% endif %}"{% if competition.lynx_key_at %} onclick="return confirm('Выпустить новый ключ? Старый сразу перестанет работать.')"{% endif %}>{% if competition.lynx_key_at %}Выпустить новый ключ{% else %}Создать ключ{% endif %}</button>
   </form>
-  <span class="muted small">{% if competition.is_test %}Соревнование тестовое: ключ работает в любой день, но только при включённом приёме.{% else %}Ключ работает за 7 дней до старта, в дни соревнования и ещё день после и только при включённом приёме.{% endif %}</span>
+  <span class="muted small">Ключ работает за 7 дней до старта, в дни соревнования и ещё день после, но только при включённом приёме.</span>
 </section>
 
 <section class="card stack">

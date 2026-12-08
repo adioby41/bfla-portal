@@ -54,9 +54,9 @@ EARLY_DAYS = 7    # ключ работает за неделю до старт�
 
 
 def refusal(competition: Competition, today: date | None = None) -> str | None:
-    """Почему нельзя принимать сейчас: not_today, not_live или None. Тестовое соревнование принимает в любой день."""
+    """Почему нельзя принимать сейчас: not_today, not_live или None."""
     today = today or timezone.localdate()
-    if not competition.is_test and not (competition.start_date - timedelta(days=EARLY_DAYS) <= today <= competition.end_date + timedelta(days=1)):
+    if not (competition.start_date - timedelta(days=EARLY_DAYS) <= today <= competition.end_date + timedelta(days=1)):
         return "not_today"
     if not competition.lynx_live:
         return "not_live"

@@ -70,6 +70,10 @@ class IngestSession:
         self.feeder: ingest.StreamFeeder | None = None
         self._times: list[float] = []
 
+    @property
+    def valid(self) -> bool:
+        return self.competition is not None
+
     # ── подключение ──────────────────────────────────────────────────────────────────────────────────────────
     def check(self) -> None:
         """Ключ ещё действует, соревнование сегодня, приём включён. Иначе Refused."""
