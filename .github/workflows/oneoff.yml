@@ -98,4 +98,13 @@ jobs:
 
       - name: Сбросить кэш
         if: inputs.apply
-        run: ssh prod 'cd /opt/bfla-portal && docker compose -f docker-compose.prod.yml exec -T redis redis-cli FLUSHALL'
+        # Чат администратора бота Telegram переживает очистку: бот больше не берёт первого написавшего (PR #141)
+        run: |
+          ssh prod 'set -e
+            cd /opt/bfla-portal
+            C="docker compose -f docker-compose.prod.yml"
+            CHAT=$($C exec -T web python manage.py shell -c "from django.core.cache import cache; print(cache.get(\"health:tg_chat\") or \"\")" | tail -1)
+            $C exec -T redis redis-cli FLUSHALL
+            case "$CHAT" in ""|*[!0-9-]*) echo "чат бота в кэше не найден";;
+              *) $C exec -T web python manage.py shell -c "from django.core.cache import cache; cache.set(\"health:tg_chat\", \"$CHAT\", None)"
+                 echo "чат бота сохранён";; esac'
