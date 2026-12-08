@@ -83,7 +83,7 @@ class CompetitionForm(forms.ModelForm):
         if data.get("lynx_group") in (None, ""):
             data["lynx_group"] = self.instance.lynx_group if self.instance and self.instance.pk else 0
         if data.get("lynx_live"):
-            busy = Competition.objects.filter(lynx_live=True, lynx_group=data.get("lynx_group") or 0)
+            busy = Competition.objects.filter(lynx_live=True, lynx_ports=True, lynx_group=data.get("lynx_group") or 0)
             if self.instance.pk:
                 busy = busy.exclude(pk=self.instance.pk)
             if busy.exists():

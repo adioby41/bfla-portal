@@ -85,3 +85,32 @@ class LiveRun(models.Model):
 
     def __str__(self):
         return f"вид {self.event_no}, круг {self.round}, забег {self.heat}"
+
+
+class IngestCursor(models.Model):
+    """Приём от Сборщика LIMIT: последний принятый кусок по «соревнование + session + канал + сектор».
+
+    session — свой у каждого ноутбука, seq в нём растёт с 1. Канал (ch + nb) занят тем session, который был на связи
+    меньше минуты назад. refused_by — кому отказали из-за занятого канала (для монитора)."""
+
+    competition = models.ForeignKey("competitions.Competition", on_delete=models.CASCADE, related_name="ingest_cursors")
+    session = models.CharField(max_length=64)
+    ch = models.CharField("канал", max_length=16)
+    nb = models.PositiveSmallIntegerField("сектор", default=0)
+    last_seq = models.BigIntegerField(default=0)
+    node = models.CharField("ноутбук", max_length=100, blank=True)
+    app = models.CharField("программа", max_length=60, blank=True)
+    last_seen = models.DateTimeField("на связи", null=True, blank=True)
+    acked_at = models.DateTimeField("последнее подтверждение", null=True, blank=True)
+    refused_by = models.CharField("отказано: канал занят", max_length=100, blank=True)
+    refused_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "приём от Сборщика"
+        verbose_name_plural = "приём от Сборщиков"
+        constraints = [models.UniqueConstraint(fields=["competition", "session", "ch", "nb"],
+                                               name="unique_ingest_cursor")]
+        indexes = [models.Index(fields=["competition", "ch", "nb"])]
+
+    def __str__(self):
+        return f"{self.node or self.session[:8]}: {self.ch}{':' + str(self.nb) if self.nb else ''} #{self.last_seq}"

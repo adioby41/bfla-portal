@@ -1,11 +1,12 @@
 from django.urls import path
 
-from . import views
+from . import ingest_views, views
 
 app_name = "lynx"
 
 urlpatterns = [
     path("lynx/monitor/", views.monitor, name="monitor"),
+    path("competitions/<int:pk>/lynx/", ingest_views.page, name="ingest"),
     path("competitions/<int:pk>/online/", views.online, name="online"),
     path("competitions/<int:pk>/online/event/<int:event_id>/", views.online_event, name="online_event"),
     path("competitions/<int:pk>/online/photos/", views.upload_photos, name="upload_photos"),

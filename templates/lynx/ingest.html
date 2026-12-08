@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Приём Lynx · {{ competition.name }} · Портал БФЛА{% endblock %}
+{% block nav_manage %}active{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'lynx:online' competition.pk %}">← Онлайн</a></div>
+    <h1>Приём Lynx</h1>
+    <div class="comp-meta">{{ competition.name }}. Ноутбуки Lynx отдают данные Сборщику LIMIT, а он передаёт их на портал по ключу соревнования. IP ноутбуков роли не играет, при обрыве интернета данные ждут в очереди на ноутбуке.</div>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Ключ для Сборщика</h2>
+  {% if new_key %}
+  <div class="flash success stack">
+    <b>Новый ключ. Скопируйте сейчас: потом целиком он не показывается.</b>
+    <div class="row-gap"><input id="lynx-key" class="mono" value="{{ new_key }}" readonly style="min-width:420px" onclick="this.select()">
+    <button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('lynx-key').value);this.textContent='Скопировано'">Скопировать</button></div>
+    <span class="muted small">Вставьте его один раз в Контроллер LIMIT (или в «LIMIT Портал» на каждом ноутбуке).</span>
+  </div>
+  {% elif competition.lynx_key_at %}
+  <p>Ключ выпущен {{ competition.lynx_key_at|date:"d.m.Y H:i" }}. Если ключ потерян или попал не туда, выпустите новый: старый сразу перестанет приниматься, ноутбуки со старым ключом отключатся.</p>
+  {% else %}
+  <p>Ключа ещё нет.</p>
+  {% endif %}
+  <form method="post" class="row-gap">{% csrf_token %}<input type="hidden" name="action" value="key">
+    {% if competition.lynx_key_at %}<input type="hidden" name="had_key" value="1">{% endif %}
+    <button class="btn {% if not competition.lynx_key_at %}primary{% endif %}"{% if competition.lynx_key_at %} onclick="return confirm('Выпустить новый ключ? Старый сразу перестанет работать.')"{% endif %}>{% if competition.lynx_key_at %}Выпустить новый ключ{% else %}Создать ключ{% endif %}</button>
+  </form>
+  <span class="muted small">Ключ работает только в даты соревнования (±1 день) и только при включённом приёме.</span>
+</section>
+
+<section class="card stack">
+  <h2>Приём</h2>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="settings">
+    <label class="lbl check"><span><input type="checkbox" name="lynx_live" {% if competition.lynx_live %}checked{% endif %}> Приём Lynx включён (в эфире)</span></label>
+    <label class="lbl check"><span><input type="checkbox" name="lynx_ports" {% if competition.lynx_ports %}checked{% endif %}> Старые порты 2001–2231 тоже принимаются (на время перехода)</span></label>
+    <div><button class="btn small primary">Сохранить</button></div>
+  </form>
+  {% if refusal == "not_today" %}<div class="flash error small">Сегодня не дни соревнования: Сборщики получают отказ «не сегодня».</div>
+  {% elif refusal == "not_live" %}<div class="flash error small">Приём выключен: Сборщики копят данные у себя и отправят, когда включите.</div>{% endif %}
+</section>
+
+<section class="card stack" hx-get="{% url 'lynx:ingest' competition.pk %}" hx-trigger="every 5s" hx-swap="innerHTML">
+  {% include "lynx/_ingest_rows.html" %}
+</section>
+{% endblock %}
