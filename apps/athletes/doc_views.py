@@ -16,7 +16,7 @@ from django.utils._os import safe_join
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Region
-from apps.accounts.roles import is_federation_admin, is_organizer, user_organization
+from apps.accounts.roles import can_manage, is_federation_admin, is_organizer, user_organization
 from apps.accounts.uploads import UploadError, check_document
 from apps.entries.services.checks import organization_athletes
 
@@ -160,9 +160,29 @@ def review_document_decide(request, pk):
     return redirect(reverse("athletes:review") + "?tab=documents")
 
 
+def _may_see_private(user, path: str) -> bool:
+    """Закрытый файл: администратор федерации и персонал видят всё. Секретарь видит только документы
+    иностранцев, подавших заявку на его соревнование. Организация видит документы, которые прислала сама.
+    Документы спортсменов и договоры других команд секретарю не нужны и не показываются."""
+    if not user.is_authenticated:
+        return False
+    if user.is_staff or is_federation_admin(user):
+        return True
+    if path.startswith("foreign/") and is_organizer(user):
+        from django.db.models import Q
+
+        from apps.entries.models import ForeignApplication
+
+        app = (ForeignApplication.objects.select_related("competition")
+               .filter(Q(antidoping_file=path) | Q(insurance_file=path)).first())
+        if app is not None and can_manage(user, app.competition):
+            return True
+    organization = user_organization(user)
+    return bool(organization) and DocumentSubmission.objects.filter(file=path, organization=organization).exists()
+
+
 def protected_media(request, path: str):
-    """Файлы из MEDIA_ROOT. Картинки и положения открыты всем, остальное (сертификаты, договоры, присланное
-    командами) только администратору федерации, организатору, персоналу и организации, приславшей документ."""
+    """Файлы из MEDIA_ROOT. Картинки и положения открыты всем, закрытые файлы по правам (_may_see_private)."""
     try:
         root = Path(settings.MEDIA_ROOT).resolve()
         full = Path(safe_join(root, path)).resolve()
@@ -183,13 +203,7 @@ def protected_media(request, path: str):
         if not judge or not can_see_private(request.user, judge):
             raise PermissionDenied("Файл закрыт")
     elif not path.startswith(PUBLIC_PREFIXES):
-        user = request.user
-        allowed = user.is_authenticated and (user.is_staff or is_federation_admin(user) or is_organizer(user))
-        if not allowed and user.is_authenticated:
-            organization = user_organization(user)
-            allowed = bool(organization) and DocumentSubmission.objects.filter(
-                file=path, organization=organization).exists()
-        if not allowed:
+        if not _may_see_private(request.user, path):
             raise PermissionDenied("Файл закрыт")
     content_type = mimetypes.guess_type(full.name)[0] or "application/octet-stream"
     response = FileResponse(open(full, "rb"), content_type=content_type)

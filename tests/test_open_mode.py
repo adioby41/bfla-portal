@@ -1274,3 +1274,23 @@ def test_plain_operator_has_no_pin_page(open_comp, client, admin_client):
     assert resp.status_code == 302 and Operator.objects.filter(pk=op.pk).exists()
     assert "PIN операторов" not in client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
     assert admin_client.get(pins).status_code == 302                     # секретарь — на свою страницу
+
+
+def test_pin_bruteforce_from_many_addresses_is_stopped(open_comp, client, monkeypatch):
+    """Подбор с разных адресов: общий счётчик на соревнование закрывает вход по PIN и шлёт тревогу."""
+    from django.core.cache import cache
+
+    from apps.analytics import health
+    from apps.live import operator_views
+
+    cache.clear()
+    sent = []
+    monkeypatch.setattr(health, "send", lambda text: sent.append(text) or True)
+    op = _operator(open_comp)
+    login = reverse("live:op_login", args=[open_comp.pk])
+    wrong = "999999" if op.pin != "999999" else "888888"
+    for n in range(operator_views.PIN_TRIES_ALL):
+        client.post(login, {"pin": wrong}, HTTP_X_FORWARDED_FOR=f"10.0.{n // 200}.{n % 200}")
+    page = client.post(login, {"pin": op.pin}, HTTP_X_FORWARDED_FOR="10.9.9.9").content.decode()
+    assert "временно закрыт" in page and len(sent) == 1
+    cache.clear()

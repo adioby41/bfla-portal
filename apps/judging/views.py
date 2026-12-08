@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -95,6 +96,47 @@ def registry_list(request):
     })
 
 
+BECOME_PER_HOUR = 5      # анкет «Стать судьёй» без входа с одного адреса за час
+
+
+def _client_ip(request) -> str:
+    from apps.accounts.services.throttle import client_ip
+
+    return client_ip(request)
+
+
+def _confirm_link(request, user) -> str:
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    return request.build_absolute_uri(reverse("judging:confirm", args=[
+        urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)]))
+
+
+def _send_check_mail(request, email: str) -> None:
+    """Письмо на адрес из анкеты. Что бы ни было с адресом, человек видит одну и ту же страницу
+    «Проверьте почту»: по ответу сайта нельзя узнать, есть ли у адреса учётная запись."""
+    from django.contrib.auth import get_user_model
+
+    from apps.jobs.services import outbox
+
+    user = get_user_model().objects.filter(email__iexact=email).first() or \
+        get_user_model().objects.filter(username__iexact=email).first()
+    if user is not None and not user.is_active and user.last_login is None:
+        outbox.queue([email], "Подтвердите адрес: анкета судьи на портале БФЛА",
+                     "Вы заполнили анкету «Стать судьёй» на портале БФЛА. Чтобы отправить её в коллегию, "
+                     f"откройте ссылку:\n\n{_confirm_link(request, user)}\n\n"
+                     f"Ссылка действует {registry.UNCONFIRMED_DAYS} дня. Если анкету заполняли не вы, "
+                     "просто удалите письмо.")
+    elif user is not None:
+        outbox.queue([email], "Анкета судьи на портале БФЛА",
+                     "Кто-то заполнил анкету «Стать судьёй» с этим адресом, но учётная запись на портале у вас уже "
+                     "есть. Войдите и нажмите «Стать судьёй» ещё раз: "
+                     f"{request.build_absolute_uri(reverse('login'))}?next={reverse('judging:become')}\n\n"
+                     f"Забыли пароль: {request.build_absolute_uri(reverse('password_reset'))}")
+
+
 def become(request):
     if _my_judge(request):
         return redirect("judging:me")
@@ -105,11 +147,41 @@ def become(request):
         initial = {"last": person.last_name, "first": person.first_name, "middle": person.middle_name,
                    "birth": person.birth_date, "sex": person.sex}
     form = BecomeForm(request.POST or None, request.FILES or None, initial=initial, logged_in=logged_in)
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and not logged_in:
+        if request.POST.get("website"):              # скрытое поле: его заполняют только боты
+            return render(request, "judging/become_sent.html", {"email": request.POST.get("email", "")})
+        key = f"judge-become:{_client_ip(request)}"
+        if (cache.get(key) or 0) >= BECOME_PER_HOUR:
+            form.is_valid()
+            form.add_error(None, "Слишком много анкет с этого адреса. Попробуйте через час.")
+            return render(request, "judging/become.html", {"form": form, "logged_in": logged_in,
+                                                           "categories": JudgeCategory.objects.all()})
+        if form.is_valid():
+            cache.set(key, (cache.get(key) or 0) + 1, 3600)
+            email = form.cleaned_data["email"].strip().lower()
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            if not (User.objects.filter(username__iexact=email).exists()
+                    or User.objects.filter(email__iexact=email).exists()):
+                d = form.cleaned_data
+                try:
+                    registry.register(
+                        user=None, email=email, password=d.get("password"), last=d["last"].strip(),
+                        first=d["first"].strip(), middle=d["middle"].strip(), birth=d["birth"], sex=d["sex"],
+                        region=d["region"], workplace=d["workplace"], phone=d["phone"],
+                        specializations=d["specializations"], public=d["public"], category=d["category"],
+                        category_date=d["category_date"], document=d["document"],
+                        category_file=d.get("category_file"), warecs_at=d.get("warecs_at"),
+                        warecs_file=d.get("warecs_file"), confirmed=False)
+                except registry.RegistrationError:
+                    pass                                 # адрес занят: письмо ниже скажет, что делать
+            _send_check_mail(request, email)
+            return render(request, "judging/become_sent.html", {"email": email})
+    elif request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
             judge = registry.register(
-                user=request.user if logged_in else None, email=request.user.email if logged_in else d["email"],
+                user=request.user, email=request.user.email,
                 password=d.get("password"), last=d["last"].strip(), first=d["first"].strip(),
                 middle=d["middle"].strip(), birth=d["birth"], sex=d["sex"], region=d["region"],
                 workplace=d["workplace"], phone=d["phone"], specializations=d["specializations"], public=d["public"],
@@ -118,13 +190,32 @@ def become(request):
         except registry.RegistrationError as exc:
             form.add_error(None, str(exc))
         else:
-            if not logged_in:
-                login(request, judge.person.user, backend="django.contrib.auth.backends.ModelBackend")
             notify.new_candidate(judge, request.build_absolute_uri(reverse("judging:review")))
             messages.success(request, f"Анкета отправлена. Её рассмотрит председатель коллегии: {judge.region}.")
             return redirect("judging:me")
     return render(request, "judging/become.html", {"form": form, "logged_in": logged_in,
                                                    "categories": JudgeCategory.objects.all()})
+
+
+def confirm(request, uidb64, token):
+    """Ссылка из письма: учётная запись включается, человек входит, анкета уходит в коллегию."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.http import urlsafe_base64_decode
+
+    try:
+        user = get_user_model().objects.get(pk=int(urlsafe_base64_decode(uidb64).decode()))
+    except (ValueError, TypeError, OverflowError, get_user_model().DoesNotExist):
+        user = None
+    judge = registry.unconfirmed(Judge.objects.filter(person__user=user)).first() if user else None
+    if judge is None or not default_token_generator.check_token(user, token):
+        return render(request, "judging/become_sent.html", {"bad_link": True}, status=400)
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    notify.new_candidate(judge, request.build_absolute_uri(reverse("judging:review")))
+    messages.success(request, f"Почта подтверждена. Анкету рассмотрит председатель коллегии: {judge.region}.")
+    return redirect("judging:me")
 
 
 @login_required

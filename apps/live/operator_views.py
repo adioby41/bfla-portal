@@ -22,6 +22,9 @@ from .services.pagecache import unchanged
 
 PIN_TRIES = 10                 # неверных PIN с одного адреса
 PIN_WINDOW = 15 * 60           # за 15 минут, потом пауза
+# Неверных PIN на одно соревнование со всех адресов вместе: подбор с сотни адресов упирается сюда.
+# Уже вошедшие операторы и секретарь работают дальше, ждут только новые входы по PIN.
+PIN_TRIES_ALL = 40
 
 
 def _session_key(competition_id: int) -> str:
@@ -54,6 +57,30 @@ def _client_ip(request) -> str:
     return client_ip(request)
 
 
+def _count(key: str) -> int:
+    """+1 к общему счётчику: окно начинается с первой ошибки и не продлевается следующими."""
+    if cache.add(key, 1, PIN_WINDOW):
+        return 1
+    try:
+        return cache.incr(key)
+    except ValueError:                     # ключ успел истечь
+        cache.set(key, 1, PIN_WINDOW)
+        return 1
+
+
+def _alert_pin_flood(competition) -> None:
+    import logging
+
+    logging.getLogger(__name__).warning("Подбор PIN операторов: соревнование %s", competition.pk)
+    try:
+        from apps.analytics import health
+
+        health.send(f"⚠️ Подбор PIN операторов: «{competition.name}». {PIN_TRIES_ALL} неверных PIN за 15 минут "
+                    f"с разных адресов, вход по PIN закрыт на 15 минут. Вошедшие операторы работают.")
+    except Exception:  # noqa: BLE001 без Telegram просто запись в журнал
+        pass
+
+
 def login(request, pk):
     competition = get_object_or_404(Competition, pk=pk)
     if _who(request, competition):
@@ -61,10 +88,14 @@ def login(request, pk):
     error = ""
     if request.method == "POST":
         key = f"op-pin-fail:{pk}:{_client_ip(request)}"
+        all_key = f"op-pin-fail-all:{pk}"
         fails = cache.get(key, 0)
         pin = "".join(ch for ch in request.POST.get("pin", "") if ch.isdecimal())
         if fails >= PIN_TRIES:
             error = "Слишком много неверных PIN. Подождите 15 минут или спросите PIN у секретаря."
+        elif (cache.get(all_key) or 0) >= PIN_TRIES_ALL:
+            error = ("Вход по PIN на это соревнование временно закрыт: слишком много неверных PIN. "
+                     "Подождите 15 минут или войдите через секретаря.")
         else:
             operator = Operator.objects.filter(competition=competition, pin=pin).first() if len(pin) == 6 else None
             if operator is not None and operator.usable():
@@ -74,6 +105,8 @@ def login(request, pk):
                 operator.save(update_fields=["last_seen_at"])
                 return redirect("live:op_home", pk=pk)
             cache.set(key, fails + 1, PIN_WINDOW)
+            if _count(all_key) == PIN_TRIES_ALL:
+                _alert_pin_flood(competition)
             error = ("Этот PIN отключён или соревнование уже закончилось." if operator is not None
                      else "Неверный PIN.")
     return render(request, "live/op_login.html", {"competition": competition, "error": error})
