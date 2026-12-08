@@ -90,3 +90,18 @@ def test_check_marks_one_open_not_like_average(monkeypatch):
     text = telegram_bot.check_text()
     assert "🟡 Онлайн: 1,00 с" in text and "✅ Поиск: 0,31 с" in text
     assert "🔴 Медленная: 2,50 с" in text and "🔴 Упала: 0,05 с, ответ 500" in text
+
+
+def test_owner_claimed_only_with_server_code(db, client, bot):
+    from django.core.cache import cache
+    assert _post(client, "/owner 0000000000", chat=777).status_code == 200
+    assert cache.get(telegram_bot.CHAT_KEY) is None and bot == []
+    code = telegram_bot.claim_code("123:abc")
+    _post(client, f"/owner {code}", chat=777)
+    assert cache.get(telegram_bot.CHAT_KEY) == "777"
+    assert bot and bot[-1][1]["chat_id"] == "777" and "TELEGRAM_CHAT_ID=777" in bot[-1][1]["text"]
+
+
+def test_setup_prints_claim_hint_without_chat(db, bot):
+    res = telegram_bot.setup("testserver")
+    assert res["chat"] is False and telegram_bot.claim_code("123:abc") in res["how"]
