@@ -661,6 +661,7 @@ DATA = gzip.decompress(base64.b64decode(
 FULL = {"НК основной": "Национальная команда (основной состав)", "НК переменный": "Национальная команда (переменный состав)",
         "Стажёрский постоянный": "Сборная команда - стажерский состав (постоянный)", "Стажёрский переменный": "Сборная команда - стажерский состав (переменный)",
         "Резервный постоянный": "Сборная команда - резервный состав (постоянный)", "Резервный переменный": "Сборная команда - резервный состав (переменный)"}
+SKIP_NAMES = {"Купревич Виктор Владимирович", "Игнатюк Виктория Викторовна", "Каролик Диана Сергеевна"}
 ROWS = [line.split("|") for line in DATA.strip().splitlines()]
 athletes = list(Athlete.objects.only("pk", "last_name", "first_name", "former_names", "birth_date", "status"))
 by_dob, by_name = defaultdict(list), defaultdict(list)
@@ -688,6 +689,8 @@ for y, sec, name, dob in ROWS:
         c = [a for a in by_dob[dob] if any(close(x, y) for x in card_surnames(a) for y in surn)
              and SAME_FIRST.get(norm(a.first_name), norm(a.first_name)) == first]
         kind = "дата+имя, фамилия с опечаткой"
+    if name in SKIP_NAMES:
+        c = []   # совпала карточка близнеца/другого человека с той же датой — не пишем
     if len(c) == 1:
         found[(int(y), name)] = (c[0], sec, kind)
         how[kind] += 1
