@@ -18,3 +18,4 @@ graphify-out/
 
 # Отметки update.sh о выложенной версии server.py
 .deployed-*.sha
+.autopull-off
