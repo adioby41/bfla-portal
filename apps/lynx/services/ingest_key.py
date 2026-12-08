@@ -50,10 +50,13 @@ def mask(key: str) -> str:
     return key[:12] + "…" if len(key) > 12 else "…"
 
 
+EARLY_DAYS = 7    # ключ работает за неделю до старта: настроить ноутбуки и Сборщики
+
+
 def refusal(competition: Competition, today: date | None = None) -> str | None:
     """Почему нельзя принимать сейчас: not_today, not_live или None. Тестовое соревнование принимает в любой день."""
     today = today or timezone.localdate()
-    if not competition.is_test and not (competition.start_date - timedelta(days=1) <= today <= competition.end_date + timedelta(days=1)):
+    if not competition.is_test and not (competition.start_date - timedelta(days=EARLY_DAYS) <= today <= competition.end_date + timedelta(days=1)):
         return "not_today"
     if not competition.lynx_live:
         return "not_live"

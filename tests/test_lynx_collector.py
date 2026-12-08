@@ -66,10 +66,10 @@ def test_key_hash_only_and_new_key_revokes_old(db, comp):
 def test_refusals_bad_key_not_today_not_live(db, comp):
     assert _refused(_hello, IngestSession("BFLA-1-" + "a" * 32))["code"] == "bad_key"
     key = ingest_key.issue(comp)
-    comp.start_date = comp.end_date = timezone.localdate() + timedelta(days=5)
+    comp.start_date = comp.end_date = timezone.localdate() + timedelta(days=8)
     comp.save()
     assert _refused(_hello, IngestSession(key))["code"] == "not_today"
-    comp.start_date = comp.end_date = timezone.localdate() + timedelta(days=1)   # завтра: ±1 день уже можно
+    comp.start_date = comp.end_date = timezone.localdate() + timedelta(days=7)   # за неделю до старта уже можно
     comp.lynx_live = False
     comp.save()
     assert _refused(_hello, IngestSession(key))["code"] == "not_live"
