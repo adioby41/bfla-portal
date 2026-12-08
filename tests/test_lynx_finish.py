@@ -45,7 +45,7 @@ def test_stream_creates_unofficial_runs_only_for_live_competition(db, comp):
     for i in range(0, len(data), 555):
         router.feed(2011, "10.0.0.2:1", data[i:i + 555])
     assert LiveRun.objects.count() == 0
-    comp.lynx_live = True
+    comp.lynx_live = comp.lynx_ports = True
     comp.start_date = timezone.localdate()
     comp.end_date = timezone.localdate()
     comp.save()
