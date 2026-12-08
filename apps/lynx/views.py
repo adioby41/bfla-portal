@@ -32,8 +32,18 @@ def monitor(request):
     for port, (label, _) in ports.PORTS.items():
         item = status.get(str(port), {})
         rows.append({"port": port, "label": label, "item": item})
-    template = "lynx/_monitor_rows.html" if request.headers.get("HX-Request") else "lynx/monitor.html"
-    return render(request, template, {"rows": rows, "day": day})
+    if request.headers.get("HX-Request"):
+        return render(request, "lynx/_monitor_rows.html", {"rows": rows, "day": day})
+    return render(request, "lynx/monitor.html", {"rows": rows, "day": day, "keys": _key_rows(request.user)})
+
+
+def _key_rows(user):
+    """Соревнования для блока «Ключи для Сборщиков LIMIT»: идут сейчас или начнутся в ближайшие 60 дней."""
+    from apps.accounts.roles import managed_competitions
+
+    today = timezone.localdate()
+    query = Competition.objects.filter(end_date__gte=today - timedelta(days=1), start_date__lte=today + timedelta(days=60))
+    return list(managed_competitions(user, query).order_by("start_date", "name")[:50])
 
 
 SECTOR_FRESH = timedelta(minutes=5)       # 5 минут без вызова и таймера: с сектора убираем

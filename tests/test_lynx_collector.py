@@ -224,3 +224,16 @@ def test_websocket_end_to_end(comp):
         await ws.disconnect()
 
     async_to_sync(run)()
+
+
+def test_monitor_lists_keys_of_own_competitions(db, client, comp):
+    User = get_user_model()
+    sec = User.objects.create_user("sec2", password="x-test-123")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    today = timezone.localdate()
+    comp.start_date, comp.end_date = today, today + timedelta(days=1)
+    comp.save()
+    comp.secretaries.add(sec)
+    client.force_login(sec)
+    page = client.get(reverse("lynx:monitor")).content.decode()
+    assert "Ключи для Сборщиков LIMIT" in page and reverse("lynx:ingest", args=[comp.pk]) in page
