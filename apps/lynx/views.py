@@ -38,12 +38,16 @@ def monitor(request):
 
 
 def _key_rows(user):
-    """Соревнования для блока «Ключи для Сборщиков LIMIT»: идут сейчас или начнутся в ближайшие 60 дней."""
+    """Соревнования для блока «Ключи для Сборщиков LIMIT»: тестовые всегда (сверху), остальные идут сейчас
+    или начнутся в ближайшие 60 дней."""
+    from django.db.models import Q
+
     from apps.accounts.roles import managed_competitions
 
     today = timezone.localdate()
-    query = Competition.objects.filter(end_date__gte=today - timedelta(days=1), start_date__lte=today + timedelta(days=60))
-    return list(managed_competitions(user, query).order_by("start_date", "name")[:50])
+    near = Q(end_date__gte=today - timedelta(days=1), start_date__lte=today + timedelta(days=60))
+    query = Competition.objects.filter(near | Q(is_test=True))
+    return list(managed_competitions(user, query).order_by("-is_test", "start_date", "name")[:50])
 
 
 SECTOR_FRESH = timedelta(minutes=5)       # 5 минут без вызова и таймера: с сектора убираем

@@ -11,13 +11,13 @@
 </section>
 <section class="card stack">
   <h2>Ключи для Сборщиков LIMIT</h2>
-  <p class="muted small">Ключ у каждого соревнования свой. Нажмите «Ключ» у нужного соревнования: там его можно создать, скопировать и включить приём.</p>
+  <p class="muted small">Ключ у каждого соревнования свой. Нажмите «Ключ» у нужного соревнования: там его можно создать, скопировать и включить приём. Тестовые соревнования показаны всегда и принимают данные в любой день.</p>
   {% if keys %}
   <div class="table-scroll"><table class="list">
     <tr><th>Соревнование</th><th>Даты</th><th>Ключ</th><th>Приём</th><th></th></tr>
     {% for c in keys %}
     <tr>
-      <td>{{ c.name }}</td>
+      <td>{{ c.name }}{% if c.is_test %} <span class="badge">тест</span>{% endif %}</td>
       <td class="mono">{{ c.start_date|date:"d.m" }}–{{ c.end_date|date:"d.m.Y" }}</td>
       <td>{% if c.lynx_key_at %}<span class="badge ok">есть</span> <span class="muted small">{{ c.lynx_key_at|date:"d.m H:i" }}</span>{% else %}<span class="muted">нет</span>{% endif %}</td>
       <td>{% if c.lynx_live %}<span class="badge ok">включён</span>{% else %}<span class="muted">выключен</span>{% endif %}</td>
