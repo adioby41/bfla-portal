@@ -51,9 +51,9 @@ def mask(key: str) -> str:
 
 
 def refusal(competition: Competition, today: date | None = None) -> str | None:
-    """Почему нельзя принимать сейчас: not_today, not_live или None."""
+    """Почему нельзя принимать сейчас: not_today, not_live или None. Тестовое соревнование принимает в любой день."""
     today = today or timezone.localdate()
-    if not (competition.start_date - timedelta(days=1) <= today <= competition.end_date + timedelta(days=1)):
+    if not competition.is_test and not (competition.start_date - timedelta(days=1) <= today <= competition.end_date + timedelta(days=1)):
         return "not_today"
     if not competition.lynx_live:
         return "not_live"

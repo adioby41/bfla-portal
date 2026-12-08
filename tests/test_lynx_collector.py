@@ -237,3 +237,22 @@ def test_monitor_lists_keys_of_own_competitions(db, client, comp):
     client.force_login(sec)
     page = client.get(reverse("lynx:monitor")).content.decode()
     assert "Ключи для Сборщиков LIMIT" in page and reverse("lynx:ingest", args=[comp.pk]) in page
+
+
+def test_test_competition_listed_and_accepts_any_day(db, client, comp):
+    User = get_user_model()
+    sec = User.objects.create_user("sec3", password="x-test-123")
+    Profile.objects.create(user=sec, role=Profile.Role.ORGANIZER)
+    today = timezone.localdate()
+    comp.start_date = comp.end_date = today - timedelta(days=100)
+    comp.lynx_live, comp.is_test = True, False
+    comp.save()
+    comp.secretaries.add(sec)
+    assert ingest_key.refusal(comp) == "not_today"
+    client.force_login(sec)
+    url = reverse("lynx:ingest", args=[comp.pk])
+    assert url not in client.get(reverse("lynx:monitor")).content.decode()
+    comp.is_test = True
+    comp.save()
+    assert ingest_key.refusal(comp) is None
+    assert url in client.get(reverse("lynx:monitor")).content.decode()
