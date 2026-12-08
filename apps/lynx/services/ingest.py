@@ -31,7 +31,7 @@ def live_competition(group: int = 0) -> Competition | None:
     """Соревнование в эфире для группы портов: в каждой группе одно. Только в свои даты (±1 день):
     забытый «эфир» прошлого старта не должен принимать данные следующего соревнования."""
     today = timezone.localdate()
-    return (Competition.objects.filter(lynx_live=True, lynx_group=group,
+    return (Competition.objects.filter(lynx_live=True, lynx_ports=True, lynx_group=group,
                                        start_date__lte=today + timedelta(days=1), end_date__gte=today - timedelta(days=1))
             .order_by("-id").first())
 
@@ -134,6 +134,12 @@ def handle_frame(port: int, frame: str) -> None:
     comp = live_competition(group)
     if comp is None:
         return
+    handle_role(comp, role, notebook, frame)
+
+
+def handle_role(comp: Competition, role: str, notebook: int, frame: str) -> None:
+    """Кадр Lynx в соревнование: роль потока (finish, finish_board, field, field_board) и номер сектора.
+    Одинаково для старых портов и для Сборщика LIMIT."""
     if role in ("finish", "finish_board"):
         run = finish.parse_run(frame)
         if run is not None:
@@ -412,3 +418,45 @@ def approve_run(run: LiveRun) -> dict:
         run.approved_at = timezone.now()
         run.save(update_fields=["approved_at"])
     return {"applied": applied, "unmatched": unmatched, "no_heat": False}
+
+
+class StreamFeeder:
+    """Приём от Сборщика LIMIT: свой разборщик на каждый поток «канал + сектор» одного ноутбука.
+    Куски — части потока TCP, кадр может прийти разрезанным, поэтому буфер живёт, пока ноутбук на связи."""
+
+    def __init__(self, competition: Competition, label: str = "") -> None:
+        self.competition = competition
+        self.label = label or "Сборщик LIMIT"
+        self._decoders: dict[tuple[str, int], fs.StreamDecoder] = {}
+        self._rif: dict[int, rif_service.RifStream] = {}
+
+    def reset(self, ch: str, nb: int) -> None:
+        self._decoders.pop((ch, nb), None)
+        self._rif.pop(nb, None)
+
+    def prime(self, ch: str, nb: int, tail: bytes) -> None:
+        """Тот же ноутбук переподключился: восстановить недособранный кадр из уже принятого хвоста потока.
+        Кадры из хвоста уже разобраны раньше, второй раз они не применяются."""
+        self.reset(ch, nb)
+        if ch == "reaction":
+            stream = self._rif.setdefault(nb, rif_service.RifStream())
+            stream.data = tail
+            return
+        self._decoders.setdefault((ch, nb), fs.StreamDecoder()).feed(tail)
+
+    def feed(self, ch: str, nb: int, data: bytes) -> int:
+        """Кусок байтов канала. Возвращает, сколько кадров (или реакций) разобрано."""
+        if ch == "reaction":
+            stream = self._rif.setdefault(nb, rif_service.RifStream())
+            complete = stream.feed(data)
+            if not complete:
+                return 0
+            report = rif_service.apply_rif(self.competition, self.label, complete)
+            if report.applied:
+                push.notify(self.competition.pk, {"t": "tables"})
+            return report.applied
+        decoder = self._decoders.setdefault((ch, nb), fs.StreamDecoder())
+        frames = decoder.feed(data)
+        for frame in frames:
+            handle_role(self.competition, ch, nb, frame)
+        return len(frames)

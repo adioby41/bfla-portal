@@ -198,6 +198,13 @@ class Competition(models.Model):
     lynx_group = models.PositiveSmallIntegerField("группа портов Lynx", default=0, choices=[
         (0, "1: порты 2001–2031"), (1, "2: порты 2101–2131"), (2, "3: порты 2201–2231")],
         help_text="Нужна, только если одновременно идут два соревнования: ноутбуки каждого шлют на порты своей группы. Если соревнование одно, оставьте «1».")
+    lynx_ports = models.BooleanField("старые порты Lynx 2001–2231", default=True,
+                                     help_text="На время перехода на Сборщики LIMIT: пока галочка стоит, данные с портов "
+                                               "2001–2231 тоже принимаются в это соревнование. Снимите, когда все "
+                                               "ноутбуки шлют через Сборщик.")
+    # Ключ для Сборщика LIMIT (приём /ws/lynx-ingest/): в базе только SHA-256, сам ключ показывается один раз
+    lynx_key_hash = models.CharField("хеш ключа Сборщика", max_length=64, blank=True, editable=False)
+    lynx_key_at = models.DateTimeField("ключ Сборщика выпущен", null=True, blank=True, editable=False)
     rules_file = models.FileField("регламент", upload_to="competitions/", blank=True,
                                   validators=[document_extensions, document_content])
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True,
