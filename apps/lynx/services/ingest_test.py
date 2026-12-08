@@ -13,6 +13,7 @@ import time
 from django.utils import timezone
 
 from ..models import IngestTestFeed, IngestTestKey
+from . import field_stream as fs
 from .ingest_key import ALPHABET
 from .ingest_session import CHANNELS, MAX_CHUNK, RATE_LIMIT, RATE_WINDOW, SAFE, Refused, _key, _nb
 
@@ -72,6 +73,7 @@ class TestSession:
         self.node = ""
         self.app = ""
         self.feeds: dict[tuple[str, int], IngestTestFeed] = {}
+        self._decoders: dict[tuple[str, int], fs.StreamDecoder] = {}
         self._times: list[float] = []
 
     def check(self) -> None:
@@ -128,8 +130,21 @@ class TestSession:
         feed.packets += 1
         feed.bytes += len(chunk)
         feed.tail = (feed.tail + text(chunk))[-TAIL:]
-        feed.save(update_fields=["last_seq", "last_seen", "packets", "bytes", "tail"])
+        fields = ["last_seq", "last_seen", "packets", "bytes", "tail"]
+        if ch == "field_board" and self._timer(feed, nb, chunk):
+            fields += ["timer", "timer_at"]
+        feed.save(update_fields=fields)
         return ack
+
+    def _timer(self, feed: IngestTestFeed, nb: int, chunk: bytes) -> bool:
+        """Таймер попытки из табло FieldLynx: последнее значение, как его покажет онлайн."""
+        decoder = self._decoders.setdefault(("field_board", nb), fs.StreamDecoder())
+        found = False
+        for frame in decoder.feed(chunk):
+            row = fs.parse_frame(frame)
+            if isinstance(row, fs.TimerRow):
+                feed.timer, feed.timer_at, found = row.text.strip()[:16], timezone.now(), True
+        return found
 
     def heartbeat(self) -> None:
         self.check()

@@ -45,6 +45,7 @@ def _test_feeds():
     feeds = list(IngestTestFeed.objects.order_by("node", "ch", "nb"))
     for f in feeds:
         f.live = bool(f.last_seen and now - f.last_seen < timedelta(seconds=60))
+        f.timer_fresh = bool(f.timer_at and now - f.timer_at < timedelta(seconds=5))
     return feeds
 
 
