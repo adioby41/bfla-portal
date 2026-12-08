@@ -275,3 +275,25 @@ def test_test_key_text_has_no_nul_for_cyrillic_utf16():
     assert "\x00" not in out and "ПЁТРОВ" in out
     assert "\x00" not in text("ИВАНОВ ПЕТРОВ СИДОРОВ".encode("utf-16-le")[1:])   # кусок с нечётного байта
     assert "\x00" not in text(b"abc\x00def")
+
+
+def test_test_key_shows_attempt_timer_from_field_board(db, client):
+    from apps.lynx.models import IngestTestFeed
+    from apps.lynx.services import field_stream as fs
+    from apps.lynx.services import ingest_test
+
+    key = ingest_test.issue()
+    s = ingest_test.TestSession(key)
+    _hello(s, channels=(("field_board", 1),))
+    data = (FIX / "fieldlynx_board_attempt_timer.bin").read_bytes()
+    expected = [r.text.strip() for r in map(fs.parse_frame, fs.StreamDecoder().feed(data)) if isinstance(r, fs.TimerRow)]
+    assert expected
+    for seq, chunk in enumerate(_chunks("fieldlynx_board_attempt_timer.bin", 333), 1):
+        _data(s, "field_board", seq, chunk, nb=1)
+    feed = IngestTestFeed.objects.get()
+    assert feed.timer == expected[-1] and feed.timer_at
+    User = get_user_model()
+    u = User.objects.create_user("org8", password="x-test-123")
+    Profile.objects.create(user=u, role=Profile.Role.ORGANIZER)
+    client.force_login(u)
+    assert "Таймер" in client.get(reverse("lynx:test_key")).content.decode()

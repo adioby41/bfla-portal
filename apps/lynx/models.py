@@ -141,6 +141,8 @@ class IngestTestFeed(models.Model):
     bytes = models.PositiveBigIntegerField(default=0)
     tail = models.TextField("последние данные", blank=True)
     last_seen = models.DateTimeField(null=True, blank=True)
+    timer = models.CharField("таймер попытки", max_length=16, blank=True)
+    timer_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "тест связи Сборщика"
