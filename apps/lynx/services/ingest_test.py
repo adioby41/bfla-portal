@@ -160,3 +160,34 @@ def open_session(key: str):
     from .ingest_session import IngestSession
 
     return TestSession(key) if is_test(key) else IngestSession(key)
+
+
+def _frames(tail: str) -> list[str]:
+    decoder = fs.StreamDecoder()
+    decoder.encoding = "utf-16-le"                  # хвост уже текст: кодируем обратно и режем на кадры тем же разборщиком
+    return decoder.feed(tail.encode("utf-16-le"))
+
+
+def parsed(ch: str, tail: str, limit: int = 6) -> list[str]:
+    """Как портал понял последние кадры канала: те же разборщики, что при приёме в соревнование."""
+    from . import finish_stream as finish
+
+    out: list[str] = []
+    for frame in _frames(tail or ""):
+        if ch in ("finish", "finish_board"):
+            run = finish.parse_run(frame)
+            if run is None:
+                continue
+            first = next((r for r in run.rows if r.place == 1), run.rows[0] if run.rows else None)
+            lead = f" · 1) №{first.bib} {first.name} {first.time}" if first else ""
+            wind = f" · ветер {run.wind_text}" if run.wind_text else ""
+            out.append(f"вид {run.event_no} «{run.event_name}», забег {run.heat}: {len(run.rows)} строк{wind}{lead}"
+                       + (" · ОФИЦ." if run.lynx_official else ""))
+            continue
+        row = fs.parse_frame(frame)
+        if isinstance(row, fs.FieldRow):           # таймер показан отдельной колонкой
+            what = f"попытка {row.attempt}: {row.mark}" if row.mark else "вызван на сектор"
+            wind = f" ({row.wind})" if row.wind else ""
+            out.append(f"вид {row.event_no} «{row.event_name}» · №{row.bib} {row.name} · {what}{wind}")
+    unique = [line for i, line in enumerate(out) if i == 0 or line != out[i - 1]]   # пакет ветра повторяет строку
+    return unique[-limit:]
