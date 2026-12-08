@@ -47,6 +47,20 @@ def secret(token: str) -> str:
     return hashlib.sha256(f"bfla-webhook:{token}".encode()).hexdigest()[:48]
 
 
+def claim_code(token: str) -> str:
+    """Код, которым администратор привязывает свой чат: «/owner КОД». Виден только на сервере
+    (manage.py telegram_setup печатает его, когда чат не задан), из токена не угадывается."""
+    return hashlib.sha256(f"bfla-claim:{token}".encode()).hexdigest()[:10]
+
+
+def _claim(chat: str) -> None:
+    cache.set(CHAT_KEY, chat, None)
+    health._call(health._token(), "sendMessage", {
+        "chat_id": chat, "reply_markup": KEYBOARD,
+        "text": f"Готово, бот отвечает этому чату.\nЧтобы чат не терялся после очистки Redis, добавьте на сервере "
+                f"в /opt/bfla-portal/.env строку TELEGRAM_CHAT_ID={chat}"})
+
+
 def owner_chat() -> str:
     return str(getattr(settings, "TELEGRAM_CHAT_ID", "") or cache.get(CHAT_KEY) or "")
 
@@ -226,6 +240,11 @@ def webhook(request):
     owner = owner_chat()
     # Чат администратора не захватывается первым написавшим: бот умеет перезагружать сервер.
     # Чат задаётся TELEGRAM_CHAT_ID в .env или при выкладке (telegram_setup через getUpdates).
+    text = (msg.get("text") or "").strip()
+    token = health._token()
+    if text.startswith("/owner ") and token and hmac.compare_digest(text[7:].strip(), claim_code(token)):
+        run_later(_claim, chat)                    # код знает только тот, кто видит вывод на сервере
+        return HttpResponse()
     if owner and chat == owner:
         run_later(_answer, chat, msg.get("text", ""))
     return HttpResponse()
@@ -247,5 +266,8 @@ def setup(site_host: str | None = None) -> dict:
         keyboard = bool(health._call(token, "sendMessage", {"chat_id": owner, "text": help_text(),
                                                             "reply_markup": KEYBOARD}))
         cache.set(KEYBOARD_KEY, 1, None)
-    return {"ok": bool(hook and hook.get("ok")), "commands": bool(cmds and cmds.get("ok")),
-            "chat": bool(owner), "keyboard_sent": keyboard}
+    res = {"ok": bool(hook and hook.get("ok")), "commands": bool(cmds and cmds.get("ok")),
+           "chat": bool(owner), "keyboard_sent": keyboard}
+    if not owner:
+        res["how"] = f"чат не задан: напишите боту /owner {claim_code(token)}"
+    return res
