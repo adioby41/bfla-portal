@@ -297,3 +297,16 @@ def test_test_key_shows_attempt_timer_from_field_board(db, client):
     Profile.objects.create(user=u, role=Profile.Role.ORGANIZER)
     client.force_login(u)
     assert "Таймер" in client.get(reverse("lynx:test_key")).content.decode()
+
+
+def test_test_key_shows_how_portal_parsed_field_data(db):
+    from apps.lynx.models import IngestTestFeed
+    from apps.lynx.services import ingest_test
+
+    s = ingest_test.TestSession(ingest_test.issue())
+    _hello(s, channels=(("field", 1),))
+    for seq, chunk in enumerate(_chunks("fieldlynx_stream_field_events.bin", 400), 1):
+        _data(s, "field", seq, chunk, nb=1)
+    lines = ingest_test.parsed("field", IngestTestFeed.objects.get().tail)
+    assert lines and all(line.startswith("вид ") for line in lines)
+    assert any("попытка" in line for line in lines)
