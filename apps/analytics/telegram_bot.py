@@ -224,10 +224,9 @@ def webhook(request):
     if not chat or msg.get("chat", {}).get("type") != "private":
         return HttpResponse()
     owner = owner_chat()
-    if not owner:                      # первый, кто написал боту, — администратор (как при первой настройке)
-        cache.set(CHAT_KEY, chat, None)
-        owner = chat
-    if chat == owner:
+    # Чат администратора не захватывается первым написавшим: бот умеет перезагружать сервер.
+    # Чат задаётся TELEGRAM_CHAT_ID в .env или при выкладке (telegram_setup через getUpdates).
+    if owner and chat == owner:
         run_later(_answer, chat, msg.get("text", ""))
     return HttpResponse()
 

@@ -164,7 +164,11 @@ def protected_media(request, path: str):
     """Файлы из MEDIA_ROOT. Картинки и положения открыты всем, остальное (сертификаты, договоры, присланное
     командами) только администратору федерации, организатору, персоналу и организации, приславшей документ."""
     try:
-        full = Path(safe_join(settings.MEDIA_ROOT, path))
+        root = Path(settings.MEDIA_ROOT).resolve()
+        full = Path(safe_join(root, path)).resolve()
+        # Права проверяем по настоящему пути внутри MEDIA_ROOT, а не по присланному: иначе
+        # «athletes/%2e%2e/documents/x.pdf» прошёл бы как открытая папка athletes/ и отдал закрытый документ.
+        path = full.relative_to(root).as_posix()
     except Exception:  # noqa: BLE001 — выход за пределы папки
         raise Http404
     if not full.is_file():
