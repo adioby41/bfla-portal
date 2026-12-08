@@ -164,3 +164,38 @@ def test_my_athletes_three_tabs(client, world):
     assert "лицензия БФЛА)" in page and "Иванофф" not in page
     response = client.post(reverse("athletes:submit_document", args=[a.pk]), {"license_file": _pdf("z.pdf")})
     assert response.url.endswith("?tab=documents")
+
+
+def test_organizer_sees_only_foreign_files_of_own_competition(client, world):
+    """Секретарь не видит документы и договоры команд; файлы иностранцев только своего соревнования."""
+    from django.utils import timezone
+
+    from apps.competitions.models import Competition
+    from apps.entries.models import ForeignApplication
+
+    User = get_user_model()
+    sec1 = User.objects.create_user("sec1", password="x-test-123")
+    Profile.objects.create(user=sec1, role=Profile.Role.ORGANIZER)
+    sec2 = User.objects.create_user("sec2", password="x-test-123")
+    Profile.objects.create(user=sec2, role=Profile.Role.ORGANIZER)
+    comp = Competition.objects.create(name="Турнир", city="Минск", start_date=date(2027, 1, 14),
+                                      end_date=date(2027, 1, 14), entries_deadline=timezone.now())
+    comp.secretaries.add(sec1)
+    app = ForeignApplication.objects.create(
+        competition=comp, last_name="Smith", first_name="John", sex="M", birth_date=date(1998, 5, 4),
+        country="Латвия", email="j@example.com", wa_url="https://worldathletics.org/x", antidoping_kind="adel",
+        antidoping_until=date(2027, 12, 31), antidoping_file=_pdf("adel.pdf"), insurance_file=_pdf("ins.pdf"))
+    submission = DocumentSubmission.objects.create(athlete=world["athlete"], kind="nada", file=_pdf("nada.pdf"),
+                                                   organization=world["rep"].profile.organization)
+    doc = AthleteDocument.objects.create(athlete=world["athlete"], kind="nada", file=_pdf("cert.pdf"),
+                                         valid_until=date(2027, 12, 31))
+
+    foreign_urls = ["/media/" + app.antidoping_file.name, "/media/" + app.insurance_file.name]
+    team_urls = ["/media/" + submission.file.name, "/media/" + doc.file.name]
+    client.force_login(sec1)
+    assert [client.get(u).status_code for u in foreign_urls] == [200, 200]
+    assert [client.get(u).status_code for u in team_urls] == [403, 403]
+    client.force_login(sec2)                                 # секретарь другого соревнования
+    assert [client.get(u).status_code for u in foreign_urls + team_urls] == [403] * 4
+    client.force_login(world["fed"])
+    assert [client.get(u).status_code for u in foreign_urls + team_urls] == [200] * 4

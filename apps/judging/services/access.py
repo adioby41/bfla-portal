@@ -30,7 +30,8 @@ def can_see_private(user, judge) -> bool:
 
 
 def reviewable(user, qs):
-    """Судьи, которых пользователь может подтверждать."""
+    """Судьи, которых пользователь может подтверждать. Анкеты без подтверждённой почты коллегии не видны."""
+    qs = qs.exclude(person__user__is_active=False)
     if is_republic(user):
         return qs
     return qs.filter(region_id__in=chair_region_ids(user))

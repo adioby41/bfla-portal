@@ -18,6 +18,7 @@
   <h2>Анкета кандидата</h2>
   <form method="post" enctype="multipart/form-data" class="stack">
     {% csrf_token %}
+    {% if not logged_in %}<input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">{% endif %}
     {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors.0 }}</div>{% endif %}
     <div class="form-grid">
       {% for f in form %}{% if f.name in "last,first,middle,birth,sex,region,email,phone,password,workplace" %}
