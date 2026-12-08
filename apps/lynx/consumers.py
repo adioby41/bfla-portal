@@ -56,6 +56,9 @@ class IngestConsumer(AsyncWebsocketConsumer):
                 return
         except Refused as exc:
             return await self._refuse(exc)
+        except Exception:  # noqa: BLE001 сбой на портале: в лог, Сборщик переподключится и пришлёт кусок снова
+            log.exception("Сборщик: сообщение %s не обработано", kind)
+            return await self.close(code=1011)
         await self.send(text_data=json.dumps(reply, ensure_ascii=False))
 
     async def _heartbeat(self):

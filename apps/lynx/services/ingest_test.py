@@ -42,13 +42,24 @@ def _valid(key: str) -> bool:
 
 
 def text(chunk: bytes) -> str:
-    """Байты Lynx в читаемый текст: UTF-16 (много нулевых байтов), UTF-8 или cp1251."""
-    if chunk and chunk.count(0) * 3 >= len(chunk):
-        return chunk.decode("utf-16-le", "replace").replace("\x00", "")
-    try:
-        return chunk.decode("utf-8")
-    except UnicodeDecodeError:
-        return chunk.decode("cp1251", "replace")
+    """Байты Lynx в читаемый текст: UTF-16 (нулевые байты или кириллица), UTF-8 или cp1251.
+    Нулевых символов в ответе нет: PostgreSQL не принимает их в текстовом поле (иначе падает приём)."""
+    if chunk and (chunk.count(0) * 3 >= len(chunk) or _utf16_cyrillic(chunk)):
+        if _utf16_cyrillic(chunk[1:]) and not _utf16_cyrillic(chunk):
+            chunk = chunk[1:]                       # кусок начался с середины символа UTF-16
+        out = chunk.decode("utf-16-le", "replace")
+    else:
+        try:
+            out = chunk.decode("utf-8")
+        except UnicodeDecodeError:
+            out = chunk.decode("cp1251", "replace")
+    return out.replace("\x00", "")
+
+
+def _utf16_cyrillic(chunk: bytes) -> bool:
+    """UTF-16LE латиницы и кириллицы: каждый второй байт 0x00 или 0x04 (с кириллицей нулей почти нет)."""
+    odd = chunk[1::2]
+    return len(odd) >= 4 and (odd.count(0) + odd.count(4)) * 10 >= len(odd) * 9
 
 
 class TestSession:

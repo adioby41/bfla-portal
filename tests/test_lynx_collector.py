@@ -264,3 +264,14 @@ def test_test_key_accepts_any_day_and_writes_nothing(db, client, comp):
     client.post(reverse("lynx:test_key"), {"action": "issue"})
     assert _refused(s.heartbeat)["code"] == "bad_key"                          # старый ключ отозван
     assert not IngestTestFeed.objects.exists()
+
+
+def test_test_key_text_has_no_nul_for_cyrillic_utf16():
+    """Кусок UTF-16 с кириллицей почти без нулевых байтов: раньше декодировался как cp1251 с \\x00,
+    PostgreSQL не принимал его в tail — приём падал и Сборщик переподключался без конца."""
+    from apps.lynx.services.ingest_test import text
+    chunk = "1;2;ПЁТРОВ;ГРО;7.12\r\n".encode("utf-16-le")
+    out = text(chunk)
+    assert "\x00" not in out and "ПЁТРОВ" in out
+    assert "\x00" not in text("ИВАНОВ ПЕТРОВ СИДОРОВ".encode("utf-16-le")[1:])   # кусок с нечётного байта
+    assert "\x00" not in text(b"abc\x00def")
