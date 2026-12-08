@@ -61,10 +61,13 @@ def test_check_button_opens_main_pages(db, client, bot):
     assert "меньше минуты назад" in bot[-1][1]["text"]
 
 
-def test_first_writer_becomes_owner_when_none_known(db, client, bot):
+def test_stranger_does_not_become_owner_when_none_known(db, client, bot):
+    """Бот умеет /reboot: чат администратора не захватывается первым написавшим (например, после очистки Redis)."""
     from django.core.cache import cache
+    cache.delete(telegram_bot.CHAT_KEY)
+    sent = len(bot)
     _post(client, "/start", chat=777)
-    assert cache.get(telegram_bot.CHAT_KEY) == "777" and bot[-1][1]["chat_id"] == "777"
+    assert cache.get(telegram_bot.CHAT_KEY) is None and len(bot) == sent
 
 
 def test_setup_sets_webhook_and_commands(db, bot):

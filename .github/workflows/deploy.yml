@@ -54,6 +54,22 @@ jobs:
             cat .env.new > .env && rm .env.new
             echo "токен Telegram записан в .env"'
 
+      # Чат администратора бота (секрет TELEGRAM_CHAT_ID). Бот отвечает только этому чату; без секрета
+      # действует чат, запомненный в Redis при первой настройке. Первым написавшим бот больше не захватывается.
+      - name: Чат Telegram в .env
+        env:
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$CHAT" ]; then echo "секрет TELEGRAM_CHAT_ID не задан — чат берётся из Redis"; exit 0; fi
+          case "$CHAT" in ''|*[!0-9-]*) echo "TELEGRAM_CHAT_ID должен быть числом"; exit 1;; esac
+          printf '%s\n' "$CHAT" | ssh prod 'set -e
+            cd /opt/bfla-portal
+            read -r chat
+            grep -v "^TELEGRAM_CHAT_ID=" .env > .env.new || true
+            printf "TELEGRAM_CHAT_ID=%s\n" "$chat" >> .env.new
+            cat .env.new > .env && rm .env.new
+            echo "чат Telegram записан в .env"'
+
       # Ключи hoster API (секреты HOSTER_ACCESS_KEY, HOSTER_SECRET_KEY) — в .env: бот показывает ресурсы сервера
       # и по /reboot с кодом перезагружает его. Ключи постоянные, работают только с IP сервера.
       - name: Ключи hoster API в .env
