@@ -114,3 +114,35 @@ class IngestCursor(models.Model):
 
     def __str__(self):
         return f"{self.node or self.session[:8]}: {self.ch}{':' + str(self.nb) if self.nb else ''} #{self.last_seq}"
+
+
+class IngestTestKey(models.Model):
+    """Тестовый ключ Сборщика LIMIT (одна запись): проверить связь, данные никуда не пишутся, только видны на
+    странице «Приёмник Lynx». Хранится открыто: организатор видит его на странице всегда."""
+
+    key = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "тестовый ключ Сборщика"
+        verbose_name_plural = "тестовый ключ Сборщика"
+
+
+class IngestTestFeed(models.Model):
+    """Что пришло по тестовому ключу: ноутбук + канал, счётчики и хвост текста."""
+
+    session = models.CharField(max_length=64)
+    ch = models.CharField("канал", max_length=16)
+    nb = models.PositiveSmallIntegerField("сектор", default=0)
+    node = models.CharField("ноутбук", max_length=100, blank=True)
+    app = models.CharField("программа", max_length=60, blank=True)
+    last_seq = models.BigIntegerField(default=0)
+    packets = models.PositiveIntegerField(default=0)
+    bytes = models.PositiveBigIntegerField(default=0)
+    tail = models.TextField("последние данные", blank=True)
+    last_seen = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "тест связи Сборщика"
+        verbose_name_plural = "тест связи Сборщиков"
+        constraints = [models.UniqueConstraint(fields=["session", "ch", "nb"], name="unique_ingest_test_feed")]

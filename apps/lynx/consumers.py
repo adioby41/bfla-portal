@@ -9,7 +9,8 @@ import logging
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
-from .services.ingest_session import MAX_MESSAGE, IngestSession, Refused
+from .services.ingest_session import MAX_MESSAGE, Refused
+from .services.ingest_test import open_session
 
 log = logging.getLogger(__name__)
 
@@ -29,12 +30,12 @@ class IngestConsumer(AsyncWebsocketConsumer):
         self.ingest = None
         self.beat = None
         await self.accept()
-        self.ingest = await database_sync_to_async(IngestSession)(_bearer(self.scope))
-        if self.ingest.competition is None:
+        self.ingest = await database_sync_to_async(open_session)(_bearer(self.scope))
+        if not self.ingest.valid:
             await self._refuse(Refused("bad_key"))
 
     async def receive(self, text_data=None, bytes_data=None):
-        if self.ingest is None or self.ingest.competition is None:
+        if self.ingest is None or not self.ingest.valid:
             return
         raw = text_data if text_data is not None else (bytes_data or b"").decode("utf-8", "replace")
         if len(raw) > MAX_MESSAGE:
