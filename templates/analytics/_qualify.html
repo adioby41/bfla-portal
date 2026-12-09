@@ -1,0 +1,121 @@
+{# Отбор на ЧМ-2027 и ОИ-2028: теневой рейтинг, дефицит календаря (вкладка «Дорога к ОИ», mode=qualify) #}
+<section class="card stack">
+  <div class="row-gap">
+    {% for code, t in q.TARGETS.items %}<a class="btn small{% if code == target %} dark{% endif %}" href="{% querystring target=code mode=None ev=None a=None %}">Отбор: {{ t.short }}</a>{% endfor %}
+    <a class="btn small" href="{% querystring mode='progress' target=None a=None zone=None %}">ОИ-2028: прогресс к нормативу</a>
+  </div>
+  <h2>Отбор на {{ data.name }}</h2>
+  <p class="oi-ban"><b>Теневой расчёт.</b> World Athletics с 2022 года не допускает спортсменов Беларуси (подтверждено 2 декабря 2026), поэтому результаты внутренних стартов сейчас не идут ни в норматив, ни в рейтинг. Здесь посчитано, каким был бы отбор, если бы допуск был: по правилам WA, с нормативами, квотами и мировым рейтингом на декабрь 2026.</p>
+  <p class="muted small">Два пути на старт, как в <a href="{{ data.source }}" target="_blank" rel="noopener">положении WA</a>: <b>норматив</b> (результат не хуже норматива в окне отбора на старте категории C и выше; чемпионат РБ — категория B) или <b>рейтинг</b> (средние очки K лучших выступлений не ниже порога квоты). Не больше трёх от страны в виде. {{ data.sims }} розыгрышей на каждого. Расчёт на {{ data.today }}.</p>
+  <div class="an-tiles">
+    <div class="an-tile">Ожидаемо участников<b>{{ data.expected }}</b><span class="muted small">сумма вероятностей отбора, с нынешним календарём стартов</span></div>
+    <div class="an-tile">С открытым календарём<b>{{ data.expected_open }}</b><span class="muted small">если внутренние старты F заменить международными C</span></div>
+    <div class="an-tile"><span class="qz green">Зелёная зона</span><b>{{ tiles.green }}</b><span class="muted small">шанс отбора больше 75%</span></div>
+    <div class="an-tile"><span class="qz bubble">На грани</span><b>{{ tiles.bubble }}</b><span class="muted small">30–75%</span></div>
+    <div class="an-tile"><span class="qz reserve">Резерв прорыва</span><b>{{ tiles.reserve }}</b><span class="muted small">10–30%</span></div>
+  </div>
+</section>
+
+{% if detail %}{% with r=detail.row e=detail.ev x=detail.res %}
+<section class="card stack" id="athlete">
+  <h2>{{ r.name }} · {{ e.name }} {% if r.sex == "F" %}ж{% else %}м{% endif %} <a class="muted small" href="{% querystring a=None %}">закрыть</a></h2>
+  <div class="an-tiles">
+    <div class="an-tile">Шанс отбора<b>{% widthratio x.p_sel 1 100 %}%</b><span class="qz {{ x.zone }}">{{ x.zone_label }}</span></div>
+    <div class="an-tile">Норматив<b>{% widthratio x.p_std 1 100 %}%</b><span class="muted small">{{ e.std }} = {{ e.std_pts }} очков</span></div>
+    <div class="an-tile">Рейтинг<b>{% widthratio x.p_rank 1 100 %}%</b><span class="muted small">порог {{ e.cut_mu|floatformat:0 }} ± {{ e.cut_sigma|floatformat:0 }}, K = {{ e.k }}</span></div>
+    <div class="an-tile">При открытом календаре<b>{% widthratio x.p_sel_open 1 100 %}%</b><span class="muted small">F → C</span></div>
+    <div class="an-tile">Форма сейчас<b>{{ r.mu_result }}</b><span class="muted small">{{ r.mu }} очков, пик {{ r.peak_result }}, σ {{ r.sigma }} (стартов {{ r.n_form }})</span></div>
+  </div>
+  <p class="small">Очки рейтинга за последние 12 месяцев: {% if r.score_now is not None %}<b>{{ r.score_now }}</b> ({{ r.n_now }} лучших), до порога {{ r.to_cut }}{% else %}мало стартов: {{ r.n_now }} из {{ r.k }}, в рейтинг не попадает{% endif %}. Медиана очков в окне по розыгрышу: {{ x.score_med|default:"—" }}.</p>
+  <div class="an-chart low"><canvas id="ch-qual"></canvas></div>
+  <p class="muted small">Столбики — как часто выпадают очки рейтинга в окне отбора (синие — нынешний календарь, жёлтые — открытый). Красная линия — порог рейтинга; правее неё — прошёл по рейтингу.</p>
+  <form method="get" class="stack">
+    {% for k, v in query.items %}{% if not k|slice:":4" == "cal_" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <h3>Конструктор календаря {% if detail.custom %}<span class="pg-tag flat">свой календарь</span>{% endif %}</h3>
+    <p class="muted small">Сколько стартов каждой категории в окне отбора ({{ e.window }}). По умолчанию — как за последний год{% if r.inactive %} (у спортсмена стартов за год нет, поэтому календарь пустой — задайте его){% endif %}. На внутренних стартах место — как бывало у спортсмена, на международных — по силе поля.</p>
+    <div class="an-filters">{% for c, label, n in detail.cats %}<label class="lbl small" title="{{ label }}">{{ c }} <input class="field" type="number" min="0" max="30" name="cal_{{ c }}" value="{{ n }}" style="width:64px"></label>{% endfor %}
+      <button class="btn small dark" type="submit">Пересчитать</button>{% if detail.custom %} <a class="btn small" href="{% querystring cal_GL=None cal_A=None cal_B=None cal_C=None cal_D=None cal_E=None cal_F=None %}#athlete">как сейчас</a>{% endif %}</div>
+    <ul class="muted small">{% for c, label, n in detail.cats %}<li>{{ label }}</li>{% endfor %}</ul>
+  </form>
+</section>
+{{ detail.chart|json_script:"d-qual" }}
+<script>
+(function () {
+  var d = JSON.parse(document.getElementById("d-qual").textContent), el = document.getElementById("ch-qual");
+  if (!d.now || !el) return;
+  var h = d.now, o = d.open || {labels: h.labels, counts: h.labels.map(function () { return 0; })};
+  var step = h.labels.length > 1 ? h.labels[1] - h.labels[0] : 10;
+  new Chart(el, {type: "bar", data: {labels: h.labels, datasets: [
+      {label: "Нынешний календарь", data: h.counts, backgroundColor: "rgba(58,59,168,.75)", barPercentage: 1, categoryPercentage: .9},
+      {label: "Открытый календарь (F → C)", data: o.counts, backgroundColor: "rgba(237,193,104,.75)", barPercentage: 1, categoryPercentage: .9}]},
+    options: {maintainAspectRatio: false, scales: {x: {title: {display: true, text: "Очки рейтинга в окне отбора"}},
+      y: {title: {display: true, text: "% розыгрышей"}}},
+      plugins: {tooltip: {callbacks: {title: function (it) { return "около " + it[0].label + " очков"; }}}}},
+    plugins: [{id: "cut", afterDraw: function (c) {
+      var sx = c.scales.x, a = c.chartArea, g = c.ctx, x0 = sx.getPixelForValue(0), w = sx.getPixelForValue(1) - x0;
+      function px(v) { return x0 + (v - h.labels[0]) / step * w; }
+      g.save(); g.fillStyle = "rgba(236,96,47,.12)"; g.fillRect(px(d.cut - d.sigma), a.top, px(d.cut + d.sigma) - px(d.cut - d.sigma), a.bottom - a.top);
+      g.strokeStyle = "#EC602F"; g.lineWidth = 2; g.beginPath(); g.moveTo(px(d.cut), a.top); g.lineTo(px(d.cut), a.bottom); g.stroke();
+      g.fillStyle = "#EC602F"; g.font = "12px sans-serif"; g.fillText("порог " + Math.round(d.cut), px(d.cut) + 4, a.top + 12); g.restore(); }}]});
+})();
+</script>
+{% endwith %}{% endif %}
+
+<section class="card stack">
+  <h2>По видам</h2>
+  <p class="muted small">Порог — очки рейтинга последнего прошедшего по квоте в нынешнем мировом рейтинге (без России и Беларуси, не больше трёх от страны), ± неопределённость. «Ожидаемо» — сколько белорусов в среднем проходит; в скобках — при открытом календаре.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th></th><th class="num">Норматив</th><th class="num">Мест</th><th class="num">Порог рейтинга</th><th class="num">K</th><th>Окно отбора</th><th>Лучший белорус</th><th class="num">Ожидаемо</th></tr>
+    {% for e in events %}<tr><td><a href="{% querystring ev=e.code sex=e.sex zone='all' a=None %}">{{ e.name }}</a></td><td>{% if e.sex == "F" %}ж{% else %}м{% endif %}</td>
+      <td class="num">{{ e.std }} <span class="muted small">{{ e.std_pts }}</span></td><td class="num">{{ e.quota }}</td>
+      <td class="num">{{ e.cut_mu|floatformat:0 }} <span class="muted small">± {{ e.cut_sigma|floatformat:0 }}{% if e.cut_extrapolated %}, оценка{% endif %}</span></td><td class="num">{{ e.k }}</td>
+      <td class="small">{{ e.window }}</td><td>{{ e.leader_name }}</td>
+      <td class="num"><b>{{ e.expected|floatformat:1 }}</b> <span class="muted small">({{ e.expected_open|floatformat:1 }})</span></td></tr>{% endfor %}
+  </table></div>
+</section>
+
+<section class="card stack">
+  <h2>Кандидаты <span class="muted small">{{ rows|length }}</span></h2>
+  <div class="an-filters">
+    <div class="row-gap"><a class="btn small{% if not f_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% for c, label in sexes %}<a class="btn small{% if c == f_sex %} dark{% endif %}" href="{% querystring sex=c %}">{{ label }}</a>{% endfor %}</div>
+    <div class="row-gap"><a class="btn small{% if not f_zone %} dark{% endif %}" href="{% querystring zone=None %}">С шансом от 10%</a>{% for z, label, low in q.ZONES %}<a class="btn small{% if z == f_zone %} dark{% endif %}" href="{% querystring zone=z %}">{{ label }}</a>{% endfor %}<a class="btn small{% if f_zone == 'all' %} dark{% endif %}" href="{% querystring zone='all' %}">Все</a></div>
+  </div>
+  <form method="get" class="an-filters">
+    {% for k, v in query.items %}{% if k != "ev" and k != "a" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label class="lbl">Вид <select class="field" name="ev" onchange="this.form.submit()"><option value="">Все виды</option>{% for c, label in ev_choices %}<option value="{{ c }}"{% if c == f_ev %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <span class="row-gap">Скачать: <a class="btn small" href="{% querystring fmt='xlsx' a=None %}">XLSX</a><a class="btn small" href="{% querystring fmt='csv' a=None %}">CSV</a><a class="btn small" href="{% querystring fmt='json' a=None %}">JSON</a><a class="btn small" href="{% querystring fmt='pdf' a=None %}">PDF</a></span>
+  </form>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th class="num">Отбор</th><th>Зона</th><th class="num">Норматив</th><th class="num">Рейтинг</th><th class="num">Открытый календарь</th><th class="num">Очки сейчас / порог</th><th class="num">Форма (пик)</th><th class="num">Лучший / до норматива</th><th>Календарь окна</th></tr>
+    {% for r in rows|slice:":400" %}<tr>
+      <td>{{ r.ev_name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
+      <td class="wrap"><a href="{% querystring a=r.athlete ev=r.code sex=r.sex %}#athlete">{{ r.name }}</a> <span class="muted small">{{ r.birth }}, {{ r.age }} лет · {{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}{% if r.inactive %} <span class="muted small" title="Календарь пустой — задайте его в конструкторе">· нет стартов за 12 месяцев</span>{% endif %}</td>
+      <td class="num"><span class="oi-p"><i style="width:{% widthratio r.p_sel 1 60 %}px"></i><b>{% widthratio r.p_sel 1 100 %}%</b></span></td>
+      <td><span class="qz {{ r.zone }}">{{ r.zone_label }}</span></td>
+      <td class="num">{% widthratio r.p_std 1 100 %}%</td>
+      <td class="num">{% widthratio r.p_rank 1 100 %}%</td>
+      <td class="num">{% widthratio r.p_sel_open 1 100 %}%{% if r.deficit >= 0.05 %} <span class="pg-up small">+{% widthratio r.deficit 1 100 %}</span>{% endif %}</td>
+      <td class="num">{% if r.score_now is not None %}{{ r.score_now|floatformat:0 }}{% else %}<span class="muted small" title="выступлений за 12 месяцев меньше K">{{ r.n_now }}/{{ r.k }}</span>{% endif %} <span class="muted small">/ {{ r.cut|floatformat:0 }}</span></td>
+      <td class="num">{{ r.mu_result }} <span class="muted small">({{ r.peak_result }}) σ {{ r.sigma|floatformat:0 }}</span></td>
+      <td class="num">{{ r.best }} <span class="muted small">{% if r.gap <= 0 %}есть{% else %}{{ r.gap }}%{% endif %}</span></td>
+      <td class="small">{% for c, n in r.calendar.items %}{% if n %}{{ c }}×{{ n }} {% endif %}{% empty %}—{% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="11" class="muted">Нет кандидатов с таким фильтром.</td></tr>{% endfor %}
+  </table></div>
+  {% if rows|length > 400 %}<p class="muted small">Показаны первые 400 строк, остальные — в выгрузке или выберите вид.</p>{% endif %}
+</section>
+
+<section class="card stack">
+  <h2>Как считается</h2>
+  <ol class="small">
+    <li><b>Очки выступления</b> = очки WA за результат (таблицы WA 2025) + очки за место в финале по категории старта (правила мирового рейтинга 2026). Категории по нашим протоколам: чемпионат РБ — B, в зале — D, международный — C, республиканский — E, прочие — F.</li>
+    <li><b>Форма</b> — среднее очков за результат за 2 года с весами по давности (старт полугодовой давности весит вдвое меньше свежего). <b>Пик</b> — то же по лучшей половине стартов. <b>Разброс σ</b> — по тем же стартам; если стартов мало, подтягивается к типичному для группы видов (как будто добавлено 5 «типичных» стартов).</li>
+    <li><b>Прогресс к окну</b> — как менялся сезонный лучший у похожих спортсменов в базе с 2010 года (возраст, отрыв от ЛР, динамика, место в стране). Для молодых это и есть возрастная кривая; для ОИ — два года роста.</li>
+    <li><b>Розыгрыш ({{ data.sims }} раз).</b> В каждом розыгрыше выпадает прогресс, результаты всех стартов календаря и порог рейтинга N(μ, σ). Норматив — хотя бы один старт категории C и выше не хуже норматива. Рейтинг — средние очки K лучших выступлений не ниже порога. Затем не больше трёх от страны: сначала нормативщики.</li>
+    <li><b>Дефицит календаря</b> — тот же расчёт, но внутренние старты F заменены международными C. Разница показывает, сколько шансов теряется только из-за того, где спортсмен выступает.</li>
+    <li><b>Зоны:</b> зелёная — больше 75%, на грани — 30–75%, резерв прорыва — 10–30%, вне зоны — меньше 10%.</li>
+  </ol>
+  {% with v=data.validation %}
+  <p class="small"><b>Проверка против официального рейтинга WA.</b> {% if v.pairs %}У {{ v.pairs|length }} белорусов, которые есть в мировом рейтинге, наши очки «сейчас» отличаются от официальных в среднем на {{ v.mae }} (в пределах ±15 — {{ v.within15 }}). Расхождение ожидаемо: в нашей базе почти нет их стартов в России, и места на них не записаны.{% else %}Сопоставить с официальными очками пока не удалось.{% endif %}</p>
+  {% if v.pairs %}<div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>WA</th><th>У нас</th><th class="num">Официально</th><th class="num">Наш расчёт</th><th class="num">Разница</th></tr>
+    {% for p in v.pairs %}<tr><td>{{ p.code }} {% if p.sex == "F" %}ж{% else %}м{% endif %}</td><td>{{ p.official_name }}</td><td>{{ p.name }}</td><td class="num">{{ p.official }}</td><td class="num">{{ p.ours }}</td><td class="num">{{ p.diff }}</td></tr>{% endfor %}
+  </table></div>{% endif %}{% endwith %}
+  <p class="muted small">Чего модель не знает: травмы, смену тренера, реальный доступ к стартам и силу полей на конкретных турнирах (заданы по категориям, оценка). Пороги взяты из рейтинга декабря 2026 — к концу окна они сдвинутся, это и заложено в σ. Марафон: у нас только первая сотня рейтинга, порог продолжен прямой. Ходьба не считается: на ЧМ и ОИ теперь полумарафон и марафон ходьбы, а в базе 20 и 35 км.</p>
+</section>
