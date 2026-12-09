@@ -44,6 +44,9 @@ with transaction.atomic():
         print("ЗИМА\t#%d\t%s\tстадион->зал\tвидов в манеж %d, дублей убрано %d\t%s" % (c.pk, c.start_date, m, d, c.name[:80]))
         c.indoor = True; c.edited = True; c.save(update_fields=["indoor", "edited"])
         ids |= set(ProtocolResult.objects.filter(archive_competition=c).values_list("athlete_id", flat=True))
+    dna = ProtocolResult.objects.filter(source="2023__февраль__ДЛА_2023.pdf")
+    ids |= set(dna.values_list("athlete_id", flat=True))
+    print("DNA 2023 (Дима: DNA не нужны) удалено:", dna.delete()[0])
     print("ЛР/СБ:", dict(pr.rebuild_bests(ids)))
     if DRY:
         transaction.set_rollback(True)
