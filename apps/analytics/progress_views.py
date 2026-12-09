@@ -17,28 +17,9 @@ from apps.competitions.models import Discipline
 from . import progress as p
 from . import services as s
 
-TABS = [("data", "Готовность данных"), ("curves", "Возрастные кривые"), ("peers", "Отбор в резерв"),
-        ("rae", "Относительный возраст"), ("signals", "Ранние сигналы"), ("orgs", "Тренеры и регионы"),
-        ("goal", "Цель спортсмена"), ("team", "Сборная"), ("forecast", "Прогноз")]
-# Меню подраздела по порядку плана: свои вкладки (page) и перенесённые из общей аналитики (index)
-NAV = [("data", "page"), ("quality", "index"), ("curves", "page"), ("age", "index"), ("depth", "index"),
-       ("peers", "page"), ("talents", "index"), ("reserve", "index"), ("juniors", "index"), ("rae", "page"),
-       ("stability", "index"), ("standards", "index"), ("signals", "page"), ("orgs", "page"), ("coaches", "index"),
-       ("team", "page"), ("goal", "page"), ("forecast", "page")]
+from .nav import REPLACED, TABS as ALL_TABS, menu, tab_url
 
-
-def nav(current: str, where: str) -> list[tuple[str, str, bool]]:
-    """Ссылки меню подраздела: (адрес, название, текущая)."""
-    from django.urls import reverse
-
-    from .views import PROGRESS_TABS
-
-    labels = dict(TABS + PROGRESS_TABS)
-    out = []
-    for code, view in NAV:
-        url = f"?tab={code}" if view == where else f"{reverse('analytics:' + ('progress' if view == 'page' else 'index'))}?tab={code}"
-        out.append((url, labels[code], code == current))
-    return out
+TABS = [(c, v[0]) for c, v in ALL_TABS.items() if v[1] == "page"]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 ORG_BY = [("region", "Области"), ("school", "Учреждения"), ("coach", "Тренеры")]
 
@@ -56,6 +37,12 @@ def _admin(request):
 def page(request):
     _admin(request)
     g = request.GET
+    if g.get("tab") in REPLACED or (g.get("tab") in ALL_TABS and ALL_TABS[g["tab"]][1] != "page"):
+        from django.shortcuts import redirect
+
+        q = g.copy()
+        q["tab"] = REPLACED.get(g["tab"], g["tab"])
+        return redirect(tab_url(q["tab"]).split("?")[0] + "?" + q.urlencode())
     tab = g.get("tab") if g.get("tab") in dict(TABS) else "data"
     seasons = s.seasons() or [timezone.localdate().year]
     season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
@@ -63,7 +50,7 @@ def page(request):
     disciplines = [d for d in s.disciplines_with_results() if d.group != "relay"]
     d_id = _int(g.get("d")) if _int(g.get("d")) in {d.pk for d in disciplines} else None
     d_id = d_id or next((d.pk for d in disciplines if d.code == "run-100"), disciplines[0].pk if disciplines else None)
-    ctx = {"nav": nav(tab, "page"), "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
+    ctx = {"menu": menu(tab), "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
            "disciplines": disciplines, "d": d_id, "query": g.copy(), "built_at": s.built_at()}
     discipline = Discipline.objects.filter(pk=d_id).first()
     if tab in ("curves", "peers") and discipline:

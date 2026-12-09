@@ -48,9 +48,9 @@ def test_only_federation_admin(client, django_user_model, data):
     assert client.get(reverse("analytics:index")).status_code == 403
 
 
-@pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "age", "coaches", "depth",
+@pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "depth",
                                  "standards", "calendar", "stability", "quality", "competitions",
-                                 "rank_audit", "records", "alltime", "juniors", "talents", "champs", "pulse",
+                                 "rank_audit", "records", "alltime", "juniors", "champs", "pulse",
                                  "reserve", "control"])
 def test_all_tabs_render(admin_client, data, tab):
     response = admin_client.get(reverse("analytics:index"), {"tab": tab, "season": 2026, "a": data[0].pk, "b": data[2].pk})
@@ -198,6 +198,10 @@ def test_anomalies_age_mass_and_ok(admin_client, data):
 
 
 def test_championships_places_by_year(admin_client, data):
+    from apps.analytics.models import ChampionshipGuest
+
+    assert ChampionshipGuest.objects.count() > 500          # загружены миграцией из data/champ_guests.jsonl
+    ChampionshipGuest.objects.all().delete()
     rows = []
     for place, (last, v) in enumerate([("Бегун0", 10.4), ("Бегун1", 10.5), ("Бегун2", 10.6)], 1):
         rows.append({"file": "ch.pdf", "comp": "Открытый чемпионат Республики Беларусь", "date": "2025-07-20", "code": "run-100",
@@ -210,6 +214,23 @@ def test_championships_places_by_year(admin_client, data):
     assert ch["years"] == [2025] and [c.result if c else None for c in ch["rows"][0]["cells"]] == ["10.40", "10.50", "10.60", None]
     page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
     assert "Чемпионаты Беларуси" in page and "10.40" in page
+    # 8-го места в базе нет (иностранец) — берётся из протокола
+    from apps.analytics.management.commands.load_champ_guests import load as load_guests
+
+    assert load_guests([{"year": 2025, "indoor": False, "date": "2025-07-20", "code": "run-100", "sex": "M", "place": 8,
+                         "result": "10.95", "value": 10.95, "last": "Петров", "first": "Пётр", "affil": "Россия",
+                         "source": "ch.pdf"}] * 2)["записано"] == 2
+    load_guests([{"year": 2025, "code": "run-100", "sex": "M", "place": 8, "result": "10.95", "value": 10.95,
+                  "last": "Петров", "first": "Пётр", "affil": "Россия", "source": "ch.pdf"}])   # повтор файла — замена
+    assert ChampionshipGuest.objects.count() == 1
+    ch = s.championships.__wrapped__(d.pk, "M", False)
+    assert ch["rows"][0]["cells"][3].full_name == "Петров Пётр" and ch["series"][8] == [10.95]
+    page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
+    assert "Петров Пётр" in page and "(Россия)" in page
+    # зал: свой список видов (бег на шорт-треке), переключатель сбрасывает вид
+    page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "indoor": "1"}).content.decode()
+    sh = Discipline.objects.get(code="run-400-sh")
+    assert f"d={sh.pk}" in page and "Чемпионаты Беларуси в помещении" in page
 
 
 def test_jump_over_others_growing_junior_not_anomaly():
@@ -245,3 +266,18 @@ def test_warm_fills_every_default_tab_and_page_says_when(admin_client, data):
     assert s._version() == before                       # результат с соревнований кеш аналитики не сбрасывает
     s.bump_version()
     assert s._version() != before
+
+
+@pytest.mark.parametrize("old, new", [("coaches", "orgs"), ("talents", "peers"), ("age", "reserve"), ("goal", "goal")])
+def test_removed_and_moved_tabs_redirect(admin_client, data, old, new):
+    """Убранные дубли и вкладки с другой страницы ведут на нужную вкладку (старые ссылки не ломаются)."""
+    r = admin_client.get(reverse("analytics:index"), {"tab": old, "season": 2026})
+    assert r.status_code == 302 and f"tab={new}" in r.url and "season=2026" in r.url
+    assert admin_client.get(r.url).status_code == 200
+
+
+def test_menu_sections(admin_client, data):
+    body = admin_client.get(reverse("analytics:index"), {"tab": "leaders"}).content.decode()
+    for label in ("Сезон", "Спортсмены", "Резерв", "Сборная", "Тренеры и регионы", "Данные", "Лидеры сезона"):
+        assert label in body
+    assert "Кто лучший в виде" in body                      # строка «на что отвечает»

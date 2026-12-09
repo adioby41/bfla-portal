@@ -170,3 +170,10 @@ def test_finals_probability_in_forecast(team):
     leader = next(r for r in f.forecast(2027)["rows"] if r["athlete"] == team[0].pk)
     assert [x["name"] for x in leader["finals"]][:1] == ["ЧМ 2027"]
     assert leader["finals"][0]["p"] == 0                       # 10.9 на 100 м — до финала ЧМ далеко
+
+
+def test_championship_data_sexes_match_portal(db):
+    from apps.analytics import champs as c
+
+    assert {r["sex"] for r in c.rows()} == {"M", "F"}
+    assert ("WCH", "hammer", "F") in c.trends(2027)

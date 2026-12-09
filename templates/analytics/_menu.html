@@ -1,0 +1,5 @@
+<nav class="an-menu" aria-label="Разделы аналитики">
+  <div class="an-tabs">{% for x in menu.sections %}<a class="btn small{% if x.on %} dark{% endif %}" href="{{ x.url }}&season={{ season }}">{{ x.label }}</a>{% endfor %}</div>
+  {% if menu.tabs %}<div class="an-tabs an-sub">{% for x in menu.tabs %}<a class="btn small{% if x.on %} sel{% endif %}" href="{{ x.url }}&season={{ season }}">{{ x.label }}</a>{% endfor %}</div>{% endif %}
+  {% if menu.hint %}<p class="an-hint">{{ menu.hint }}</p>{% endif %}
+</nav>
