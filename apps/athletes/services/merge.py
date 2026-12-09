@@ -144,6 +144,35 @@ def _add_former(keep: Athlete, surname: str) -> None:
     keep.former_names = ", ".join(names)[:255]
 
 
+def _unique_sets(model, field: str) -> list[tuple[str, ...]]:
+    """Наборы полей модели, уникальные вместе со ссылкой на спортсмена (unique_together и безусловные UniqueConstraint)."""
+    from django.db.models import UniqueConstraint
+
+    sets = [tuple(s) for s in model._meta.unique_together]
+    sets += [tuple(c.fields) for c in model._meta.constraints
+             if isinstance(c, UniqueConstraint) and c.fields and c.condition is None]
+    return [s for s in sets if field in s]
+
+
+def _drop_unique_clashes(model, field: str, keep: Athlete, other: Athlete) -> None:
+    """Строки второго профиля, которые после переноса совпали бы со строкой основного (учреждение в биографии,
+    сборная за год, сезон в аналитике), не переносятся: остаётся строка основного, годы учреждения расширяются."""
+    for fields in _unique_sets(model, field):
+        rest = [f for f in fields if f != field]
+        mine = {tuple(r[f] for f in rest): r["pk"]
+                for r in model._base_manager.filter(**{field: keep}).values("pk", *rest)}
+        for row in model._base_manager.filter(**{field: other}):
+            key = tuple(getattr(row, model._meta.get_field(f).attname) for f in rest)
+            if key not in mine:
+                continue
+            if hasattr(row, "first_year") and hasattr(row, "last_year"):
+                kept = model._base_manager.get(pk=mine[key])
+                kept.first_year = min(filter(None, (kept.first_year, row.first_year)), default=None)
+                kept.last_year = max(filter(None, (kept.last_year, row.last_year)), default=None)
+                kept.save(update_fields=["first_year", "last_year"])
+            row.delete()
+
+
 @transaction.atomic
 def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None, typo: bool = False) -> Athlete:
     """Объединить other в keep. current_last_name — фамилия, которая остаётся (по умолчанию фамилия keep).
@@ -185,6 +214,7 @@ def merge(keep: Athlete, other: Athlete, *, current_last_name: str | None = None
     for rel in Athlete._meta.related_objects:
         if rel.many_to_many or rel.related_model in (PersonalBest, SeasonBest, NotSameAthlete):
             continue
+        _drop_unique_clashes(rel.related_model, rel.field.name, keep, other)
         rel.related_model._base_manager.filter(**{rel.field.name: other}).update(**{rel.field.name: keep})
     assert not EntryRow.objects.filter(athlete=other).exists() and not HeatEntry.objects.filter(athlete=other).exists()
 
