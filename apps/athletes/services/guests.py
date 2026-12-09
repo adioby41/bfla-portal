@@ -136,7 +136,7 @@ def link(guest: Athlete, athlete: Athlete) -> int:
         raise GuestError(f"{athlete.full_name} уже стоит в виде «{clash.event.short_label}» этого же соревнования: "
                          "сначала уберите лишнего участника на странице «Участники».")
     EntryRow.objects.filter(athlete=guest).update(athlete=athlete)
-    HeatEntry.objects.filter(athlete=guest).update(athlete=athlete)
+    HeatEntry.objects.filter(athlete=guest).update(athlete=athlete, updated_at=timezone.now())  # новая версия кеша результатов
     moved = len(rows)
     guest.delete()
     return moved

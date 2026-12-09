@@ -1,3 +1,4 @@
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -94,6 +95,9 @@ def entered_by_event(competition: Competition) -> list[dict]:
 
 
 RESULTS_CACHE_SECONDS = 60
+# Соревнование закончилось больше суток назад: результаты почти не меняются, а ключ всё равно сменится при любой правке.
+# Сутки, а не минута: иначе первый зритель после минуты тишины ждёт полный пересчёт (1,4 с у Карбышева).
+RESULTS_CACHE_SECONDS_DONE = 86400
 
 
 def _results_html(competition) -> str:
@@ -125,8 +129,10 @@ def _results_html(competition) -> str:
         html = _render_results(competition, official)
     finally:
         cache.delete(lock_key)
-    cache.set(key, html, RESULTS_CACHE_SECONDS)
-    cache.set(last_key, html, RESULTS_CACHE_SECONDS)
+    done = competition.end_date and competition.end_date < timezone.localdate() - timedelta(days=1)
+    ttl = RESULTS_CACHE_SECONDS_DONE if done else RESULTS_CACHE_SECONDS
+    cache.set(key, html, ttl)
+    cache.set(last_key, html, ttl)
     return html
 
 
