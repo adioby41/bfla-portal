@@ -128,7 +128,8 @@ def page(request):
 
 
 FORECAST_HEADER = ["ID спортсмена", "ФИО", "Год рождения", "Пол", "Группа", "Регион", "Состав", "Вид", "Снаряд/барьеры",
-                   "СБ прошлого сезона", "Стартов", "ЛР", "Год ЛР", "Прогноз", "Диапазон: хуже", "Диапазон: лучше",
+                   "СБ прошлого сезона", "Стартов", "ЛР", "Год ЛР", "Место в стране", "Прогноз", "Вероятно: хуже", "Вероятно: лучше", "Широкий (80%): хуже",
+                   "Широкий (80%): лучше",
                    "Изменение, %", "Похожих случаев", "Отбор", "Норматив", "Вероятность норматива, %",
                    "8-е место", "Вероятность финала, %"]
 
@@ -160,7 +161,7 @@ def forecast_tab(request, ctx):
             yield writer.writerow(FORECAST_HEADER)
             for r in rows:
                 base = [r["athlete"], r["name"], r["birth"], r["sex"], r["group"], r["region"], r["squad"], r["d"].name,
-                        r["implement"], r["sb"], r["sb_starts"], r["pb"], r["pb_year"], r["expected"], r["lo"], r["hi"],
+                        r["implement"], r["sb"], r["sb_starts"], r["pb"], r["pb_year"], r["rank"], r["expected"], r["lo50"], r["hi50"], r["lo"], r["hi"],
                         str(r["pct"]).replace(".", ","), r["n"]]
                 for c in r["checks"] or [None]:
                     extra = ["", "", "", "", ""] if c is None else [c["name"], c["mark"], _pct(c["p"]), c["final"],

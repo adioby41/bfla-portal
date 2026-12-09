@@ -125,3 +125,24 @@ def test_forecast_tab_and_csv(admin_client, team):
     r = admin_client.get(url, {"tab": "forecast", "target": 2027, "csv": "1", "only": "squad"})
     body = b"".join(r.streaming_content).decode()
     assert "Вероятность норматива" in body and "Бегун0" in body and "Бегун10" not in body
+
+
+def test_leaders_get_narrower_range_than_the_rest():
+    """У сильнейших страны результат за год меняется мало, у остальных — сильно: диапазон лидера должен быть уже."""
+    import random
+
+    rnd = random.Random(1)
+    cells = f.Cells(min_cell=10)
+    for _ in range(200):
+        cells.add(f.keys("sprint", "M", 25, 0, 0.0, rank=3, starts=6), rnd.uniform(-1, 1))
+        cells.add(f.keys("sprint", "M", 25, 0, 0.0, rank=100, starts=6), rnd.uniform(-8, 8))
+    top = f.predict(10.5, True, *cells.lookup(f.keys("sprint", "M", 25, 0, 0.0, rank=2, starts=6)))
+    rest = f.predict(10.5, True, *cells.lookup(f.keys("sprint", "M", 25, 0, 0.0, rank=60, starts=6)))
+    assert top.lo - top.hi < (rest.lo - rest.hi) / 4
+    assert top.lo50 - top.hi50 < top.lo - top.hi             # вероятный диапазон уже широкого
+
+
+def test_rank_in_country(team):
+    series, _, _ = f.load_series()
+    d = Discipline.objects.get(code="run-100").pk
+    assert series[(team[0].pk, d, "")][2026].rank == 1 and series[(team[49].pk, d, "")][2026].rank == 50
