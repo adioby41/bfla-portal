@@ -11,7 +11,8 @@ from django.core.files.base import ContentFile
 from ..models import ProtocolIssue, PublishedProtocol
 from . import documents
 
-VERSION = "rs-2026-12-09"          # меняется вместе с шаблоном: старые файлы пересоберутся
+VERSION = "rs-2026-12-09"
+BASE_URL = "https://portal.bfla.eu/"      # для ссылок внутри PDF; картинки и шрифты берутся с диска          # меняется вместе с шаблоном: старые файлы пересоберутся
 
 
 def event_hash(event) -> str:
@@ -53,7 +54,7 @@ def _fresh(row, source: str) -> bool:
         return False
 
 
-def event_protocol(event, base_url: str) -> PublishedProtocol:
+def event_protocol(event, base_url: str = BASE_URL) -> PublishedProtocol:
     from apps.protocols import views
 
     from . import result_doc
@@ -69,7 +70,7 @@ def event_protocol(event, base_url: str) -> PublishedProtocol:
     return _store(competition, event, result_doc.event_file_name(competition, blocks[0]["doc"]["name"]), source, content)
 
 
-def collection_protocol(competition, base_url: str) -> PublishedProtocol | None:
+def collection_protocol(competition, base_url: str = BASE_URL) -> PublishedProtocol | None:
     from apps.protocols import views
 
     from . import result_doc
@@ -97,22 +98,90 @@ def size_text(size: int) -> str:
     return f"PDF, {max(1, round(size / 1024))} KB"
 
 
-def info_list(competition) -> list[dict]:
-    """Список «Итоговые протоколы» на вкладке «Информация»: сборник и каждый утверждённый вид."""
+def collection_tile(competition) -> dict | None:
+    """Плитка «Итоговые протоколы» на вкладке «Информация»: появляется, когда общий файл уже собран."""
+    stored = PublishedProtocol.objects.filter(competition=competition, event__isnull=True).first()
+    return {"size": size_text(stored.size)} if stored and stored.file else None
+
+
+def ready_events(competition) -> set[int]:
+    """Виды, у которых готов PDF: только у них в «Результатах» кнопка «Официальный протокол»."""
+    return set(PublishedProtocol.objects.filter(competition=competition, event__isnull=False)
+               .values_list("event_id", flat=True))
+
+
+def build_competition(competition, base_url: str = BASE_URL) -> int:
+    """Собрать устаревшие PDF утверждённых видов и сборник; убрать файлы видов, с которых сняли утверждение."""
     events = list(official_events(competition))
-    if not events:
-        return []
+    ids = {e.pk for e in events}
+    for row in PublishedProtocol.objects.filter(competition=competition, event__isnull=False).exclude(event_id__in=ids):
+        row.file.delete(save=False)
+        row.delete()
     stored = {p.event_id: p for p in PublishedProtocol.objects.filter(competition=competition)}
-    out = [{"title": "Итоговые протоколы · все виды", "event": None,
-            "size": size_text(stored[None].size) if None in stored else "PDF"}]
-    for e in events:
-        p = stored.get(e.pk)
-        out.append({"title": f"Итоговый протокол · {e.short_label}", "event": e,
-                    "size": size_text(p.size) if p else "PDF"})
-    return out
+    built = 0
+    for event in events:
+        if not _fresh(stored.get(event.pk), event_hash(event)):
+            event_protocol(event, base_url)
+            built += 1
+    if not events:
+        if None in stored:
+            stored[None].file.delete(save=False)
+            stored[None].delete()
+    elif not _fresh(stored.get(None), collection_hash(competition)):
+        collection_protocol(competition, base_url)
+        built += 1
+    return built
 
 
-def warm_recent(days: int = 3, base_url: str = "https://portal.bfla.eu/") -> str:
+def _build_in_background(competition_id: int) -> None:
+    """Один сборщик на соревнование: если во время сборки пришли новые правки, он проходит ещё раз."""
+    from django.core.cache import cache
+    from django.db import close_old_connections, connection
+
+    from apps.competitions.models import Competition
+
+    lock, dirty = f"rs-build:{competition_id}", f"rs-build-dirty:{competition_id}"
+    if not cache.add(lock, 1, 1800):
+        cache.set(dirty, 1, 1800)
+        return
+    try:
+        close_old_connections()
+        while True:
+            cache.delete(dirty)
+            competition = Competition.objects.filter(pk=competition_id).first()
+            if competition is None:
+                return
+            try:
+                build_competition(competition)
+            except Exception:  # noqa: BLE001  не собрали — соберёт планировщик через 10 минут
+                import logging
+
+                logging.getLogger(__name__).exception("Итоговые протоколы: сборка PDF")
+                return
+            if not cache.get(dirty):
+                return
+    finally:
+        cache.delete(lock)
+        connection.close()
+
+
+def schedule(competition_id: int) -> None:
+    """После утверждения, снятия или правки результатов: собрать PDF в фоне, после сохранения в базе."""
+    from django.conf import settings
+    from django.db import transaction
+
+    if not getattr(settings, "PROTOCOL_PDF_BACKGROUND", True):
+        return
+
+    def start():
+        import threading
+
+        threading.Thread(target=_build_in_background, args=(competition_id,), daemon=True).start()
+
+    transaction.on_commit(start)
+
+
+def warm_recent(days: int = 14) -> str:
     """Планировщик: пересобрать устаревшие PDF видов и сборников соревнований, идущих сейчас или недавно закончившихся."""
     from datetime import timedelta
 
@@ -124,17 +193,17 @@ def warm_recent(days: int = 3, base_url: str = "https://portal.bfla.eu/") -> str
 
     since = timezone.localdate() - timedelta(days=days)
     built = 0
+    from django.core.cache import cache
+
     for competition in Competition.objects.filter(published=True, end_date__gte=since,
                                                   events__results_official_at__isnull=False).distinct():
-        stored = {p.event_id: p for p in PublishedProtocol.objects.filter(competition=competition)}
+        lock = f"rs-build:{competition.pk}"
+        if not cache.add(lock, 1, 1800):
+            continue                                    # сейчас собирает фоновый сборщик после утверждения
         try:
-            for event in official_events(competition):
-                if not _fresh(stored.get(event.pk), event_hash(event)):
-                    event_protocol(event, base_url)
-                    built += 1
-            if not _fresh(stored.get(None), collection_hash(competition)):
-                collection_protocol(competition, base_url)
-                built += 1
+            built += build_competition(competition)
         except PdfUnavailable:
             return "WeasyPrint недоступен"
+        finally:
+            cache.delete(lock)
     return f"собрано файлов: {built}"

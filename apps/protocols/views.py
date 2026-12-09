@@ -157,6 +157,8 @@ def confirm_results(request, event_id):
         event.official_round = None
         event.save(update_fields=["results_official_at", "official_round"])
         portal_results.sync_event_safely(event)          # из карточек спортсменов тоже убираются
+        from apps.protocols.services import published as _published
+        _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
         messages.info(request, "Утверждение снято: результаты вида скрыты с публичной страницы.")
     else:
         _confirm_event(request, event)
@@ -172,6 +174,8 @@ def _confirm_event(request, event) -> None:
     event.save(update_fields=["results_official_at", "official_round"])
     text = advance.after_confirm(event)
     portal_results.sync_event_safely(event)              # в «Результаты» карточек, ЛР и СБ
+    from apps.protocols.services import published as _published
+    _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
     messages.success(request, "Результаты утверждены и опубликованы." + (f" {text}" if text else ""))
 
 
@@ -596,7 +600,9 @@ def _prepare_results(block, points=None):
         for item in items:
             value = (points or {}).get(item.pk)
             item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""
-        heat.sorted_entries = sorted(items, key=lambda i: (i.place is None, i.place or 0, i.position))
+        from .services.result_doc import order_key
+
+        heat.sorted_entries = sorted(items, key=order_key)
         heat.wind_value = next((i.wind for i in items if i.wind is not None), None)
 
 
@@ -624,6 +630,7 @@ def _results_sections(b, points) -> None:
             continue
         o.affiliation, o.points = item.affiliation, item.points
         overall.append(o)
+    overall.sort(key=rd.order_key)                        # без места: NM, DNF, DQ, DNS в конце
     b["overall"] = overall
     rounds = sorted({h.round for h in heats})
     marks = {r: qualifiers(event, r) for r in rounds if r != rounds[-1]} if rounds else {}
@@ -632,7 +639,9 @@ def _results_sections(b, points) -> None:
     reaction = b["show_reaction"]
     summary = None
     track_like = group in TRACK_GROUPS or group == "relay"
-    if track_like and group != "relay" and (len(rounds) > 1 or len(heats) > 1):
+    if group == "relay" and (len(rounds) > 1 or len(heats) > 1):
+        summary = rd.relay_summary(b, overall, team_cols=team)
+    elif track_like and group != "relay" and (len(rounds) > 1 or len(heats) > 1):
         names = [(r, {Heat.Round.HEATS: "Забеги", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}[r])
                  for r in rounds]
         if len(rounds) == 1:
@@ -647,19 +656,21 @@ def _results_sections(b, points) -> None:
             items = heat.sorted_entries
             team_cols = team and summary is None and rnd == rounds[-1]
             rmarks = marks.get(rnd, {})
+            # полоски 1-2-3: только в финале; если есть сводная таблица и нет финала — только в ней
+            medals = rnd == Heat.Round.FINAL if len(rounds) > 1 else (summary is None)
             if group == "relay":
-                table = rd.relay_table(b, items, team_cols=team_cols, show_reaction=reaction)
+                table = rd.relay_table(b, items, team_cols=team_cols, show_reaction=reaction, medals=medals)
             elif group in TRACK_GROUPS:
-                table = rd.track_table(b, items, rmarks, team_cols=team_cols, show_reaction=reaction)
+                table = rd.track_table(b, items, rmarks, team_cols=team_cols, show_reaction=reaction, medals=medals)
             elif group == "jump_v":
                 table = rd.height_table(b, items, getattr(heat, "hj_heights", []), getattr(heat, "hj_jump_off", False),
-                                        rmarks, team_cols=team_cols)
+                                        rmarks, team_cols=team_cols, medals=medals)
             elif group in ("jump_h", "throw"):
                 table = rd.field_table(b, items, rmarks, team_cols=team_cols,
-                                       wind=group == "jump_h" and not competition.is_indoor)
+                                       wind=group == "jump_h" and not competition.is_indoor, medals=medals)
             else:
                 table = rd.simple_table(b, items, team_cols=team_cols,
-                                        head="Сумма" if group == "combined" else "Результат")
+                                        head="Сумма" if group == "combined" else "Результат", medals=medals)
             title = "" if single else heat.label
             if not title and not single:
                 title = advance.round_name(event, rnd)
@@ -1093,49 +1104,28 @@ def upload_lif(request, competition_id):
 # ─── итоговые протоколы для публики ──────────────────────────────────────────────────────────────────────
 
 def _published_file_response(row):
-    with row.file.open("rb") as fh:
-        return pdf_file_response(fh.read(), row.name)
+    """Файл с диска потоком: базу почти не трогает (одна строка), память не забивает."""
+    from django.http import FileResponse
 
-
-def _with_lock(key, build, stale):
-    """Один процесс собирает файл; остальные в это время получают прежнюю версию, если она есть."""
-    from django.core.cache import cache
-
-    if not cache.add(key, 1, 180) and stale is not None and stale.file:
-        return stale
-    try:
-        return build()
-    finally:
-        cache.delete(key)
+    return FileResponse(row.file.open("rb"), as_attachment=True, filename=row.name, content_type="application/pdf")
 
 
 def public_event_protocol(request, competition_id, event_id):
+    """Готовый PDF утверждённого вида: файл собран в фоне при утверждении, здесь только отдаётся с диска."""
     from .models import PublishedProtocol
-    from .services import published
 
-    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
-                              pk=event_id, competition_id=competition_id, competition__published=True,
-                              results_official_at__isnull=False)
-    stale = PublishedProtocol.objects.filter(event=event).first()
-    try:
-        row = _with_lock(f"rs-pdf:{event.pk}", lambda: published.event_protocol(event, request.build_absolute_uri("/")),
-                         stale)
-    except PdfUnavailable:
-        raise Http404("PDF недоступен")
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event_id=event_id,
+                            competition__published=True, event__results_official_at__isnull=False)
+    if not row.file:
+        raise Http404("Протокол ещё готовится")
     return _published_file_response(row)
 
 
 def public_collection(request, competition_id):
     from .models import PublishedProtocol
-    from .services import published
 
-    competition = get_object_or_404(Competition, pk=competition_id, published=True)
-    stale = PublishedProtocol.objects.filter(competition=competition, event__isnull=True).first()
-    try:
-        row = _with_lock(f"rs-pdf:all:{competition.pk}",
-                         lambda: published.collection_protocol(competition, request.build_absolute_uri("/")), stale)
-    except PdfUnavailable:
-        raise Http404("PDF недоступен")
-    if row is None:
-        raise Http404("Утверждённых протоколов пока нет")
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event__isnull=True,
+                            competition__published=True)
+    if not row.file:
+        raise Http404("Протокол ещё готовится")
     return _published_file_response(row)

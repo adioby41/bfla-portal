@@ -32,8 +32,8 @@ h2 span { font-weight: 400; font-size: 7.5pt; color: #444; } h2 span b { color: 
 .keep { break-inside: avoid; }
 h2.keep { break-after: avoid; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-th { font-size: 6.6pt; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .2pt; text-align: left; padding: 0.6mm 1mm; border-bottom: 0.9pt solid #232357; vertical-align: bottom; line-height: 1.1; }
-td { padding: 0.55mm 1mm; border-bottom: 0.3pt solid #D5D5DC; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+th { font-size: 6.6pt; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .2pt; text-align: left; padding: 0.6mm 0.8mm; border-bottom: 0.9pt solid #232357; vertical-align: bottom; line-height: 1.1; }
+td { padding: 0.55mm 0.8mm; border-bottom: 0.3pt solid #D5D5DC; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
 tr { break-inside: avoid; }
 th.r, td.r { text-align: right; } th.c, td.c { text-align: center; } th.l { padding-left: 1.5mm; }
 th.pl { text-align: right; }
@@ -42,6 +42,8 @@ td.nm { font-weight: 700; }
 td.nm span.team { display: block; font-weight: 400; font-size: 7.4pt; color: #666; }
 td.res { font-weight: 700; text-align: left; padding-left: 1.5mm; font-size: 9pt; }
 td.res i { display: block; font-style: normal; font-weight: 400; font-size: 6.4pt; color: #777; }
+td.bib { font-style: italic; }
+td.wrap { white-space: normal; line-height: 1.1; }
 td.dim, span.dim { color: #666; } td.sm, .sm { font-size: 7.6pt; }
 span.dqn { font-size: 6.5pt; font-weight: 400; }
 .q { font-weight: 700; font-size: 7pt; color: #232357; margin-left: 1.2mm; }
@@ -54,6 +56,11 @@ td.att { text-align: center; font-size: 7.8pt; padding: 0.4mm 0; line-height: 1.
 td.att i { display: block; font-style: normal; font-size: 6pt; color: #777; }
 td.att.best { font-weight: 700; } th.att + th:not(.att), td.att + td:not(.att) { border-left: 0; }
 table.field th.att:first-of-type, table.field td.att:first-of-type { padding-left: 0; } td.att.x { color: #999; }
+th.grid, td.grid { padding: 0; vertical-align: middle; }
+table.grid { border-collapse: collapse; table-layout: fixed; }
+table.grid td { border: none; padding: 0.2mm 0; text-align: center; white-space: nowrap; overflow: visible; }
+table.grid td.gh { font-size: 6.4pt; font-weight: 700; color: #555; line-height: 1.15; }
+table.grid td.gc { font-size: 7pt; letter-spacing: -0.2pt; line-height: 1.2; }
 table.height th.h { font-size: 6.2pt; letter-spacing: 0; text-transform: none; }
 tr.team td { border-bottom: none; padding-bottom: 0.2mm; }
 td.relay-m { font-size: 7.2pt; color: #444; white-space: normal; padding-top: 0; }

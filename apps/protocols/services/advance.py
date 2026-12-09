@@ -391,6 +391,8 @@ def drop_last_round(event) -> str | None:
     from apps.athletes.services import portal_results
 
     portal_results.sync_event_safely(event)              # утверждение снято: из карточек тоже
+    from apps.protocols.services import published as _published
+    _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
     return None
 
 
