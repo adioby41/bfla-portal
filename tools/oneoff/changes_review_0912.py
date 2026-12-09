@@ -5,7 +5,8 @@
 DRY = True
 
 from django.db import transaction
-from apps.accounts.models import User
+from django.contrib.auth import get_user_model
+User = get_user_model()
 from apps.athletes.models import Athlete
 from apps.athletes.services import guests as gs, merge as ms
 
