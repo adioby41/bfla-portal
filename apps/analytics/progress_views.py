@@ -113,6 +113,8 @@ def page(request):
         return forecast_tab(request, ctx)
     elif tab == "olympics":
         return olympics_tab(request, ctx)
+    elif tab == "champ_forecast":
+        return champ_forecast_tab(request, ctx)
     return render(request, "analytics/progress.html", ctx)
 
 
@@ -379,6 +381,25 @@ def olympics_tab(request, ctx):
                ev_choices=[(e["code"], names[e["discipline"]].name) for e in data["events"] if e["sex"] == "M" or
                            not any(x["code"] == e["code"] and x["sex"] == "M" for x in data["events"])],
                hide_seasons=True)
+    return render(request, "analytics/progress.html", ctx)
+
+
+def champ_forecast_tab(request, ctx):
+    """Прогноз чемпионата РБ в помещении: вид и пол, год (прошлые — проверка с фактом)."""
+    from . import champ_forecast as cf
+
+    g = request.GET
+    today = timezone.localdate()
+    events = cf.events()
+    code = g.get("ev") if g.get("ev") in {d.code for d in events} else "run-60"
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
+    held = cf.champ_years()
+    target = cf.target_year(held, today)
+    years = [target] + sorted((y for y in held if y < target), reverse=True)[:8]
+    year = _int(g.get("year")) if _int(g.get("year")) in years else target
+    data = cf.event_forecast(code, sex, year, today)
+    ctx.update(cf=data, cf_events=events, cf_code=code, cf_years=years, cf_year=year, cf_target=target, f_sex=sex,
+               cf_acc=cf.accuracy(target), hide_seasons=True)
     return render(request, "analytics/progress.html", ctx)
 
 

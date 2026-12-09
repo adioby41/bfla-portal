@@ -60,6 +60,9 @@ def warm(log=print) -> dict:
     jobs.append(("olympics", ol.olympics, ()))
     for target in qu.TARGETS:
         jobs.append((f"qualify {target}", qu.qualify, (target,)))
+    from apps.analytics import champ_forecast as cf
+
+    jobs.append(("champ forecast accuracy", lambda: cf.accuracy(cf.target_year(cf.champ_years(), timezone.localdate())), ()))
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

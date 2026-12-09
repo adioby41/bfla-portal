@@ -443,4 +443,5 @@ document.addEventListener("DOMContentLoaded", function () {
   <p class="muted small">Чего модель не знает: травмы, смену тренера, условия подготовки и международные старты (их результатов в базе почти нет). Эстафеты и спортивная ходьба не считаются: там отбор только через командные чемпионаты мира и рейтинг.</p>
 </section>
 {% endif %}
+{% if tab == "champ_forecast" %}{% include "analytics/_champ_forecast.html" %}{% endif %}
 {% endblock %}
