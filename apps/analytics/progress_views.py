@@ -111,6 +111,8 @@ def page(request):
                        squad_hist=sorted(p.squads().get(a.pk, {}).items()))
     elif tab == "forecast":
         return forecast_tab(request, ctx)
+    elif tab == "olympics":
+        return olympics_tab(request, ctx)
     return render(request, "analytics/progress.html", ctx)
 
 
@@ -186,6 +188,64 @@ def forecast_tab(request, ctx):
     used = sorted({r["discipline"] for r in data["rows"]}, key=lambda k: (names[k].sort_order, names[k].name))
     ctx.update(data=data, rows=rows, target=target, targets=[default - 1, default], f_sex=sex, f_d=d_id, only=only,
                f_disciplines=[names[k] for k in used], hide_seasons=True)
+    return render(request, "analytics/progress.html", ctx)
+
+
+OLYMPICS_HEADER = ["ID спортсмена", "ФИО", "Год рождения", "Возраст на Играх", "Пол", "Регион", "Состав", "Вид",
+                   "Норматив LA28", "Зона рейтинга (оценка)", "ЛР", "Год ЛР", "СБ прошлого сезона", "СБ базового сезона",
+                   "Стартов", "Лучший за 2 сезона", "До норматива, %", "До норматива", "Нужно в год, %",
+                   "Обычно прибавляют в год, %", "Прогноз лучшего за окно", "Вероятно: хуже", "Вероятно: лучше",
+                   "Вероятность норматива, %", "Вероятность норматива или зоны рейтинга, %",
+                   "Вероятность отбора (≤3 от страны), %", "Вероятность финала, %", "Вывод"]
+
+
+def olympics_tab(request, ctx):
+    from . import olympics as o
+
+    g = request.GET
+    data = o.olympics()
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else ""
+    code = g.get("ev") if g.get("ev") in o.EVENTS else ""
+    show = g.get("show") if g.get("show") in ("chance", "all") else "chance"
+    names = {d.pk: d for d in Discipline.objects.filter(pk__in={e["discipline"] for e in data["events"]})}
+    rows = [r for r in data["rows"] if (not sex or r["sex"] == sex) and (not code or r["code"] == code)
+            and (show == "all" or code or (r.get("p_sel") or 0) >= 0.05 or r["gap"] <= 0)]
+    rows.sort(key=lambda r: (-(r.get("p_sel") or 0), r["gap"]))
+    for r in rows:
+        r["d"] = names[r["discipline"]]
+    events = [e for e in data["events"] if (not sex or e["sex"] == sex)]
+    for e in events:
+        e["d"] = names[e["discipline"]]
+    if g.get("csv"):
+        writer = csv.writer(_Echo(), delimiter=";")
+
+        def num(v):
+            return "" if v is None else str(v).replace(".", ",")
+
+        def stream():
+            yield "\ufeff"
+            yield writer.writerow(OLYMPICS_HEADER)
+            for r in rows:
+                ev = next(e for e in data["events"] if e["code"] == r["code"] and e["sex"] == r["sex"])
+                yield writer.writerow([r["athlete"], r["name"], r["birth"], r["age"], r["sex"], r["region"], r["squad"],
+                                       r["d"].name, ev["std"], ev["zone"], r["pb"], r["pb_year"], r["sb_prev"], r["sb"],
+                                       r["starts"], r["best"], num(r["gap"]), r["gap_abs"], num(r.get("need_year")),
+                                       num(r.get("typical_year")), r.get("expected", ""), r.get("lo50", ""),
+                                       r.get("hi50", ""), _pct(r.get("p_std")), _pct(r.get("p_zone")),
+                                       _pct(r.get("p_sel")), _pct(r.get("p_final")), r["status_label"]])
+        response = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="bfla-la28.csv"'
+        return response
+    tiles = {
+        "std": sum(1 for r in data["rows"] if r["gap"] <= 0),
+        "high": sum(1 for r in data["rows"] if (r.get("p_sel") or 0) >= 0.5),
+        "mid": sum(1 for r in data["rows"] if 0.2 <= (r.get("p_sel") or 0) < 0.5),
+        "events": sum(1 for e in data["events"] if e["p_any"] >= 0.5),
+    }
+    ctx.update(o=o, data=data, rows=rows, events=events, f_sex=sex, f_ev=code, show=show, tiles=tiles,
+               ev_choices=[(e["code"], names[e["discipline"]].name) for e in data["events"] if e["sex"] == "M" or
+                           not any(x["code"] == e["code"] and x["sex"] == "M" for x in data["events"])],
+               hide_seasons=True)
     return render(request, "analytics/progress.html", ctx)
 
 
