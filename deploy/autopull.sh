@@ -4,6 +4,12 @@
 #   echo '* * * * * root sh /opt/bfla-portal/deploy/autopull.sh >> /var/log/bfla-autopull.log 2>&1' > /etc/cron.d/bfla-autopull
 # Выключить: rm /etc/cron.d/bfla-autopull   (или временно: touch /opt/bfla-portal/.autopull-off)
 # Когда GitHub Actions снова работают, cron лучше убрать, чтобы выкладка не шла двумя путями.
+# 09.12.2026 GitHub Actions снова работают, выкладывает deploy.yml. Скрипт при первом запуске из cron убирает cron сам.
+# Вернуть автовыкладку: удалить три строки ниже и снова поставить cron командой выше.
+if [ -f /etc/cron.d/bfla-autopull ]; then
+  rm -f /etc/cron.d/bfla-autopull && echo "$(date '+%F %T') cron автовыкладки убран: выкладывает GitHub Actions"
+fi
+exit 0
 cd "$(dirname "$0")/.." || exit 1
 [ -f .autopull-off ] && exit 0
 # Ночной пересчёт аналитики (обещан на страницах «Аналитики», но cron для него не было): раз в сутки в 3–4 часа
