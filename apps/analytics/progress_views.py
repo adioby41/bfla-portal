@@ -199,8 +199,141 @@ OLYMPICS_HEADER = ["ID спортсмена", "ФИО", "Год рождения
                    "Вероятность отбора (≤3 от страны), %", "Вероятность финала, %", "Вывод"]
 
 
+QUALIFY_HEADER = ["Цель", "Вид", "Пол", "ID спортсмена", "Спортсмен", "Год рождения", "Возраст в год старта", "Регион",
+                  "Состав", "Норматив", "Лучший за 2 сезона", "До норматива, %", "Форма (EWMA)", "Пик формы",
+                  "Форма, очки", "Пик, очки", "Разброс σ, очки", "Стартов за 2 года", "Очки рейтинга сейчас",
+                  "Выступлений в зачёт (из K)", "K", "Порог рейтинга μ", "Порог σ", "До порога, очки",
+                  "Календарь окна", "Вероятность норматива, %", "Вероятность рейтинга, %",
+                  "Вероятность отбора лично, %", "Вероятность отбора (≤3 от страны), %", "Зона",
+                  "Отбор при открытом календаре (F→C), %", "Дефицит календаря, п.п.", "Медиана очков рейтинга в окне"]
+
+
+def _cal_text(cal):
+    return ", ".join(f"{c}×{n}" for c, n in cal.items() if n) or "нет стартов"
+
+
+def qualify_tab(request, ctx):
+    """Отбор на ЧМ-2027 и ОИ-2028: теневой рейтинг, дефицит календаря, конструктор календаря, выгрузки."""
+    import json
+
+    from django.http import HttpResponse, JsonResponse
+    from django.template.loader import render_to_string
+
+    from . import qualify as q
+
+    g = request.GET
+    target = g.get("target") if g.get("target") in q.TARGETS else "og28"
+    data = q.qualify(target)
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else ""
+    code = g.get("ev") if g.get("ev") in q.TARGETS[target]["events"] else ""
+    zone = g.get("zone") if g.get("zone") in ("green", "bubble", "reserve", "out", "all") else ""
+    ev_by = {(e["code"], e["sex"]): e for e in data["events"]}
+    rows = [r for r in data["rows"] if (not sex or r["sex"] == sex) and (not code or r["code"] == code)
+            and (zone == "all" or (r["zone"] == zone if zone else (code or r["zone"] != "out")))]
+    for r in rows:
+        r["ev_name"] = ev_by[(r["code"], r["sex"])]["name"]
+        r["cut"] = ev_by[(r["code"], r["sex"])]["cut_mu"]
+    fmt_ = g.get("fmt")
+    if fmt_ in ("csv", "xlsx", "json", "pdf"):
+        def line(r):
+            e = ev_by[(r["code"], r["sex"])]
+            return [data["short"], e["name"], "Ж" if r["sex"] == "F" else "М", r["athlete"], r["name"], r["birth"],
+                    r["age"], r["region"], r["squad"], e["std"], r["best"], r["gap"], r["mu_result"],
+                    r["peak_result"], r["mu"], r["peak"], r["sigma"], r["starts2y"], r["score_now"], r["n_now"],
+                    r["k"], e["cut_mu"], e["cut_sigma"], r["to_cut"], _cal_text(r["calendar"]),
+                    round(r["p_std"] * 100, 1), round(r["p_rank"] * 100, 1), round(r["p_qual"] * 100, 1),
+                    round(r["p_sel"] * 100, 1), r["zone_label"], round(r["p_sel_open"] * 100, 1),
+                    round(r["deficit"] * 100, 1), r["score_med"]]
+        name = f"bfla-otbor-{target}"
+        if fmt_ == "json":
+            skip = {"inp", "hist", "hist_open", "ev_name"}
+            body = {"target": data["name"], "today": data["today"], "sims": data["sims"],
+                    "events": [{k: v for k, v in e.items() if k != "inp"} for e in data["events"]
+                               if (not sex or e["sex"] == sex) and (not code or e["code"] == code)],
+                    "athletes": [{k: v for k, v in r.items() if k not in skip} for r in rows],
+                    "validation": data["validation"]}
+            resp = JsonResponse(body, json_dumps_params={"ensure_ascii": False, "indent": 1})
+            resp["Content-Disposition"] = f'attachment; filename="{name}.json"'
+            return resp
+        if fmt_ == "csv":
+            writer = csv.writer(_Echo(), delimiter=";")
+
+            def num(v):
+                return "" if v is None else str(v).replace(".", ",") if isinstance(v, float) else v
+
+            def stream():
+                yield "\ufeff"
+                yield writer.writerow(QUALIFY_HEADER)
+                for r in rows:
+                    yield writer.writerow([num(v) for v in line(r)])
+            resp = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
+            resp["Content-Disposition"] = f'attachment; filename="{name}.csv"'
+            return resp
+        if fmt_ == "xlsx":
+            from io import BytesIO
+
+            from openpyxl import Workbook
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "Кандидаты"
+            ws.append(QUALIFY_HEADER)
+            for r in rows:
+                ws.append(line(r))
+            ws2 = wb.create_sheet("Виды")
+            ws2.append(["Вид", "Пол", "Норматив", "Очки норматива", "Квота", "K", "Порог μ", "Порог σ",
+                        "Дата рейтинга", "Окно", "Ожидаемо (≤3)", "Ожидаемо при открытом календаре"])
+            for e in data["events"]:
+                ws2.append([e["name"], "Ж" if e["sex"] == "F" else "М", e["std"], e["std_pts"], e["quota"], e["k"],
+                            e["cut_mu"], e["cut_sigma"], e["cut_date"], e["window"], e["expected"],
+                            e["expected_open"]])
+            for sh in (ws, ws2):
+                sh.freeze_panes = "A2"
+            buf = BytesIO()
+            wb.save(buf)
+            resp = HttpResponse(buf.getvalue(),
+                                content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            resp["Content-Disposition"] = f'attachment; filename="{name}.xlsx"'
+            return resp
+        from weasyprint import HTML
+        html = render_to_string("analytics/qualify_pdf.html", {"data": data, "rows": rows[:400], "q": q})
+        resp = HttpResponse(HTML(string=html).write_pdf(), content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{name}.pdf"'
+        return resp
+
+    # Карточка спортсмена: распределение очков рейтинга против порога и конструктор календаря
+    detail = None
+    a = _int(g.get("a"))
+    if a and code and sex:
+        row = next((r for r in data["rows"] if r["athlete"] == a and r["code"] == code and r["sex"] == sex), None)
+        if row:
+            e = ev_by[(code, sex)]
+            cal = dict(row["calendar"])
+            custom = any(f"cal_{c}" in g for c in q.CALENDAR_CATS)
+            if custom:
+                cal = {c: min(_int(g.get(f"cal_{c}")) or 0, 30) for c in q.CALENDAR_CATS}
+                others = {r["athlete"]: r["inp"] for r in data["rows"] if r["code"] == code and r["sex"] == sex}
+                res = q.run_event(e["inp"], others, calendars={a: cal})[a]
+            else:
+                res = row
+            detail = {"row": row, "ev": e, "cal": cal, "custom": custom, "res": res,
+                      "cats": [(c, q.CAT_LABEL[c], cal.get(c, 0)) for c in q.CALENDAR_CATS],
+                      "chart": json.dumps({"now": res["hist"], "open": res["hist_open"], "cut": e["cut_mu"],
+                                           "sigma": e["cut_sigma"]})}
+    tiles = {z: sum(1 for r in data["rows"] if r["zone"] == z) for z in ("green", "bubble", "reserve")}
+    events = [e for e in data["events"] if not sex or e["sex"] == sex]
+    ctx.update(q=q, data=data, rows=rows, events=events, f_sex=sex, f_ev=code, f_zone=zone, tiles=tiles,
+               detail=detail, target=target, mode="qualify",
+               ev_choices=list(dict.fromkeys((e["code"], e["name"]) for e in data["events"])), hide_seasons=True)
+    return render(request, "analytics/progress.html", ctx)
+
+
 def olympics_tab(request, ctx):
     from . import olympics as o
+
+    if request.GET.get("mode") != "progress":
+        return qualify_tab(request, ctx)
+    from . import qualify as q
+    ctx.update(mode="progress", targets=[(c, t["short"]) for c, t in q.TARGETS.items()])
 
     g = request.GET
     data = o.olympics()

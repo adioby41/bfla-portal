@@ -1,0 +1,4 @@
+# Официальные очки мирового рейтинга World Athletics у белорусов (worldathletics.org/world-rankings, фильтр BLR).
+# Только для проверки «теневого рейтинга» портала (MAE). Формат: вид;пол;дата;Фамилия очки;...
+high-jump;M;2026-12-01;Huptar 1130;Danilau 1104;Klimau 1032;Vaitkevich 993;Zhurauliou 988;Hapau 972;Shalonka 928
+hammer;W;2026-12-08;Kolomoets 1071;Salavei 1021;Chulada 998;Kurnikova 856;Matveenko 851

@@ -38,6 +38,10 @@
 .oi-st.high { background: #EDC168; color: #232357; }
 .oi-st.mid { background: #E9E9F5; color: #3A3BA8; }
 .oi-st.far, .oi-st.none { color: #8a8aa0; }
+.qz { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #F0F0F5; color: #8a8aa0; }
+.qz.green { background: #DDF2E3; color: #1E6B3C; }
+.qz.bubble { background: #EDC168; color: #232357; }
+.qz.reserve { background: #E9E9F5; color: #3A3BA8; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 {% endblock %}
@@ -364,8 +368,10 @@ document.addEventListener("DOMContentLoaded", function () {
   {% if rows|length > 600 %}<p class="muted small">Показаны первые 600 строк, остальные — в CSV или выберите вид.</p>{% endif %}
 </section>
 {% endif %}
-{% if tab == "olympics" %}
+{% if tab == "olympics" and mode == "qualify" %}{% include "analytics/_qualify.html" %}{% endif %}
+{% if tab == "olympics" and mode == "progress" %}
 <section class="card stack">
+  <div class="row-gap">{% for code, short in targets %}<a class="btn small" href="{% querystring target=code mode=None ev=None show=None %}">Отбор: {{ short }}</a>{% endfor %}<a class="btn small dark" href="#">ОИ-2028: прогресс к нормативу</a></div>
   <h2>Дорога к {{ o.GAMES_NAME }}</h2>
   <p class="oi-ban"><b>Допуск.</b> World Athletics с 2022 года не допускает спортсменов Беларуси, решение подтверждено 2 декабря 2026. Пока отстранение действует, результаты внутренних стартов не засчитываются в норматив, а рейтинговые очки взять негде. Ниже — спортивный расчёт: какие шансы были бы при допуске к отбору.</p>
   <p class="muted small">Система отбора World Athletics (<a href="{{ o.SOURCE }}" target="_blank" rel="noopener">документ от 09.11.2026</a>): около 40% мест по нормативам, остальные по мировому рейтингу, от страны не больше трёх в виде. Окно отбора {{ o.WINDOW }}; 10 000 м, многоборья, ходьба и эстафеты с 19.12.2026, марафон с 01.11.2026 по 30.04.2028. Результаты сезона {{ data.base }} в отбор не идут, по ним считается прогноз. «Зона рейтинга» — оценка: так примерно выглядели последние прошедшие по рейтингу в Париже-2024.</p>

@@ -54,6 +54,12 @@ def warm(log=print) -> dict:
     from apps.analytics import forecast as fc
 
     jobs.append(("forecast", fc.forecast, (fc.default_target(),)))
+    from apps.analytics import olympics as ol
+    from apps.analytics import qualify as qu
+
+    jobs.append(("olympics", ol.olympics, ()))
+    for target in qu.TARGETS:
+        jobs.append((f"qualify {target}", qu.qualify, (target,)))
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

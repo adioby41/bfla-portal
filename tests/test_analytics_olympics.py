@@ -90,10 +90,10 @@ def test_olympics_rows_and_tab(admin_client, sprinters, monkeypatch):
     assert data["calibration"]["n"] > 0
 
     url = reverse("analytics:progress")
-    r = admin_client.get(url, {"tab": "olympics", "show": "all"})
+    r = admin_client.get(url, {"tab": "olympics", "mode": "progress", "show": "all"})
     assert r.status_code == 200
     body = r.content.decode()
     assert "Дорога к ОИ 2028" in body and "Спринтер0" in body and "World Athletics" in body
-    r = admin_client.get(url, {"tab": "olympics", "show": "all", "csv": "1", "ev": "run-100"})
+    r = admin_client.get(url, {"tab": "olympics", "mode": "progress", "show": "all", "csv": "1", "ev": "run-100"})
     csv_body = b"".join(r.streaming_content).decode()
     assert "Вероятность отбора" in csv_body and "Спринтер0" in csv_body
