@@ -45,7 +45,7 @@ try:
                 keep.refresh_from_db()
                 print(f"СЛИЯНИЕ ok: {before} -> #{keep.pk} {keep.last_name} {keep.first_name} {keep.birth_date} прежние[{keep.former_names}]")
                 ok += 1
-            except ms.MergeError as exc:
+            except Exception as exc:  # MergeError или сбой базы: пара пропускается, остальное идёт дальше
                 print("СЛИЯНИЕ ошибка", before, exc); bad += 1
         print("СЛИЯНИЙ:", ok, "ошибок:", bad)
 
