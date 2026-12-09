@@ -8,7 +8,7 @@ DRY = True
 from collections import Counter
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.athletes.models import Athlete, ProtocolResult
 from apps.athletes.services.national_titles import category, rebuild_national_titles
@@ -154,19 +154,18 @@ with transaction.atomic():
             continue
         comp, src, arch, day = sib
         a = cands[0]
-        from datetime import timedelta
-
-        ex = (ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, competition=comp).first()
-              or ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, source__in=["WA", "EA"],
-                                               date__range=(day - timedelta(days=7), day + timedelta(days=7))).first()
-              or ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, date=day).first())
+        ex = ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, competition=comp, date__year=year).first()
         if ex:
-            print(f"уже есть: {a} {code} {year} {res} | id={ex.pk} место={ex.place} раунд={ex.round!r} {ex.date} "
-                  f"{ex.competition[:60]!r} {ex.source[:40]} {ex.implement!r} {ex.event_label[:25]!r}")
+            print(f"уже есть: {a} {code} {year} {res} | id={ex.pk} место={ex.place} раунд={ex.round!r} {ex.date}")
             continue
-        ProtocolResult.objects.create(athlete=a, discipline=d, result=res, value=value(res), date=day, competition=comp,
-                                      event_label="[сверка ЧРБ 09.12]", round="", place=place, source=src,
-                                      archive_competition_id=arch)
+        try:
+            with transaction.atomic():
+                ProtocolResult.objects.create(athlete=a, discipline=d, result=res, value=value(res), date=day,
+                                              competition=comp, event_label="[сверка ЧРБ 09.12]", round="финал",
+                                              place=place, source=src, archive_competition_id=arch)
+        except IntegrityError:
+            print(f"дубль, пропущено: {a} {code} {day} {res}")
+            continue
         print(f"добавлено: {a} (id {a.pk}) {code} {day} {res} место {place} | {comp[:50]}")
         n["добавлено"] += 1
     print(dict(n))
