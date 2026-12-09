@@ -14,6 +14,11 @@
     <div class="an-tile"><span class="qz bubble">На грани</span><b>{{ tiles.bubble }}</b><span class="muted small">30–75%</span></div>
     <div class="an-tile"><span class="qz reserve">Резерв прорыва</span><b>{{ tiles.reserve }}</b><span class="muted small">10–30%</span></div>
   </div>
+  <div class="row-gap an-sub">
+    <a class="btn small{% if view == 'cand' %} sel{% endif %}" href="{% querystring view=None %}">Кандидаты</a>
+    <a class="btn small{% if view == 'events' %} sel{% endif %}" href="{% querystring view='events' a=None %}">По видам</a>
+    <a class="btn small{% if view == 'how' %} sel{% endif %}" href="{% querystring view='how' a=None %}">Как считается</a>
+  </div>
 </section>
 
 {% if detail %}{% with r=detail.row e=detail.ev x=detail.res %}
@@ -61,18 +66,21 @@
 </script>
 {% endwith %}{% endif %}
 
+{% if view == "events" %}
 <section class="card stack">
   <h2>По видам</h2>
   <p class="muted small">Порог — очки рейтинга последнего прошедшего по квоте в нынешнем мировом рейтинге (без России и Беларуси, не больше трёх от страны), ± неопределённость. «Ожидаемо» — сколько белорусов в среднем проходит; в скобках — при открытом календаре.</p>
   <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th></th><th class="num">Норматив</th><th class="num">Мест</th><th class="num">Порог рейтинга</th><th class="num">K</th><th>Окно отбора</th><th>Лучший белорус</th><th class="num">Ожидаемо</th></tr>
-    {% for e in events %}<tr><td><a href="{% querystring ev=e.code sex=e.sex zone='all' a=None %}">{{ e.name }}</a></td><td>{% if e.sex == "F" %}ж{% else %}м{% endif %}</td>
+    {% for e in events %}<tr><td><a href="{% querystring ev=e.code sex=e.sex zone='all' a=None view=None %}">{{ e.name }}</a></td><td>{% if e.sex == "F" %}ж{% else %}м{% endif %}</td>
       <td class="num">{{ e.std }} <span class="muted small">{{ e.std_pts }}</span></td><td class="num">{{ e.quota }}</td>
       <td class="num">{{ e.cut_mu|floatformat:0 }} <span class="muted small">± {{ e.cut_sigma|floatformat:0 }}{% if e.cut_extrapolated %}, оценка{% endif %}</span></td><td class="num">{{ e.k }}</td>
       <td class="small">{{ e.window }}</td><td>{{ e.leader_name }}</td>
       <td class="num"><b>{{ e.expected|floatformat:1 }}</b> <span class="muted small">({{ e.expected_open|floatformat:1 }})</span></td></tr>{% endfor %}
   </table></div>
 </section>
+{% endif %}
 
+{% if view == "cand" %}
 <section class="card stack">
   <h2>Кандидаты <span class="muted small">{{ rows|length }}</span></h2>
   <div class="an-filters">
@@ -84,7 +92,8 @@
     <label class="lbl">Вид <select class="field" name="ev" onchange="this.form.submit()"><option value="">Все виды</option>{% for c, label in ev_choices %}<option value="{{ c }}"{% if c == f_ev %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <span class="row-gap">Скачать: <a class="btn small" href="{% querystring fmt='xlsx' a=None %}">XLSX</a><a class="btn small" href="{% querystring fmt='csv' a=None %}">CSV</a><a class="btn small" href="{% querystring fmt='json' a=None %}">JSON</a><a class="btn small" href="{% querystring fmt='pdf' a=None %}">PDF</a></span>
   </form>
-  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th class="num">Отбор</th><th>Зона</th><th class="num">Норматив</th><th class="num">Рейтинг</th><th class="num">Открытый календарь</th><th class="num">Очки сейчас / порог</th><th class="num">Форма (пик)</th><th class="num">Лучший / до норматива</th><th>Календарь окна</th></tr>
+  <p class="muted small">Щёлкните по заголовку столбца, чтобы отсортировать; повторный щелчок — в обратную сторону.</p>
+  <div class="table-scroll"><table class="list results-table"><tr>{% for h in heads %}<th class="{{ h.cls }}"><a class="q-sort{% if h.active %} on{% endif %}" href="{% querystring sort=h.code dir=h.dir a=None %}" title="Сортировать">{{ h.label }}{% if h.arrow %} {{ h.arrow }}{% endif %}</a></th>{% endfor %}</tr>
     {% for r in rows|slice:":400" %}<tr>
       <td>{{ r.ev_name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
       <td class="wrap"><a href="{% querystring a=r.athlete ev=r.code sex=r.sex %}#athlete">{{ r.name }}</a> <span class="muted small">{{ r.birth }}, {{ r.age }} лет · {{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}{% if r.inactive %} <span class="muted small" title="Календарь пустой — задайте его в конструкторе">· нет стартов за 12 месяцев</span>{% endif %}</td>
@@ -101,7 +110,9 @@
   </table></div>
   {% if rows|length > 400 %}<p class="muted small">Показаны первые 400 строк, остальные — в выгрузке или выберите вид.</p>{% endif %}
 </section>
+{% endif %}
 
+{% if view == "how" %}
 <section class="card stack">
   <h2>Как считается</h2>
   <ol class="small">
@@ -119,3 +130,4 @@
   </table></div>{% endif %}{% endwith %}
   <p class="muted small">Чего модель не знает: травмы, смену тренера, реальный доступ к стартам и силу полей на конкретных турнирах (заданы по категориям, оценка). Пороги взяты из рейтинга декабря 2026 — к концу окна они сдвинутся, это и заложено в σ. Марафон: у нас только первая сотня рейтинга, порог продолжен прямой. Ходьба не считается: на ЧМ и ОИ теперь полумарафон и марафон ходьбы, а в базе 20 и 35 км.</p>
 </section>
+{% endif %}

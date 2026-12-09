@@ -126,6 +126,19 @@ def test_qualify_tab_detail_and_exports(admin_client, sprinters, monkeypatch):  
     r = admin_client.get(url, {"tab": "olympics", "target": "wch27", "zone": "all"})
     body = r.content.decode()
     assert r.status_code == 200 and "Отбор на ЧМ 2027" in body and "Спринтер0" in body and "Теневой расчёт" in body
+    assert "Как считается" in body and "Порог — очки рейтинга" not in body   # подвкладка «Кандидаты»
+    r = admin_client.get(url, {"tab": "olympics", "target": "wch27", "view": "events"})
+    assert "Порог — очки рейтинга" in r.content.decode() and "Скачать" not in r.content.decode()
+    r = admin_client.get(url, {"tab": "olympics", "target": "wch27", "view": "how"})
+    assert "Дефицит календаря" in r.content.decode()
+    # сортировка по фамилии: в обе стороны
+    asc = admin_client.get(url, {"tab": "olympics", "target": "wch27", "zone": "all", "sort": "name", "dir": "asc"})
+    desc = admin_client.get(url, {"tab": "olympics", "target": "wch27", "zone": "all", "sort": "name", "dir": "desc"})
+    a_body, d_body = asc.content.decode(), desc.content.decode()
+    assert a_body.index("Спринтер0 ") < a_body.index("Спринтер9 ") and d_body.index("Спринтер9 ") < d_body.index("Спринтер0 ")
+    assert "Спортсмен ↑" in a_body
+    for key in ("ev", "sel", "zone", "std", "rank", "open", "now", "form", "best", "cal"):
+        assert admin_client.get(url, {"tab": "olympics", "target": "wch27", "sort": key}).status_code == 200
     a = sprinters[0].pk
     r = admin_client.get(url, {"tab": "olympics", "target": "wch27", "a": a, "ev": "run-100", "sex": "M",
                                "cal_C": 6, "cal_B": 1})
