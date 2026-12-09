@@ -34,6 +34,12 @@ SIMS = 5000                # розыгрышей на странице
 SIMS_BACKTEST = 1500       # розыгрышей при проверке на прошлых годах
 GRID = {"high-jump": 0.03, "pole-vault": 0.05}   # шаг подъёма планки (вертикальные прыжки)
 NOT_SENIOR = re.compile(r"U\s?\d\d|молод|юниор|юнош|ветеран", re.I)
+# Название чемпионата в протоколах бывает разным: «Чемпионат РБ», «… Республики Беларусь», «Открытый чемпионат Беларуси
+# … в помещении» (2019, 2020, 2023). Многоборья, первенства, области и города — не он.
+TITLE = re.compile(r"чемпионат\w*\s+(рб|республики\s+беларусь|беларуси)\b", re.I)
+NOT_TITLE = re.compile(r"первенств|многобор|метани|ветеран|надежды|област|г\.\s*(минск|брест)|города", re.I)
+INDOOR = re.compile(r"помещени|панорам", re.I)
+WA_TITLE = re.compile(r"^Belarus Indoor Championships", re.I)
 FIRST_YEAR = 2010
 
 
@@ -350,11 +356,20 @@ def backtest(champs: list[Champ], histories: dict, lower_of: dict, years: list[i
 
 # --- Данные из базы --------------------------------------------------------------------------------------------------
 
+def is_title(comp: str, day: date, source: str) -> bool:
+    """Взрослый чемпионат РБ в помещении. WA/EA — «Belarus Indoor Championships» (берётся, только если протокола
+    этого года в базе нет: 2011–2013, 2015–2017)."""
+    comp = comp or ""
+    if source in ("WA", "EA"):
+        return bool(WA_TITLE.search(comp)) and not NOT_SENIOR.search(comp) and "Combined" not in comp
+    return (bool(TITLE.search(comp)) and not NOT_TITLE.search(comp) and not NOT_SENIOR.search(comp)
+            and (bool(INDOOR.search(comp)) or day.month <= 3))
+
+
 def load() -> tuple[dict, list[Champ], dict]:
     """Ряды результатов {код вида: {(спортсмен, пол)...}}: histories[code][athlete] = [(день, результат)],
     прошедшие чемпионаты и {код: (Discipline)}."""
     from apps.athletes.models import Athlete, ProtocolResult, is_hand_timed
-    from apps.athletes.services.national_titles import category
     from apps.competitions.models import Discipline
 
     disciplines = {d.code: d for d in Discipline.objects.filter(code__in=EVENTS)}
@@ -374,16 +389,19 @@ def load() -> tuple[dict, list[Champ], dict]:
             if is_hand_timed(d, result):
                 continue
             histories[d.code][a].append((day, float(value)))
-        if source in ("WA", "EA") or (label or "").startswith("[многоб.]") or day.year < FIRST_YEAR:
+        if (label or "").startswith("[многоб.]") or day.year < FIRST_YEAR or day.month > 4:
             continue
-        key = (comp, day.year, d_id)
+        key = (comp, day.year, source in ("WA", "EA"))
         if key not in titles:
-            titles[key] = (category(comp, day, d) == "Чемпионат Беларуси в помещении" and not NOT_SENIOR.search(comp))
-        if not titles[key]:
+            titles[key] = is_title(comp, day, source)
+        if not titles[key] or (result or "").upper().startswith("DNS"):
             continue
-        if (result or "").upper().startswith("DNS"):
-            continue
-        rows[(day.year, d.code, people[a])][a].append((rnd, None if value is None else float(value), place, day))
+        rows[(day.year, d.code, people[a], source in ("WA", "EA"))][a].append(
+            (rnd, None if value is None else float(value), place, day))
+    # WA — только там, где протокола чемпионата нет (или от него в базе обрывок: меньше 3 участников)
+    full = {k[:3] for k, v in rows.items() if not k[3] and len(v) >= 3}
+    rows = {k[:3]: v for k, v in rows.items() if (not k[3] and (k[:3] in full or (*k[:3], True) not in rows))
+            or (k[3] and k[:3] not in full)}
     for code in histories:
         for h in histories[code].values():
             h.sort()

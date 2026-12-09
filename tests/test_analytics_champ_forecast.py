@@ -104,3 +104,15 @@ def test_tab_past_and_future(admin_client, champs):
     assert "Спринтер0" in body and "Индекс сенсации" in body
     r = admin_client.get(url, {"tab": "champ_forecast", "ev": "run-60", "sex": "M"})
     assert r.status_code == 200 and "Прогноз чемпионата РБ в помещении" in r.content.decode()
+
+
+def test_title_names():
+    feb = date(2023, 2, 10)
+    assert cf.is_title('Открытый Чемпионат Беларуси по легкой атлетике в помещении на призы газеты "Спортивная панорама"', feb, "")
+    assert cf.is_title("ЧЕМПИОНАТ РЕСПУБЛИКИ БЕЛАРУСЬ ПО ЛЕГКОЙ АТЛЕТИКЕ-2017", feb, "")
+    assert not cf.is_title("Чемпионат и Первенство Республики Беларусь по многоборьям", feb, "")
+    assert not cf.is_title("Открытый чемпионат г. Минска по лёгкой атлетике в помещении", feb, "")
+    assert not cf.is_title("Чемпионат Республики Беларусь", date(2023, 7, 10), "")       # летний
+    assert cf.is_title("Belarus Indoor Championships, Mogilyov (i)", feb, "WA")
+    assert not cf.is_title("Belarus U20 Indoor Championships, Mogilyov (i)", feb, "WA")
+    assert not cf.is_title("Belarus Indoor Combined Events Championships, Gomel (i)", feb, "WA")
