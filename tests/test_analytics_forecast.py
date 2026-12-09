@@ -146,3 +146,27 @@ def test_rank_in_country(team):
     series, _, _ = f.load_series()
     d = Discipline.objects.get(code="run-100").pk
     assert series[(team[0].pk, d, "")][2026].rank == 1 and series[(team[49].pk, d, "")][2026].rank == 50
+
+
+def test_theil_sen_and_project():
+    from apps.analytics import champs as c
+
+    pts = [(2009, 10.0), (2011, 10.2), (2013, 10.4), (2015, 30.0), (2017, 10.8), (2019, 11.0)]     # выброс почти не сдвигает наклон
+    assert round(c.theil_sen(pts), 3) == 0.1
+    pr = c.project([(2019, 10.0), (2022, 10.3), (2023, 10.4), (2025, 10.6)], 2027)
+    assert pr["level"] == 10.4 and round(pr["value"], 2) == round(10.4 + pr["slope"] * (2027 - 2023), 2)
+
+
+def test_trends_from_data_file(db):
+    from apps.analytics import champs as c
+
+    t = c.trends(2027)
+    m100 = t[("WCH", "run-100", "M")]
+    assert m100["year"] == 2027 and 9.9 < m100["eighth"]["value"] < 10.3
+    assert t[("ECH", "shot-put", "M")]["year"] == 2028
+
+
+def test_finals_probability_in_forecast(team):
+    leader = next(r for r in f.forecast(2027)["rows"] if r["athlete"] == team[0].pk)
+    assert [x["name"] for x in leader["finals"]][:1] == ["ЧМ 2027"]
+    assert leader["finals"][0]["p"] == 0                       # 10.9 на 100 м — до финала ЧМ далеко

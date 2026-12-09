@@ -321,9 +321,26 @@ document.addEventListener("DOMContentLoaded", function () {
 </section>
 {% endif %}
 
+
+{% if champs %}
+<section class="card stack">
+  <h2>Тенденции финалов ЧМ и ЧЕ</h2>
+  <p class="muted small">Взрослые чемпионаты мира с 2009 года и Европы. «Ждём» — результат на ближайшем чемпионате (ЧМ {{ target }}, ЧЕ следующий): уровень трёх последних финалов плюс тенденция (наклон по всем финалам, одна неудачная гонка его почти не сдвигает). «За 10 лет» — насколько сильнее (+) или слабее (−) стали результаты места за 10 лет. Это 8-е место используется в колонке «Финал ЧМ / ЧЕ» у кандидатов: доля похожих случаев, где спортсмен показал бы такой результат за сезон.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th></th>
+    <th class="num">ЧМ: 8-е последнее</th><th class="num">8-е за 10 лет</th><th class="num">Ждём 8-е</th><th class="num">Ждём 3-е</th><th class="num">Ждём 1-е</th>
+    <th class="num">ЧЕ: 8-е последнее</th><th class="num">Ждём 8-е</th><th class="num">Ждём 3-е</th></tr>
+    {% for r in champs %}<tr><td>{{ r.discipline.name }}</td><td>{% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
+      {% with c=r.WCH %}{% if c %}<td class="num">{{ c.last.eighth|default:"—" }} <span class="muted small">{{ c.last.year }}</span></td>
+      <td class="num">{% if c.eighth_per10 is not None %}{% if c.eighth_per10 > 0 %}+{% endif %}{{ c.eighth_per10 }}%{% else %}—{% endif %}</td>
+      <td class="num"><b>{{ c.eighth }}</b></td><td class="num">{{ c.third }}</td><td class="num">{{ c.first }}</td>{% else %}<td colspan="5" class="muted">—</td>{% endif %}{% endwith %}
+      {% with c=r.ECH %}{% if c %}<td class="num">{{ c.last.eighth|default:"—" }} <span class="muted small">{{ c.last.year }}</span></td><td class="num"><b>{{ c.eighth }}</b> <span class="muted small">{{ c.year }}</span></td><td class="num">{{ c.third }}</td>{% else %}<td colspan="3" class="muted">—</td>{% endif %}{% endwith %}
+    </tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
 <section class="card stack">
   <h2>Кандидаты <span class="muted small">{{ rows|length }}</span></h2>
-  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Состав</th><th class="num">СБ {{ target|add:"-1" }}</th><th class="num">ЛР</th><th class="num">Прогноз</th><th class="num">Вероятно</th><th class="num">Место {{ target|add:"-1" }}</th><th>Нормативы и финал</th></tr>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Состав</th><th class="num">СБ {{ target|add:"-1" }}</th><th class="num">ЛР</th><th class="num">Прогноз</th><th class="num">Вероятно</th><th class="num">Место {{ target|add:"-1" }}</th><th>Финал ЧМ / ЧЕ</th><th>Нормативы</th></tr>
     {% for r in rows|slice:":600" %}<tr>
       <td>{{ r.d.name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td>
       <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.region }}</span></td>
@@ -333,8 +350,9 @@ document.addEventListener("DOMContentLoaded", function () {
       <td class="num">{{ r.pb }} <span class="muted small">{{ r.pb_year }}</span></td>
       <td class="num"><b>{{ r.expected }}</b> <span class="muted small">{% if r.pct > 0 %}+{% endif %}{{ r.pct }}%</span></td>
       <td class="num" title="Половина похожих случаев. Широкий диапазон (80%): {{ r.lo }} – {{ r.hi }}. Похожих случаев: {{ r.n }}">{{ r.lo50 }} – {{ r.hi50 }}</td><td class="num">{{ r.rank|default:"—" }}</td>
+      <td class="wrap">{% for x in r.finals %}<span class="pg-gap{% if x.p >= 0.5 %} done{% endif %}" title="Ожидаемое 8-е место {{ x.mark }}; медаль — {% widthratio x.p_medal 1 100 %}%">{{ x.name }}: {% widthratio x.p 1 100 %}%</span>{% empty %}<span class="muted small">—</span>{% endfor %}</td>
       <td class="wrap">{% for c in r.checks %}<span class="pg-gap{% if c.p >= 0.5 %} done{% endif %}" title="норматив {{ c.mark }}">{{ c.name }} {{ c.mark }}: {% widthratio c.p 1 100 %}%{% if c.p_final is not None %} · финал {% widthratio c.p_final 1 100 %}%{% endif %}</span>{% empty %}<span class="muted small">—</span>{% endfor %}</td>
-    </tr>{% empty %}<tr><td colspan="10" class="muted">Нет кандидатов с результатами в {{ target|add:"-1" }} году.</td></tr>{% endfor %}
+    </tr>{% empty %}<tr><td colspan="11" class="muted">Нет кандидатов с результатами в {{ target|add:"-1" }} году.</td></tr>{% endfor %}
   </table></div>
   {% if rows|length > 600 %}<p class="muted small">Показаны первые 600 строк, остальные — в CSV или выберите вид.</p>{% endif %}
 </section>

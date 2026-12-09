@@ -374,6 +374,10 @@ def _forecast(target: int, stamp: tuple) -> dict:
     for st in QualifyingStandard.objects.filter(season=target).exclude(value=None).order_by("name"):
         standards[(st.discipline_id, st.sex)].append(st)
     squad_ids = {a for a, ys in team.items() if target in ys or target - 1 in ys}
+    from .champs import trends
+
+    champs = trends(target)
+    codes = {d.pk: d.code for d in disciplines.values()}
 
     rows = []
     for (a, d_id, impl), points in series.items():
@@ -398,6 +402,16 @@ def _forecast(target: int, stamp: tuple) -> dict:
             checks.append({"name": st.name, "group": st.group, "mark": st.result,
                            "p": probability(base, lower, changes, mark), "final": st.final_result,
                            "p_final": probability(base, lower, changes, final) if final else None})
+        finals = []
+        if not impl and eligible("SEN", natural):
+            for champ in ("WCH", "ECH"):
+                t = champs.get((champ, codes[d_id], sex))
+                if t and t["eighth"]:
+                    eighth, third = t["eighth"]["value"], (t["third"] or {}).get("value")
+                    finals.append({"name": f"{'ЧМ' if champ == 'WCH' else 'ЧЕ'} {t['year']}",
+                                   "mark": eighth, "p": probability(base, lower, changes, eighth),
+                                   "p_medal": probability(base, lower, changes, third) if third else None})
+                    near = near or change(eighth, pred.expected, lower) >= -NEAR_STANDARD
         if a not in squad_ids and not near:
             continue
         d = disciplines[d_id]
@@ -408,7 +422,8 @@ def _forecast(target: int, stamp: tuple) -> dict:
                      "expected_value": pred.expected, "lo": fmt(pred.lo, d.unit), "hi": fmt(pred.hi, d.unit),
                      "lo50": fmt(pred.lo50, d.unit), "hi50": fmt(pred.hi50, d.unit), "rank": points[target - 1].rank,
                      "pct": round(pred.median_pct, 1), "n": pred.n, "level": pred.level, "checks": checks,
-                     "best_p": max((c["p"] for c in checks if c["p"] is not None), default=None)})
+                     "best_p": max((c["p"] for c in checks if c["p"] is not None), default=None),
+                     "finals": [dict(f, mark=fmt(f["mark"], d.unit)) for f in finals]})
 
     people = {x.pk: x for x in Athlete.objects.filter(pk__in={r["athlete"] for r in rows}).select_related("region")}
     for r in rows:
