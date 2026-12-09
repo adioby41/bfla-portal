@@ -11,7 +11,7 @@ from django.core.files.base import ContentFile
 from ..models import ProtocolIssue, PublishedProtocol
 from . import documents
 
-VERSION = "rs-2026-12-09b"
+VERSION = "rs-2026-12-10a"
 BASE_URL = "https://portal.bfla.eu/"      # для ссылок внутри PDF; картинки и шрифты берутся с диска          # меняется вместе с шаблоном: старые файлы пересоберутся
 
 
