@@ -6,6 +6,15 @@
 # Когда GitHub Actions снова работают, cron лучше убрать, чтобы выкладка не шла двумя путями.
 cd "$(dirname "$0")/.." || exit 1
 [ -f .autopull-off ] && exit 0
+# Ночной пересчёт аналитики (обещан на страницах «Аналитики», но cron для него не было): раз в сутки в 3–4 часа
+# по времени сервера, в фоне и под своим замком, чтобы не мешать выкладке. Отметка — файл .analytics-warmed.
+if [ "$(date +%H)" = "03" ] && [ -z "$(find .analytics-warmed -mmin -1200 2>/dev/null)" ]; then
+  touch .analytics-warmed
+  ( flock -n 8 || exit 0
+    echo "$(date '+%F %T') ночной пересчёт аналитики"
+    docker compose -f docker-compose.prod.yml exec -T web python manage.py warm_analytics --bump 2>&1 | tail -3
+  ) 8>/tmp/bfla-warm.lock &
+fi
 exec 9>/tmp/bfla-deploy.lock
 flock -n 9 || exit 0                                    # прошлая выкладка ещё идёт
 git fetch -q origin main || { echo "$(date '+%F %T') fetch не прошёл"; exit 1; }

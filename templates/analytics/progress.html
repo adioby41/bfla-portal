@@ -4,6 +4,9 @@
 {% block head %}<meta name="robots" content="noindex, nofollow">
 <style>
 .an-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.an-sub { margin-top: 8px; padding-top: 8px; border-top: 1px solid #E3E3EA; }
+.an-sub .btn.sel { background: #E9E9F5; color: #232357; border-color: #3A3BA8; }
+.an-hint { margin: 8px 0 0; font-size: 14px; color: #3A3BA8; }
 .an-filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .an-filters .row-gap { flex-wrap: wrap; }
 .an-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
@@ -32,13 +35,9 @@
 {% endblock %}
 {% block content %}
 <section class="card stack">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Прогресс и отбор</h1>
-    <a class="btn small" href="{% url 'analytics:index' %}">← Аналитика</a>
-  </div>
-  <p class="muted small" style="margin:0">Подраздел по плану аналитики результатов: решения по резерву, тренерам и регионам — по цифрам прогресса, а не только по месту на последнем старте. Видно только администраторам федерации.{% if built_at %} Данные на {{ built_at|date:"d.m.Y H:i" }}.{% endif %}</p>
-  <p class="muted small">Лучший результат сезона по виду, без ручного времени и попутного ветра больше +2,0; детский снаряд и юношеские барьеры — отдельной кривой. Возраст — год сезона минус год рождения. Цифры — основа для обсуждения на тренерском совете, а не автоматическое решение.</p>
-  <nav class="an-tabs">{% for url, label, on in nav %}<a class="btn small{% if on %} dark{% endif %}" href="{{ url }}{% if '?' in url %}&{% else %}?{% endif %}season={{ season }}">{{ label }}</a>{% endfor %}</nav>
+  <div class="row-gap" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h1>Аналитика</h1><a class="btn small" href="{% url 'analytics:speed' %}">Скорость сайта</a></div>
+  <p class="muted small" style="margin:0">Видно только администраторам федерации.{% if built_at %} Данные на {{ built_at|date:"d.m.Y H:i" }}.{% endif %} Лучший результат сезона по виду, без ручного времени и попутного ветра больше +2,0; детский снаряд и юношеские барьеры — отдельно. Возраст — год сезона минус год рождения. Цифры — основа для обсуждения на тренерском совете, а не автоматическое решение.</p>
+  {% include "analytics/_menu.html" %}
 </section>
 
 {% if tab in "curves peers rae orgs goal team" %}

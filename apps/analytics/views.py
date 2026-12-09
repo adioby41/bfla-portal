@@ -12,15 +12,9 @@ from apps.competitions.models import Discipline
 
 from . import services as s
 
-TABS = [("pulse", "Пульс"), ("overview", "Обзор"), ("leaders", "Лидеры сезона"), ("athlete", "Спортсмен"), ("regions", "Регионы"),
-        ("ranks", "Разряды"), ("calendar", "Календарь формы"), ("competitions", "Соревнования"),
-        ("rank_audit", "Разряды к оформлению"), ("records", "Охота за рекордами"), ("champs", "Чемпионаты"),
-        ("alltime", "Все времена"), ("control", "Контроль")]
-# Вкладки, перенесённые в подраздел «Прогресс и отбор» (план аналитики 07.12.2026): считаются здесь же,
-# а в меню показываются вместе с вкладками подраздела.
-PROGRESS_TABS = [("age", "Возраст и отсев"), ("coaches", "Тренеры и учреждения"), ("depth", "Глубина вида"),
-                 ("standards", "Нормативы отбора"), ("stability", "Стабильность"), ("juniors", "Юниоры → взрослые"),
-                 ("talents", "Таланты"), ("reserve", "Резерв и отсев"), ("quality", "Аномалии результатов")]
+from .nav import REPLACED, TABS as ALL_TABS, menu, tab_url
+
+TABS = [(c, v[0]) for c, v in ALL_TABS.items() if v[1] == "index"]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 # «Все времена»: стандартные виды кнопками (стадион, затем манеж); остальные — в списке «Другие виды»
 _STD = [("run-100", "100 м"), ("run-200", "200 м"), ("run-400", "400 м"), ("run-800", "800 м"), ("run-1500", "1500 м"),
@@ -48,7 +42,11 @@ def analytics(request):
         s.mark_anomalies_ok(ids, request.user)
         return redirect(request.get_full_path())
     g = request.GET
-    tab = g.get("tab") if g.get("tab") in dict(TABS + PROGRESS_TABS) else "pulse"
+    if g.get("tab") in REPLACED or (g.get("tab") in ALL_TABS and ALL_TABS[g["tab"]][1] != "index"):
+        q = g.copy()
+        q["tab"] = REPLACED.get(g["tab"], g["tab"])
+        return redirect(tab_url(q["tab"]).split("?")[0] + "?" + q.urlencode())
+    tab = g.get("tab") if g.get("tab") in dict(TABS) else "pulse"
     seasons = s.seasons() or [2026]
     season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
     sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
@@ -57,11 +55,7 @@ def analytics(request):
     disciplines = list(s.disciplines_with_results())
     discipline_id = _int(g.get("d")) or (next((d.pk for d in disciplines if d.code == "run-100"), None)
                                           or (disciplines[0].pk if disciplines else None))
-    from .progress_views import nav
-
-    in_progress = tab in dict(PROGRESS_TABS)
-    ctx = {"nav": nav(tab, "index") if in_progress else [(f"?tab={c}", label, c == tab) for c, label in TABS],
-           "in_progress": in_progress, "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
+    ctx = {"menu": menu(tab), "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
            "group": group, "groups": [(c, s.GROUP_LABELS[c]) for c in s.GROUPS], "region": region_id,
            "regions": Region.objects.order_by("sort_order", "name"), "disciplines": disciplines, "d": discipline_id,
            "query": g.copy(), "built_at": s.built_at()}
@@ -70,7 +64,8 @@ def analytics(request):
         any_sex = g.get("sex") not in ("M", "F")
         ctx.update(any_sex=any_sex, data=s.pulse(season, "" if any_sex else sex, _int(g.get("d"))))
     elif tab == "reserve":
-        ctx["data"] = s.reserve(season, seasons[0])
+        ctx.update(data=s.reserve(season, seasons[0]), pyramid=s.age_pyramid(season, region_id),
+                   drop=s.dropout(season) if season - 1 in seasons else None)
     elif tab == "control":
         ctx.update(data=s.control(seasons[0]), season=seasons[0], hide_seasons=True)
     elif tab == "overview":
@@ -122,11 +117,6 @@ def analytics(request):
             ctx.update(by="region", rview="years", rname=rname, hide_seasons=True, years_data=s.ranks_by_year(rname or None))
         else:
             ctx.update(by=by, rview="season", data=s.ranks_summary(season, by))
-    elif tab == "age":
-        ctx.update(pyramid=s.age_pyramid(season, region_id), drop=s.dropout(season) if season - 1 in seasons else None)
-    elif tab == "coaches":
-        by = g.get("by") if g.get("by") in ("coach", "school") else "coach"
-        ctx.update(by=by, data=s.coaches_and_schools(season, by), has_prev=season - 1 in seasons)
     elif tab == "depth":
         ctx.update(data=s.depth(season, sex, group or "SEN"), depth_group=group or "SEN")
     elif tab == "standards":
@@ -163,9 +153,6 @@ def analytics(request):
             ctx.update(wa_list=s.all_time_wa(sex))
     elif tab == "juniors":
         ctx["data"] = s.juniors_to_seniors(seasons[0])
-    elif tab == "talents":
-        tg = g.get("tg") if g.get("tg") in dict(s.TALENT_GROUPS) else ""
-        ctx.update(data=s.talents(season, group=tg), tg=tg, tgroups=s.TALENT_GROUPS)
     elif tab == "quality":
         ctx.update(data=s.anomalies(), hide_seasons=True)
     return render(request, "analytics/index.html", ctx)
