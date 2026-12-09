@@ -412,11 +412,11 @@ document.addEventListener("DOMContentLoaded", function () {
 {% if tab == "champs" and data %}
 <section class="card stack">
   <h2>Чемпионаты Беларуси{% if indoor %} в помещении{% endif %} · {{ data.discipline.name }} · {% if sex == "M" %}мужчины{% else %}женщины{% endif %}</h2>
-  <p class="muted small">Результат 1, 2, 3 и 8 места в финале по годам: как меняется уровень победы, пьедестала и финала. Протоколы чемпионатов — с 2010 года; раньше — финалы «Belarus Championships» из WA (там обычно только призёры). Без облегчённых снарядов и видов внутри многоборья. Если в протоколе финала нет мест, место считается по результату. Прочерк — места нет в базе: чаще всего его занял иностранец (открытый чемпионат), которого в базе нет.</p>
+  <p class="muted small">Результат 1, 2, 3 и 8 места в финале по годам: как меняется уровень победы, пьедестала и финала. Протоколы чемпионатов — с 2010 года; раньше — финалы «Belarus Championships» из WA (там обычно только призёры). Без облегчённых снарядов и видов внутри многоборья. Если в протоколе финала нет мест, место считается по результату. Иностранцы на открытых чемпионатах — из PDF протоколов, в скобках страна. Прочерк — места нет и в протоколе (никто не финишировал или протокола нет).</p>
   {% if data.rows %}
   <div class="an-chart tall"><canvas id="ch-champs"></canvas></div>
   <div class="table-scroll"><table class="list results-table"><tr><th>Год</th><th>1 место</th><th>2 место</th><th>3 место</th><th>8 место</th></tr>
-    {% for row in data.rows reversed %}<tr><td class="mono">{{ row.year }}</td>{% for c in row.cells %}<td>{% if c %}<span class="mono"><b>{{ c.result }}</b></span> <a class="small" href="{% url 'athletes:detail' c.athlete.pk %}">{{ c.athlete.full_name }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></div>
+    {% for row in data.rows reversed %}<tr><td class="mono">{{ row.year }}</td>{% for c in row.cells %}<td>{% if c %}<span class="mono"><b>{{ c.result }}</b></span> {% if c.athlete %}<a class="small" href="{% url 'athletes:detail' c.athlete.pk %}">{{ c.athlete.full_name }}</a>{% else %}<span class="small">{{ c.full_name }}{% if c.affiliation %} <span class="muted">({{ c.affiliation }})</span>{% endif %}</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></div>
   {{ data.series|json_script:"d-champs" }}{{ data.years|json_script:"d-champs-years" }}
   <script>
   document.addEventListener("DOMContentLoaded", function () {

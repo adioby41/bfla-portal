@@ -210,6 +210,21 @@ def test_championships_places_by_year(admin_client, data):
     assert ch["years"] == [2025] and [c.result if c else None for c in ch["rows"][0]["cells"]] == ["10.40", "10.50", "10.60", None]
     page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
     assert "Чемпионаты Беларуси" in page and "10.40" in page
+    # 8-го места в базе нет (иностранец) — берётся из протокола
+    from apps.analytics.management.commands.load_champ_guests import load as load_guests
+
+    assert load_guests([{"year": 2025, "indoor": False, "date": "2025-07-20", "code": "run-100", "sex": "M", "place": 8,
+                         "result": "10.95", "value": 10.95, "last": "Петров", "first": "Пётр", "affil": "Россия",
+                         "source": "ch.pdf"}] * 2)["записано"] == 2
+    load_guests([{"year": 2025, "code": "run-100", "sex": "M", "place": 8, "result": "10.95", "value": 10.95,
+                  "last": "Петров", "first": "Пётр", "affil": "Россия", "source": "ch.pdf"}])   # повтор файла — замена
+    from apps.analytics.models import ChampionshipGuest
+
+    assert ChampionshipGuest.objects.count() == 1
+    ch = s.championships.__wrapped__(d.pk, "M", False)
+    assert ch["rows"][0]["cells"][3].full_name == "Петров Пётр" and ch["series"][8] == [10.95]
+    page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
+    assert "Петров Пётр" in page and "(Россия)" in page
 
 
 def test_jump_over_others_growing_junior_not_anomaly():
