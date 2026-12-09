@@ -1,6 +1,6 @@
 """Шорт-трек (Дима 09.12.2026): всё, что в зале бежится по кругу, — вид «шорт-трек»; 60 м остаются «60 м».
 В залах: бег от 150 м, ходьба, с/п, эстафеты -> вариант «-sh» (недостающие виды создаются).
-Залы, где есть 100 м / 100–110 м с/б, не трогаются — печатаются для проверки (вероятно, это стадион).
+Залы с 100 м в апреле–октябре становятся стадионом; зимние залы со 100 м не трогаются — печатаются для проверки (вероятно, это стадион).
 На стадионах: «-sh» -> уличный вид. DRY = True: только печать."""
 DRY = True
 from collections import Counter
@@ -40,6 +40,10 @@ with transaction.atomic():
     ids, moved, dup, skipped, miss = set(), Counter(), 0, [], Counter()
     for c in ArchiveCompetition.objects.all():
         rows = list(ProtocolResult.objects.filter(archive_competition=c).select_related("discipline"))
+        if c.indoor and any(r.discipline.code in ("run-100", "hurdles-100", "hurdles-110") for r in rows) \
+                and 4 <= c.start_date.month <= 10:
+            c.indoor = False; c.edited = True; c.save(update_fields=["indoor", "edited"])
+            print("ЗАЛ->СТАДИОН\t#%d\t%s\t%s" % (c.pk, c.start_date, c.name[:90]))
         if c.indoor and any(r.discipline.code in ("run-100", "hurdles-100", "hurdles-110") for r in rows):
             n = sum(1 for r in rows if target(r.discipline.code, True))
             if n:
