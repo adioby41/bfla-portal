@@ -111,6 +111,8 @@ def page(request):
                        squad_hist=sorted(p.squads().get(a.pk, {}).items()))
     elif tab == "forecast":
         return forecast_tab(request, ctx)
+    elif tab == "champ_forecast":
+        return champ_forecast_tab(request, ctx)
     return render(request, "analytics/progress.html", ctx)
 
 
@@ -186,6 +188,25 @@ def forecast_tab(request, ctx):
     used = sorted({r["discipline"] for r in data["rows"]}, key=lambda k: (names[k].sort_order, names[k].name))
     ctx.update(data=data, rows=rows, target=target, targets=[default - 1, default], f_sex=sex, f_d=d_id, only=only,
                f_disciplines=[names[k] for k in used], hide_seasons=True)
+    return render(request, "analytics/progress.html", ctx)
+
+
+def champ_forecast_tab(request, ctx):
+    """Прогноз чемпионата РБ в помещении: вид и пол, год (прошлые — проверка с фактом)."""
+    from . import champ_forecast as cf
+
+    g = request.GET
+    today = timezone.localdate()
+    events = cf.events()
+    code = g.get("ev") if g.get("ev") in {d.code for d in events} else "run-60"
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
+    held = cf.champ_years()
+    target = cf.target_year(held, today)
+    years = [target] + sorted((y for y in held if y < target), reverse=True)[:8]
+    year = _int(g.get("year")) if _int(g.get("year")) in years else target
+    data = cf.event_forecast(code, sex, year, today)
+    ctx.update(cf=data, cf_events=events, cf_code=code, cf_years=years, cf_year=year, cf_target=target, f_sex=sex,
+               cf_acc=cf.accuracy(target), hide_seasons=True)
     return render(request, "analytics/progress.html", ctx)
 
 
