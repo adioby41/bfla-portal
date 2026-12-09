@@ -10,7 +10,7 @@ from django.db import transaction
 from ..models import Achievement, ProtocolResult
 
 SOURCE = "BLR"
-TITLE = re.compile(r"чемпионат\w*\s+(рб|республики\s+беларусь)", re.I)
+TITLE = re.compile(r"чемпионат\w*\s+(рб|республики\s+беларусь|беларуси)", re.I)  # зал 2019–2023: «чемпионат Беларуси»
 NOT_TITLE = re.compile(r"ветеран|наши надежды|первенств", re.I)
 INDOOR = re.compile(r"помещени|панорам", re.I)
 
