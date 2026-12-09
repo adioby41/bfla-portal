@@ -101,7 +101,7 @@ def sibling(year, indoor, d):
     c = Counter()
     for r in (ProtocolResult.objects.filter(date__year=year, competition__iregex=r"чемпионат").exclude(source__in=["WA", "EA"])
               .select_related("discipline").only("competition", "date", "source", "archive_competition_id", "discipline")):
-        if category(r.competition, r.date, r.discipline) == want and (("многобор" in r.competition.lower()) == multi):
+        if category(r.competition, r.date, r.discipline) == want and (multi or "многобор" not in r.competition.lower()):
             c[(r.competition, r.source, r.archive_competition_id)] += 1
     if not c:
         return None
@@ -154,7 +154,12 @@ with transaction.atomic():
             continue
         comp, src, arch, day = sib
         a = cands[0]
-        ex = ProtocolResult.objects.filter(athlete=a, discipline=d, date__year=year, result=res).first()
+        from datetime import timedelta
+
+        ex = (ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, competition=comp).first()
+              or ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, source__in=["WA", "EA"],
+                                               date__range=(day - timedelta(days=7), day + timedelta(days=7))).first()
+              or ProtocolResult.objects.filter(athlete=a, discipline=d, result=res, date=day).first())
         if ex:
             print(f"уже есть: {a} {code} {year} {res} | id={ex.pk} место={ex.place} раунд={ex.round!r} {ex.date} "
                   f"{ex.competition[:60]!r} {ex.source[:40]} {ex.implement!r} {ex.event_label[:25]!r}")
