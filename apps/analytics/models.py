@@ -21,6 +21,14 @@ class QualifyingStandard(models.Model):
     result = models.CharField("норматив", max_length=20, help_text="Как в протоколе: 10.45, 1:52.30, 7.45")
     value = models.DecimalField("значение", max_digits=10, decimal_places=3, editable=False, null=True)
     season = models.PositiveSmallIntegerField("сезон отбора", help_text="Результаты какого года засчитываются")
+    starts = models.DateField("даты старта: с", null=True, blank=True)
+    ends = models.DateField("по", null=True, blank=True)
+    window_from = models.DateField("окно норматива: с", null=True, blank=True)
+    window_to = models.DateField("по", null=True, blank=True, help_text="Пусто — весь сезон")
+    final_result = models.CharField("результат 8-го места", max_length=20, blank=True,
+                                    help_text="Чтобы считать вероятность попасть в финал: 8-е место этого старта "
+                                              "в прошлый раз, как в протоколе")
+    final_value = models.DecimalField(max_digits=10, decimal_places=3, editable=False, null=True)
 
     class Meta:
         ordering = ["name", "sex", "discipline__sort_order"]
@@ -37,6 +45,10 @@ class QualifyingStandard(models.Model):
             self.value = parse_result(self.result, self.discipline.unit)
         except ValueError:
             self.value = None
+        try:
+            self.final_value = parse_result(self.final_result, self.discipline.unit) if self.final_result else None
+        except ValueError:
+            self.final_value = None
         super().save(*args, **kwargs)
 
 
