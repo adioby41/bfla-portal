@@ -5,22 +5,14 @@
 # Выключить: rm /etc/cron.d/bfla-autopull   (или временно: touch /opt/bfla-portal/.autopull-off)
 # Когда GitHub Actions снова работают, cron лучше убрать, чтобы выкладка не шла двумя путями.
 # 09.12.2026 GitHub Actions снова работают, выкладывает deploy.yml. Скрипт при первом запуске из cron убирает cron сам.
-# Вернуть автовыкладку: удалить три строки ниже и снова поставить cron командой выше.
+# Ночной пересчёт аналитики теперь в deploy/nightly.sh (cron ставит update.sh).
+# Вернуть автовыкладку: удалить строки if…exit 0 ниже и снова поставить cron командой выше.
 if [ -f /etc/cron.d/bfla-autopull ]; then
   rm -f /etc/cron.d/bfla-autopull && echo "$(date '+%F %T') cron автовыкладки убран: выкладывает GitHub Actions"
 fi
 exit 0
 cd "$(dirname "$0")/.." || exit 1
 [ -f .autopull-off ] && exit 0
-# Ночной пересчёт аналитики (обещан на страницах «Аналитики», но cron для него не было): раз в сутки в 3–4 часа
-# по времени сервера, в фоне и под своим замком, чтобы не мешать выкладке. Отметка — файл .analytics-warmed.
-if [ "$(date +%H)" = "03" ] && [ -z "$(find .analytics-warmed -mmin -1200 2>/dev/null)" ]; then
-  touch .analytics-warmed
-  ( flock -n 8 || exit 0
-    echo "$(date '+%F %T') ночной пересчёт аналитики"
-    docker compose -f docker-compose.prod.yml exec -T web python manage.py warm_analytics --bump 2>&1 | tail -3
-  ) 8>/tmp/bfla-warm.lock &
-fi
 exec 9>/tmp/bfla-deploy.lock
 flock -n 9 || exit 0                                    # прошлая выкладка ещё идёт
 git fetch -q origin main || { echo "$(date '+%F %T') fetch не прошёл"; exit 1; }

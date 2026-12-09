@@ -48,6 +48,11 @@ if $COMPOSE exec -T limiter nginx -t >/dev/null 2>&1; then
 else
   echo "ВНИМАНИЕ: конфиг nginx с ошибкой, ограничитель оставлен на старой версии" >&2
 fi
+# Ночной пересчёт аналитики: своя задача cron (раньше жила в autopull.sh, который убран 09.12.2026)
+NIGHTLY="0 3 * * * root sh $(pwd)/deploy/nightly.sh >> /var/log/bfla-nightly.log 2>&1"
+if [ -d /etc/cron.d ] && [ "$(cat /etc/cron.d/bfla-nightly 2>/dev/null)" != "$NIGHTLY" ]; then
+  echo "$NIGHTLY" > /etc/cron.d/bfla-nightly && echo "Поставлен cron ночного пересчёта аналитики"
+fi
 docker compose -f docker-compose.prod.yml ps
 # Сводка по открытым портам и входу по SSH (только чтение, ничего не меняет)
 sh deploy/host_check.sh || true
