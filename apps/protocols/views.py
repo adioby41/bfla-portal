@@ -157,6 +157,8 @@ def confirm_results(request, event_id):
         event.official_round = None
         event.save(update_fields=["results_official_at", "official_round"])
         portal_results.sync_event_safely(event)          # из карточек спортсменов тоже убираются
+        from apps.protocols.services import published as _published
+        _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
         messages.info(request, "Утверждение снято: результаты вида скрыты с публичной страницы.")
     else:
         _confirm_event(request, event)
@@ -172,6 +174,8 @@ def _confirm_event(request, event) -> None:
     event.save(update_fields=["results_official_at", "official_round"])
     text = advance.after_confirm(event)
     portal_results.sync_event_safely(event)              # в «Результаты» карточек, ЛР и СБ
+    from apps.protocols.services import published as _published
+    _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
     messages.success(request, "Результаты утверждены и опубликованы." + (f" {text}" if text else ""))
 
 
@@ -1093,49 +1097,28 @@ def upload_lif(request, competition_id):
 # ─── итоговые протоколы для публики ──────────────────────────────────────────────────────────────────────
 
 def _published_file_response(row):
-    with row.file.open("rb") as fh:
-        return pdf_file_response(fh.read(), row.name)
+    """Файл с диска потоком: базу почти не трогает (одна строка), память не забивает."""
+    from django.http import FileResponse
 
-
-def _with_lock(key, build, stale):
-    """Один процесс собирает файл; остальные в это время получают прежнюю версию, если она есть."""
-    from django.core.cache import cache
-
-    if not cache.add(key, 1, 180) and stale is not None and stale.file:
-        return stale
-    try:
-        return build()
-    finally:
-        cache.delete(key)
+    return FileResponse(row.file.open("rb"), as_attachment=True, filename=row.name, content_type="application/pdf")
 
 
 def public_event_protocol(request, competition_id, event_id):
+    """Готовый PDF утверждённого вида: файл собран в фоне при утверждении, здесь только отдаётся с диска."""
     from .models import PublishedProtocol
-    from .services import published
 
-    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
-                              pk=event_id, competition_id=competition_id, competition__published=True,
-                              results_official_at__isnull=False)
-    stale = PublishedProtocol.objects.filter(event=event).first()
-    try:
-        row = _with_lock(f"rs-pdf:{event.pk}", lambda: published.event_protocol(event, request.build_absolute_uri("/")),
-                         stale)
-    except PdfUnavailable:
-        raise Http404("PDF недоступен")
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event_id=event_id,
+                            competition__published=True, event__results_official_at__isnull=False)
+    if not row.file:
+        raise Http404("Протокол ещё готовится")
     return _published_file_response(row)
 
 
 def public_collection(request, competition_id):
     from .models import PublishedProtocol
-    from .services import published
 
-    competition = get_object_or_404(Competition, pk=competition_id, published=True)
-    stale = PublishedProtocol.objects.filter(competition=competition, event__isnull=True).first()
-    try:
-        row = _with_lock(f"rs-pdf:all:{competition.pk}",
-                         lambda: published.collection_protocol(competition, request.build_absolute_uri("/")), stale)
-    except PdfUnavailable:
-        raise Http404("PDF недоступен")
-    if row is None:
-        raise Http404("Утверждённых протоколов пока нет")
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event__isnull=True,
+                            competition__published=True)
+    if not row.file:
+        raise Http404("Протокол ещё готовится")
     return _published_file_response(row)

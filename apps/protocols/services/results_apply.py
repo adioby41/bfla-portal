@@ -274,6 +274,8 @@ def recompute_event(event) -> None:
         from apps.athletes.services import portal_results
 
         portal_results.sync_event_safely(event)
+        from apps.protocols.services import published as _published
+        _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
     # Результаты изменились (ввод секретаря, оператора, приём из Lynx): готовые страницы онлайна устарели,
     # зрители получают сигнал обновиться
     from apps.lynx.services import push

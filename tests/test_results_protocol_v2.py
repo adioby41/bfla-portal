@@ -64,33 +64,46 @@ def test_collection_has_cover_tech_page_and_roster(db, admin_client, comp):
         assert part in text, part
 
 
-def test_public_protocol_only_for_confirmed_events(db, admin_client, client, comp):
+def test_public_protocol_only_for_confirmed_events(db, admin_client, client, comp, django_capture_on_commit_callbacks):
+    from apps.protocols.services import published
+
     comp.published = True
     comp.save()
     run = _results(admin_client, comp, confirm=False)
     url = reverse("protocols:public_event_protocol", args=[comp.pk, run.pk])
+    with django_capture_on_commit_callbacks() as callbacks:
+        admin_client.post(reverse("protocols:confirm", args=[run.pk]))
+    assert callbacks                                         # сборка PDF запускается в фоне после утверждения
+    # пока файл не собран: ссылки нет, по адресу 404 (без сборки на лету)
     assert client.get(url).status_code == 404
-    assert client.get(reverse("protocols:public_collection", args=[comp.pk])).status_code == 404
-    admin_client.post(reverse("protocols:confirm", args=[run.pk]))
+    info = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
+    assert reverse("protocols:public_collection", args=[comp.pk]) not in info
+    assert "Официальный протокол" not in client.get(reverse("competitions:detail", args=[comp.pk]),
+                                                    {"tab": "results"}).content.decode()
+    assert published.build_competition(comp) == 2           # вид и сборник
+    assert published.build_competition(comp) == 0           # ничего не поменялось: не пересобирает
     response = client.get(url)
+    body = b"".join(response.streaming_content)
     assert response.status_code == 200 and response["Content-Disposition"].startswith("attachment;")
-    stored = PublishedProtocol.objects.get(event=run)
-    assert stored.size == len(response.content)
-    client.get(url)
-    assert PublishedProtocol.objects.get(event=run).file.name == stored.file.name    # второй раз из готового файла
+    assert PublishedProtocol.objects.get(event=run).size == len(body)
     # правка результата после утверждения: файл пересобирается с новым номером
     item = HeatEntry.objects.filter(heat__event=run).first()
     item.result_value = D("6.50")
     item.save()
     results_apply.recompute_event(run)
-    again = client.get(url)
-    assert ".RS2..v1.pdf" in again["Content-Disposition"]
+    assert published.build_competition(comp) == 2
+    assert ".RS2..v1.pdf" in client.get(url)["Content-Disposition"]
     info = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
-    assert "Итоговые протоколы · все виды" in info and "Итоговый протокол · 60 м М" in info and " KB<" in info
+    assert "Итоговые протоколы" in info and " KB<" in info and url not in info     # одна общая плитка
     assert reverse("protocols:public_collection", args=[comp.pk]) in info
     results = client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "results"}).content.decode()
     assert "Официальные результаты" in results and "Официальный протокол" in results and url in results
     assert client.get(reverse("protocols:public_collection", args=[comp.pk])).status_code == 200
+    # утверждение снято: файл вида убирается
+    admin_client.post(reverse("protocols:confirm", args=[run.pk]), {"action": "withdraw"})
+    published.build_competition(comp)
+    assert not PublishedProtocol.objects.filter(competition=comp).exists()
+    assert client.get(url).status_code == 404
 
 
 def test_records_strip_labels(comp):

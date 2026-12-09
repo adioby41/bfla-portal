@@ -113,10 +113,13 @@ def _results_html(competition) -> str:
     events = competition.events.select_related("discipline", "age_group")
     official = events.filter(results_official_at__isnull=False)
     stamp = official.aggregate(n=Count("pk"), last=Max("results_official_at"))
+    from apps.protocols.models import PublishedProtocol
+
     items = HeatEntry.objects.filter(heat__event__competition=competition).aggregate(n=Count("pk"), last=Max("updated_at"))
-    key = "results-tab:{}:{}:{}:{}:{}".format(
+    pdfs = PublishedProtocol.objects.filter(competition=competition).aggregate(n=Count("pk"), last=Max("created_at"))
+    key = "results-tab:{}:{}:{}:{}:{}:{}:{}".format(
         competition.pk, stamp["n"], stamp["last"] and stamp["last"].timestamp(),
-        items["n"], items["last"] and items["last"].timestamp())
+        items["n"], items["last"] and items["last"].timestamp(), pdfs["n"], pdfs["last"] and pdfs["last"].timestamp())
     html = cache.get(key)
     if html is not None:
         return html
@@ -142,6 +145,9 @@ def _render_results(competition, official) -> str:
     from apps.scoring.services import standings as team_standings
     from apps.scoring.services import wa_top as wa_top_service
 
+    from apps.protocols.services.published import ready_events
+
+    ready = ready_events(competition)
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
         rows = [i for i in team_standings.overall_items(event) if i.result]
@@ -150,7 +156,7 @@ def _render_results(competition, official) -> str:
                 item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку
             item.aff = item.entry_row.affiliation(competition)
         if rows:
-            results_blocks.append({"event": event, "rows": rows,
+            results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
                                    "has_wind": any(i.wind is not None for i in rows)})
     return render_to_string("competitions/_results.html", {
         "results_blocks": results_blocks,
@@ -228,11 +234,11 @@ def detail(request, pk):
                        .values_list("athlete_id", "athlete__sex"))  # без order_by distinct считал бы строки заявок
         stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
                  "women": sum(1 for _, s in athletes if s == "F")}
-    protocols_list = []
+    results_protocol = None
     if tab == "info":
         from apps.protocols.services import published
 
-        protocols_list = published.info_list(competition)
+        results_protocol = published.collection_tile(competition)
     results_html = ""
     if tab == "results":
         results_html = mark_safe(_results_html(competition))  # HTML собран своим шаблоном с автоэкранированием
@@ -247,7 +253,7 @@ def detail(request, pk):
         "stats": stats,
         "meet_table": meet_table,
         "results_html": results_html,
-        "protocols_list": protocols_list,
+        "results_protocol": results_protocol,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
         "competition": competition,
         "tab": tab,

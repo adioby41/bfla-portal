@@ -302,26 +302,46 @@ def field_table(b, items, marks: dict, *, team_cols: bool, wind: bool) -> Table:
     return t
 
 
+HEIGHT_COL_MM = 8.2            # одна высота в сетке: «XXO» помещается
+
+
+def _grid_html(values: list[str], per_line: int, cls: str, col_mm: float = 8.2) -> str:
+    """Сетка высот строками по per_line колонок одной ширины: что не влезло — во вторую строку (как у WA)."""
+    lines = [values[i:i + per_line] for i in range(0, len(values), per_line)] or [[]]
+    out = []
+    for line in lines:
+        cells = "".join(str(format_html('<td class="{}">{}</td>', cls, v)) for v in line)
+        cells += f'<td class="{cls}"></td>' * (per_line - len(line))
+        out.append(f"<tr>{cells}</tr>")
+    cols = f'<col style="width:{col_mm}mm">' * per_line
+    return mark_safe(f'<table class="grid" style="width:{round(per_line * col_mm, 2)}mm"><colgroup>{cols}</colgroup>'
+                     + "".join(out) + "</table>")
+
+
 def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, team_cols: bool) -> Table:
-    """Высота и шест: сетка высот в той же таблице, что места."""
-    n = len(heights) + (1 if jump_off else 0)
-    tail = [Col("Рез.", 12, "l"), Col("Разр.", 9, "c")] + ([Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else [])
-    fixed = 7 + 9 + 17 + sum(c.width for c in tail) + PAD_MM * (4 + len(tail))
-    free = PAGE_MM - fixed
-    hw = round(max(5.2, min(9.0, (free - 40) / max(n, 1))), 2)
-    head = [Col("М", 7, "pl"), Col("№", 9, "c"), Col("Фамилия, имя, команда", None), Col("Дата рожд.", 17)]
-    grid = [Col(h, hw, "att h") for h in heights] + ([Col("ПО", hw, "att h")] if jump_off else [])
-    # сначала итоговый результат и разряд, потом сетка высот
-    t = Table(head + tail[:2] + grid + tail[2:], kind="height")
+    """Высота и шест: колонки как в остальных видах (фамилия фиксированной ширины), затем сетка высот;
+    не влезающие высоты переносятся второй строкой."""
+    values_head = list(heights) + (["ПО"] if jump_off else [])
+    head = [Col("М", 7, "pl"), Col("№", 9, "c"), Col("Фамилия, имя, команда", 46), Col("Дата рожд.", 17),
+            Col("Рез.", 13, "l"), Col("Разр.", 9, "c")]
+    tail = [Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else []
+    grid_mm = PAGE_MM - sum(c.width for c in head + tail) - PAD_MM * (len(head) + len(tail))
+    n = max(len(values_head), 1)
+    per_line = max(1, int(grid_mm // HEIGHT_COL_MM))
+    if n > per_line:                                    # не влезли: две строки поровну (как у WA)
+        per_line = -(-n // 2)
+    col_mm = round(min(HEIGHT_COL_MM, grid_mm / per_line) - 0.01, 2)
+    grid = Col(_grid_html(values_head, per_line, "gh", col_mm), grid_mm, "grid")
+    t = Table(head + [grid] + tail, kind="height")
     for item in items:
         name = format_html('{}<span class="team">{}</span>', item.athlete.full_name, getattr(item, "affiliation", ""))
         cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c"),
                  _cell(name, "nm"), _cell(dob(item.athlete), "num sm"),
                  _cell(result_cell(item, marks.get(item.entry_row_id, "")), "res"), _cell(item.rank, "c")]
-        for c in getattr(item, "hj_cells", []):
-            cells.append(_cell(c, "att"))
+        values = list(getattr(item, "hj_cells", []))
         if jump_off:
-            cells.append(_cell(item.jump_off_text if item.jump_off else "", "att sm"))
+            values.append(item.jump_off_text if item.jump_off else "")
+        cells.append(_cell(_grid_html(values, per_line, "gc", col_mm), "grid"))
         if team_cols:
             cells += [_cell(participation(item), "c"),
                       _cell(format_html("<b>{}</b>", item.points) if item.points else "", "num r")]
