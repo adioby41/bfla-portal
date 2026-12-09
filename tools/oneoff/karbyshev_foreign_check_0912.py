@@ -5,7 +5,7 @@ from apps.protocols.services.results_apply import is_belarusian
 
 DRY = True
 
-ids = set(HeatEntry.objects.filter(heat__event__competition_id=6, is_relay=False).values_list("athlete_id", flat=True))
+ids = set(HeatEntry.objects.filter(heat__event__competition_id=6).values_list("athlete_id", flat=True))
 for a in Athlete.objects.filter(pk__in=ids).select_related("region", "citizenship").order_by("last_name"):
     if not is_belarusian(a):
         r = a.region
