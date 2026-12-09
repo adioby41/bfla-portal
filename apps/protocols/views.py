@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -600,6 +600,78 @@ def _prepare_results(block, points=None):
         heat.wind_value = next((i.wind for i in items if i.wind is not None), None)
 
 
+TRACK_GROUPS = ("run", "hurdles", "steeple", "walk")
+
+
+def _results_sections(b, points) -> None:
+    """Итоговый протокол нового образца: сводная таблица (бег в несколько кругов или забегов), затем круги
+    от финала к забегам; каждый забег той же формы, что финал."""
+    from apps.live.services.board import qualifiers
+    from apps.scoring.services import standings as team_standings
+
+    from .services import result_doc as rd
+
+    event = b["event"]
+    competition = event.competition
+    team = competition.team_scoring
+    group = b["group"]
+    heats = b["heats"]
+    by_pk = {i.pk: i for h in heats for i in h.entries.all()}
+    overall = []
+    for o in team_standings.overall_items(event):
+        item = by_pk.get(o.pk)
+        if item is None:
+            continue
+        o.affiliation, o.points = item.affiliation, item.points
+        overall.append(o)
+    b["overall"] = overall
+    rounds = sorted({h.round for h in heats})
+    marks = {r: qualifiers(event, r) for r in rounds if r != rounds[-1]} if rounds else {}
+    winds = {h.pk: h.wind_value for h in heats}
+    wind = b["wind_applies"]
+    reaction = b["show_reaction"]
+    summary = None
+    track_like = group in TRACK_GROUPS or group == "relay"
+    if track_like and group != "relay" and (len(rounds) > 1 or len(heats) > 1):
+        names = [(r, {Heat.Round.HEATS: "Забеги", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}[r])
+                 for r in rounds]
+        if len(rounds) == 1:
+            names = [(rounds[0], "Результат")]
+        by_round = {r: {i.entry_row_id: i for h in heats if h.round == r for i in h.entries.all()} for r in rounds}
+        summary = rd.summary_table(b, overall, names, by_round, marks, winds, team_cols=team, wind=wind)
+    b["summary"] = summary
+    sections = []
+    single = len(heats) == 1
+    for rnd in sorted(rounds, reverse=True):
+        for heat in [h for h in heats if h.round == rnd]:
+            items = heat.sorted_entries
+            team_cols = team and summary is None and rnd == rounds[-1]
+            rmarks = marks.get(rnd, {})
+            if group == "relay":
+                table = rd.relay_table(b, items, team_cols=team_cols, show_reaction=reaction)
+            elif group in TRACK_GROUPS:
+                table = rd.track_table(b, items, rmarks, team_cols=team_cols, show_reaction=reaction)
+            elif group == "jump_v":
+                table = rd.height_table(b, items, getattr(heat, "hj_heights", []), getattr(heat, "hj_jump_off", False),
+                                        rmarks, team_cols=team_cols)
+            elif group in ("jump_h", "throw"):
+                table = rd.field_table(b, items, rmarks, team_cols=team_cols,
+                                       wind=group == "jump_h" and not competition.is_indoor)
+            else:
+                table = rd.simple_table(b, items, team_cols=team_cols,
+                                        head="Сумма" if group == "combined" else "Результат")
+            title = "" if single else heat.label
+            if not title and not single:
+                title = advance.round_name(event, rnd)
+            sections.append({"title": title, "heat": heat, "table": table,
+                             "wind": rd.wind_text(heat.wind_value) if wind and heat.wind_value is not None else ""})
+    b["sections"] = sections
+    b["badge"] = rd.implement_badge(event)
+    b["recs"] = rd.records_strip(event, b["records_box"])
+    days = sorted({timezone.localtime(h.start_at).date() for h in heats if h.start_at})
+    b["days"] = days
+
+
 def _image_uri(field) -> str:
     """Картинка для WeasyPrint: файл с диска, не зависит от публичных адресов."""
     if not field:
@@ -610,13 +682,13 @@ def _image_uri(field) -> str:
         return ""
 
 
-def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kind.START):
+def _pdf_context(blocks, competition, kind, user):
+    """Выпуск, логотипы и данные итогового протокола для каждого блока."""
     for b in blocks:
-        b["doc"] = documents.issue(b["event"], kind, request.user)
+        b["doc"] = documents.issue(b["event"], kind, user)
         b["logo_uri"] = _image_uri(competition.protocol_logo)
         b["bfla_uri"] = _bfla_logo_uri()
         b["partners_uri"] = _image_uri(competition.partners_image)
-    template = TEMPLATES[kind]
     if kind == ProtocolIssue.Kind.RESULTS:
         points = {}
         if competition.team_scoring:
@@ -625,18 +697,147 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
             points = team_standings.points_by_item(competition)
         for b in blocks:
             _prepare_results(b, points)
-    if len(blocks) == 1:
-        filename = f"{blocks[0]['doc']['name']}.pdf"
+            _results_sections(b, points)
+
+
+def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kind.START, collection=False):
+    from .services import result_doc
+
+    _pdf_context(blocks, competition, kind, request.user)
+    template = TEMPLATES[kind]
+    if blocks and not collection and len({b["event"].pk for b in blocks}) == 1:
+        filename = result_doc.event_file_name(competition, blocks[0]["doc"]["name"])
     context = {"competition": competition, "blocks": blocks, "pdf": True}
     try:
-        content = _render_blocks(template, context, request.build_absolute_uri("/"))
+        if kind == ProtocolIssue.Kind.RESULTS:
+            content = render_results(competition, blocks, request.build_absolute_uri("/"), collection=collection)
+        else:
+            content = _render_blocks(template, context, request.build_absolute_uri("/"))
     except PdfUnavailable:
         # Без WeasyPrint (локально на Windows) отдаём ту же страницу для печати из браузера
         context["pdf"] = False
+        context.update(_results_page_context(competition, blocks) if kind == ProtocolIssue.Kind.RESULTS else {})
         return render(request, template, context)
+    return pdf_file_response(content, filename)
+
+
+def pdf_file_response(content: bytes, filename: str) -> HttpResponse:
+    """PDF скачивается сразу под именем документа (KARB26_AT-….RS1..v1.pdf)."""
     response = HttpResponse(content, content_type="application/pdf")
-    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(filename)}"
+    response["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(filename)}"
     return response
+
+
+def _results_page_context(competition, blocks) -> dict:
+    from .services import result_doc
+
+    first = blocks[0] if blocks else {}
+    s, e = competition.start_date, competition.end_date
+    dates = (f"{s:%d.%m.%Y}" if s == e else f"{s:%d}–{e:%d.%m.%Y}" if (s.year, s.month) == (e.year, e.month)
+             else f"{s:%d.%m}–{e:%d.%m.%Y}")
+    legend = list(result_doc.LEGEND)
+    if competition.meet_records_id:
+        legend.append(("MR", result_doc.meet_record_label(competition).lower()))
+    if competition.team_scoring:
+        legend.append(("к / л / в/к", "командный зачёт / лично / вне конкурса"))
+    return {"fonts": _fonts_css(), "legend": legend, "dates": dates, "code": result_doc.file_code(competition), "logo_uri": first.get("logo_uri", ""),
+            "bfla_uri": first.get("bfla_uri") or _bfla_logo_uri(), "partners_uri": first.get("partners_uri", ""),
+            "issued": first.get("doc", {}).get("issued", "")}
+
+
+def render_results(competition, blocks, base_url, collection=False) -> bytes:
+    """Итоговый протокол: каждый вид отдельно («Лист N из M» по виду); сборник — титул, техническая страница
+    с содержанием, виды, список участников с тренерами."""
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+
+    from .services import result_doc
+
+    template = TEMPLATES[ProtocolIssue.Kind.RESULTS]
+    base = {"competition": competition, "pdf": True, **_results_page_context(competition, blocks)}
+    parts = [render_pdf(template, {**base, "part": "event", "blocks": [b]}, base_url=base_url) for b in blocks]
+    if not collection:
+        if len(parts) == 1:
+            return parts[0]
+    else:
+        people = result_doc.participants(blocks, competition)
+        roster = render_pdf(template, {**base, "part": "roster", "teams": people, "doc_name": "AT-ENTRY"},
+                            base_url=base_url) if people else None
+        cover = render_pdf(template, {**base, "part": "cover", "blocks": blocks}, base_url=base_url)
+        tech_ctx = {**base, "part": "tech", "stats": result_doc.tech_stats(blocks), "chiefs": _chiefs(competition),
+                    "team_totals": _team_totals(competition), "doc_name": "AT-TECH"}
+        tech_pages = 1
+        for _ in range(2):          # содержание с номерами страниц: техническая страница может занять больше листа
+            page, toc = 2 + tech_pages, []
+            for b, part in zip(blocks, parts):
+                toc.append({"title": b["title"], "badge": b.get("badge", ""), "page": page})
+                page += len(PdfReader(BytesIO(part)).pages)
+            if roster:
+                toc.append({"title": "Список участников с тренерами", "badge": "", "page": page})
+            tech = render_pdf(template, {**tech_ctx, "toc": toc}, base_url=base_url)
+            pages = len(PdfReader(BytesIO(tech)).pages)
+            if pages == tech_pages:
+                break
+            tech_pages = pages
+        parts = [cover, tech] + parts + ([roster] if roster else [])
+    writer = PdfWriter()
+    for part in parts:
+        writer.append(BytesIO(part))
+    try:
+        writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+    except Exception:  # noqa: BLE001  не критично: файл просто будет больше
+        pass
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def _fonts_css() -> str:
+    """PT Sans из static: WeasyPrint читает файлы с диска."""
+    from django.contrib.staticfiles import finders
+
+    out = []
+    for weight, style, name in ((400, "normal", "Regular"), (700, "normal", "Bold"), (400, "italic", "Italic"),
+                                (700, "italic", "BoldItalic")):
+        path = finders.find(f"fonts/pt-sans/PTSans-{name}.ttf")
+        if path:
+            out.append(f"@font-face {{ font-family: 'PT Sans'; font-weight: {weight}; font-style: {style}; "
+                       f"src: url('{Path(path).as_uri()}') format('truetype'); }}")
+    return "\n".join(out)
+
+
+def _chiefs(competition) -> list[dict]:
+    """ГСК для технической страницы: главный судья и главный секретарь из раздела «Судейство»."""
+    rows = []
+    try:
+        from apps.judging.models import CompetitionJudging
+        from apps.judging.services.staffing import chiefs
+
+        cj = CompetitionJudging.objects.filter(competition=competition).first()
+        found = chiefs(cj) if cj else {}
+    except Exception:  # noqa: BLE001  судейство не заведено — строки для подписи остаются пустыми
+        found = {}
+    for role, title in (("chief_judge", "Главный судья"), ("chief_secretary", "Главный секретарь")):
+        user = found.get(role)
+        rows.append({"title": title, "name": (user.get_full_name() or user.get_username()) if user else ""})
+    return rows
+
+
+def _team_totals(competition) -> list[dict]:
+    if not competition.team_scoring:
+        return []
+    from apps.scoring.services import standings as team_standings
+
+    try:
+        totals, _ = team_standings.standings(competition, official_only=True)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for n, t in enumerate(totals, 1):
+        out.append({"place": t.rank or n, "team": t.team, "points": f"{t.total:f}".rstrip("0").rstrip(".")
+                    if "." in f"{t.total:f}" else f"{t.total:f}"})
+    return [r for r in out if r["team"]]
 
 
 def _render_blocks(template, context, base_url) -> bytes:
@@ -686,21 +887,26 @@ def _round_blocks(event: CompetitionEvent) -> list[dict]:
     return blocks
 
 
-def _events_for_pdf(competition, day):
+def _events_for_pdf(competition, day, kind=None, official_only=False):
     events = (
         competition.events.select_related("discipline", "age_group")
         .filter(heats__isnull=False).distinct()
         .order_by("start_at", "lynx_number")
     )
-    return [b for e in events
-            if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)
-            for b in _round_blocks(e)]
+    if official_only:
+        events = events.filter(results_official_at__isnull=False)
+    picked = [e for e in events if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)]
+    if kind == ProtocolIssue.Kind.RESULTS:
+        return [_event_block(e) for e in picked]          # итоговый: все круги вида в одном протоколе
+    return [b for e in picked for b in _round_blocks(e)]
 
 
 def _event_pdf(request, event_id, kind):
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
                               pk=event_id)
     _organizer(request, event)
+    if kind == ProtocolIssue.Kind.RESULTS:
+        return _pdf_response(request, [_event_block(event)], event.competition, "", kind)
     blocks = _round_blocks(event)
     wanted = request.GET.get("round", "")
     if wanted.isdecimal():
@@ -713,9 +919,11 @@ def _competition_pdf(request, competition_id, kind):
     competition = get_object_or_404(Competition, pk=competition_id)
     _organizer(request, competition)
     day = request.GET.get("day")
-    prefix = FILE_PREFIX[kind]
-    return _pdf_response(request, _events_for_pdf(competition, day), competition,
-                         f"{prefix}_{competition.pk}{'_' + day if day else ''}.pdf", kind)
+    from .services.result_doc import collection_file_name
+
+    return _pdf_response(request, _events_for_pdf(competition, day, kind), competition,
+                         collection_file_name(competition, kind, day), kind,
+                         collection=kind == ProtocolIssue.Kind.RESULTS)
 
 
 @login_required
@@ -880,3 +1088,54 @@ def upload_lif(request, competition_id):
         else:
             messages.success(request, f"{f.name}: загружено результатов {report.applied}.")
     return redirect("protocols:start", competition_id=competition.pk)
+
+
+# ─── итоговые протоколы для публики ──────────────────────────────────────────────────────────────────────
+
+def _published_file_response(row):
+    with row.file.open("rb") as fh:
+        return pdf_file_response(fh.read(), row.name)
+
+
+def _with_lock(key, build, stale):
+    """Один процесс собирает файл; остальные в это время получают прежнюю версию, если она есть."""
+    from django.core.cache import cache
+
+    if not cache.add(key, 1, 180) and stale is not None and stale.file:
+        return stale
+    try:
+        return build()
+    finally:
+        cache.delete(key)
+
+
+def public_event_protocol(request, competition_id, event_id):
+    from .models import PublishedProtocol
+    from .services import published
+
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id, competition_id=competition_id, competition__published=True,
+                              results_official_at__isnull=False)
+    stale = PublishedProtocol.objects.filter(event=event).first()
+    try:
+        row = _with_lock(f"rs-pdf:{event.pk}", lambda: published.event_protocol(event, request.build_absolute_uri("/")),
+                         stale)
+    except PdfUnavailable:
+        raise Http404("PDF недоступен")
+    return _published_file_response(row)
+
+
+def public_collection(request, competition_id):
+    from .models import PublishedProtocol
+    from .services import published
+
+    competition = get_object_or_404(Competition, pk=competition_id, published=True)
+    stale = PublishedProtocol.objects.filter(competition=competition, event__isnull=True).first()
+    try:
+        row = _with_lock(f"rs-pdf:all:{competition.pk}",
+                         lambda: published.collection_protocol(competition, request.build_absolute_uri("/")), stale)
+    except PdfUnavailable:
+        raise Http404("PDF недоступен")
+    if row is None:
+        raise Http404("Утверждённых протоколов пока нет")
+    return _published_file_response(row)

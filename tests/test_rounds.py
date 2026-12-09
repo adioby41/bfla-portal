@@ -534,7 +534,7 @@ def test_results_protocol_in_start_protocol_style(db, admin_client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     run = comp.events.get(discipline__code="run-60")
     page = admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk])).content.decode()
-    assert "Итоговый протокол" in page and 'class="recbox"' in page and "Результат" in page and "colgroup" in page
+    assert "Итоговый протокол" in page and 'class="rt track"' in page and "Результат" in page and "colgroup" in page
 
 
 def test_results_protocol_shows_points_for_team_scoring(db, admin_client, comp):

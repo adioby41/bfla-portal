@@ -872,3 +872,14 @@ a.jg-stat:hover { background: #2C2D6B; }
   .jg-band { padding: 48px 16px; }
 }
 .jg-table .sub, .jg-row .sub { text-transform: none; letter-spacing: 0; }
+/* Итоговые протоколы на «Информации»: название, ниже «PDF, 107 KB», справа «Скачать» */
+.dl-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #E3E3EA; }
+.dl-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 2px; border-bottom: 1px solid #E3E3EA; }
+.dl-list b { font-weight: 600; display: block; }
+.dl-list small { color: #8A8A99; font-size: 13px; }
+.dl-list a { color: var(--link); font-weight: 700; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* Вкладка «Результаты»: плашка утверждённого вида с кнопкой официального протокола */
+.official-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 6px; padding: 10px 14px; background: #F3F4FB; border-radius: 12px; }
+.official-bar .ok { color: #1F8A4C; font-weight: 600; }
+.official-bar .when { color: #6B6B7B; font-size: 14px; flex: 1; }
+.official-bar .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 38px; padding: 0 16px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; }

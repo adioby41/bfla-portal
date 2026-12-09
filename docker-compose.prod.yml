@@ -50,6 +50,8 @@ services:
     command: python manage.py run_scheduler
     environment:
       REDIS_URL: redis://redis:6379/0
+    volumes:
+      - media:/app/media             # итоговые протоколы PDF собираются в фоне и лежат в media
     depends_on:
       db:
         condition: service_healthy

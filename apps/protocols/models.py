@@ -215,3 +215,28 @@ class RoundDraft(models.Model):
 
     def __str__(self):
         return f"{self.event} · черновик {self.get_round_display()}"
+
+
+class PublishedProtocol(models.Model):
+    """Готовый PDF итогового протокола для публики: вид (event) или весь сборник (event пусто).
+    Файл пересобирается, когда меняются результаты вида или шапка (source_hash)."""
+
+    competition = models.ForeignKey("competitions.Competition", on_delete=models.CASCADE,
+                                    related_name="published_protocols")
+    event = models.ForeignKey(CompetitionEvent, on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="published_protocols")
+    name = models.CharField("имя файла", max_length=120)
+    file = models.FileField("PDF", upload_to="protocols/published/")
+    size = models.PositiveIntegerField("размер, байт", default=0)
+    source_hash = models.CharField(max_length=40)
+    created_at = models.DateTimeField("сформирован", auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["competition", "event"], name="published_protocol_unique"),
+                       models.UniqueConstraint(fields=["competition"], condition=models.Q(event__isnull=True),
+                                               name="published_collection_unique")]
+        verbose_name = "опубликованный протокол"
+        verbose_name_plural = "опубликованные протоколы"
+
+    def __str__(self):
+        return self.name

@@ -90,6 +90,7 @@
   <section class="card stack">
     <h2>Документы и контакты</h2>
     <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.file_code %}
     </div>
     <div class="imgfields">
       {% include "competitions/manage/_image_field.html" with field=form.image current=competition.image specs=cover_specs %}

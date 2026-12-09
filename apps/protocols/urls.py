@@ -6,6 +6,9 @@ from . import views
 app_name = "protocols"
 
 urlpatterns = [
+    path("competitions/<int:competition_id>/protocols/<int:event_id>.pdf", views.public_event_protocol,
+         name="public_event_protocol"),
+    path("competitions/<int:competition_id>/protocols/all.pdf", views.public_collection, name="public_collection"),
     path("competitions/<int:competition_id>/start/", views.start_overview, name="start"),
     path("competitions/<int:competition_id>/results/", views.results_overview, name="results_overview"),
     path("competitions/<int:competition_id>/results/confirm-all/", views.confirm_all_results, name="confirm_all"),
