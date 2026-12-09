@@ -116,3 +116,8 @@ def test_title_names():
     assert cf.is_title("Belarus Indoor Championships, Mogilyov (i)", feb, "WA")
     assert not cf.is_title("Belarus U20 Indoor Championships, Mogilyov (i)", feb, "WA")
     assert not cf.is_title("Belarus Indoor Combined Events Championships, Gomel (i)", feb, "WA")
+
+
+def test_dna_is_not_championship():
+    feb = date(2023, 2, 10)
+    assert not cf.is_title("Соревнования по программе DNA в рамках Открытого Чемпионата Республики Беларусь по легкой атлетике в помещении", feb, "")

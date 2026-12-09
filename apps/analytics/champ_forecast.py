@@ -37,7 +37,7 @@ NOT_SENIOR = re.compile(r"U\s?\d\d|молод|юниор|юнош|ветеран
 # Название чемпионата в протоколах бывает разным: «Чемпионат РБ», «… Республики Беларусь», «Открытый чемпионат Беларуси
 # … в помещении» (2019, 2020, 2023). Многоборья, первенства, области и города — не он.
 TITLE = re.compile(r"чемпионат\w*\s+(рб|республики\s+беларусь|беларуси)\b", re.I)
-NOT_TITLE = re.compile(r"первенств|многобор|метани|ветеран|надежды|област|г\.\s*(минск|брест)|города", re.I)
+NOT_TITLE = re.compile(r"первенств|многобор|метани|ветеран|надежды|област|г\.\s*(минск|брест)|города|\bDNA\b|\bДЛА\b|динамическ", re.I)
 INDOOR = re.compile(r"помещени|панорам", re.I)
 WA_TITLE = re.compile(r"^Belarus Indoor Championships", re.I)
 FIRST_YEAR = 2010
@@ -410,10 +410,14 @@ def load() -> tuple[dict, list[Champ], dict]:
             continue
         rows[(day.year, d.code, people[a], source in ("WA", "EA"))][a].append(
             (rnd, None if value is None else float(value), place, day))
-    # WA — только там, где протокола чемпионата нет (или от него в базе обрывок: меньше 3 участников)
-    full = {k[:3] for k, v in rows.items() if not k[3] and len(v) >= 3}
-    rows = {k[:3]: v for k, v in rows.items() if (not k[3] and (k[:3] in full or (*k[:3], True) not in rows))
-            or (k[3] and k[:3] not in full)}
+    # Протокол + WA: в протоколах 2011–2017 многих участников нет в базе спортсменов, а в WA их места есть.
+    # Спортсмен из протокола берётся по протоколу, из WA — только если в протоколе его нет. Места у обоих настоящие.
+    merged = {}
+    for (year, code, sex, wa), athletes in sorted(rows.items(), key=lambda kv: kv[0][3]):
+        dst = merged.setdefault((year, code, sex), {})
+        for a, xs in athletes.items():
+            dst.setdefault(a, xs)
+    rows = merged
     for code in histories:
         for h in histories[code].values():
             h.sort()
