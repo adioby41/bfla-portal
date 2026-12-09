@@ -90,7 +90,9 @@ for a in ArchiveCompetition.objects.order_by("-start_date"):
 # 7. дубль архива ОДМ Могилёв 2018
 head("7. ДУБЛЬ АРХИВА #1135 / #1364")
 for pk in (1135, 1364):
-    a = ArchiveCompetition.objects.get(pk=pk)
+    a = ArchiveCompetition.objects.filter(pk=pk).first()
+    if not a:
+        continue
     qs = ProtocolResult.objects.filter(archive_competition=a)
     print(f"   #{pk} {a.name} {a.start_date}–{a.end_date} {a.level} {a.city} sources={a.sources!r} строк={qs.count()}")
     print("      файлы:", dict(Counter(qs.values_list("source", flat=True))))
