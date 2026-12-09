@@ -651,19 +651,21 @@ def _results_sections(b, points) -> None:
             items = heat.sorted_entries
             team_cols = team and summary is None and rnd == rounds[-1]
             rmarks = marks.get(rnd, {})
+            # полоски 1-2-3: только в финале; если есть сводная таблица и нет финала — только в ней
+            medals = rnd == Heat.Round.FINAL if len(rounds) > 1 else (summary is None)
             if group == "relay":
-                table = rd.relay_table(b, items, team_cols=team_cols, show_reaction=reaction)
+                table = rd.relay_table(b, items, team_cols=team_cols, show_reaction=reaction, medals=medals)
             elif group in TRACK_GROUPS:
-                table = rd.track_table(b, items, rmarks, team_cols=team_cols, show_reaction=reaction)
+                table = rd.track_table(b, items, rmarks, team_cols=team_cols, show_reaction=reaction, medals=medals)
             elif group == "jump_v":
                 table = rd.height_table(b, items, getattr(heat, "hj_heights", []), getattr(heat, "hj_jump_off", False),
-                                        rmarks, team_cols=team_cols)
+                                        rmarks, team_cols=team_cols, medals=medals)
             elif group in ("jump_h", "throw"):
                 table = rd.field_table(b, items, rmarks, team_cols=team_cols,
-                                       wind=group == "jump_h" and not competition.is_indoor)
+                                       wind=group == "jump_h" and not competition.is_indoor, medals=medals)
             else:
                 table = rd.simple_table(b, items, team_cols=team_cols,
-                                        head="Сумма" if group == "combined" else "Результат")
+                                        head="Сумма" if group == "combined" else "Результат", medals=medals)
             title = "" if single else heat.label
             if not title and not single:
                 title = advance.round_name(event, rnd)

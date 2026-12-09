@@ -196,7 +196,7 @@ def _person_cells(b, item, *, lane: bool, dob_col: bool = True) -> list[dict]:
     cells = [_cell(item.place if item.place is not None else "", "pl")]
     if lane:
         cells.append(_cell(item.position, "num c"))
-    cells.append(_cell(item.entry_row.bib or "", "num c"))
+    cells.append(_cell(item.entry_row.bib or "", "num c bib"))
     cells.append(_cell(item.athlete.full_name, "nm"))
     if dob_col:
         cells.append(_cell(dob(item.athlete), "num sm"))
@@ -213,11 +213,12 @@ def _tail_cells(item, *, with_rank: bool, team_cols: bool) -> list[dict]:
     return out
 
 
-def _row_cls(item, extra: str = "") -> str:
-    return " ".join(p for p in (MEDAL.get(item.place) if not item.status else "", extra) if p)
+def _row_cls(item, extra: str = "", medals: bool = True) -> str:
+    """Полоски 1-2-3 только в итоговых местах (финал, сводная таблица), не в забегах и квалификации."""
+    return " ".join(p for p in (MEDAL.get(item.place) if medals and not item.status else "", extra) if p)
 
 
-def track_table(b, items, marks: dict, *, team_cols: bool, show_reaction: bool) -> Table:
+def track_table(b, items, marks: dict, *, team_cols: bool, show_reaction: bool, medals: bool = True) -> Table:
     """Забег или финал: одна форма таблицы для всех забегов вида."""
     head, tail = _base_cols(b, lane=True, team_cols=team_cols)
     cols = head + [Col("Результат", 22, "l")] + ([Col("Реакция", 13, "r")] if show_reaction else []) + tail
@@ -228,11 +229,11 @@ def track_table(b, items, marks: dict, *, team_cols: bool, show_reaction: bool) 
         if show_reaction:
             cells.append(_cell(f"{item.reaction:.3f}" if item.reaction is not None else "", "num r dim"))
         cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
-        t.rows.append({"cls": _row_cls(item), "cells": cells})
+        t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
     return t
 
 
-def relay_table(b, items, *, team_cols: bool, show_reaction: bool) -> Table:
+def relay_table(b, items, *, team_cols: bool, show_reaction: bool, medals: bool = True) -> Table:
     """Эстафета: строка команды, под ней состав в 4 ровные колонки."""
     tail = [Col("Разр.", 9, "c")] + ([Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else [])
     cols = ([Col("М", 7, "pl"), Col("Дор" if b["has_lanes"] else "Пор", 8, "c"), Col("Команда · состав по этапам", None),
@@ -246,7 +247,7 @@ def relay_table(b, items, *, team_cols: bool, show_reaction: bool) -> Table:
             cells.append(_cell(f"{item.reaction:.3f}" if item.reaction is not None else "", "num r dim"))
         cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
         members = [{"name": a.full_name, "year": a.birth_year or ""} for a in item.relay_members]
-        t.rows.append({"cls": _row_cls(item, "team"), "cells": cells, "members": members, "span": len(cols) - 2})
+        t.rows.append({"cls": _row_cls(item, "team", medals=medals), "cells": cells, "members": members, "span": len(cols) - 2})
     return t
 
 
@@ -270,7 +271,7 @@ def attempt_cells(item, n: int = 6, wind: bool = True) -> list[dict]:
     return out
 
 
-def field_table(b, items, marks: dict, *, team_cols: bool, wind: bool) -> Table:
+def field_table(b, items, marks: dict, *, team_cols: bool, wind: bool, medals: bool = True) -> Table:
     """Горизонтальные прыжки и метания: все попытки, ветер под каждой (на стадионе в прыжках)."""
     n = max([6] + [len(i.attempts) for i in items if isinstance(i.attempts, list)])
     n = min(n, 6)
@@ -283,7 +284,7 @@ def field_table(b, items, marks: dict, *, team_cols: bool, wind: bool) -> Table:
     t = Table(head + mid + att + tail, kind="field")
     for item in items:
         name = format_html('{}<span class="team">{}</span>', item.athlete.full_name, getattr(item, "affiliation", ""))
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c"),
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
                  _cell(name, "nm"), _cell(dob(item.athlete), "num sm")]
         res = result_cell(item, marks.get(item.entry_row_id, ""))
         if shown and wind and item.wind is not None:
@@ -298,7 +299,7 @@ def field_table(b, items, marks: dict, *, team_cols: bool, wind: bool) -> Table:
         if team_cols:
             cells += [_cell(participation(item), "c"),
                       _cell(format_html("<b>{}</b>", item.points) if item.points else "", "num r")]
-        t.rows.append({"cls": _row_cls(item), "cells": cells})
+        t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
     return t
 
 
@@ -318,7 +319,7 @@ def _grid_html(values: list[str], per_line: int, cls: str, col_mm: float = 8.2) 
                      + "".join(out) + "</table>")
 
 
-def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, team_cols: bool) -> Table:
+def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, team_cols: bool, medals: bool = True) -> Table:
     """Высота и шест: колонки как в остальных видах (фамилия фиксированной ширины), затем сетка высот;
     не влезающие высоты переносятся второй строкой."""
     values_head = list(heights) + (["ПО"] if jump_off else [])
@@ -335,7 +336,7 @@ def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, t
     t = Table(head + [grid] + tail, kind="height")
     for item in items:
         name = format_html('{}<span class="team">{}</span>', item.athlete.full_name, getattr(item, "affiliation", ""))
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c"),
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
                  _cell(name, "nm"), _cell(dob(item.athlete), "num sm"),
                  _cell(result_cell(item, marks.get(item.entry_row_id, "")), "res"), _cell(item.rank, "c")]
         values = list(getattr(item, "hj_cells", []))
@@ -345,18 +346,18 @@ def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, t
         if team_cols:
             cells += [_cell(participation(item), "c"),
                       _cell(format_html("<b>{}</b>", item.points) if item.points else "", "num r")]
-        t.rows.append({"cls": _row_cls(item), "cells": cells})
+        t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
     return t
 
 
-def simple_table(b, items, *, team_cols: bool, head: str = "Результат") -> Table:
+def simple_table(b, items, *, team_cols: bool, head: str = "Результат", medals: bool = True) -> Table:
     """Многоборье (только сумма), шоссе, кросс: место, спортсмен, результат."""
     h, tail = _base_cols(b, lane=False, team_cols=team_cols)
     t = Table(h + [Col(head, 20, "l")] + tail, kind="simple")
     for item in items:
         cells = _person_cells(b, item, lane=False) + [_cell(result_cell(item), "res")]
         cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
-        t.rows.append({"cls": _row_cls(item), "cells": cells})
+        t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
     return t
 
 
