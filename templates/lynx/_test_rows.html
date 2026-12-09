@@ -1,0 +1,17 @@
+<div class="table-scroll"><table class="list">
+  <tr><th>Ноутбук</th><th>Канал</th><th>Связь</th><th>Таймер</th><th>Пакетов</th><th>Байт</th><th>Как понял портал</th><th>Последние данные</th></tr>
+  {% for f in feeds %}
+  <tr>
+    <td><b>{{ f.node }}</b>{% if f.app %}<div class="muted small">{{ f.app }}</div>{% endif %}</td>
+    <td class="mono">{{ f.ch }}{% if f.nb %} {{ f.nb }}{% endif %}</td>
+    <td>{% if f.live %}<span class="badge open">на связи</span>{% else %}<span class="muted">был в {{ f.last_seen|date:"H:i:s" }}</span>{% endif %}</td>
+    <td class="mono">{% if f.timer_at %}<b style="font-size:1.6em{% if not f.timer_fresh %};opacity:.4{% endif %}">{{ f.timer|default:"—" }}</b><div class="muted small">{{ f.timer_at|date:"H:i:s" }}</div>{% elif f.ch == "field_board" %}<span class="muted">—</span>{% endif %}</td>
+    <td class="mono">{{ f.packets }}</td>
+    <td class="mono">{{ f.bytes }}</td>
+    <td class="small">{% for line in f.parsed %}<div>{{ line }}</div>{% empty %}{% if f.tail and f.ch != "reaction" %}<span class="badge">не разобрано</span>{% else %}<span class="muted">—</span>{% endif %}{% endfor %}</td>
+    <td>{% if f.tail %}<pre class="mono small" style="max-height:12em;max-width:48em;overflow:auto;white-space:pre-wrap;margin:0">{{ f.tail }}</pre>{% else %}<span class="muted">пока ничего</span>{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="8" class="muted">По тестовому ключу ещё никто не подключался.</td></tr>
+  {% endfor %}
+</table></div>

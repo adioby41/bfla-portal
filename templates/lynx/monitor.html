@@ -9,6 +9,43 @@
     <div class="comp-meta">Какие порты на связи и когда пришёл последний пакет. Адрес: portal.bfla.eu, порт по таблице. Счётчики обнуляются каждый день в 0:00. Страница обновляется сама каждые 5 секунд.</div>
   </div>
 </section>
+<section class="card stack">
+  <h2>Тестовый ключ</h2>
+  <p class="muted small">Чтобы проверить связь до соревнования: вставьте этот ключ в Сборщик LIMIT. Данные по нему никуда не записываются, их видно только в таблице ниже (обновляется каждую секунду, таймер попытки из field_board — как в онлайне). Ключ работает в любой день.</p>
+  {% if test_key %}
+  <div class="row-gap"><input id="test-key" class="mono" value="{{ test_key.key }}" readonly style="min-width:360px" onclick="this.select()">
+    <button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('test-key').value);this.textContent='Скопировано'">Скопировать</button></div>
+  {% endif %}
+  <div class="row-gap">
+    <form method="post" action="{% url 'lynx:test_key' %}">{% csrf_token %}<input type="hidden" name="action" value="issue">
+      <button class="btn small {% if not test_key %}primary{% endif %}"{% if test_key %} onclick="return confirm('Выпустить новый тестовый ключ? Старый перестанет работать, данные теста сотрутся.')"{% endif %}>{% if test_key %}Новый тестовый ключ{% else %}Создать тестовый ключ{% endif %}</button></form>
+    {% if feeds %}<form method="post" action="{% url 'lynx:test_key' %}">{% csrf_token %}<input type="hidden" name="action" value="clear"><button class="btn small">Очистить данные теста</button></form>{% endif %}
+  </div>
+  <div hx-get="{% url 'lynx:test_key' %}" hx-trigger="every 1s" hx-swap="innerHTML">{% include "lynx/_test_rows.html" %}</div>
+</section>
+
+<section class="card stack">
+  <h2>Ключи для Сборщиков LIMIT</h2>
+  <p class="muted small">Ключ у каждого соревнования свой. Нажмите «Ключ» у нужного соревнования: там его можно создать, скопировать и включить приём.</p>
+  {% if keys %}
+  <div class="table-scroll"><table class="list">
+    <tr><th>Соревнование</th><th>Даты</th><th>Ключ</th><th>Приём</th><th></th></tr>
+    {% for c in keys %}
+    <tr>
+      <td>{{ c.name }}</td>
+      <td class="mono">{{ c.start_date|date:"d.m" }}–{{ c.end_date|date:"d.m.Y" }}</td>
+      <td>{% if c.lynx_key_at %}<span class="badge ok">есть</span> <span class="muted small">{{ c.lynx_key_at|date:"d.m H:i" }}</span>{% else %}<span class="muted">нет</span>{% endif %}</td>
+      <td>{% if c.lynx_live %}<span class="badge ok">включён</span>{% else %}<span class="muted">выключен</span>{% endif %}</td>
+      <td><a class="btn small {% if not c.lynx_key_at %}primary{% endif %}" href="{% url 'lynx:ingest' c.pk %}">Ключ</a></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="muted">Нет соревнований на ближайшие 60 дней.</p>
+  {% endif %}
+</section>
+
+<h2>Старые порты</h2>
 <section class="card stack" hx-get="{% url 'lynx:monitor' %}?day={{ day }}" hx-trigger="every 5s" hx-swap="innerHTML">
   {% include "lynx/_monitor_rows.html" %}
 </section>

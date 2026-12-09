@@ -84,6 +84,84 @@ def test_check_past_fixes_level(db):
     assert item.status == "confirmed" and item.level == "republic" and not item.official
 
 
+def _confirm(client, email):
+    """Открыть ссылку подтверждения из последнего письма на этот адрес."""
+    from django.core import mail
+    body = [m for m in mail.outbox if m.to == [email]][-1].body
+    link = body.split("http://testserver")[1].split()[0]
+    return client.get(link)
+
+
+BECOME = {"last": "Сидорова", "first": "Анна", "birth": "1990-05-06", "sex": "F", "email": "anna@example.org",
+          "phone": "1", "password": "Pass-12345", "consent": "on"}
+
+
+def test_become_needs_email_confirmation(db, client):
+    """Анкета без входа: учётная запись выключена до ссылки из письма, коллегия её не видит, ссылка одноразовая."""
+    from django.contrib.auth import get_user_model
+    from django.core import mail
+    from django.urls import reverse
+    brest, _ = regions()
+    chair = user("chair")
+    grants.grant(chair, "reg_chair", region=brest)
+    client.post(reverse("judging:become"), {**BECOME, "region": brest.pk})
+    anna = get_user_model().objects.get(email="anna@example.org")
+    assert not anna.is_active and not client.login(username="anna@example.org", password="Pass-12345")
+    client.force_login(chair)
+    assert "Сидорова" not in client.get(reverse("judging:review")).content.decode()
+    assert not any(m.to == [chair.email] for m in mail.outbox if chair.email)
+    client.logout()
+    link = [m for m in mail.outbox if m.to == ["anna@example.org"]][-1].body.split("http://testserver")[1].split()[0]
+    assert client.get(link.replace("/become/", "/become/x").rstrip("/") + "/").status_code in (400, 404)
+    assert client.get(link).url == reverse("judging:me")
+    anna.refresh_from_db()
+    assert anna.is_active
+    client.logout()
+    assert client.get(link).status_code == 400                           # второй раз ссылка не работает
+    client.force_login(chair)
+    assert "Сидорова Анна" in client.get(reverse("judging:review")).content.decode()
+
+
+def test_become_same_answer_for_taken_email(db, client):
+    """По ответу сайта нельзя узнать, зарегистрирован ли адрес: страница одна, письмо уходит владельцу."""
+    from django.core import mail
+    from django.urls import reverse
+    brest, _ = regions()
+    taken = user("taken")
+    taken.email = "taken@example.org"
+    taken.save()
+    r = client.post(reverse("judging:become"), {**BECOME, "email": "taken@example.org", "region": brest.pk})
+    assert r.status_code == 200 and "Проверьте почту" in r.content.decode()
+    assert not Judge.objects.exists()
+    assert mail.outbox[-1].to == ["taken@example.org"] and "уже есть" in mail.outbox[-1].body
+
+
+def test_become_honeypot_and_rate_limit(db, client):
+    from django.core.cache import cache
+    from django.urls import reverse
+    brest, _ = regions()
+    cache.clear()
+    client.post(reverse("judging:become"), {**BECOME, "region": brest.pk, "website": "http://spam"})
+    assert not Judge.objects.exists()
+    for n in range(6):
+        r = client.post(reverse("judging:become"), {**BECOME, "email": f"a{n}@example.org", "region": brest.pk})
+    assert Judge.objects.count() == 5 and "Слишком много анкет" in r.content.decode()
+    cache.clear()
+
+
+def test_unconfirmed_dropped_after_days(db, client):
+    from datetime import timedelta
+
+    from django.contrib.auth import get_user_model
+    from django.urls import reverse
+    from django.utils import timezone
+    brest, _ = regions()
+    client.post(reverse("judging:become"), {**BECOME, "region": brest.pk})
+    assert "0" in registry.drop_unconfirmed()
+    assert "1" in registry.drop_unconfirmed(now=timezone.now() + timedelta(days=registry.UNCONFIRMED_DAYS + 1))
+    assert not Judge.objects.exists() and not get_user_model().objects.filter(email="anna@example.org").exists()
+
+
 def test_become_page_flow(db, client):
     from django.urls import reverse
     brest, _ = regions()
@@ -93,6 +171,9 @@ def test_become_page_flow(db, client):
         "email": "anna@example.org", "phone": "+375291112233", "password": "Pass-12345",
         "specializations": ["run", "jumps"], "category": JudgeCategory.objects.get(code="first").pk,
         "category_date": "2022-03-01", "document": "77", "public": "on", "consent": "on"})
+    assert r.status_code == 200 and "Проверьте почту" in r.content.decode()
+    assert client.get(reverse("judging:me")).status_code == 302          # пока почта не подтверждена, входа нет
+    r = _confirm(client, "anna@example.org")
     assert r.status_code == 302 and r.url == reverse("judging:me")
     page = client.get(reverse("judging:me")).content.decode()
     assert "Анкета у председателя коллегии" in page and "ждёт сверки" in page
@@ -153,7 +234,9 @@ def test_notifications_and_invite(db, client):
     client.post(reverse("judging:become"), {
         "last": "Сидорова", "first": "Анна", "birth": "1990-05-06", "sex": "F", "region": brest.pk,
         "email": "anna@example.org", "phone": "1", "password": "Pass-12345", "consent": "on"})
-    assert [m.to for m in mail.outbox] == [["chair@example.org"]]
+    assert [m.to for m in mail.outbox] == [["anna@example.org"]]           # сначала подтверждение почты
+    _confirm(client, "anna@example.org")
+    assert [m.to for m in mail.outbox][1:] == [["chair@example.org"]]
     client.force_login(chair)
     j = Judge.objects.get()
     client.post(reverse("judging:decide", args=[j.pk]), {"action": "confirm"})
@@ -189,7 +272,8 @@ def test_category_file_and_warecs(db, client, settings, tmp_path):
         "email": "anna@example.org", "phone": "+375291112233", "password": "Pass-12345",
         "category": JudgeCategory.objects.get(code="first").pk, "category_date": "2022-03-01", "document": "77",
         "category_file": pdf, "warecs_at": "2025-01-10", "public": "on", "consent": "on"})
-    assert r.status_code == 302
+    assert r.status_code == 200
+    _confirm(client, "anna@example.org")
     j = Judge.objects.get()
     award = j.awards.get()
     assert award.file.name.startswith("judging/awards/") and j.warecs_at == date(2025, 1, 10)

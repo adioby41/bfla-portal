@@ -79,7 +79,7 @@ def _url(name, pattern, ids, brest):
 # Свои страницы: кабинет, свои спортсмены, создание своей заявки. Чужого в них нет, это проверяют другие тесты.
 OWN = {
     "rep": {"entries:my", "athletes:my", "athletes:add", "athletes:add_template", "athletes:upload", "entries:start"},
-    "org": {"entries:my", "competitions:manage", "lynx:monitor", "entries:start"},
+    "org": {"entries:my", "competitions:manage", "lynx:monitor", "lynx:test_key", "entries:start"},
 }
 
 

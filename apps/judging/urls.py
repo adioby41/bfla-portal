@@ -8,6 +8,7 @@ urlpatterns = [
     path("judges/", views.home, name="home"),
     path("judges/list/", views.registry_list, name="registry"),
     path("judges/become/", views.become, name="become"),
+    path("judges/become/<uidb64>/<token>/", views.confirm, name="confirm"),
     path("judges/me/", views.me, name="me"),
     path("judges/me/search/", views.competition_search, name="search"),
     path("judges/review/", views.review, name="review"),

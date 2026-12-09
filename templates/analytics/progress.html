@@ -4,6 +4,9 @@
 {% block head %}<meta name="robots" content="noindex, nofollow">
 <style>
 .an-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.an-sub { margin-top: 8px; padding-top: 8px; border-top: 1px solid #E3E3EA; }
+.an-sub .btn.sel { background: #E9E9F5; color: #232357; border-color: #3A3BA8; }
+.an-hint { margin: 8px 0 0; font-size: 14px; color: #3A3BA8; }
 .an-filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .an-filters .row-gap { flex-wrap: wrap; }
 .an-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
@@ -32,13 +35,9 @@
 {% endblock %}
 {% block content %}
 <section class="card stack">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <h1>Прогресс и отбор</h1>
-    <a class="btn small" href="{% url 'analytics:index' %}">← Аналитика</a>
-  </div>
-  <p class="muted small" style="margin:0">Подраздел по плану аналитики результатов: решения по резерву, тренерам и регионам — по цифрам прогресса, а не только по месту на последнем старте. Видно только администраторам федерации.{% if built_at %} Данные на {{ built_at|date:"d.m.Y H:i" }}.{% endif %}</p>
-  <p class="muted small">Лучший результат сезона по виду, без ручного времени и попутного ветра больше +2,0; детский снаряд и юношеские барьеры — отдельной кривой. Возраст — год сезона минус год рождения. Цифры — основа для обсуждения на тренерском совете, а не автоматическое решение.</p>
-  <nav class="an-tabs">{% for url, label, on in nav %}<a class="btn small{% if on %} dark{% endif %}" href="{{ url }}{% if '?' in url %}&{% else %}?{% endif %}season={{ season }}">{{ label }}</a>{% endfor %}</nav>
+  <div class="row-gap" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h1>Аналитика</h1><a class="btn small" href="{% url 'analytics:speed' %}">Скорость сайта</a></div>
+  <p class="muted small" style="margin:0">Видно только администраторам федерации.{% if built_at %} Данные на {{ built_at|date:"d.m.Y H:i" }}.{% endif %} Лучший результат сезона по виду, без ручного времени и попутного ветра больше +2,0; детский снаряд и юношеские барьеры — отдельно. Возраст — год сезона минус год рождения. Цифры — основа для обсуждения на тренерском совете, а не автоматическое решение.</p>
+  {% include "analytics/_menu.html" %}
 </section>
 
 {% if tab in "curves peers rae orgs goal team" %}
@@ -286,4 +285,76 @@ document.addEventListener("DOMContentLoaded", function () {
 </section>
 {% endif %}
 {% endif %}
+
+{% if tab == "forecast" %}
+<section class="card stack">
+  <h2>Прогноз на {{ target }} год</h2>
+  <p class="muted small">Ожидаемый лучший результат сезона {{ target }} по лучшему результату {{ target|add:"-1" }}. Модель смотрит, как за год менялся результат у всех похожих спортсменов в базе с 2010 года: та же группа видов, тот же возраст, такой же отрыв от личного рекорда и такая же динамика за прошлый год. Сильнейшие сравниваются с сильнейшими: учитывается место в стране (топ-8, топ-24, остальные) и число стартов. Прогноз — медиана этих случаев, «вероятно» — половина случаев (широкий диапазон на 80% — в подсказке при наведении), вероятность — доля случаев, где норматив был бы выполнен. Без ручного времени и попутного ветра больше +2,0. В списке — составы сборной {{ target|add:"-1" }}–{{ target }} и все, у кого прогноз хуже норматива не больше чем на 3%.</p>
+  <div class="an-filters">
+    <div class="row-gap">{% for y in targets %}<a class="btn small{% if y == target %} dark{% endif %}" href="{% querystring target=y %}">{{ y }}</a>{% endfor %}</div>
+    <div class="row-gap"><a class="btn small{% if not f_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% for code, label in sexes %}<a class="btn small{% if code == f_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
+    <div class="row-gap"><a class="btn small{% if not only %} dark{% endif %}" href="{% querystring only=None %}">Все кандидаты</a><a class="btn small{% if only == 'squad' %} dark{% endif %}" href="{% querystring only='squad' %}">Только сборная</a><a class="btn small{% if only == 'std' %} dark{% endif %}" href="{% querystring only='std' %}">С нормативом</a></div>
+  </div>
+  <form method="get" class="an-filters">
+    {% for k, v in query.items %}{% if k != "d" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label class="lbl">Вид <select class="field" name="d" onchange="this.form.submit()"><option value="">Все виды</option>{% for x in f_disciplines %}<option value="{{ x.pk }}"{% if x.pk == f_d %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+    <a class="btn small" href="{% querystring csv='1' %}">Скачать CSV</a>
+  </form>
+  {% if not data.standards %}<p class="muted small">Нормативов на {{ target }} год в базе нет, поэтому вероятностей пока нет. Нормативы и результат 8-го места вносятся в админке: «Нормативы отбора», сезон отбора {{ target }}.</p>{% endif %}
+</section>
+
+{% if data.accuracy.all %}
+<section class="card stack">
+  <h2>Точность модели</h2>
+  <p class="muted small">Проверка на сезонах {{ data.years|first }}–{{ data.years|last }}: для каждого сезона модель училась только на годах до него. Ошибка — среднее отклонение прогноза от настоящего лучшего результата сезона, в процентах. Сравнение с простым правилом «результат = лучший результат прошлого сезона».</p>
+  <div class="an-tiles">
+    {% with a=data.accuracy.all %}<div class="an-tile">Ошибка модели<b>{{ a.model }}%</b><span class="muted small">у правила «= СБ» {{ a.sb }}%</span></div>
+    <div class="an-tile">Модель точнее<b>{{ a.gain }}%</b><span class="muted small">ближе к факту в {{ a.closer }}% случаев</span></div>
+    <div class="an-tile">Факт в вероятном диапазоне<b>{{ a.inside50 }}%</b><span class="muted small">цель 50%; в широком {{ a.inside }}% (цель 80%), проверено {{ a.n }}</span></div>{% endwith %}
+    {% with a=data.accuracy.team %}{% if a %}<div class="an-tile">Только сборная<b>{{ a.model }}%</b><span class="muted small">у «= СБ» {{ a.sb }}%, в вероятном диапазоне {{ a.inside50 }}%, {{ a.n }} случаев</span></div>{% endif %}{% endwith %}
+  </div>
+  <details><summary class="small">По видам</summary>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Пол</th><th class="num">Случаев</th><th class="num">Ошибка модели</th><th class="num">Ошибка «= СБ»</th><th class="num">Точнее на</th><th class="num">Ближе к факту</th><th class="num">В вероятном / широком</th></tr>
+    {% for r in data.accuracy.disciplines %}<tr><td>{{ r.discipline }}</td><td>{{ r.sex }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.model }}%</td><td class="num">{{ r.sb }}%</td><td class="num">{% if r.gain > 0 %}<span class="pg-ok">{{ r.gain }}%</span>{% else %}<span class="pg-no">{{ r.gain }}%</span>{% endif %}</td><td class="num">{{ r.closer }}%</td><td class="num">{{ r.inside50 }}% / {{ r.inside }}%</td></tr>{% endfor %}
+  </table></div></details>
+</section>
+{% endif %}
+
+
+{% if champs %}
+<section class="card stack">
+  <h2>Тенденции финалов ЧМ и ЧЕ</h2>
+  <p class="muted small">Взрослые чемпионаты мира с 2009 года и Европы. «Ждём» — результат на ближайшем чемпионате (ЧМ {{ target }}, ЧЕ следующий): уровень трёх последних финалов плюс тенденция (наклон по всем финалам, одна неудачная гонка его почти не сдвигает). «За 10 лет» — насколько сильнее (+) или слабее (−) стали результаты места за 10 лет. Это 8-е место используется в колонке «Финал ЧМ / ЧЕ» у кандидатов: доля похожих случаев, где спортсмен показал бы такой результат за сезон.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th></th>
+    <th class="num">ЧМ: 8-е последнее</th><th class="num">8-е за 10 лет</th><th class="num">Ждём 8-е</th><th class="num">Ждём 3-е</th><th class="num">Ждём 1-е</th>
+    <th class="num">ЧЕ: 8-е последнее</th><th class="num">Ждём 8-е</th><th class="num">Ждём 3-е</th></tr>
+    {% for r in champs %}<tr><td>{{ r.discipline.name }}</td><td>{% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
+      {% with c=r.WCH %}{% if c %}<td class="num">{{ c.last.eighth|default:"—" }} <span class="muted small">{{ c.last.year }}</span></td>
+      <td class="num">{% if c.eighth_per10 is not None %}{% if c.eighth_per10 > 0 %}+{% endif %}{{ c.eighth_per10 }}%{% else %}—{% endif %}</td>
+      <td class="num"><b>{{ c.eighth }}</b></td><td class="num">{{ c.third }}</td><td class="num">{{ c.first }}</td>{% else %}<td colspan="5" class="muted">—</td>{% endif %}{% endwith %}
+      {% with c=r.ECH %}{% if c %}<td class="num">{{ c.last.eighth|default:"—" }} <span class="muted small">{{ c.last.year }}</span></td><td class="num"><b>{{ c.eighth }}</b> <span class="muted small">{{ c.year }}</span></td><td class="num">{{ c.third }}</td>{% else %}<td colspan="3" class="muted">—</td>{% endif %}{% endwith %}
+    </tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+<section class="card stack">
+  <h2>Кандидаты <span class="muted small">{{ rows|length }}</span></h2>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Состав</th><th class="num">СБ {{ target|add:"-1" }}</th><th class="num">ЛР</th><th class="num">Прогноз</th><th class="num">Вероятно</th><th class="num">Место {{ target|add:"-1" }}</th><th>Финал ЧМ / ЧЕ</th><th>Нормативы</th></tr>
+    {% for r in rows|slice:":600" %}<tr>
+      <td>{{ r.d.name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td>
+      <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.region }}</span></td>
+      <td>{{ r.birth }} <span class="muted small">{{ r.group }}</span></td>
+      <td>{% if r.squad %}<span class="pg-tag flat">{{ r.squad }}</span>{% endif %}</td>
+      <td class="num">{{ r.sb }} <span class="muted small">×{{ r.sb_starts }}</span></td>
+      <td class="num">{{ r.pb }} <span class="muted small">{{ r.pb_year }}</span></td>
+      <td class="num"><b>{{ r.expected }}</b> <span class="muted small">{% if r.pct > 0 %}+{% endif %}{{ r.pct }}%</span></td>
+      <td class="num" title="Половина похожих случаев. Широкий диапазон (80%): {{ r.lo }} – {{ r.hi }}. Похожих случаев: {{ r.n }}">{{ r.lo50 }} – {{ r.hi50 }}</td><td class="num">{{ r.rank|default:"—" }}</td>
+      <td class="wrap">{% for x in r.finals %}<span class="pg-gap{% if x.p >= 0.5 %} done{% endif %}" title="Ожидаемое 8-е место {{ x.mark }}; медаль — {% widthratio x.p_medal 1 100 %}%">{{ x.name }}: {% widthratio x.p 1 100 %}%</span>{% empty %}<span class="muted small">—</span>{% endfor %}</td>
+      <td class="wrap">{% for c in r.checks %}<span class="pg-gap{% if c.p >= 0.5 %} done{% endif %}" title="норматив {{ c.mark }}">{{ c.name }} {{ c.mark }}: {% widthratio c.p 1 100 %}%{% if c.p_final is not None %} · финал {% widthratio c.p_final 1 100 %}%{% endif %}</span>{% empty %}<span class="muted small">—</span>{% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="11" class="muted">Нет кандидатов с результатами в {{ target|add:"-1" }} году.</td></tr>{% endfor %}
+  </table></div>
+  {% if rows|length > 600 %}<p class="muted small">Показаны первые 600 строк, остальные — в CSV или выберите вид.</p>{% endif %}
+</section>
+{% endif %}
+{% if tab == "champ_forecast" %}{% include "analytics/_champ_forecast.html" %}{% endif %}
 {% endblock %}

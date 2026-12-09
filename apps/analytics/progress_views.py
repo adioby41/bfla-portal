@@ -17,28 +17,9 @@ from apps.competitions.models import Discipline
 from . import progress as p
 from . import services as s
 
-TABS = [("data", "Готовность данных"), ("curves", "Возрастные кривые"), ("peers", "Отбор в резерв"),
-        ("rae", "Относительный возраст"), ("signals", "Ранние сигналы"), ("orgs", "Тренеры и регионы"),
-        ("goal", "Цель спортсмена"), ("team", "Сборная")]
-# Меню подраздела по порядку плана: свои вкладки (page) и перенесённые из общей аналитики (index)
-NAV = [("data", "page"), ("quality", "index"), ("curves", "page"), ("age", "index"), ("depth", "index"),
-       ("peers", "page"), ("talents", "index"), ("reserve", "index"), ("juniors", "index"), ("rae", "page"),
-       ("stability", "index"), ("standards", "index"), ("signals", "page"), ("orgs", "page"), ("coaches", "index"),
-       ("team", "page"), ("goal", "page")]
+from .nav import REPLACED, TABS as ALL_TABS, menu, tab_url
 
-
-def nav(current: str, where: str) -> list[tuple[str, str, bool]]:
-    """Ссылки меню подраздела: (адрес, название, текущая)."""
-    from django.urls import reverse
-
-    from .views import PROGRESS_TABS
-
-    labels = dict(TABS + PROGRESS_TABS)
-    out = []
-    for code, view in NAV:
-        url = f"?tab={code}" if view == where else f"{reverse('analytics:' + ('progress' if view == 'page' else 'index'))}?tab={code}"
-        out.append((url, labels[code], code == current))
-    return out
+TABS = [(c, v[0]) for c, v in ALL_TABS.items() if v[1] == "page"]
 SEXES = [("M", "Мужчины"), ("F", "Женщины")]
 ORG_BY = [("region", "Области"), ("school", "Учреждения"), ("coach", "Тренеры")]
 
@@ -56,6 +37,12 @@ def _admin(request):
 def page(request):
     _admin(request)
     g = request.GET
+    if g.get("tab") in REPLACED or (g.get("tab") in ALL_TABS and ALL_TABS[g["tab"]][1] != "page"):
+        from django.shortcuts import redirect
+
+        q = g.copy()
+        q["tab"] = REPLACED.get(g["tab"], g["tab"])
+        return redirect(tab_url(q["tab"]).split("?")[0] + "?" + q.urlencode())
     tab = g.get("tab") if g.get("tab") in dict(TABS) else "data"
     seasons = s.seasons() or [timezone.localdate().year]
     season = _int(g.get("season")) if _int(g.get("season")) in seasons else seasons[0]
@@ -63,7 +50,7 @@ def page(request):
     disciplines = [d for d in s.disciplines_with_results() if d.group != "relay"]
     d_id = _int(g.get("d")) if _int(g.get("d")) in {d.pk for d in disciplines} else None
     d_id = d_id or next((d.pk for d in disciplines if d.code == "run-100"), disciplines[0].pk if disciplines else None)
-    ctx = {"nav": nav(tab, "page"), "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
+    ctx = {"menu": menu(tab), "tab": tab, "seasons": seasons, "season": season, "sex": sex, "sexes": SEXES,
            "disciplines": disciplines, "d": d_id, "query": g.copy(), "built_at": s.built_at()}
     discipline = Discipline.objects.filter(pk=d_id).first()
     if tab in ("curves", "peers") and discipline:
@@ -122,6 +109,104 @@ def page(request):
         if a:
             ctx.update(athlete=a, goals=p.athlete_goals(a, season), group=s.group_of(a.birth_date, season),
                        squad_hist=sorted(p.squads().get(a.pk, {}).items()))
+    elif tab == "forecast":
+        return forecast_tab(request, ctx)
+    elif tab == "champ_forecast":
+        return champ_forecast_tab(request, ctx)
+    return render(request, "analytics/progress.html", ctx)
+
+
+FORECAST_HEADER = ["ID спортсмена", "ФИО", "Год рождения", "Пол", "Группа", "Регион", "Состав", "Вид", "Снаряд/барьеры",
+                   "СБ прошлого сезона", "Стартов", "ЛР", "Год ЛР", "Место в стране", "Прогноз", "Вероятно: хуже", "Вероятно: лучше", "Широкий (80%): хуже",
+                   "Широкий (80%): лучше",
+                   "Изменение, %", "Похожих случаев", "Отбор", "Норматив", "Вероятность норматива, %",
+                   "8-е место", "Вероятность финала, %", "Финалы ЧМ/ЧЕ (прогноз 8-го места, вероятность, вероятность медали)"]
+
+
+def _pct(v):
+    return "" if v is None else round(v * 100)
+
+
+def _champ_table(target, only_code, sex):
+    """Тенденции финалов ЧМ и ЧЕ по видам из прогноза: строка — вид и пол, колонки — ЧМ и ЧЕ."""
+    from .champs import trends
+    from .progress import fmt
+
+    by_code = {d.code: d for d in Discipline.objects.all()}
+    out = {}
+    for (champ, code, sx), t in trends(target).items():
+        if (sex and sx != sex) or (only_code and code != only_code) or code not in by_code:
+            continue
+        d = by_code[code]
+        row = out.setdefault((d.sort_order, d.name, sx), {"discipline": d, "sex": sx})
+        cell = {"year": t["year"], "history": t["history"]}
+        for place in ("first", "third", "eighth"):
+            pr = t[place]
+            cell[place] = fmt(pr["value"], t["unit"]) if pr else "—"
+            cell[place + "_per10"] = pr.get("per10") if pr else None
+        last = t["history"][-1]
+        cell["last"] = last
+        row[champ] = cell
+    return [out[k] for k in sorted(out)]
+
+
+def forecast_tab(request, ctx):
+    from . import forecast as f
+
+    g = request.GET
+    default = f.default_target()
+    target = _int(g.get("target")) if _int(g.get("target")) in range(default - 8, default + 2) else default
+    data = f.forecast(target)
+    names = {d.pk: d for d in Discipline.objects.filter(pk__in={r["discipline"] for r in data["rows"]})}
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else ""
+    d_id = _int(g.get("d"))
+    only = g.get("only") if g.get("only") in ("squad", "std") else ""
+    rows = [r for r in data["rows"] if (not sex or r["sex"] == sex) and (not d_id or r["discipline"] == d_id)
+            and (only != "squad" or r["squad"]) and (only != "std" or r["checks"])]
+    for r in rows:
+        r["d"] = names[r["discipline"]]
+    if g.get("csv"):
+        writer = csv.writer(_Echo(), delimiter=";")
+
+        def stream():
+            yield "\ufeff"
+            yield writer.writerow(FORECAST_HEADER)
+            for r in rows:
+                base = [r["athlete"], r["name"], r["birth"], r["sex"], r["group"], r["region"], r["squad"], r["d"].name,
+                        r["implement"], r["sb"], r["sb_starts"], r["pb"], r["pb_year"], r["rank"], r["expected"], r["lo50"], r["hi50"], r["lo"], r["hi"],
+                        str(r["pct"]).replace(".", ","), r["n"]]
+                finals = "; ".join(f"{x['name']}: {x['mark']} — {_pct(x['p'])}%, медаль {_pct(x['p_medal'])}%"
+                                   for x in r["finals"])
+                for c in r["checks"] or [None]:
+                    extra = ["", "", "", "", ""] if c is None else [c["name"], c["mark"], _pct(c["p"]), c["final"],
+                                                                    _pct(c["p_final"])]
+                    yield writer.writerow(base + extra + [finals])
+        response = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="bfla-forecast-{target}.csv"'
+        return response
+    ctx["champs"] = _champ_table(target, names[d_id].code if d_id in names else "", sex)
+    used = sorted({r["discipline"] for r in data["rows"]}, key=lambda k: (names[k].sort_order, names[k].name))
+    ctx.update(data=data, rows=rows, target=target, targets=[default - 1, default], f_sex=sex, f_d=d_id, only=only,
+               f_disciplines=[names[k] for k in used], hide_seasons=True)
+    return render(request, "analytics/progress.html", ctx)
+
+
+def champ_forecast_tab(request, ctx):
+    """Прогноз чемпионата РБ в помещении: вид и пол, год (прошлые — проверка с фактом)."""
+    from . import champ_forecast as cf
+
+    g = request.GET
+    today = timezone.localdate()
+    events = cf.events()
+    code = g.get("ev") if g.get("ev") in {d.code for d in events} else "run-60"
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else "M"
+    held = cf.champ_years()
+    target = cf.target_year(held, today)
+    years = [target] + sorted((y for y in held if y < target), reverse=True)[:8]
+    year = _int(g.get("year")) if _int(g.get("year")) in years else target
+    data = cf.event_forecast(code, sex, year, today)
+    ctx.update(cf=data, cf_events=events, cf_code=code, cf_years=years, cf_year=year, cf_target=target, f_sex=sex,
+               cf_acc=cf.accuracy(target), hide_seasons=True)
     return render(request, "analytics/progress.html", ctx)
 
 

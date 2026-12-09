@@ -30,6 +30,10 @@
 		root * /srv/reports
 		file_server
 	}
+	# «..» в адресе файла не пропускаем ни к Caddy, ни к Django: иначе открытая папка
+	# (/media/athletes/../documents/…) могла бы отдать закрытый документ.
+	@media_traversal path_regexp media_traversal `(?i)^/media/.*(\.\.|%2e)`
+	respond @media_traversal 400
 	@public_media path /media/competitions/* /media/athletes/*
 	handle @public_media {
 		# Загруженные файлы не выполняют скрипты (html или svg вместо картинки) и тип не угадывается по содержимому.

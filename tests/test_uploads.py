@@ -73,3 +73,21 @@ def test_competition_page_has_social_preview(db, client):
     assert 'og:image" content="http://testserver/media/competitions/images/cover.jpg"' in page
     online = client.get(f"/competitions/{comp.pk}/online/").content.decode()
     assert "og:title\" content=\"Онлайн-результаты · " in online
+
+
+def test_private_media_not_reachable_through_public_folder(db, client, settings, tmp_path):
+    """«athletes/%2e%2e/documents/…» раньше проходило проверку как открытая папка и отдавало закрытый документ."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    (tmp_path / "athletes").mkdir()
+    (tmp_path / "competitions").mkdir()
+    (tmp_path / "documents").mkdir()
+    (tmp_path / "judging" / "proof").mkdir(parents=True)
+    (tmp_path / "documents" / "secret.pdf").write_bytes(b"%PDF secret")
+    (tmp_path / "judging" / "proof" / "p.pdf").write_bytes(b"%PDF proof")
+    for url in ("/media/documents/secret.pdf",
+                "/media/athletes/%2e%2e/documents/secret.pdf",
+                "/media/athletes/..%2fdocuments/secret.pdf",
+                "/media/competitions/%2e%2e/judging/proof/p.pdf",
+                "/media/fouls/%2e%2e/documents/secret.pdf"):
+        assert client.get(url).status_code in (403, 404), url
+    assert client.get("/media/../../etc/passwd").status_code == 404

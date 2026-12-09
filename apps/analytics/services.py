@@ -737,9 +737,17 @@ def championships(discipline_id: int, sex: str, indoor: bool) -> dict:
             cell = by_year[r.date.year].get(r.place)
             if cell is None or _better(d.lower_is_better, r.value, cell.value):
                 by_year[r.date.year][r.place] = r
+    # места, которых в базе нет (иностранцы на открытом чемпионате), — из протоколов: ChampionshipGuest
+    from .models import ChampionshipGuest
+
+    for gst in ChampionshipGuest.objects.filter(discipline=d, sex=sex, indoor=indoor, place__in=CHAMP_PLACES):
+        if gst.place not in by_year[gst.year]:
+            gst.athlete = None
+            by_year[gst.year][gst.place] = gst
     years = sorted(by_year)
     rows = [{"year": y, "cells": [by_year[y].get(p) for p in CHAMP_PLACES]} for y in years]
-    series = {p: [float(by_year[y][p].value) if p in by_year[y] else None for y in years] for p in CHAMP_PLACES}
+    series = {p: [float(by_year[y][p].value) if p in by_year[y] and by_year[y][p].value is not None else None
+                  for y in years] for p in CHAMP_PLACES}
     return {"discipline": d, "rows": rows, "years": years, "series": series, "lower": d.lower_is_better}
 
 

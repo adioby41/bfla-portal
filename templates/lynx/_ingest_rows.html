@@ -1,0 +1,15 @@
+<h2>Ноутбуки</h2>
+<div class="table-scroll"><table class="list">
+  <tr><th>Ноутбук</th><th>Каналы</th><th>Последний seq</th><th>Последнее подтверждение</th><th>Состояние</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><b>{{ r.node }}</b>{% if r.app %}<div class="muted small">{{ r.app }}</div>{% endif %}</td>
+    <td>{{ r.channels|join:", " }}</td>
+    <td class="mono">{% if r.seq %}{{ r.seq }}{% else %}—{% endif %}</td>
+    <td class="mono">{% if r.acked_at %}{{ r.acked_at|date:"H:i:s" }}{% else %}—{% endif %}</td>
+    <td>{% if r.refused %}<span class="badge">отказано: канал занят «{{ r.refused }}»</span>{% elif r.live %}<span class="badge open">на связи</span>{% else %}<span class="muted">не на связи с {{ r.seen|date:"H:i" }}</span>{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5" class="muted">Ни один Сборщик ещё не подключался.</td></tr>
+  {% endfor %}
+</table></div>
