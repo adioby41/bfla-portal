@@ -33,7 +33,17 @@ with transaction.atomic():
     d200 = Discipline.objects.get(code="run-200")
     qs = ProtocolResult.objects.filter(source="2024__июнь__BLR_Championships_Outdoor_2024.pdf", discipline__code="run-200-sh")
     ids = list(qs.values_list("athlete_id", flat=True))
-    print("2. 200 м манеж -> 200 м:", qs.update(discipline=d200))
+    moved = dup = 0
+    for r in qs:
+        if ProtocolResult.objects.filter(athlete_id=r.athlete_id, discipline=d200, date=r.date, result=r.result,
+                                         round=r.round).exists():
+            r.delete()  # такой же результат на 200 м уже есть (например, из WA)
+            dup += 1
+        else:
+            r.discipline = d200
+            r.save(update_fields=["discipline"])
+            moved += 1
+    print(f"2. 200 м манеж -> 200 м: перенесено {moved}, уже было на 200 м (дубль убран) {dup}")
 
     # 3
     a, b = ArchiveCompetition.objects.filter(pk=1135).first(), ArchiveCompetition.objects.filter(pk=1364).first()
