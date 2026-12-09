@@ -121,8 +121,8 @@ def test_meet_record_shown_in_protocol_profile_and_competition(admin_client, cli
     monkeypatch.setattr(protocol_views, "render_pdf", no_pdf)
     event, items = _run(admin_client, meet, ["6.85"])
     html = admin_client.get(reverse("protocols:event_results_pdf", args=[event.pk])).content.decode()
-    assert "Рекорд турнира" in html and "Старый Рекордсмен" in html     # рамка: рекорд до соревнования
-    assert '<span class="rec-mark">MR</span>' in html and "MR рекорд турнира" in html
+    assert "Рекорд чемпионата" in html and "Старый Рекордсмен" in html  # чемпионат: «Рекорд чемпионата», не «турнира»
+    assert '<span class="mark">MR</span>' in html and "MR рекорд чемпионата" in html
     start = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
     assert "Рекорд турнира" in start and "6.90" in start
     info = client.get(reverse("competitions:detail", args=[meet.pk]), {"tab": "info"}).content.decode()

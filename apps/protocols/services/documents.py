@@ -44,6 +44,8 @@ def document_name(event, kind: str, number: int, version: int, heat_letter: str 
     sex = {"F": "W", "X": "X"}.get(event.sex, "M")
     heats = event.heats.all()
     rnd = "f" if all(h.round == Heat.Round.FINAL for h in heats) else "h"
+    if kind == ProtocolIssue.Kind.RESULTS and any(h.round == Heat.Round.FINAL for h in heats):
+        rnd = "f"                       # итоговый протокол вида с финалом: все круги в одном документе
     age = event.age_group.category if event.age_group.category != "SEN" else ""
     return f"AT-{discipline_code(d)}-{sex}-{rnd}-{age}-{heat_letter}--.{kind}{number}..v{version}"
 
@@ -52,8 +54,13 @@ def _hash(data) -> str:
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def content_key(event) -> str:
+def content_key(event, kind: str = "") -> str:
+    """Состав забегов; у итогового протокола ещё и результаты: правка результата поднимает номер документа."""
+    results = kind == ProtocolIssue.Kind.RESULTS
     return _hash([[h.round, h.number, h.start_at, [[i.position, i.athlete_id, i.entry_row.bib]
+                                                  + ([i.result, i.place, i.status, i.status_note, str(i.wind),
+                                                      str(i.reaction), i.attempts, i.rank, i.record, i.meet_record,
+                                                      i.jump_off] if results else [])
                                                   for i in h.entries.all()]] for h in event.heats.all()])
 
 
@@ -64,7 +71,7 @@ def layout_key(competition) -> str:
 
 def issue(event, kind: str, user) -> dict:
     """Запись о выпуске: тот же состав и шапка дают тот же номер и время, изменения поднимают номер или версию."""
-    content, layout = content_key(event), layout_key(event.competition)
+    content, layout = content_key(event, kind), layout_key(event.competition)
     last = ProtocolIssue.objects.filter(event=event, kind=kind).order_by("-issued_at", "-pk").first()
     if last and last.content_hash == content and last.layout_hash == layout:
         record = last

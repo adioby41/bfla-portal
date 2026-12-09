@@ -1,0 +1,436 @@
+"""Итоговый протокол нового образца (макет v4, утверждён Димой 09.12.2026): данные для шаблона results_pdf.html.
+
+Блоки появляются только когда для них есть данные: очки и «Уч.» при командном зачёте, ветер на стадионе,
+реакция в спринте, попытки, сетка высот, рекорды, логотипы, партнёры. Таблица — список колонок (заголовок,
+ширина в мм, класс) и строки с ячейками, чтобы забеги и финал были одной формы."""
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+
+MEDAL = {1: "g1", 2: "g2", 3: "g3"}
+PAGE_MM = 190                       # ширина листа A4 без полей
+PAD_MM = 2                          # внутренние отступы ячейки слева и справа вместе
+
+LEGEND = [
+    ("DNS", "не стартовал"), ("DNF", "не финишировал"), ("DQ", "дисквалифицирован (с пунктом правил)"),
+    ("NM", "нет засчитанной попытки"), ("O / X / –", "взятая высота / неудачная попытка / пропуск"),
+    ("r", "снялся с соревнований"), ("Q / q", "вышел в следующий круг по месту / по времени или результату"),
+    ("*", "ветер больше +2,0 м/с или ручной хронометраж"), ("NR", "рекорд Беларуси"),
+]
+
+
+# ─── имена файлов ──────────────────────────────────────────────────────────────────────────────────────
+
+def file_code(competition) -> str:
+    """KARB26 из настроек соревнования, без кода — C и номер соревнования."""
+    return (competition.file_code or "").strip().upper() or f"C{competition.pk}"
+
+
+def event_file_name(competition, doc_name: str) -> str:
+    """KARB26_AT-5KW-M-f-U18---.RS1..v1.pdf"""
+    return f"{file_code(competition)}_{doc_name}.pdf"
+
+
+def collection_file_name(competition, kind: str, day: str | None = None) -> str:
+    """Сборник: KARB26_AT-ALL.RS.pdf, за день KARB26_AT-DAY1.RS.pdf (номер дня от начала соревнований)."""
+    part = "ALL"
+    if day:
+        from datetime import date
+
+        try:
+            part = f"DAY{(date.fromisoformat(day) - competition.start_date).days + 1}"
+        except ValueError:
+            part = "ALL"
+    return f"{file_code(competition)}_AT-{part}.{kind}.pdf"
+
+
+# ─── шапка вида ────────────────────────────────────────────────────────────────────────────────────────
+
+def _kg_text(kg: float) -> str:
+    if kg < 1:
+        return f"{round(kg * 1000)} г"
+    return f"{kg:g}".replace(".", ",") + " кг"
+
+
+IMPLEMENT_NAME = {"shot-put": "ядро", "discus": "диск", "javelin": "копьё", "hammer": "молот"}
+
+
+def implement_badge(event) -> str:
+    """Плашка у названия вида, если снаряд не взрослый: «ядро 3 кг», «барьеры 76,2 см»."""
+    from apps.athletes.services.protocol_results import ADULT_KG
+    from apps.athletes.services.records import event_kg
+
+    code = event.discipline.code.removesuffix("-sh")
+    kg = event_kg(event)
+    if kg is not None:
+        adult = ADULT_KG.get((code, event.sex))
+        if adult is not None and abs(kg - adult) > 1e-6:
+            return f"{IMPLEMENT_NAME.get(code, 'снаряд')} {_kg_text(kg)}"
+        return ""
+    if event.discipline.group == "hurdles":
+        text = (event.implement or "").strip()
+        if not text and event.age_group.category != "SEN":
+            text = (event.discipline.implement or "").strip()
+        if text:
+            return text if "барьер" in text.lower() else f"барьеры {text}"
+    return ""
+
+
+def meet_record_label(competition) -> str:
+    return "Рекорд чемпионата" if competition.level == "championship" else "Рекорд турнира"
+
+
+def records_strip(event, box: list[dict]) -> list[dict]:
+    """Полоса рекордов: Рекорд РБ (или ВНД для групп) · рекорд чемпионата/турнира · лидер сезона.
+    box — строки records_box + рекорд турнира. Пустые («—») пропускаются."""
+    from apps.athletes.services.records import season_label
+    from . import meet_records
+
+    season = season_label(event)
+    out = []
+    for row in box:
+        if not row or row.get("result") in (None, "", "—"):
+            continue
+        label = row["label"]
+        if label == season:
+            label = "Лидер сезона"
+        elif label == meet_records.TITLE:
+            label = meet_record_label(event.competition)
+        holder = row.get("holder") or ""
+        year = (row.get("date") or "")[-4:]
+        if year and label != "Лидер сезона":
+            holder = f"{holder}, {year}" if holder else year
+        out.append({"label": label, "result": row["result"], "holder": holder})
+    order = {"Лидер сезона": 2}
+    return sorted(out, key=lambda r: order.get(r["label"], 1 if "чемпионата" in r["label"] or "турнира" in r["label"] else 0))
+
+
+# ─── таблицы ───────────────────────────────────────────────────────────────────────────────────────────
+
+@dataclass
+class Col:
+    head: str
+    width: float | None            # мм; None — гибкая (делят остаток)
+    cls: str = ""
+
+
+@dataclass
+class Table:
+    cols: list[Col]
+    rows: list[dict] = field(default_factory=list)
+    kind: str = ""
+
+    def widths(self) -> list[float]:
+        fixed = sum(c.width for c in self.cols if c.width)
+        flex = [c for c in self.cols if not c.width]
+        free = PAGE_MM - fixed - PAD_MM * sum(1 for c in self.cols if "att" not in c.cls)
+        out = []
+        for c in self.cols:
+            out.append(round(c.width, 2) if c.width else round(max(free, 20) / max(len(flex), 1), 2))
+        return out
+
+    @property
+    def colgroup(self) -> list[tuple[Col, float]]:
+        return list(zip(self.cols, self.widths()))
+
+
+def participation(item) -> str:
+    return {"k": "к", "l": "л"}.get(item.entry_row.participation, "в/к")
+
+
+def dob(athlete) -> str:
+    if athlete is None or athlete.birth_date is None or athlete.birth_date.year <= 1900:
+        return ""
+    return f"{athlete.birth_date:%d.%m.%Y}"
+
+
+def result_cell(item, mark: str = "") -> str:
+    """Результат слева, отметка Q/q после цифр и не сдвигает их; рекорды — плашки."""
+    text = item.result or ""
+    if item.status == "DQ" and item.status_note:
+        main = format_html('DQ <span class="dim dqn">{}</span>', item.status_note)
+    else:
+        main = format_html("{}", text)
+    tail = mark_safe("")
+    if mark:
+        tail += format_html('<span class="q">{}</span>', mark)
+    if getattr(item, "record", False):
+        tail += mark_safe('<span class="mark">NR</span>')
+    if getattr(item, "meet_record", False):
+        tail += mark_safe('<span class="mark">MR</span>')
+    return main + tail
+
+
+def wind_text(value) -> str:
+    if value is None:
+        return ""
+    value = Decimal(value)
+    return f"{value:+.1f}" if value else "0.0"
+
+
+def _cell(value, cls: str = "") -> dict:
+    return {"v": value if value is not None else "", "cls": cls}
+
+
+def _base_cols(b, *, lane: bool, team_cols: bool, with_rank: bool = True, dob_col: bool = True) -> tuple:
+    head = [Col("М", 7, "pl")]
+    if lane:
+        head.append(Col("Дор" if b["has_lanes"] else "Пор", 8, "c"))
+    head.append(Col("№", 9, "c"))
+    head.append(Col("Фамилия, имя", None))
+    if dob_col:
+        head.append(Col("Дата рожд.", 17))
+    head.append(Col("Команда", None))
+    tail = []
+    if with_rank:
+        tail.append(Col("Разр.", 9, "c"))
+    if team_cols:
+        tail += [Col("Уч.", 7, "c"), Col("Очки", 10, "r")]
+    return head, tail
+
+
+def _person_cells(b, item, *, lane: bool, dob_col: bool = True) -> list[dict]:
+    cells = [_cell(item.place if item.place is not None else "", "pl")]
+    if lane:
+        cells.append(_cell(item.position, "num c"))
+    cells.append(_cell(item.entry_row.bib or "", "num c"))
+    cells.append(_cell(item.athlete.full_name, "nm"))
+    if dob_col:
+        cells.append(_cell(dob(item.athlete), "num sm"))
+    cells.append(_cell(getattr(item, "affiliation", ""), "sm"))
+    return cells
+
+
+def _tail_cells(item, *, with_rank: bool, team_cols: bool) -> list[dict]:
+    out = []
+    if with_rank:
+        out.append(_cell(item.rank, "c"))
+    if team_cols:
+        out += [_cell(participation(item), "c"), _cell(format_html("<b>{}</b>", item.points) if item.points else "", "num r")]
+    return out
+
+
+def _row_cls(item, extra: str = "") -> str:
+    return " ".join(p for p in (MEDAL.get(item.place) if not item.status else "", extra) if p)
+
+
+def track_table(b, items, marks: dict, *, team_cols: bool, show_reaction: bool) -> Table:
+    """Забег или финал: одна форма таблицы для всех забегов вида."""
+    head, tail = _base_cols(b, lane=True, team_cols=team_cols)
+    cols = head + [Col("Результат", 22, "l")] + ([Col("Реакция", 13, "r")] if show_reaction else []) + tail
+    t = Table(cols, kind="track")
+    for item in items:
+        cells = _person_cells(b, item, lane=True)
+        cells.append(_cell(result_cell(item, marks.get(item.entry_row_id, "")), "res"))
+        if show_reaction:
+            cells.append(_cell(f"{item.reaction:.3f}" if item.reaction is not None else "", "num r dim"))
+        cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
+        t.rows.append({"cls": _row_cls(item), "cells": cells})
+    return t
+
+
+def relay_table(b, items, *, team_cols: bool, show_reaction: bool) -> Table:
+    """Эстафета: строка команды, под ней состав в 4 ровные колонки."""
+    tail = [Col("Разр.", 9, "c")] + ([Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else [])
+    cols = ([Col("М", 7, "pl"), Col("Дор" if b["has_lanes"] else "Пор", 8, "c"), Col("Команда · состав по этапам", None),
+             Col("Результат", 22, "l")] + ([Col("Реакция", 13, "r")] if show_reaction else []) + tail)
+    t = Table(cols, kind="relay")
+    for item in items:
+        team = item.entry_row.team or (item.athlete.region.name if item.athlete.region_id else item.athlete.full_name)
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c"),
+                 _cell(team, "nm"), _cell(result_cell(item), "res")]
+        if show_reaction:
+            cells.append(_cell(f"{item.reaction:.3f}" if item.reaction is not None else "", "num r dim"))
+        cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
+        members = [{"name": a.full_name, "year": a.birth_year or ""} for a in item.relay_members]
+        t.rows.append({"cls": _row_cls(item, "team"), "cells": cells, "members": members, "span": len(cols) - 2})
+    return t
+
+
+def attempt_cells(item, n: int = 6, wind: bool = True) -> list[dict]:
+    """Попытки горизонтальных прыжков и метаний: отметка, под ней ветер; лучшая жирная."""
+    attempts = item.attempts if isinstance(item.attempts, list) else []
+    best_done = False
+    out = []
+    for k in range(n):
+        a = attempts[k] if k < len(attempts) and isinstance(attempts[k], dict) else {}
+        m = (a.get("m") or "").strip()
+        w = (a.get("w") or "").strip() if wind else ""
+        cls = "att"
+        if m.upper() in ("X", "Х"):
+            m, w, cls = "X", "", "att x"           # у неудачной попытки ветер не пишем
+        elif m in ("-", "–"):
+            m = "–"
+        elif m and not best_done and item.result and item.result.rstrip("*") == m:
+            cls, best_done = "att best", True
+        out.append({"m": m, "w": w, "cls": cls})
+    return out
+
+
+def field_table(b, items, marks: dict, *, team_cols: bool, wind: bool) -> Table:
+    """Горизонтальные прыжки и метания: все попытки, ветер под каждой (на стадионе в прыжках)."""
+    n = max([6] + [len(i.attempts) for i in items if isinstance(i.attempts, list)])
+    n = min(n, 6)
+    shown = any(isinstance(i.attempts, list) and any((a or {}).get("m") for a in i.attempts) for i in items)
+    head = [Col("М", 7, "pl"), Col("№", 9, "c"), Col("Фамилия, имя, команда", None), Col("Дата рожд.", 17)]
+    # как у World Athletics: сначала итоговый результат (ветер под ним) и разряд, потом попытки
+    mid = [Col("Результат", 15, "l")] + ([] if shown or not wind else [Col("Ветер", 10, "r")]) + [Col("Разр.", 9, "c")]
+    att = [Col(str(k + 1), 11, "att") for k in range(n)] if shown else []
+    tail = [Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else []
+    t = Table(head + mid + att + tail, kind="field")
+    for item in items:
+        name = format_html('{}<span class="team">{}</span>', item.athlete.full_name, getattr(item, "affiliation", ""))
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c"),
+                 _cell(name, "nm"), _cell(dob(item.athlete), "num sm")]
+        res = result_cell(item, marks.get(item.entry_row_id, ""))
+        if shown and wind and item.wind is not None:
+            res = format_html("{}<i>{}</i>", res, wind_text(item.wind))
+        cells.append(_cell(res, "res"))
+        if not shown and wind:
+            cells.append(_cell(wind_text(item.wind), "num r dim"))
+        cells.append(_cell(item.rank, "c"))
+        if shown:
+            for a in attempt_cells(item, n, wind):
+                cells.append(_cell(format_html("{}<i>{}</i>", a["m"], a["w"] or "\u00a0") if wind else a["m"], a["cls"]))
+        if team_cols:
+            cells += [_cell(participation(item), "c"),
+                      _cell(format_html("<b>{}</b>", item.points) if item.points else "", "num r")]
+        t.rows.append({"cls": _row_cls(item), "cells": cells})
+    return t
+
+
+def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, team_cols: bool) -> Table:
+    """Высота и шест: сетка высот в той же таблице, что места."""
+    n = len(heights) + (1 if jump_off else 0)
+    tail = [Col("Рез.", 12, "l"), Col("Разр.", 9, "c")] + ([Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else [])
+    fixed = 7 + 9 + 17 + sum(c.width for c in tail) + PAD_MM * (4 + len(tail))
+    free = PAGE_MM - fixed
+    hw = round(max(5.2, min(9.0, (free - 40) / max(n, 1))), 2)
+    head = [Col("М", 7, "pl"), Col("№", 9, "c"), Col("Фамилия, имя, команда", None), Col("Дата рожд.", 17)]
+    grid = [Col(h, hw, "att h") for h in heights] + ([Col("ПО", hw, "att h")] if jump_off else [])
+    # сначала итоговый результат и разряд, потом сетка высот
+    t = Table(head + tail[:2] + grid + tail[2:], kind="height")
+    for item in items:
+        name = format_html('{}<span class="team">{}</span>', item.athlete.full_name, getattr(item, "affiliation", ""))
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c"),
+                 _cell(name, "nm"), _cell(dob(item.athlete), "num sm"),
+                 _cell(result_cell(item, marks.get(item.entry_row_id, "")), "res"), _cell(item.rank, "c")]
+        for c in getattr(item, "hj_cells", []):
+            cells.append(_cell(c, "att"))
+        if jump_off:
+            cells.append(_cell(item.jump_off_text if item.jump_off else "", "att sm"))
+        if team_cols:
+            cells += [_cell(participation(item), "c"),
+                      _cell(format_html("<b>{}</b>", item.points) if item.points else "", "num r")]
+        t.rows.append({"cls": _row_cls(item), "cells": cells})
+    return t
+
+
+def simple_table(b, items, *, team_cols: bool, head: str = "Результат") -> Table:
+    """Многоборье (только сумма), шоссе, кросс: место, спортсмен, результат."""
+    h, tail = _base_cols(b, lane=False, team_cols=team_cols)
+    t = Table(h + [Col(head, 20, "l")] + tail, kind="simple")
+    for item in items:
+        cells = _person_cells(b, item, lane=False) + [_cell(result_cell(item), "res")]
+        cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
+        t.rows.append({"cls": _row_cls(item), "cells": cells})
+    return t
+
+
+def summary_table(b, overall, rounds: list[tuple[int, str]], by_round: dict, marks: dict, winds: dict,
+                  *, team_cols: bool, wind: bool) -> Table:
+    """Сводная таблица бега в несколько кругов (или нескольких забегов): все места, результат каждого круга
+    с ветром, разряд, участие, очки. overall — записи в порядке мест (места финала, затем не попавшие)."""
+    head, tail = _base_cols(b, lane=False, team_cols=team_cols)
+    mid = []
+    for _, name in rounds:
+        mid.append(Col(name, 19, "l"))
+        if wind:
+            mid.append(Col("Ветер", 9, "r"))
+    t = Table(head + mid + tail, kind="summary")
+    last_final = max((i.place or 0) for i in overall if i.heat.round == 3) if any(i.heat.round == 3 for i in overall) else 0
+    for item in overall:
+        cells = _person_cells(b, item, lane=False)
+        for rnd, _ in rounds:
+            src = by_round.get(rnd, {}).get(item.entry_row_id)
+            cells.append(_cell(result_cell(src, marks.get(rnd, {}).get(item.entry_row_id, "")) if src else "", "res"))
+            if wind:
+                cells.append(_cell(wind_text(winds.get(src.heat_id)) if src else "", "num r dim sm"))
+        cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
+        cut = "cut" if last_final and item.place == last_final and item.heat.round == 3 else ""
+        t.rows.append({"cls": _row_cls(item, cut), "cells": cells})
+    return t
+
+
+# ─── сборник ───────────────────────────────────────────────────────────────────────────────────────────
+
+def participants(blocks, competition) -> list[dict]:
+    """Список участников с тренерами по командам. Двойная принадлежность: спортсмен в обеих областях,
+    в первой с пометкой «также …», во второй «2-я область, основная …». Эстафеты — по составам."""
+    people: dict[int, dict] = {}
+
+    def add(athlete, bib, team, what):
+        if athlete is None:
+            return
+        p = people.setdefault(athlete.pk, {"athlete": athlete, "bib": bib, "team": team, "events": []})
+        if what not in p["events"]:
+            p["events"].append(what)
+        if not p["bib"] and bib:
+            p["bib"] = bib
+
+    for b in blocks:
+        short = b["event"].short_label
+        for item in b.get("overall") or []:
+            what = f"{short} — {item.place}" if item.place else f"{short} — {item.result or '—'}"
+            if item.is_relay:
+                for a in item.relay_members:
+                    add(a, "", item.entry_row.team or getattr(item, "affiliation", ""), what)
+            else:
+                add(item.athlete, item.entry_row.bib or "", getattr(item, "affiliation", ""), what)
+    teams: dict[str, list] = {}
+    on = competition.start_date
+    for p in people.values():
+        a = p["athlete"]
+        team = p["team"] or "Без принадлежности"
+        if competition.affiliation_mode == "region" and a.region2_id and a.second_region_active(on) \
+                and team == f"{a.region.name}-{a.region2.name}":
+            teams.setdefault(a.region.name, []).append({**p, "tag": f"также {a.region2.name}"})
+            teams.setdefault(a.region2.name, []).append({**p, "tag": f"2-я область, основная {a.region.name}"})
+        else:
+            teams.setdefault(team, []).append({**p, "tag": ""})
+    out = []
+    n = 0
+    for team in sorted(teams, key=lambda t: (t == "Без принадлежности", t.replace("г.", ""))):
+        rows = []
+        for p in sorted(teams[team], key=lambda x: x["athlete"].full_name):
+            n += 1
+            a = p["athlete"]
+            coaches = ", ".join(str(c) for c in a.current_coaches.all()) or ", ".join(str(c) for c in a.coaches.all())
+            rows.append({"n": n, "bib": p["bib"], "name": a.full_name, "tag": p["tag"], "dob": dob(a),
+                         "coaches": coaches, "events": ", ".join(p["events"])})
+        out.append({"team": team, "rows": rows})
+    return out
+
+
+def tech_stats(blocks) -> list[tuple[str, int]]:
+    athletes, teams, medals, records = set(), set(), 0, 0
+    for b in blocks:
+        items = b.get("overall") or []
+        if any(i.place == 1 for i in items):
+            medals += 1
+        for item in items:
+            if item.is_relay:
+                athletes |= {a.pk for a in item.relay_members}
+            else:
+                athletes.add(item.athlete_id)
+            team = getattr(item, "affiliation", "")
+            if team:
+                teams.add(team.split("-")[0])
+            records += 1 if item.record else 0
+    stats = [("Участников", len(athletes)), ("Команд", len(teams)), ("Комплектов наград", medals)]
+    if records:
+        stats.append(("Рекордов РБ", records))
+    return stats

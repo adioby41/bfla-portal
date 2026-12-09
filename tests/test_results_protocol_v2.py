@@ -1,0 +1,141 @@
+"""Итоговый протокол нового образца (09.12.2026): имя файла, сборник, публикация на «Информации» и в «Результатах»."""
+
+from datetime import date
+from decimal import Decimal as D
+from types import SimpleNamespace
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from apps.accounts.models import Region
+from apps.athletes.models import Athlete, Coach
+from apps.protocols.models import HeatEntry, PublishedProtocol
+from apps.protocols.services import result_doc, results_apply
+from tests.test_start_lists import comp  # noqa: F401
+
+
+def _results(admin_client, comp, confirm=True):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run = comp.events.get(discipline__code="run-60")
+    for n, item in enumerate(HeatEntry.objects.filter(heat__event=run)):
+        item.result_value = D("7") + D(n) / 100
+        item.save()
+    results_apply.recompute_event(run)
+    if confirm:
+        admin_client.post(reverse("protocols:confirm", args=[run.pk]))
+    return run
+
+
+def test_file_names_use_competition_code(comp):
+    assert result_doc.file_code(comp) == f"C{comp.pk}"
+    comp.file_code = "KARB26"
+    assert result_doc.event_file_name(comp, "AT-60-M-f----.RS1..v1") == "KARB26_AT-60-M-f----.RS1..v1.pdf"
+    assert result_doc.collection_file_name(comp, "RS") == "KARB26_AT-ALL.RS.pdf"
+    assert result_doc.collection_file_name(comp, "SL", comp.start_date.isoformat()) == "KARB26_AT-DAY1.SL.pdf"
+    comp.file_code = "karb 26"
+    with pytest.raises(ValidationError):
+        comp.full_clean()
+
+
+def test_event_results_pdf_downloads_under_new_name(db, admin_client, comp):
+    comp.file_code = "TEST27"
+    comp.save()
+    run = _results(admin_client, comp, confirm=False)
+    response = admin_client.get(reverse("protocols:event_results_pdf", args=[run.pk]))
+    disposition = response["Content-Disposition"]
+    assert disposition.startswith("attachment;") and "TEST27_AT-60-M-" in disposition and ".RS1..v1.pdf" in disposition
+    assert response.content.startswith(b"%PDF")
+
+
+def test_collection_has_cover_tech_page_and_roster(db, admin_client, comp):
+    run = _results(admin_client, comp)
+    coach = Coach.objects.create(last_name="Тренеров", first_name="Пётр", middle_name="Ильич")
+    HeatEntry.objects.filter(heat__event=run).first().athlete.current_coaches.add(coach)
+    response = admin_client.get(reverse("protocols:competition_results_pdf", args=[comp.pk]))
+    assert response["Content-Disposition"].endswith(f"C{comp.pk}_AT-ALL.RS.pdf")
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    text = "".join(p.extract_text() for p in PdfReader(BytesIO(response.content)).pages).lower().replace(" ", "")
+    for part in ("итоговыепротоколы", "техническаяинформация", "комплектовнаград", "содержание",
+                 "списокучастников", "тренеров"):
+        assert part in text, part
+
+
+def test_public_protocol_only_for_confirmed_events(db, admin_client, client, comp):
+    comp.published = True
+    comp.save()
+    run = _results(admin_client, comp, confirm=False)
+    url = reverse("protocols:public_event_protocol", args=[comp.pk, run.pk])
+    assert client.get(url).status_code == 404
+    assert client.get(reverse("protocols:public_collection", args=[comp.pk])).status_code == 404
+    admin_client.post(reverse("protocols:confirm", args=[run.pk]))
+    response = client.get(url)
+    assert response.status_code == 200 and response["Content-Disposition"].startswith("attachment;")
+    stored = PublishedProtocol.objects.get(event=run)
+    assert stored.size == len(response.content)
+    client.get(url)
+    assert PublishedProtocol.objects.get(event=run).file.name == stored.file.name    # второй раз из готового файла
+    # правка результата после утверждения: файл пересобирается с новым номером
+    item = HeatEntry.objects.filter(heat__event=run).first()
+    item.result_value = D("6.50")
+    item.save()
+    results_apply.recompute_event(run)
+    again = client.get(url)
+    assert ".RS2..v1.pdf" in again["Content-Disposition"]
+    info = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
+    assert "Итоговые протоколы · все виды" in info and "Итоговый протокол · 60 м М" in info and " KB<" in info
+    assert reverse("protocols:public_collection", args=[comp.pk]) in info
+    results = client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "results"}).content.decode()
+    assert "Официальные результаты" in results and "Официальный протокол" in results and url in results
+    assert client.get(reverse("protocols:public_collection", args=[comp.pk])).status_code == 200
+
+
+def test_records_strip_labels(comp):
+    event = SimpleNamespace(competition=comp, age_group=SimpleNamespace(category="SEN"))
+    box = [{"label": "Рекорд РБ", "result": "6.50", "holder": "Иванов Иван", "date": "01.02.1994"},
+           {"label": "Лучший результат сезона", "result": "6.60", "holder": "Петров Пётр", "date": ""},
+           {"label": "Рекорд турнира", "result": "6.62", "holder": "Сидоров", "date": "2020"}]
+    strip = result_doc.records_strip(event, box)
+    assert [r["label"] for r in strip] == ["Рекорд РБ", "Рекорд чемпионата", "Лидер сезона"]
+    assert strip[0]["holder"] == "Иванов Иван, 1994" and strip[2]["holder"] == "Петров Пётр"
+    comp.level = "cup"
+    assert result_doc.records_strip(event, box)[1]["label"] == "Рекорд турнира"
+    assert result_doc.records_strip(event, [{"label": "Рекорд РБ", "result": "—", "holder": "", "date": ""}]) == []
+
+
+def test_implement_badge_for_youth_throws(db, comp):
+    from apps.competitions.models import AgeGroup, CompetitionEvent, Discipline
+
+    u16 = AgeGroup.objects.create(competition=comp, category="U16", birth_year_from=2012, birth_year_to=2013)
+    shot = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="shot-put"),
+                                           age_group=u16, sex="F")
+    assert result_doc.implement_badge(shot) == "ядро 3 кг"
+    shot.implement = "600 г"
+    assert result_doc.implement_badge(shot) == "ядро 600 г"
+    adult = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="shot-put"),
+                                            age_group=comp.age_groups.get(category="SEN"), sex="M")
+    assert result_doc.implement_badge(adult) == ""
+
+
+def test_participants_dual_region_listed_in_both(db, comp):
+    regions = {r.name: r for r in Region.objects.all()}
+    a = Athlete.objects.create(last_name="Двойной", first_name="Иван", sex="M", birth_date=date(2001, 1, 1),
+                               region=regions["Минская"], region2=regions["г.Минск"])
+    item = SimpleNamespace(athlete=a, athlete_id=a.pk, is_relay=False, place=1, result="7.00", record=False,
+                           affiliation="Минская-г.Минск", entry_row=SimpleNamespace(bib=5, team=""))
+    block = {"event": SimpleNamespace(short_label="60 м М"), "overall": [item]}
+    teams = {t["team"]: t["rows"] for t in result_doc.participants([block], comp)}
+    assert "Минская-г.Минск" not in teams
+    assert teams["Минская"][0]["tag"] == "также г.Минск"
+    assert teams["г.Минск"][0]["tag"] == "2-я область, основная Минская"
+
+
+def test_attempts_best_bold_and_no_wind_on_fouls():
+    item = SimpleNamespace(attempts=[{"m": "X", "w": "+0.3"}, {"m": "7.10", "w": "+1.1"}, {"m": "-", "w": ""}],
+                           result="7.10")
+    cells = result_doc.attempt_cells(item)
+    assert cells[0] == {"m": "X", "w": "", "cls": "att x"}
+    assert cells[1]["cls"] == "att best" and cells[2]["m"] == "–" and cells[5]["m"] == ""

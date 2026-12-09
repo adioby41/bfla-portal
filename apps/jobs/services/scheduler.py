@@ -25,11 +25,18 @@ def _judging_unconfirmed() -> str:
     return drop_unconfirmed()
 
 
+def _results_protocols() -> str:
+    """Итоговые протоколы PDF утверждённых видов: собрать заранее, чтобы зрители скачивали готовый файл."""
+    from apps.protocols.services.published import warm_recent
+    return warm_recent()
+
+
 # Задачи: имя → функция без аргументов, возвращает короткую строку для журнала.
 JOBS = {
     "email_retry": outbox.retry_due,
     "judging_reply_due": _judging_reply_due,
     "judging_unconfirmed": _judging_unconfirmed,
+    "results_protocols": _results_protocols,
 }
 
 

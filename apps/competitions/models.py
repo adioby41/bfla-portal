@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -119,6 +120,10 @@ class Competition(models.Model):
     level = models.CharField("тип", max_length=20, choices=Level.choices, default=Level.CHAMPIONSHIP)
     season = models.CharField("формат", max_length=10, choices=Season.choices, default=Season.INDOOR)
     city = models.CharField("город", max_length=100)
+    file_code = models.CharField(
+        "код для файлов протоколов", max_length=12, blank=True,
+        validators=[RegexValidator(r"^[A-Z0-9]{2,12}$", "Только латинские заглавные буквы и цифры, 2–12 знаков")],
+        help_text="Короткий код в начале имени PDF, например KARB26 или CHRB26. Пусто: C и номер соревнования")
     venue = models.CharField("место проведения", max_length=200, blank=True)
     arena = models.ForeignKey("Venue", verbose_name="спортивный объект", on_delete=models.SET_NULL, null=True,
                               blank=True, related_name="competitions",
