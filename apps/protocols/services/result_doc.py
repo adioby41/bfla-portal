@@ -12,7 +12,7 @@ from django.utils.safestring import mark_safe
 
 MEDAL = {1: "g1", 2: "g2", 3: "g3"}
 PAGE_MM = 190                       # ширина листа A4 без полей
-PAD_MM = 1.6                        # внутренние отступы ячейки слева и справа вместе
+PAD_MM = 0                           # ширины колонок в WeasyPrint включают отступы ячейки (box-sizing: border-box)
 NAME_MM, TEAM_MM, FIELD_NAME_MM, DOB_MM = 40, 32, 44, 16   # одинаковые во всех таблицах: фамилия и команда стоят на одном месте
 
 LEGEND = [
@@ -145,6 +145,17 @@ class Table:
         return list(zip(self.cols, self.widths()))
 
 
+NO_PLACE_ORDER = {"NM": 1, "DNF": 2, "DQ": 3, "DNS": 4}
+
+
+def order_key(item):
+    """Порядок строк: по местам; без места — сначала выступавшие (NM), затем DNF, DQ, в самом конце DNS."""
+    if item.place is not None and not item.status:
+        return (0, item.place, 0)
+    status = item.status or ("NM" if (item.result or "").startswith("NM") else "")
+    return (1, NO_PLACE_ORDER.get(status, 5), item.position or 0)
+
+
 def participation(item) -> str:
     return {"k": "к", "l": "л"}.get(item.entry_row.participation, "в/к")
 
@@ -242,6 +253,14 @@ def track_table(b, items, marks: dict, *, team_cols: bool, show_reaction: bool, 
     return t
 
 
+def relay_team_name(item) -> str:
+    """Команда эстафеты: с составом по этапам — область команды; без состава запись забега и есть команда
+    («Могилев МогЦОР»). Графа team в заявке здесь не годится: в ней бывают тренеры."""
+    if item.is_relay and item.athlete.region_id:
+        return item.athlete.region.name
+    return item.athlete.full_name
+
+
 def relay_table(b, items, *, team_cols: bool, show_reaction: bool, medals: bool = True) -> Table:
     """Эстафета: строка команды, под ней состав в 4 ровные колонки."""
     tail = [Col("Разр.", 9, "c")] + ([Col("Уч.", 7, "c"), Col("Очки", 10, "r")] if team_cols else [])
@@ -249,7 +268,7 @@ def relay_table(b, items, *, team_cols: bool, show_reaction: bool, medals: bool 
              Col("Результат", 22, "l")] + ([Col("Реакция", 13, "r")] if show_reaction else []) + tail)
     t = Table(cols, kind="relay")
     for item in items:
-        team = item.entry_row.team or (item.athlete.region.name if item.athlete.region_id else item.athlete.full_name)
+        team = relay_team_name(item)
         cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c"),
                  _cell(team, "nm"), _cell(result_cell(item), "res")]
         if show_reaction:
@@ -257,6 +276,16 @@ def relay_table(b, items, *, team_cols: bool, show_reaction: bool, medals: bool 
         cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
         members = [{"name": a.full_name, "year": a.birth_year or ""} for a in item.relay_members]
         t.rows.append({"cls": _row_cls(item, "team", medals=medals), "cells": cells, "members": members, "span": len(cols) - 2})
+    return t
+
+
+def relay_summary(b, overall, *, team_cols: bool) -> Table:
+    """Сводный протокол эстафеты по забегам: все команды по местам, забег/дорожка, полоски 1-2-3 только здесь."""
+    t = relay_table(b, overall, team_cols=team_cols, show_reaction=False)
+    t.cols[1] = Col("", 8, "c")
+    t.kind = "relay summary"
+    for row in t.rows:
+        row["cells"][1] = _cell("", "")              # место «Дор» пустое, колонки как в забегах
     return t
 
 
@@ -375,8 +404,7 @@ def summary_table(b, overall, rounds: list[tuple[int, str]], by_round: dict, mar
                   *, team_cols: bool, wind: bool) -> Table:
     """Сводная таблица бега в несколько кругов (или нескольких забегов): все места, результат каждого круга
     с ветром, разряд, участие, очки. overall — записи в порядке мест (места финала, затем не попавшие)."""
-    head, tail = _base_cols(b, lane=True, team_cols=team_cols, lane_head="Заб.")
-    first = rounds[0][0] if rounds else None
+    head, tail = _base_cols(b, lane=True, team_cols=team_cols, lane_head=" ")
     # результат круга, ветер под ним (как в технике): колонки кругов делят оставшуюся ширину
     rest = PAGE_MM - sum(c.width for c in head + tail) - PAD_MM * (len(head) + len(tail) + len(rounds))
     width = round(max(13, min(20, rest / max(len(rounds), 1))) - 0.01, 2)
@@ -385,12 +413,11 @@ def summary_table(b, overall, rounds: list[tuple[int, str]], by_round: dict, mar
     last_final = max((i.place or 0) for i in overall if i.heat.round == 3) if any(i.heat.round == 3 for i in overall) else 0
     for item in overall:
         cells = _person_cells(b, item, lane=True)
-        src0 = by_round.get(first, {}).get(item.entry_row_id)
-        cells[1] = _cell(f"{src0.heat.number}/{src0.position}" if src0 else "", "num c dim sm")   # забег/дорожка 1-го круга
+        cells[1] = _cell("", "")                       # место «Дор» пустое: колонки как в финале и забегах
         for rnd, _ in rounds:
             src = by_round.get(rnd, {}).get(item.entry_row_id)
             res = result_cell(src, marks.get(rnd, {}).get(item.entry_row_id, "")) if src else ""
-            if src and wind and winds.get(src.heat_id) is not None:
+            if src and wind and not src.status and src.result_value is not None and winds.get(src.heat_id) is not None:
                 res = format_html("{}<i>{}</i>", res, wind_text(winds.get(src.heat_id)))
             cells.append(_cell(res, "res"))
         cells += _tail_cells(item, with_rank=True, team_cols=team_cols)
@@ -417,11 +444,11 @@ def participants(blocks, competition) -> list[dict]:
 
     for b in blocks:
         short = b["event"].short_label
+        relay = b["event"].discipline.group == "relay"
         for item in b.get("overall") or []:
             what = f"{short} — {item.place}" if item.place else f"{short} — {item.result or '—'}"
-            if item.is_relay:
-                for a in item.relay_members:
-                    add(a, "", item.entry_row.team or getattr(item, "affiliation", ""), what)
+            if relay:
+                continue                                 # эстафеты в список участников не вносятся (Дима)
             else:
                 add(item.athlete, item.entry_row.bib or "", getattr(item, "affiliation", ""), what)
     teams: dict[str, list] = {}
@@ -449,6 +476,15 @@ def participants(blocks, competition) -> list[dict]:
     return out
 
 
+def _countries(athlete_ids) -> int:
+    """Стран среди участников: у иностранцев страна в принадлежности, остальные — Беларусь."""
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete
+
+    rows = Athlete.objects.filter(pk__in=athlete_ids).values_list("region__kind", "region__name")
+    return len({name if kind == Region.Kind.COUNTRY else "Беларусь" for kind, name in rows})
+
+
 def tech_stats(blocks) -> list[tuple[str, int]]:
     athletes, teams, medals, records = set(), set(), 0, 0
     for b in blocks:
@@ -456,15 +492,17 @@ def tech_stats(blocks) -> list[tuple[str, int]]:
         if any(i.place == 1 for i in items):
             medals += 1
         for item in items:
-            if item.is_relay:
+            if b["event"].discipline.group == "relay":
                 athletes |= {a.pk for a in item.relay_members}
-            else:
-                athletes.add(item.athlete_id)
+                continue                                  # команда эстафеты: участники из состава, не «команды»
+            athletes.add(item.athlete_id)
             team = getattr(item, "affiliation", "")
             if team:
                 teams.add(team.split("-")[0])
             records += 1 if item.record else 0
-    stats = [("Участников", len(athletes)), ("Команд", len(teams)), ("Комплектов наград", medals)]
+    countries = _countries(athletes)
+    stats = [("Участников", len(athletes))] + ([("Стран", countries)] if countries > 1 else []) + \
+        [("Команд", len(teams)), ("Комплектов наград", medals)]
     if records:
         stats.append(("Рекордов РБ", records))
     return stats

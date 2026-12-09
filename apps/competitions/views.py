@@ -150,7 +150,9 @@ def _render_results(competition, official) -> str:
     ready = ready_events(competition)
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
-        rows = [i for i in team_standings.overall_items(event) if i.result]
+        from apps.protocols.services.result_doc import order_key
+
+        rows = sorted((i for i in team_standings.overall_items(event) if i.result), key=order_key)
         for item in rows:
             if item.entry_row.athlete_id == item.athlete_id:
                 item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку

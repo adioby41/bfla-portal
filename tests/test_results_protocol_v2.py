@@ -139,7 +139,7 @@ def test_participants_dual_region_listed_in_both(db, comp):
                                region=regions["Минская"], region2=regions["г.Минск"])
     item = SimpleNamespace(athlete=a, athlete_id=a.pk, is_relay=False, place=1, result="7.00", record=False,
                            affiliation="Минская-г.Минск", entry_row=SimpleNamespace(bib=5, team=""))
-    block = {"event": SimpleNamespace(short_label="60 м М"), "overall": [item]}
+    block = {"event": SimpleNamespace(short_label="60 м М", discipline=SimpleNamespace(group="run")), "overall": [item]}
     teams = {t["team"]: t["rows"] for t in result_doc.participants([block], comp)}
     assert "Минская-г.Минск" not in teams
     assert teams["Минская"][0]["tag"] == "также г.Минск"
@@ -152,3 +152,25 @@ def test_attempts_best_bold_and_no_wind_on_fouls():
     cells = result_doc.attempt_cells(item)
     assert cells[0] == {"m": "X", "w": "", "cls": "att x"}
     assert cells[1]["cls"] == "att best" and cells[2]["m"] == "–" and cells[5]["m"] == ""
+
+
+def test_no_place_order_nm_dnf_dq_dns():
+    rows = [SimpleNamespace(place=None, status="DNS", result="DNS", position=1),
+            SimpleNamespace(place=None, status="DQ", result="DQ", position=2),
+            SimpleNamespace(place=2, status="", result="7.10", position=3),
+            SimpleNamespace(place=None, status="", result="NM", position=4),
+            SimpleNamespace(place=None, status="DNF", result="DNF", position=5),
+            SimpleNamespace(place=1, status="", result="7.00", position=6)]
+    assert [r.result for r in sorted(rows, key=result_doc.order_key)] == ["7.00", "7.10", "NM", "DNF", "DQ", "DNS"]
+
+
+def test_tech_stats_countries_only_when_several(db):
+    regions = {r.name: r for r in Region.objects.all()}
+    foreign = Region.objects.filter(kind=Region.Kind.COUNTRY).exclude(name="Беларусь").first()
+    a = Athlete.objects.create(last_name="А", first_name="А", sex="M", birth_date=date(2001, 1, 1), region=regions["Минская"])
+    item = lambda x: SimpleNamespace(athlete_id=x.pk, place=1, affiliation="", record=False)
+    block = lambda xs: {"event": SimpleNamespace(discipline=SimpleNamespace(group="run")), "overall": [item(x) for x in xs]}
+    assert "Стран" not in dict(result_doc.tech_stats([block([a])]))
+    if foreign:
+        b = Athlete.objects.create(last_name="Б", first_name="Б", sex="M", birth_date=date(2001, 1, 1), region=foreign)
+        assert dict(result_doc.tech_stats([block([a, b])]))["Стран"] == 2

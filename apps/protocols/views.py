@@ -600,7 +600,9 @@ def _prepare_results(block, points=None):
         for item in items:
             value = (points or {}).get(item.pk)
             item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""
-        heat.sorted_entries = sorted(items, key=lambda i: (i.place is None, i.place or 0, i.position))
+        from .services.result_doc import order_key
+
+        heat.sorted_entries = sorted(items, key=order_key)
         heat.wind_value = next((i.wind for i in items if i.wind is not None), None)
 
 
@@ -628,6 +630,7 @@ def _results_sections(b, points) -> None:
             continue
         o.affiliation, o.points = item.affiliation, item.points
         overall.append(o)
+    overall.sort(key=rd.order_key)                        # без места: NM, DNF, DQ, DNS в конце
     b["overall"] = overall
     rounds = sorted({h.round for h in heats})
     marks = {r: qualifiers(event, r) for r in rounds if r != rounds[-1]} if rounds else {}
@@ -636,7 +639,9 @@ def _results_sections(b, points) -> None:
     reaction = b["show_reaction"]
     summary = None
     track_like = group in TRACK_GROUPS or group == "relay"
-    if track_like and group != "relay" and (len(rounds) > 1 or len(heats) > 1):
+    if group == "relay" and (len(rounds) > 1 or len(heats) > 1):
+        summary = rd.relay_summary(b, overall, team_cols=team)
+    elif track_like and group != "relay" and (len(rounds) > 1 or len(heats) > 1):
         names = [(r, {Heat.Round.HEATS: "Забеги", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}[r])
                  for r in rounds]
         if len(rounds) == 1:

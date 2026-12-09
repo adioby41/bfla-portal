@@ -1,6 +1,6 @@
 <table class="rt {{ t.kind }}">
   <colgroup>{% for c, w in t.colgroup %}<col style="width:{{ w }}mm">{% endfor %}{% if t.filler %}<col style="width:{{ t.filler }}mm">{% endif %}</colgroup>
-  <thead><tr>{% for c, w in t.colgroup %}<th class="{{ c.cls }}">{{ c.head }}</th>{% endfor %}{% if t.filler %}<th></th>{% endif %}</tr></thead>
+  <thead><tr>{% for c, w in t.colgroup %}<th class="{{ c.cls }}" style="width:{{ w }}mm">{{ c.head }}</th>{% endfor %}{% if t.filler %}<th></th>{% endif %}</tr></thead>
   <tbody>{% for row in t.rows %}
     <tr class="{{ row.cls }}">{% for cell in row.cells %}<td class="{{ cell.cls }}">{{ cell.v }}</td>{% endfor %}{% if t.filler %}<td></td>{% endif %}</tr>
     {% if row.members %}<tr class="members"><td></td><td></td><td colspan="{% if t.filler %}{{ row.span|add:1 }}{% else %}{{ row.span }}{% endif %}" class="relay-m">{% for m in row.members %}<span>{{ forloop.counter }}. {{ m.name }}{% if m.year %} <span class="dim">{{ m.year }}</span>{% endif %}</span>{% endfor %}</td></tr>{% endif %}
