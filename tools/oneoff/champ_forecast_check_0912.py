@@ -148,7 +148,7 @@ class Entrant:
 
 
 def simulate(entrants: list[Entrant], code: str, lower: bool, sims: int = SIMS, seed: int = 1,
-             keep: int = 600) -> dict:
+             keep: int = 600, shocks: list[float] | None = None) -> dict:
     """Розыгрыш чемпионата sims раз. Возвращает по участнику вероятности мест, ЛР, квантили результата
     и сводку: победитель, 3-е место, индекс сенсации."""
     rnd = random.Random(seed)
@@ -161,10 +161,11 @@ def simulate(entrants: list[Entrant], code: str, lower: bool, sims: int = SIMS, 
     bws = [bandwidth(e.changes) for e in entrants]
     for _ in range(sims):
         marks = []
+        shock = shocks[rnd.randrange(len(shocks))] if shocks else 0.0
         for i, e in enumerate(entrants):
             if not e.changes or rnd.random() < e.fail:
                 continue
-            pct = e.changes[rnd.randrange(len(e.changes))] + rnd.gauss(0, bws[i])
+            pct = shock + e.changes[rnd.randrange(len(e.changes))] + rnd.gauss(0, bws[i])
             v = round_mark(apply(e.form.base, pct, lower), code, lower)
             vals[i].append(v)
             if e.form.pb is not None and better(v, e.form.pb, lower):
@@ -244,18 +245,29 @@ def train(champs: list[Champ], histories: dict, lower_of: dict, until: int, min_
     форма на прошлых чемпионатах берётся за столько же дней до них (в декабре зимних стартов ещё нет, и модель
     учится именно на таких декабрьских прогнозах)."""
     cells, fails = Cells(min_cell), Fails(min_cell)
+    shocks: dict[str, list[float]] = defaultdict(list)
     for c in champs:
         if c.year >= until:
             continue
         lower = lower_of[c.code]
         fam = family_of(c.code)
+        done = []
         for a, f, rank, _ in field_of(histories[c.code], c.results, c.day - timedelta(days=lead), lower):
             ks = keys(fam, c.sex, f, rank)
             fact = c.results[a]
             fails.add(ks, fact is None)
             if fact is not None:
-                cells.add(ks, change(f.base, fact, lower))
-    return cells, fails
+                done.append((ks, change(f.base, fact, lower)))
+        # общий для всех сдвиг этого чемпионата (дорожка, день, пик формы к старту) — отдельно от личного:
+        # в розыгрыше он одинаков для всех участников, поэтому результат 3-го места гуляет как на деле
+        shock = statistics.median(p for _, p in done) if len(done) >= 4 else 0.0
+        if len(done) >= 4:
+            shocks[fam].append(shock)
+        for ks, p in done:
+            cells.add(ks, p - shock)
+    for v in shocks.values():
+        v.sort()
+    return cells, fails, dict(shocks)
 
 
 def family_of(code: str) -> str:
@@ -282,7 +294,7 @@ def backtest(champs: list[Champ], histories: dict, lower_of: dict, years: list[i
     buckets = defaultdict(lambda: [0.0, 0, 0])          # вероятность подиума: сумма, участников, медалистов
     per_year = defaultdict(lambda: defaultdict(float))
     for y in years:
-        cells, fails = train(champs, histories, lower_of, y, min_cell, lead)
+        cells, fails, shocks = train(champs, histories, lower_of, y, min_cell, lead)
         if not cells.data:
             continue
         for c in champs:
@@ -293,7 +305,7 @@ def backtest(champs: list[Champ], histories: dict, lower_of: dict, years: list[i
             if len(fld) < 4:
                 continue
             ents = entrants_for(fld, cells, fails, c.code, c.sex)
-            sim = simulate(ents, c.code, lower, sims, seed=y)
+            sim = simulate(ents, c.code, lower, sims, seed=y, shocks=shocks.get(family_of(c.code)))
             medal = {a for a, p in c.places.items() if p <= 3}
             winner = next((a for a, p in c.places.items() if p == 1), None)
             rows = sim["rows"]
@@ -505,10 +517,10 @@ def _event_forecast(code: str, sex: str, year: int, today: date) -> dict:
         if not athletes:
             athletes = probable_field(hist, asof, lower)
     lead = (day - asof).days
-    cells, fails = train(champs, histories, {c: x.lower_is_better for c, x in disciplines.items()}, year, lead=lead)
+    cells, fails, shocks = train(champs, histories, {c: x.lower_is_better for c, x in disciplines.items()}, year, lead=lead)
     fld = field_of(hist, athletes, asof, lower)
     ents = entrants_for(fld, cells, fails, code, sex)
-    sim = simulate(ents, code, lower, SIMS, seed=year) if ents else {"rows": [], "summary": {}}
+    sim = simulate(ents, code, lower, SIMS, seed=year, shocks=shocks.get(family_of(code))) if ents else {"rows": [], "summary": {}}
     people = {x.pk: x for x in Athlete.objects.filter(pk__in=[e.athlete for e in ents]).select_related("region")}
     # заявлены, но в этом виде за 12 месяцев не стартовали — шансов не посчитать
     no_form = [x.full_name for x in Athlete.objects.filter(pk__in=set(athletes) - {e.athlete for e in ents})]
