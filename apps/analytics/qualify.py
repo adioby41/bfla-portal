@@ -89,7 +89,7 @@ def placing_table(code: str) -> str:
 # Сила поля на международных стартах, относительно порога отбора: (очки за результат победителя, шаг на место)
 FIELD = {"GW": (90, 14), "GL": (120, 16), "A": (50, 15), "C": (-30, 15), "E": (-110, 15)}
 CALENDAR_CATS = ["GL", "A", "B", "C", "D", "E", "F"]
-CAT_LABEL = {"GL": "GL — «Золотая лига» (Бриллиантовая лига уровня ниже финала)", "A": "A — крупный международный",
+CAT_LABEL = {"GL": "GL — Континентальный тур «Золото» и равные ему", "A": "A — крупный международный",
              "B": "B — чемпионат страны (ЧРБ на стадионе)", "C": "C — международный старт",
              "D": "D — чемпионат РБ в помещении", "E": "E — республиканский старт", "F": "F — прочие внутренние"}
 
@@ -350,12 +350,19 @@ def zone(p: float | None) -> tuple[str, str]:
     return "out", "Вне зоны"
 
 
-def histogram(score: np.ndarray, cut_mu: float, bins: int = 24) -> dict | None:
+def hist_range(scores: list[np.ndarray], cut_mu: float) -> tuple[float, float]:
+    """Общая шкала для нескольких распределений (нынешний и открытый календарь), чтобы столбики совпадали."""
+    s = np.concatenate([x[~np.isnan(x)] for x in scores]) if scores else np.array([])
+    if not len(s):
+        return cut_mu - 30, cut_mu + 30
+    return float(min(np.percentile(s, 0.5), cut_mu - 30)), float(max(np.percentile(s, 99.5), cut_mu + 30))
+
+
+def histogram(score: np.ndarray, cut_mu: float, bins: int = 24, rng: tuple | None = None) -> dict | None:
     s = score[~np.isnan(score)]
     if not len(s):
         return None
-    lo = float(min(np.percentile(s, 0.5), cut_mu - 30))
-    hi = float(max(np.percentile(s, 99.5), cut_mu + 30))
+    lo, hi = rng or hist_range([score], cut_mu)
     counts, edges = np.histogram(np.clip(s, lo, hi), bins=bins, range=(lo, hi))
     return {"labels": [round((edges[i] + edges[i + 1]) / 2) for i in range(bins)],
             "counts": [round(c / len(score) * 100, 2) for c in counts], "cut": cut_mu,
@@ -393,12 +400,13 @@ def run_event(ev: dict, inputs: dict, sims: int = SIMS, calendars: dict | None =
     for a in inputs:
         r, ro = res[a], res_open[a]
         z = zone(sel[a])
+        rng = hist_range([r["score"], ro["score"]], ev["cut_mu"])
         out[a] = {"p_std": float(r["std"].mean()), "p_rank": float(r["rank"].mean()), "p_qual": float(r["qual"].mean()),
                   "p_open": float(ro["qual"].mean()), "p_sel": sel[a], "p_sel_open": sel_open[a],
                   "deficit": round(sel_open[a] - sel[a], 3), "zone": z[0], "zone_label": z[1],
                   "score_med": None if np.isnan(r["score"]).all() else round(float(np.nanmedian(r["score"]))),
-                  "starts_window": r["starts"], "hist": histogram(r["score"], ev["cut_mu"]),
-                  "hist_open": histogram(ro["score"], ev["cut_mu"])}
+                  "starts_window": r["starts"], "hist": histogram(r["score"], ev["cut_mu"], rng=rng),
+                  "hist_open": histogram(ro["score"], ev["cut_mu"], rng=rng)}
     return out
 
 

@@ -43,19 +43,20 @@
 (function () {
   var d = JSON.parse(document.getElementById("d-qual").textContent), el = document.getElementById("ch-qual");
   if (!d.now || !el) return;
-  var h = d.now, o = d.open || {labels: [], counts: []};
-  var labels = Array.from(new Set(h.labels.concat(o.labels))).sort(function (a, b) { return a - b; });
-  function on(hh) { var m = {}; hh.labels.forEach(function (l, i) { m[l] = (m[l] || 0) + hh.counts[i]; }); return labels.map(function (l) { return {x: l, y: m[l] || 0}; }); }
-  new Chart(el, {type: "bar", data: {datasets: [
-      {label: "Нынешний календарь", data: on(h), backgroundColor: "rgba(58,59,168,.75)", barPercentage: 1, categoryPercentage: 1},
-      {label: "Открытый календарь", data: on(o), backgroundColor: "rgba(237,193,104,.6)", barPercentage: 1, categoryPercentage: 1}]},
-    options: {maintainAspectRatio: false, parsing: false, scales: {x: {type: "linear", title: {display: true, text: "Очки рейтинга в окне"}},
+  var h = d.now, o = d.open || {labels: h.labels, counts: h.labels.map(function () { return 0; })};
+  var step = h.labels.length > 1 ? h.labels[1] - h.labels[0] : 10;
+  new Chart(el, {type: "bar", data: {labels: h.labels, datasets: [
+      {label: "Нынешний календарь", data: h.counts, backgroundColor: "rgba(58,59,168,.75)", barPercentage: 1, categoryPercentage: .9},
+      {label: "Открытый календарь (F → C)", data: o.counts, backgroundColor: "rgba(237,193,104,.75)", barPercentage: 1, categoryPercentage: .9}]},
+    options: {maintainAspectRatio: false, scales: {x: {title: {display: true, text: "Очки рейтинга в окне отбора"}},
       y: {title: {display: true, text: "% розыгрышей"}}},
-      plugins: {tooltip: {callbacks: {title: function (it) { return Math.round(it[0].parsed.x) + " очков"; }}}}},
-    plugins: [{id: "cut", afterDraw: function (c) { var x = c.scales.x.getPixelForValue(d.cut), a = c.chartArea, g = c.ctx;
-      g.save(); g.fillStyle = "rgba(236,96,47,.12)"; g.fillRect(c.scales.x.getPixelForValue(d.cut - d.sigma), a.top, c.scales.x.getPixelForValue(d.cut + d.sigma) - c.scales.x.getPixelForValue(d.cut - d.sigma), a.bottom - a.top);
-      g.strokeStyle = "#EC602F"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, a.top); g.lineTo(x, a.bottom); g.stroke();
-      g.fillStyle = "#EC602F"; g.font = "12px sans-serif"; g.fillText("порог " + Math.round(d.cut), x + 4, a.top + 12); g.restore(); }}]});
+      plugins: {tooltip: {callbacks: {title: function (it) { return "около " + it[0].label + " очков"; }}}}},
+    plugins: [{id: "cut", afterDraw: function (c) {
+      var sx = c.scales.x, a = c.chartArea, g = c.ctx, x0 = sx.getPixelForValue(0), w = sx.getPixelForValue(1) - x0;
+      function px(v) { return x0 + (v - h.labels[0]) / step * w; }
+      g.save(); g.fillStyle = "rgba(236,96,47,.12)"; g.fillRect(px(d.cut - d.sigma), a.top, px(d.cut + d.sigma) - px(d.cut - d.sigma), a.bottom - a.top);
+      g.strokeStyle = "#EC602F"; g.lineWidth = 2; g.beginPath(); g.moveTo(px(d.cut), a.top); g.lineTo(px(d.cut), a.bottom); g.stroke();
+      g.fillStyle = "#EC602F"; g.font = "12px sans-serif"; g.fillText("порог " + Math.round(d.cut), px(d.cut) + 4, a.top + 12); g.restore(); }}]});
 })();
 </script>
 {% endwith %}{% endif %}

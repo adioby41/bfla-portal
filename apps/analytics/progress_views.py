@@ -216,8 +216,6 @@ def _cal_text(cal):
 
 def qualify_tab(request, ctx):
     """Отбор на ЧМ-2027 и ОИ-2028: теневой рейтинг, дефицит календаря, конструктор календаря, выгрузки."""
-    import json
-
     from django.http import HttpResponse, JsonResponse
     from django.template.loader import render_to_string
 
@@ -319,8 +317,8 @@ def qualify_tab(request, ctx):
                 res = row
             detail = {"row": row, "ev": e, "cal": cal, "custom": custom, "res": res,
                       "cats": [(c, q.CAT_LABEL[c], cal.get(c, 0)) for c in q.CALENDAR_CATS],
-                      "chart": json.dumps({"now": res["hist"], "open": res["hist_open"], "cut": e["cut_mu"],
-                                           "sigma": e["cut_sigma"]})}
+                      "chart": {"now": res["hist"], "open": res["hist_open"], "cut": e["cut_mu"],
+                                "sigma": e["cut_sigma"]}}
     tiles = {z: sum(1 for r in data["rows"] if r["zone"] == z) for z in ("green", "bubble", "reserve")}
     events = [e for e in data["events"] if not sex or e["sex"] == sex]
     ctx.update(q=q, data=data, rows=rows, events=events, f_sex=sex, f_ev=code, f_zone=zone, tiles=tiles,
