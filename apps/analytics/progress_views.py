@@ -233,6 +233,34 @@ def qualify_tab(request, ctx):
     for r in rows:
         r["ev_name"] = ev_by[(r["code"], r["sex"])]["name"]
         r["cut"] = ev_by[(r["code"], r["sex"])]["cut_mu"]
+    # сортировка кандидатов по любому столбцу: ?sort=код&dir=asc|desc (повторный щелчок — в другую сторону)
+    order = list(q.TARGETS[target]["events"])
+    zones = [z for z, _l, _p in q.ZONES]
+    big = float("inf")
+    sorts = {
+        "ev": ("Вид", "", lambda r: (order.index(r["code"]), r["sex"] != "M", -r["p_sel"]), False),
+        "name": ("Спортсмен", "", lambda r: r["name"], False),
+        "sel": ("Отбор", "num", lambda r: r["p_sel"], True),
+        "zone": ("Зона", "", lambda r: (zones.index(r["zone"]), -r["p_sel"]), False),
+        "std": ("Норматив", "num", lambda r: r["p_std"], True),
+        "rank": ("Рейтинг", "num", lambda r: r["p_rank"], True),
+        "open": ("Открытый календарь", "num", lambda r: r["p_sel_open"], True),
+        "now": ("Очки сейчас / порог", "num",
+                lambda r: r["to_cut"] if r.get("to_cut") is not None else -big, True),
+        "form": ("Форма (пик)", "num", lambda r: r["mu"], True),
+        "best": ("Лучший / до норматива", "num", lambda r: r["gap"], False),
+        "cal": ("Календарь окна", "", lambda r: sum(r["calendar"].values()), True),
+    }
+    sort = g.get("sort") if g.get("sort") in sorts else "sel"
+    desc = {"asc": False, "desc": True}.get(g.get("dir"), sorts[sort][3])
+    rows.sort(key=sorts[sort][2], reverse=desc)
+    heads = [{"code": c, "label": v[0], "cls": v[1], "active": c == sort,
+              "arrow": ("↓" if desc else "↑") if c == sort else "",
+              "dir": ("asc" if desc else "desc") if c == sort else ("desc" if v[3] else "asc")}
+             for c, v in sorts.items()]
+    view = g.get("view") if g.get("view") in ("cand", "events", "how") else "cand"
+    if g.get("a"):
+        view = "cand"
     fmt_ = g.get("fmt")
     if fmt_ in ("csv", "xlsx", "json", "pdf"):
         def line(r):
@@ -322,7 +350,7 @@ def qualify_tab(request, ctx):
     tiles = {z: sum(1 for r in data["rows"] if r["zone"] == z) for z in ("green", "bubble", "reserve")}
     events = [e for e in data["events"] if not sex or e["sex"] == sex]
     ctx.update(q=q, data=data, rows=rows, events=events, f_sex=sex, f_ev=code, f_zone=zone, tiles=tiles,
-               detail=detail, target=target, mode="qualify",
+               detail=detail, target=target, mode="qualify", heads=heads, view=view,
                ev_choices=list(dict.fromkeys((e["code"], e["name"]) for e in data["events"])), hide_seasons=True)
     return render(request, "analytics/progress.html", ctx)
 
