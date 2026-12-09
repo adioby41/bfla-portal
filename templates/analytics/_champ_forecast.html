@@ -8,7 +8,7 @@
   <div class="an-tabs">{% for x in cf_events %}<a class="btn small{% if x.code == cf_code %} sel{% endif %}" href="{% querystring ev=x.code %}">{{ x.name|cut:" шорт-трек" }}</a>{% endfor %}</div>
   {% if cf.mode == "past" %}<p class="small">Чемпионат {{ cf.day|date:"d.m.Y" }} уже прошёл: показан прогноз, каким он был бы утром дня старта (модель училась только на чемпионатах до {{ cf_year }} года), и рядом — что было на самом деле.</p>
   {% elif cf.mode == "entries" %}<p class="small">Участники — заявка на портале «{{ cf.competition }}» ({{ cf.day|date:"d.m.Y" }}). Форма на {{ cf.asof|date:"d.m.Y" }}.</p>
-  {% elif cf.mode == "probable" %}<p class="small">Заявки на портале пока нет, поэтому участники — <b>вероятная заявка</b>: {{ cf.rows|length }} сильнейших по форме на {{ cf.asof|date:"d.m.Y" }}. Дата чемпионата {% if cf.competition %}{{ cf.day|date:"d.m.Y" }}{% else %}пока неизвестна, взята обычная — около {{ cf.day|date:"d.m.Y" }}{% endif %}. Чем ближе к чемпионату и чем больше зимних стартов, тем прогноз точнее.</p>{% endif %}
+  {% elif cf.mode == "probable" %}<p class="small">Заявки на портале пока нет, поэтому участники — <b>вероятная заявка</b>: {{ cf.rows|length }} сильнейших по форме на {{ cf.asof|date:"d.m.Y" }}. Дата чемпионата {% if cf.competition %}{{ cf.day|date:"d.m.Y" }}{% else %}пока неизвестна, взята обычная — около {{ cf.day|date:"d.m.Y" }}{% endif %}. До старта {{ cf.lead }} дн.: модель учится на том, как сбывались прогнозы за столько же дней до прошлых чемпионатов, поэтому сейчас коридоры шире. Чем ближе к чемпионату и чем больше зимних стартов, тем прогноз точнее.</p>{% endif %}
 </section>
 
 {% if cf.rows %}

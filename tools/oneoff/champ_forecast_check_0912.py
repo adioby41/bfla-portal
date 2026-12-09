@@ -1,5 +1,4 @@
-"""Только чтение: проверка прогноза чемпионата РБ в помещении на настоящей базе (точность на прошлых чемпионатах,
-прогноз 60 м на ближайший чемпионат). Ничего не записывает.
+"""Только чтение: проверка прогноза чемпионата РБ в помещении на настоящей базе. Ничего не записывает.
 Код модели вставлен целиком: на сервере пока нет apps/analytics/champ_forecast.py (PR #159 не слит)."""
 DRY = True
 
@@ -234,15 +233,17 @@ def field_of(histories: dict[int, list], athletes, asof: date, lower: bool) -> l
     return [(a, f, i, sb_rank[a]) for i, (a, f) in enumerate(by_base, 1)]
 
 
-def train(champs: list[Champ], histories: dict, lower_of: dict, until: int, min_cell: int = MIN_CELL):
-    """Похожие случаи из всех чемпионатов раньше until."""
+def train(champs: list[Champ], histories: dict, lower_of: dict, until: int, min_cell: int = MIN_CELL, lead: int = 0):
+    """Похожие случаи из всех чемпионатов раньше until. lead — за сколько дней до старта делается прогноз:
+    форма на прошлых чемпионатах берётся за столько же дней до них (в декабре зимних стартов ещё нет, и модель
+    учится именно на таких декабрьских прогнозах)."""
     cells, fails = Cells(min_cell), Fails(min_cell)
     for c in champs:
         if c.year >= until:
             continue
         lower = lower_of[c.code]
         fam = family_of(c.code)
-        for a, f, rank, _ in field_of(histories[c.code], c.results, c.day, lower):
+        for a, f, rank, _ in field_of(histories[c.code], c.results, c.day - timedelta(days=lead), lower):
             ks = keys(fam, c.sex, f, rank)
             fact = c.results[a]
             fails.add(ks, fact is None)
@@ -269,20 +270,20 @@ def entrants_for(field: list, cells: Cells, fails: Fails, code: str, sex: str) -
 
 
 def backtest(champs: list[Champ], histories: dict, lower_of: dict, years: list[int], sims: int = SIMS_BACKTEST,
-             min_cell: int = MIN_CELL) -> dict:
+             min_cell: int = MIN_CELL, lead: int = 0) -> dict:
     """Для каждого года — модель только на прошлых чемпионатах; сравнение с правилом «медали по СБ сезона»."""
     t = defaultdict(float)
     buckets = defaultdict(lambda: [0.0, 0, 0])          # вероятность подиума: сумма, участников, медалистов
     per_year = defaultdict(lambda: defaultdict(float))
     for y in years:
-        cells, fails = train(champs, histories, lower_of, y, min_cell)
+        cells, fails = train(champs, histories, lower_of, y, min_cell, lead)
         if not cells.data:
             continue
         for c in champs:
             if c.year != y or len(c.places) < 3:
                 continue
             lower = lower_of[c.code]
-            fld = field_of(histories[c.code], c.results, c.day, lower)
+            fld = field_of(histories[c.code], c.results, c.day - timedelta(days=lead), lower)
             if len(fld) < 4:
                 continue
             ents = entrants_for(fld, cells, fails, c.code, c.sex)
@@ -485,7 +486,8 @@ def _event_forecast(code: str, sex: str, year: int, today: date) -> dict:
         mode = "entries" if athletes else "probable"
         if not athletes:
             athletes = probable_field(hist, asof, lower)
-    cells, fails = train(champs, histories, {c: x.lower_is_better for c, x in disciplines.items()}, year)
+    lead = (day - asof).days
+    cells, fails = train(champs, histories, {c: x.lower_is_better for c, x in disciplines.items()}, year, lead=lead)
     fld = field_of(hist, athletes, asof, lower)
     ents = entrants_for(fld, cells, fails, code, sex)
     sim = simulate(ents, code, lower, SIMS, seed=year) if ents else {"rows": [], "summary": {}}
@@ -516,7 +518,7 @@ def _event_forecast(code: str, sex: str, year: int, today: date) -> dict:
         summary["fact_winner"] = fmt(past.results[by_place[1]], d.unit) if 1 in by_place else None
         summary["fact_third"] = fmt(past.results[by_place[3]], d.unit) if 3 in by_place else None
         summary["fact_sensation"] = any(forms[a].sb_rank > 3 for p, a in by_place.items() if p <= 3 and a in forms)
-    return {"discipline": d, "code": code, "sex": sex, "year": year, "day": day, "asof": asof, "mode": mode,
+    return {"discipline": d, "code": code, "sex": sex, "year": year, "day": day, "asof": asof, "mode": mode, "lead": lead,
             "competition": comp.name if comp else "", "rows": rows, "summary": summary, "no_form": no_form,
             "chart": _chart(rows[:8], d, lower, s.get("third"))}
 
@@ -579,31 +581,35 @@ def events() -> list:
     return sorted(Discipline.objects.filter(code__in=EVENTS), key=lambda d: order[d.code])
 
 # ---- проверка ----
-
+today = timezone.localdate()
 t = time.time()
 hist, champs, disc = load()
-print("загрузка", round(time.time() - t, 1), "с; чемпионатов (вид×пол×год):", len(champs))
-by_year = {}
-for c in champs:
-    by_year.setdefault(c.year, []).append(f"{c.code}/{c.sex}:{len(c.results)}")
-for y in sorted(by_year):
-    print(y, len(by_year[y]), " ".join(by_year[y]))
-today = timezone.localdate()
-target = target_year({c.year for c in champs}, today)
-t = time.time()
-acc = _accuracy(target)
-print("проверка", round(time.time() - t, 1), "с")
-for k, v in acc.items():
-    print(k, v)
-for code in ("run-60", "long-jump", "high-jump"):
+print("загрузка", round(time.time() - t, 1), "с; чемпионатов:", len(champs))
+lower_of = {c: x.lower_is_better for c, x in disc.items()}
+years = sorted({c.year for c in champs})[-8:]
+for lead in (0, 14, 70):
+    acc = backtest(champs, hist, lower_of, years, lead=lead)
+    print(f"\nЗА {lead} ДН.:", {k: v for k, v in acc.items() if k not in ("years", "calibration")})
+    print(" калибровка", [(b["bucket"], b["n"], b["p"], b["fact"]) for b in acc["calibration"]])
+
+# какие соревнования января–марта похожи на чемпионат, но не опознаны
+import re as _re
+from collections import Counter
+from apps.athletes.models import ProtocolResult
+from apps.athletes.services.national_titles import category
+seen = Counter()
+for comp, day, src in (ProtocolResult.objects.filter(date__month__in=[1, 2, 3], competition__iregex=r"чемп|championship")
+                       .values_list("competition", "date", "source")):
+    seen[(day.year, comp, src)] += 1
+print("\nСОРЕВНОВАНИЯ ЯНВ–МАРТ СО СЛОВОМ ЧЕМПИОНАТ")
+for (y, comp, src), n in sorted(seen.items()):
+    cat = category(comp, date(y, 2, 1), None)
+    print(y, n, src, "|", comp, "|", cat or "-", "| не взрослый" if NOT_SENIOR.search(comp) else "")
+
+for code in ("run-60", "long-jump"):
     for sex in ("M", "F"):
         t = time.time()
-        d = _event_forecast(code, sex, target, today)
-        print(f"\n{code} {sex} {target} ({d['mode']}, {round(time.time() - t, 1)} с):", {k: d["summary"].get(k + "_s") for k in ("winner", "third", "third_lo", "third_hi")}, "сенсация", d["summary"].get("sensation_pct"))
+        d = _event_forecast(code, sex, target_year({c.year for c in champs}, today), today)
+        print(f"\n{code} {sex} ({d['mode']}, за {d['lead']} дн., {round(time.time() - t, 1)} с):", {k: d["summary"].get(k + "_s") for k in ("winner", "third", "third_lo", "third_hi")}, "сенсация", d["summary"].get("sensation_pct"))
         for r in d["rows"][:6]:
             print(" ", r["name"], r["base"], r["source"], r["mu_s"], r["lo_s"], r["hi_s"], r["p1_pct"], r["podium_pct"], "ЛР", r["pb_pct"], "n", r["n"])
-        y = target - 1
-        d = _event_forecast(code, sex, y, today)
-        print(f" {y}: факт победитель {d['summary'].get('fact_winner')} 3-е {d['summary'].get('fact_third')}; прогноз {d['summary'].get('winner_s')} / {d['summary'].get('third_s')}")
-        for r in d["rows"][:5]:
-            print("  ", r["name"], r["mu_s"], r["podium_pct"], "факт", r["fact"], r["place"])
