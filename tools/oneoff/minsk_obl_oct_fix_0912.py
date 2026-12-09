@@ -33,3 +33,6 @@ with transaction.atomic():
         transaction.set_rollback(True); print("DRY: ничего не записано")
     else:
         print("ЗАПИСАНО")
+if not DRY:  # витрина аналитики (спортсмен × сезон) после всех правок архива за 09.12
+    from apps.analytics.mart import build as mart_build
+    print("витрина аналитики:", mart_build())
