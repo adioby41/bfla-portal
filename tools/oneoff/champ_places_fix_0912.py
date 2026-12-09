@@ -95,12 +95,13 @@ def norm(s):
 
 
 def sibling(year, indoor, d):
+    multi = d.code.startswith("combined")
     """Самый частый (соревнование, дата, файл, архив) у строк этого чемпионата в базе."""
     want = "Чемпионат Беларуси в помещении" if indoor else "Чемпионат Беларуси"
     c = Counter()
     for r in (ProtocolResult.objects.filter(date__year=year, competition__iregex=r"чемпионат").exclude(source__in=["WA", "EA"])
               .select_related("discipline").only("competition", "date", "source", "archive_competition_id", "discipline")):
-        if category(r.competition, r.date, r.discipline) == want:
+        if category(r.competition, r.date, r.discipline) == want and (("многобор" in r.competition.lower()) == multi):
             c[(r.competition, r.source, r.archive_competition_id)] += 1
     if not c:
         return None
@@ -153,8 +154,10 @@ with transaction.atomic():
             continue
         comp, src, arch, day = sib
         a = cands[0]
-        if ProtocolResult.objects.filter(athlete=a, discipline=d, date__year=year, result=res).exists():
-            print(f"уже есть: {a} {code} {year} {res}")
+        ex = ProtocolResult.objects.filter(athlete=a, discipline=d, date__year=year, result=res).first()
+        if ex:
+            print(f"уже есть: {a} {code} {year} {res} | id={ex.pk} место={ex.place} раунд={ex.round!r} {ex.date} "
+                  f"{ex.competition[:60]!r} {ex.source[:40]} {ex.implement!r} {ex.event_label[:25]!r}")
             continue
         ProtocolResult.objects.create(athlete=a, discipline=d, result=res, value=value(res), date=day, competition=comp,
                                       event_label="[сверка ЧРБ 09.12]", round="", place=place, source=src,
