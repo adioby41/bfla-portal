@@ -128,13 +128,37 @@ def page(request):
 
 
 FORECAST_HEADER = ["ID спортсмена", "ФИО", "Год рождения", "Пол", "Группа", "Регион", "Состав", "Вид", "Снаряд/барьеры",
-                   "СБ прошлого сезона", "Стартов", "ЛР", "Год ЛР", "Прогноз", "Диапазон: хуже", "Диапазон: лучше",
+                   "СБ прошлого сезона", "Стартов", "ЛР", "Год ЛР", "Место в стране", "Прогноз", "Вероятно: хуже", "Вероятно: лучше", "Широкий (80%): хуже",
+                   "Широкий (80%): лучше",
                    "Изменение, %", "Похожих случаев", "Отбор", "Норматив", "Вероятность норматива, %",
-                   "8-е место", "Вероятность финала, %"]
+                   "8-е место", "Вероятность финала, %", "Финалы ЧМ/ЧЕ (прогноз 8-го места, вероятность, вероятность медали)"]
 
 
 def _pct(v):
     return "" if v is None else round(v * 100)
+
+
+def _champ_table(target, only_code, sex):
+    """Тенденции финалов ЧМ и ЧЕ по видам из прогноза: строка — вид и пол, колонки — ЧМ и ЧЕ."""
+    from .champs import trends
+    from .progress import fmt
+
+    by_code = {d.code: d for d in Discipline.objects.all()}
+    out = {}
+    for (champ, code, sx), t in trends(target).items():
+        if (sex and sx != sex) or (only_code and code != only_code) or code not in by_code:
+            continue
+        d = by_code[code]
+        row = out.setdefault((d.sort_order, d.name, sx), {"discipline": d, "sex": sx})
+        cell = {"year": t["year"], "history": t["history"]}
+        for place in ("first", "third", "eighth"):
+            pr = t[place]
+            cell[place] = fmt(pr["value"], t["unit"]) if pr else "—"
+            cell[place + "_per10"] = pr.get("per10") if pr else None
+        last = t["history"][-1]
+        cell["last"] = last
+        row[champ] = cell
+    return [out[k] for k in sorted(out)]
 
 
 def forecast_tab(request, ctx):
@@ -160,15 +184,18 @@ def forecast_tab(request, ctx):
             yield writer.writerow(FORECAST_HEADER)
             for r in rows:
                 base = [r["athlete"], r["name"], r["birth"], r["sex"], r["group"], r["region"], r["squad"], r["d"].name,
-                        r["implement"], r["sb"], r["sb_starts"], r["pb"], r["pb_year"], r["expected"], r["lo"], r["hi"],
+                        r["implement"], r["sb"], r["sb_starts"], r["pb"], r["pb_year"], r["rank"], r["expected"], r["lo50"], r["hi50"], r["lo"], r["hi"],
                         str(r["pct"]).replace(".", ","), r["n"]]
+                finals = "; ".join(f"{x['name']}: {x['mark']} — {_pct(x['p'])}%, медаль {_pct(x['p_medal'])}%"
+                                   for x in r["finals"])
                 for c in r["checks"] or [None]:
                     extra = ["", "", "", "", ""] if c is None else [c["name"], c["mark"], _pct(c["p"]), c["final"],
                                                                     _pct(c["p_final"])]
-                    yield writer.writerow(base + extra)
+                    yield writer.writerow(base + extra + [finals])
         response = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="bfla-forecast-{target}.csv"'
         return response
+    ctx["champs"] = _champ_table(target, names[d_id].code if d_id in names else "", sex)
     used = sorted({r["discipline"] for r in data["rows"]}, key=lambda k: (names[k].sort_order, names[k].name))
     ctx.update(data=data, rows=rows, target=target, targets=[default - 1, default], f_sex=sex, f_d=d_id, only=only,
                f_disciplines=[names[k] for k in used], hide_seasons=True)

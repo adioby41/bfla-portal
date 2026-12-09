@@ -23,7 +23,8 @@ from .services import FIRST_FULL_SEASON, cached
 
 MIN_CELL = 40              # меньше похожих случаев — берём более общую группу
 MAX_CHANGE = 25.0          # изменение больше 25% за год — почти всегда ошибка в данных, в обучение не берём
-Q_LO, Q_HI = 0.10, 0.90    # диапазон прогноза: 80% похожих случаев
+Q_LO, Q_HI = 0.10, 0.90    # широкий диапазон: 80% похожих случаев
+Q50_LO, Q50_HI = 0.25, 0.75  # вероятный диапазон: половина похожих случаев
 NEAR_STANDARD = 3.0        # «близок к нормативу»: прогноз хуже норматива не больше чем на 3%
 
 
@@ -73,10 +74,22 @@ def trend_band(trend: float | None) -> str:
     return "up" if trend > 1 else "down" if trend < -1 else "flat"
 
 
-def keys(fam: str, sex: str, age: int, gap: float, trend: float | None) -> list[tuple]:
-    """Ключи групп похожих случаев от самой узкой к общей."""
-    a, g, t = age_band(age), gap_band(gap), trend_band(trend)
-    return [(fam, sex, a, g, t), (fam, a, g, t), (fam, a, g), (fam, a), (fam,)]
+def level_band(rank: int) -> str:
+    """Уровень спортсмена по месту в стране в сезоне: у сильнейших результат меняется намного меньше."""
+    if not rank:
+        return "rest"
+    return "top8" if rank <= 8 else "top24" if rank <= 24 else "rest"
+
+
+def starts_band(starts: int) -> str:
+    """Сколько стартов в сезоне: лучший из одного старта — случайнее, чем из пяти."""
+    return "1" if starts <= 1 else "2–4" if starts <= 4 else "5+"
+
+
+def keys(fam: str, sex: str, age: int, gap: float, trend: float | None, rank: int = 0, starts: int = 2) -> list[tuple]:
+    """Ключи групп похожих случаев от самой узкой к общей. Уровень спортсмена держим до последнего."""
+    a, g, t, lv, st = age_band(age), gap_band(gap), trend_band(trend), level_band(rank), starts_band(starts)
+    return [(fam, sex, a, g, t, lv, st), (fam, a, g, t, lv), (fam, a, g, lv), (fam, a, lv), (fam, lv), (fam,)]
 
 
 def quantile(ordered: list[float], q: float) -> float:
@@ -121,8 +134,10 @@ class Cells:
 @dataclass
 class Prediction:
     expected: float
-    lo: float          # худшая граница диапазона
-    hi: float          # лучшая граница диапазона
+    lo: float          # худшая граница широкого диапазона (80%)
+    hi: float          # лучшая граница широкого диапазона
+    lo50: float        # вероятный диапазон (50%)
+    hi50: float
     median_pct: float
     n: int             # похожих случаев
     level: int         # 0 — самая узкая группа
@@ -133,8 +148,9 @@ def predict(base: float, lower: bool, changes: list[float], level: int = 0) -> P
         return None
     med = quantile(changes, 0.5)
     worse, best = quantile(changes, Q_LO), quantile(changes, Q_HI)
-    return Prediction(apply(base, med, lower), apply(base, worse, lower), apply(base, best, lower), med, len(changes),
-                      level)
+    return Prediction(apply(base, med, lower), apply(base, worse, lower), apply(base, best, lower),
+                      apply(base, quantile(changes, Q50_LO), lower), apply(base, quantile(changes, Q50_HI), lower),
+                      med, len(changes), level)
 
 
 def probability(base: float, lower: bool, changes: list[float], mark: float) -> float | None:
@@ -160,10 +176,12 @@ class Point:
     value: float
     result: str
     starts: int
+    rank: int = 0      # место в стране в сезоне (вид, снаряд, пол); 0 — неизвестно
 
 
-def series_features(points: dict[int, Point], year: int, lower: bool) -> tuple[float, float | None] | None:
-    """Для прогноза на year+1 по сезону year: (отставание СБ от ЛР до year включительно в %, динамика к year−1)."""
+def series_features(points: dict[int, Point], year: int, lower: bool) -> tuple | None:
+    """Для прогноза на year+1 по сезону year: (отставание СБ от ЛР до year включительно в %, динамика к year−1,
+    место в стране, стартов)."""
     sb = points.get(year)
     if sb is None:
         return None
@@ -172,7 +190,7 @@ def series_features(points: dict[int, Point], year: int, lower: bool) -> tuple[f
     gap = -change(pb, sb.value, lower)          # плюс — СБ хуже ЛР
     prev = points.get(year - 1)
     trend = change(prev.value, sb.value, lower) if prev else None
-    return gap, trend
+    return gap, trend, sb.rank, sb.starts
 
 
 def build_cells(series: dict, meta: dict, until: int, min_cell: int = MIN_CELL) -> Cells:
@@ -187,8 +205,8 @@ def build_cells(series: dict, meta: dict, until: int, min_cell: int = MIN_CELL) 
             nxt = points.get(y + 1)
             if nxt is None or y + 1 >= until or y < FIRST_FULL_SEASON:
                 continue
-            gap, trend = series_features(points, y, lower)
-            cells.add(keys(fam, sex, y + 1 - birth_year, gap, trend), change(points[y].value, nxt.value, lower))
+            cells.add(keys(fam, sex, y + 1 - birth_year, *series_features(points, y, lower)),
+                      change(points[y].value, nxt.value, lower))
     return cells
 
 
@@ -206,7 +224,7 @@ def backtest(series: dict, meta: dict, years: list[int], focus: dict | None = No
     """Проверка на прошлых сезонах: для каждого года модель учится только на годах до него.
     Ошибка в процентах от результата: модель против «результат = СБ прошлого сезона»; доля попаданий в диапазон.
     focus — {год: множество спортсменов} (составы сборной): отдельная строка «только сборная»."""
-    acc = defaultdict(lambda: {"n": 0, "model": 0.0, "sb": 0.0, "closer": 0, "inside": 0})
+    acc = defaultdict(lambda: {"n": 0, "model": 0.0, "sb": 0.0, "closer": 0, "inside": 0, "inside50": 0})
     for target in years:
         cells = build_cells(series, meta, target, min_cell)
         team = (focus or {}).get(target, set())
@@ -222,6 +240,7 @@ def backtest(series: dict, meta: dict, years: list[int], focus: dict | None = No
             err_model = abs(change(fact.value, pred.expected, lower))
             err_sb = abs(change(fact.value, points[target - 1].value, lower))
             lo, hi = sorted((pred.lo, pred.hi))
+            lo50, hi50 = sorted((pred.lo50, pred.hi50))
             for k in ((d, info[1]), ("all",)) + ((("team",),) if a in team else ()):
                 s = acc[k]
                 s["n"] += 1
@@ -229,12 +248,14 @@ def backtest(series: dict, meta: dict, years: list[int], focus: dict | None = No
                 s["sb"] += err_sb
                 s["closer"] += err_model < err_sb
                 s["inside"] += lo - 1e-9 <= fact.value <= hi + 1e-9
+                s["inside50"] += lo50 - 1e-9 <= fact.value <= hi50 + 1e-9
     out = {}
     for k, s in acc.items():
         n = s["n"]
         out[k] = {"n": n, "model": round(s["model"] / n, 2), "sb": round(s["sb"] / n, 2),
                   "gain": round((1 - s["model"] / s["sb"]) * 100) if s["sb"] else 0,
-                  "closer": round(s["closer"] / n * 100), "inside": round(s["inside"] / n * 100)}
+                  "closer": round(s["closer"] / n * 100), "inside": round(s["inside"] / n * 100),
+                  "inside50": round(s["inside50"] / n * 100)}
     return out
 
 
@@ -271,6 +292,15 @@ def load_series() -> tuple[dict, dict, dict]:
             cur.starts += 1
             if (v < cur.value) if d.lower_is_better else (v > cur.value):
                 cur.value, cur.result = v, result
+    # место в стране в каждом сезоне: вид, снаряд, пол
+    tables = defaultdict(list)
+    for (a, d_id, impl), pts in series.items():
+        for y, pt in pts.items():
+            tables[(d_id, impl, people[a][0], y)].append(pt)
+    for (d_id, *_), pts in tables.items():
+        pts.sort(key=lambda pt: pt.value, reverse=not disciplines[d_id].lower_is_better)
+        for i, pt in enumerate(pts, 1):
+            pt.rank = i
     meta = {}
     for a, d_id, _ in series:
         d = disciplines[d_id]
@@ -344,6 +374,10 @@ def _forecast(target: int, stamp: tuple) -> dict:
     for st in QualifyingStandard.objects.filter(season=target).exclude(value=None).order_by("name"):
         standards[(st.discipline_id, st.sex)].append(st)
     squad_ids = {a for a, ys in team.items() if target in ys or target - 1 in ys}
+    from .champs import trends
+
+    champs = trends(target)
+    codes = {d.pk: d.code for d in disciplines.values()}
 
     rows = []
     for (a, d_id, impl), points in series.items():
@@ -368,6 +402,16 @@ def _forecast(target: int, stamp: tuple) -> dict:
             checks.append({"name": st.name, "group": st.group, "mark": st.result,
                            "p": probability(base, lower, changes, mark), "final": st.final_result,
                            "p_final": probability(base, lower, changes, final) if final else None})
+        finals = []
+        if not impl and eligible("SEN", natural):
+            for champ in ("WCH", "ECH"):
+                t = champs.get((champ, codes[d_id], sex))
+                if t and t["eighth"]:
+                    eighth, third = t["eighth"]["value"], (t["third"] or {}).get("value")
+                    finals.append({"name": f"{'ЧМ' if champ == 'WCH' else 'ЧЕ'} {t['year']}",
+                                   "mark": eighth, "p": probability(base, lower, changes, eighth),
+                                   "p_medal": probability(base, lower, changes, third) if third else None})
+                    near = near or change(eighth, pred.expected, lower) >= -NEAR_STANDARD
         if a not in squad_ids and not near:
             continue
         d = disciplines[d_id]
@@ -376,8 +420,10 @@ def _forecast(target: int, stamp: tuple) -> dict:
                      "group": natural, "sb": points[target - 1].result, "sb_starts": points[target - 1].starts,
                      "pb": pb.result, "pb_year": pb_year, "expected": fmt(pred.expected, d.unit),
                      "expected_value": pred.expected, "lo": fmt(pred.lo, d.unit), "hi": fmt(pred.hi, d.unit),
+                     "lo50": fmt(pred.lo50, d.unit), "hi50": fmt(pred.hi50, d.unit), "rank": points[target - 1].rank,
                      "pct": round(pred.median_pct, 1), "n": pred.n, "level": pred.level, "checks": checks,
-                     "best_p": max((c["p"] for c in checks if c["p"] is not None), default=None)})
+                     "best_p": max((c["p"] for c in checks if c["p"] is not None), default=None),
+                     "finals": [dict(f, mark=fmt(f["mark"], d.unit)) for f in finals]})
 
     people = {x.pk: x for x in Athlete.objects.filter(pk__in={r["athlete"] for r in rows}).select_related("region")}
     for r in rows:
