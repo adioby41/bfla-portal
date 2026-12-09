@@ -30,6 +30,7 @@ tmp = Path(tempfile.mkdtemp())
 (tmp / "wa_blr_scores.txt").write_text(BLR, encoding="utf-8")
 mod = types.ModuleType("apps.analytics.qualify")
 mod.__package__ = "apps.analytics"
+mod.__file__ = str(tmp / "qualify.py")
 sys.modules["apps.analytics.qualify"] = mod
 exec(compile(SRC, "qualify.py", "exec"), mod.__dict__)
 mod.DATA = tmp
