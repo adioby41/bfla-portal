@@ -30,6 +30,20 @@
 .pg-bar.top { background: #EDC168; }
 .pg-gap { display: inline-block; font: 12px/1.2 "IBM Plex Mono", monospace; padding: 3px 6px; border-radius: 6px; margin: 1px 3px 1px 0; background: #F0F0F5; }
 .pg-gap.done { background: #E7F4EC; color: #1d6b3a; }
+.oi-ban { border-left: 4px solid #EC602F; background: #FFF4EF; padding: 10px 14px; border-radius: 12px; font-size: 14px; }
+.oi-p { display: inline-flex; align-items: center; gap: 6px; }
+.oi-p i { display: inline-block; height: 8px; border-radius: 4px; background: #3A3BA8; }
+.oi-st { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #F0F0F5; color: #232357; }
+.oi-st.std { background: #232357; color: #fff; }
+.oi-st.high { background: #EDC168; color: #232357; }
+.oi-st.mid { background: #E9E9F5; color: #3A3BA8; }
+.oi-st.far, .oi-st.none { color: #8a8aa0; }
+.qz { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #F0F0F5; color: #8a8aa0; }
+.qz.green { background: #DDF2E3; color: #1E6B3C; }
+.qz.bubble { background: #EDC168; color: #232357; }
+.q-sort { color: inherit; text-decoration: none; white-space: nowrap; }
+.q-sort:hover, .q-sort.on { color: #3A3BA8; text-decoration: underline; }
+.qz.reserve { background: #E9E9F5; color: #3A3BA8; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 {% endblock %}
@@ -354,6 +368,81 @@ document.addEventListener("DOMContentLoaded", function () {
     </tr>{% empty %}<tr><td colspan="11" class="muted">Нет кандидатов с результатами в {{ target|add:"-1" }} году.</td></tr>{% endfor %}
   </table></div>
   {% if rows|length > 600 %}<p class="muted small">Показаны первые 600 строк, остальные — в CSV или выберите вид.</p>{% endif %}
+</section>
+{% endif %}
+{% if tab == "olympics" and mode == "qualify" %}{% include "analytics/_qualify.html" %}{% endif %}
+{% if tab == "olympics" and mode == "progress" %}
+<section class="card stack">
+  <div class="row-gap">{% for code, short in targets %}<a class="btn small" href="{% querystring target=code mode=None ev=None show=None %}">Отбор: {{ short }}</a>{% endfor %}<a class="btn small dark" href="#">ОИ-2028: прогресс к нормативу</a></div>
+  <h2>Дорога к {{ o.GAMES_NAME }}</h2>
+  <p class="oi-ban"><b>Допуск.</b> World Athletics с 2022 года не допускает спортсменов Беларуси, решение подтверждено 2 декабря 2026. Пока отстранение действует, результаты внутренних стартов не засчитываются в норматив, а рейтинговые очки взять негде. Ниже — спортивный расчёт: какие шансы были бы при допуске к отбору.</p>
+  <p class="muted small">Система отбора World Athletics (<a href="{{ o.SOURCE }}" target="_blank" rel="noopener">документ от 09.11.2026</a>): около 40% мест по нормативам, остальные по мировому рейтингу, от страны не больше трёх в виде. Окно отбора {{ o.WINDOW }}; 10 000 м, многоборья, ходьба и эстафеты с 19.12.2026, марафон с 01.11.2026 по 30.04.2028. Результаты сезона {{ data.base }} в отбор не идут, по ним считается прогноз. «Зона рейтинга» — оценка: так примерно выглядели последние прошедшие по рейтингу в Париже-2024.</p>
+  <div class="an-tiles">
+    <div class="an-tile">Ожидаемо олимпийцев<b>{{ data.expected }}</b><span class="muted small">сумма вероятностей отбора по всем видам</span></div>
+    <div class="an-tile">На уровне норматива<b>{{ tiles.std }}</b><span class="muted small">лучший результат за 2 сезона не хуже норматива LA28</span></div>
+    <div class="an-tile">Реальный шанс<b>{{ tiles.high }}</b><span class="muted small">вероятность отбора 50% и выше</span></div>
+    <div class="an-tile">Борьба за место<b>{{ tiles.mid }}</b><span class="muted small">вероятность 20–50%</span></div>
+    <div class="an-tile">Видов с олимпийцем<b>{{ tiles.events }}</b><span class="muted small">хотя бы один белорус с вероятностью 50%+</span></div>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>По видам</h2>
+  <p class="muted small">Лучший белорус — по лучшему результату сезонов {{ data.base|add:"-1" }}–{{ data.base }}. «Ожидаемо» — сколько человек в среднем проходит в розыгрыше отбора; «хотя бы один» — доля розыгрышей, где прошёл хоть кто-то. «Финал» — ожидаемое 8-е место ЧМ по тенденции финалов.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th></th><th class="num">Норматив</th><th class="num">Зона рейтинга</th><th class="num">Мест</th><th class="num">Финал (8-е)</th><th>Лучший белорус</th><th class="num">До норматива</th><th class="num">Ожидаемо</th><th class="num">Хотя бы один</th></tr>
+    {% for e in events %}<tr><td><a href="{% querystring ev=e.code sex=e.sex %}">{{ e.d.name }}</a></td><td>{% if e.sex == "F" %}ж{% else %}м{% endif %}</td>
+      <td class="num">{{ e.std }}</td><td class="num">{{ e.zone }}</td><td class="num">{{ e.quota }}</td><td class="num">{{ e.final8|default:"—" }}</td>
+      <td>{{ e.leader_name }}</td><td class="num">{% if e.best_gap <= 0 %}<span class="pg-ok">есть</span>{% else %}{{ e.best_gap }}%{% endif %}</td>
+      <td class="num"><b>{{ e.expected|floatformat:1 }}</b></td><td class="num"><span class="oi-p"><i style="width:{% widthratio e.p_any 1 60 %}px"></i>{% widthratio e.p_any 1 100 %}%</span></td></tr>{% endfor %}
+  </table></div>
+</section>
+
+<section class="card stack">
+  <h2>Кандидаты <span class="muted small">{{ rows|length }}</span></h2>
+  <div class="an-filters">
+    <div class="row-gap"><a class="btn small{% if not f_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% for c, label in sexes %}<a class="btn small{% if c == f_sex %} dark{% endif %}" href="{% querystring sex=c %}">{{ label }}</a>{% endfor %}</div>
+    <div class="row-gap"><a class="btn small{% if show == 'chance' %} dark{% endif %}" href="{% querystring show=None %}">С шансом от 5%</a><a class="btn small{% if show == 'all' %} dark{% endif %}" href="{% querystring show='all' %}">Все кандидаты</a></div>
+  </div>
+  <form method="get" class="an-filters">
+    {% for k, v in query.items %}{% if k != "ev" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label class="lbl">Вид <select class="field" name="ev" onchange="this.form.submit()"><option value="">Все виды</option>{% for c, label in ev_choices %}<option value="{{ c }}"{% if c == f_ev %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <a class="btn small" href="{% querystring csv='1' %}">Скачать CSV</a>
+  </form>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th class="num">Отбор</th><th>Вывод</th><th class="num">До норматива</th><th class="num">ЛР</th><th class="num">СБ {{ data.base|add:"-1" }} / {{ data.base }}</th><th class="num">Прогноз за окно</th><th class="num">Нужно / обычно в год</th><th class="num">Норматив</th><th class="num">Норматив или зона</th><th class="num">Финал</th></tr>
+    {% for r in rows|slice:":400" %}<tr>
+      <td>{{ r.d.name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
+      <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.birth }}, {{ r.age }} на Играх · {{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}</td>
+      <td class="num">{% if r.p_sel is not None %}<span class="oi-p"><i style="width:{% widthratio r.p_sel 1 60 %}px"></i><b>{% widthratio r.p_sel 1 100 %}%</b></span>{% else %}—{% endif %}</td>
+      <td><span class="oi-st {{ r.status }}">{{ r.status_label }}</span></td>
+      <td class="num">{% if r.gap <= 0 %}<span class="pg-ok">есть</span>{% else %}{{ r.gap }}% <span class="muted small">{{ r.gap_abs }}</span>{% endif %}</td>
+      <td class="num">{{ r.pb }} <span class="muted small">{{ r.pb_year }}</span></td>
+      <td class="num">{{ r.sb_prev|default:"—" }} / {{ r.sb|default:"—" }}{% if r.starts %} <span class="muted small">×{{ r.starts }}</span>{% endif %}</td>
+      <td class="num" title="Половина похожих случаев. Широкий (80%): {{ r.lo }} – {{ r.hi }}. Похожих случаев: {{ r.n }}">{% if r.expected %}<b>{{ r.expected }}</b> <span class="muted small">{{ r.lo50 }}–{{ r.hi50 }}</span>{% else %}<span class="muted small">нет стартов в {{ data.base }}</span>{% endif %}</td>
+      <td class="num" title="Сколько процентов в год прибавлять до норматива к {{ o.GAMES }}; похожие спортсмены обычно прибавляют (медиана), лучшие 10% — {{ r.best_year }}%">{% if r.need_year is not None %}{% if r.need_year > 0 %}+{{ r.need_year }}%{% else %}0{% endif %} / {% if r.typical_year is not None %}{% if r.typical_year > 0 %}+{% endif %}{{ r.typical_year }}%{% else %}—{% endif %}{% else %}—{% endif %}</td>
+      <td class="num">{% if r.p_std is not None %}{% widthratio r.p_std 1 100 %}%{% else %}—{% endif %}</td>
+      <td class="num">{% if r.p_zone is not None %}{% widthratio r.p_zone 1 100 %}%{% else %}—{% endif %}</td>
+      <td class="num">{% if r.p_final is not None %}{% widthratio r.p_final 1 100 %}%{% else %}—{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="12" class="muted">Нет кандидатов.</td></tr>{% endfor %}
+  </table></div>
+  {% if rows|length > 400 %}<p class="muted small">Показаны первые 400 строк, остальные — в CSV или выберите вид.</p>{% endif %}
+</section>
+
+<section class="card stack">
+  <h2>Как считается</h2>
+  <ol class="small">
+    <li><b>Прогноз за окно.</b> Для каждого кандидата берутся все похожие случаи из базы с 2010 года: та же группа видов, пол, возраст к {{ o.GAMES }}, отрыв СБ от ЛР, динамика, место в стране, число стартов. Смотрим, насколько лучший результат следующих {{ data.horizon }} сезонов отличался от СБ. Медиана — прогноз, середина распределения — вероятный диапазон.</li>
+    <li><b>Розыгрыш отбора (Монте-Карло, {{ o.SIMS }} раз).</b> Каждому кандидату выпадает результат окна из его распределения. Прошёл тот, кто выполнил норматив или попал в зону рейтинга, не больше трёх от страны, нормативщики первыми. Вероятность отбора — доля розыгрышей, где спортсмен в тройке. Поэтому четвёртый по силе в виде получает меньше, чем его личные шансы на норматив.</li>
+    <li><b>Нужный темп.</b> Отставание от норматива, делённое на число сезонов до Игр, против того, сколько обычно прибавляют похожие спортсмены за год.</li>
+    <li><b>Финал.</b> Доля похожих случаев, где результат окна не хуже ожидаемого 8-го места ЧМ.</li>
+  </ol>
+  {% with c=data.calibration %}{% if c.n %}
+  <p class="small"><b>Проверка вероятностей на прошлом.</b> Сезоны {{ c.bases|first }}–{{ c.bases|last }}, топ-24 страны: модель училась только на годах до сезона и называла вероятность прибавить {{ c.step }}% за {{ data.horizon }} сезона. Если вероятности честные, «сказали» и «было» близки. Ошибка Брайера {{ c.brier }} (у «одной и той же вероятности для всех» {{ c.brier_naive }}, меньше — лучше), {{ c.n }} случаев.</p>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Модель сказала</th><th class="num">Случаев</th><th class="num">В среднем сказала</th><th class="num">Было на деле</th></tr>
+    {% for b in c.rows %}<tr><td>{{ b.label }}</td><td class="num">{{ b.n }}</td><td class="num">{{ b.said }}%</td><td class="num"><b>{{ b.was }}%</b></td></tr>{% endfor %}
+  </table></div>
+  {% endif %}{% endwith %}
+  <p class="small">Как читать: в середине шкалы вероятности честные, по краям модель немного самоуверенна — где она говорит «почти наверняка», на деле бывает реже, а где «почти нет» — чуть чаще. Поэтому 90% лучше читать как «очень вероятно», а не как гарантию.</p>
+  <p class="muted small">Чего модель не знает: травмы, смену тренера, условия подготовки и международные старты (их результатов в базе почти нет). Эстафеты и спортивная ходьба не считаются: там отбор только через командные чемпионаты мира и рейтинг.</p>
 </section>
 {% endif %}
 {% if tab == "champ_forecast" %}{% include "analytics/_champ_forecast.html" %}{% endif %}
