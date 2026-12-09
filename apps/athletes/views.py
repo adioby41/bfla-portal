@@ -15,6 +15,7 @@ from apps.entries.services.validation import category_birth_years
 from apps.live.services.pagecache import guest_cache
 
 from .models import Athlete, AthleteSchool, Coach, ProtocolResult, SportsSchool
+from .services.visibility import has_results_q, public, sees_all
 
 
 AGE_FILTERS = {"U14": "U14", "U16": "U16", "U18": "U18", "U20": "U20", "U23": "U23", "SEN": "Взрослые"}
@@ -26,6 +27,7 @@ def registry(request):
     qs = (Athlete.objects.exclude(status=Athlete.Status.ARCHIVED)
           .exclude(Q(region__kind=Region.Kind.COUNTRY) & ~Q(region__name="Беларусь"))
           .select_related("region", "region2", "school"))
+    qs = public(qs, request.user)       # карточки без результатов скрыты до первого результата
     q = request.GET.get("q", "").strip()
     sex = request.GET.get("sex", "")
     region = request.GET.get("region", "")
@@ -205,6 +207,8 @@ def detail(request, pk):
     )
     if athlete.is_guest:
         raise Http404("Участник соревнования без заявок: карточки нет")
+    if not sees_all(request.user) and not Athlete.objects.filter(pk=athlete.pk).filter(has_results_q()).exists():
+        raise Http404("У спортсмена ещё нет результатов")
     from .services.medals import medals
     from .services.wa_points import best_points
 
@@ -261,7 +265,8 @@ def coach(request, pk):
     coach = get_object_or_404(Coach.objects.select_related("school__region"), pk=pk)
     recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"),
                                            date__gte=timezone.localdate() - timedelta(days=730))
-    base = coach.athletes.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    base = public(coach.athletes.exclude(status=Athlete.Status.ARCHIVED), request.user).select_related(
+        "region", "region2", "school")
     now = list(base.annotate(current=_current(recent)).filter(current=True)
                .order_by("last_name", "first_name"))
     now_ids = {a.pk for a in now}
@@ -292,7 +297,8 @@ def school(request, pk):
     s = get_object_or_404(SportsSchool.objects.select_related("region"), pk=pk)
     recent = ProtocolResult.objects.filter(athlete=OuterRef("pk"),
                                            date__gte=timezone.localdate() - timedelta(days=730))
-    base = Athlete.objects.exclude(status=Athlete.Status.ARCHIVED).select_related("region", "region2", "school")
+    base = public(Athlete.objects.exclude(status=Athlete.Status.ARCHIVED), request.user).select_related(
+        "region", "region2", "school")
     now = list(base.filter(Q(school=s) | Q(school2=s)).annotate(current=_current(recent)).filter(current=True)
                .order_by("last_name", "first_name"))
     now_ids = {a.pk for a in now}

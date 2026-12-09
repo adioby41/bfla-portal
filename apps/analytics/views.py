@@ -90,7 +90,9 @@ def analytics(request):
             qs = Athlete.objects.exclude(status=Athlete.Status.GUEST)
             for w in words:
                 qs = qs.filter(Q(last_name__icontains=w) | Q(first_name__icontains=w) | Q(last_name__icontains=w.capitalize()))
-            ctx["found"] = qs.select_related("region").order_by("last_name", "first_name")[:30]
+            from apps.athletes.services.visibility import public
+
+            ctx["found"] = public(qs, request.user).select_related("region").order_by("last_name", "first_name")[:30]
         ctx["q"] = q
         if a:
             athlete = Athlete.objects.select_related("region").filter(pk=a).first()
