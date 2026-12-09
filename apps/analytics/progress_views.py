@@ -19,12 +19,12 @@ from . import services as s
 
 TABS = [("data", "Готовность данных"), ("curves", "Возрастные кривые"), ("peers", "Отбор в резерв"),
         ("rae", "Относительный возраст"), ("signals", "Ранние сигналы"), ("orgs", "Тренеры и регионы"),
-        ("goal", "Цель спортсмена"), ("team", "Сборная")]
+        ("goal", "Цель спортсмена"), ("team", "Сборная"), ("forecast", "Прогноз")]
 # Меню подраздела по порядку плана: свои вкладки (page) и перенесённые из общей аналитики (index)
 NAV = [("data", "page"), ("quality", "index"), ("curves", "page"), ("age", "index"), ("depth", "index"),
        ("peers", "page"), ("talents", "index"), ("reserve", "index"), ("juniors", "index"), ("rae", "page"),
        ("stability", "index"), ("standards", "index"), ("signals", "page"), ("orgs", "page"), ("coaches", "index"),
-       ("team", "page"), ("goal", "page")]
+       ("team", "page"), ("goal", "page"), ("forecast", "page")]
 
 
 def nav(current: str, where: str) -> list[tuple[str, str, bool]]:
@@ -122,6 +122,56 @@ def page(request):
         if a:
             ctx.update(athlete=a, goals=p.athlete_goals(a, season), group=s.group_of(a.birth_date, season),
                        squad_hist=sorted(p.squads().get(a.pk, {}).items()))
+    elif tab == "forecast":
+        return forecast_tab(request, ctx)
+    return render(request, "analytics/progress.html", ctx)
+
+
+FORECAST_HEADER = ["ID спортсмена", "ФИО", "Год рождения", "Пол", "Группа", "Регион", "Состав", "Вид", "Снаряд/барьеры",
+                   "СБ прошлого сезона", "Стартов", "ЛР", "Год ЛР", "Прогноз", "Диапазон: хуже", "Диапазон: лучше",
+                   "Изменение, %", "Похожих случаев", "Отбор", "Норматив", "Вероятность норматива, %",
+                   "8-е место", "Вероятность финала, %"]
+
+
+def _pct(v):
+    return "" if v is None else round(v * 100)
+
+
+def forecast_tab(request, ctx):
+    from . import forecast as f
+
+    g = request.GET
+    default = f.default_target()
+    target = _int(g.get("target")) if _int(g.get("target")) in range(default - 8, default + 2) else default
+    data = f.forecast(target)
+    names = {d.pk: d for d in Discipline.objects.filter(pk__in={r["discipline"] for r in data["rows"]})}
+    sex = g.get("sex") if g.get("sex") in ("M", "F") else ""
+    d_id = _int(g.get("d"))
+    only = g.get("only") if g.get("only") in ("squad", "std") else ""
+    rows = [r for r in data["rows"] if (not sex or r["sex"] == sex) and (not d_id or r["discipline"] == d_id)
+            and (only != "squad" or r["squad"]) and (only != "std" or r["checks"])]
+    for r in rows:
+        r["d"] = names[r["discipline"]]
+    if g.get("csv"):
+        writer = csv.writer(_Echo(), delimiter=";")
+
+        def stream():
+            yield "\ufeff"
+            yield writer.writerow(FORECAST_HEADER)
+            for r in rows:
+                base = [r["athlete"], r["name"], r["birth"], r["sex"], r["group"], r["region"], r["squad"], r["d"].name,
+                        r["implement"], r["sb"], r["sb_starts"], r["pb"], r["pb_year"], r["expected"], r["lo"], r["hi"],
+                        str(r["pct"]).replace(".", ","), r["n"]]
+                for c in r["checks"] or [None]:
+                    extra = ["", "", "", "", ""] if c is None else [c["name"], c["mark"], _pct(c["p"]), c["final"],
+                                                                    _pct(c["p_final"])]
+                    yield writer.writerow(base + extra)
+        response = StreamingHttpResponse(stream(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="bfla-forecast-{target}.csv"'
+        return response
+    used = sorted({r["discipline"] for r in data["rows"]}, key=lambda k: (names[k].sort_order, names[k].name))
+    ctx.update(data=data, rows=rows, target=target, targets=[default - 1, default], f_sex=sex, f_d=d_id, only=only,
+               f_disciplines=[names[k] for k in used], hide_seasons=True)
     return render(request, "analytics/progress.html", ctx)
 
 

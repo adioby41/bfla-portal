@@ -51,6 +51,9 @@ def warm(log=print) -> dict:
              ("progress rae", pg.relative_age, (last,))]
     for by in ("region", "school", "coach"):
         jobs.append((f"progress orgs {by}", pg.organizations, (last, by, "top")))
+    from apps.analytics import forecast as fc
+
+    jobs.append(("forecast", fc.forecast, (fc.default_target(),)))
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

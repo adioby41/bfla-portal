@@ -286,4 +286,57 @@ document.addEventListener("DOMContentLoaded", function () {
 </section>
 {% endif %}
 {% endif %}
+
+{% if tab == "forecast" %}
+<section class="card stack">
+  <h2>Прогноз на {{ target }} год</h2>
+  <p class="muted small">Ожидаемый лучший результат сезона {{ target }} по лучшему результату {{ target|add:"-1" }}. Модель смотрит, как за год менялся результат у всех похожих спортсменов в базе с 2010 года: та же группа видов, тот же возраст, такой же отрыв от личного рекорда и такая же динамика за прошлый год. Прогноз — медиана этих случаев, диапазон — 80% случаев (от худшего к лучшему), вероятность — доля случаев, где норматив был бы выполнен. Без ручного времени и попутного ветра больше +2,0. В списке — составы сборной {{ target|add:"-1" }}–{{ target }} и все, у кого прогноз хуже норматива не больше чем на 3%.</p>
+  <div class="an-filters">
+    <div class="row-gap">{% for y in targets %}<a class="btn small{% if y == target %} dark{% endif %}" href="{% querystring target=y %}">{{ y }}</a>{% endfor %}</div>
+    <div class="row-gap"><a class="btn small{% if not f_sex %} dark{% endif %}" href="{% querystring sex=None %}">Все</a>{% for code, label in sexes %}<a class="btn small{% if code == f_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
+    <div class="row-gap"><a class="btn small{% if not only %} dark{% endif %}" href="{% querystring only=None %}">Все кандидаты</a><a class="btn small{% if only == 'squad' %} dark{% endif %}" href="{% querystring only='squad' %}">Только сборная</a><a class="btn small{% if only == 'std' %} dark{% endif %}" href="{% querystring only='std' %}">С нормативом</a></div>
+  </div>
+  <form method="get" class="an-filters">
+    {% for k, v in query.items %}{% if k != "d" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+    <label class="lbl">Вид <select class="field" name="d" onchange="this.form.submit()"><option value="">Все виды</option>{% for x in f_disciplines %}<option value="{{ x.pk }}"{% if x.pk == f_d %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
+    <a class="btn small" href="{% querystring csv='1' %}">Скачать CSV</a>
+  </form>
+  {% if not data.standards %}<p class="muted small">Нормативов на {{ target }} год в базе нет, поэтому вероятностей пока нет. Нормативы и результат 8-го места вносятся в админке: «Нормативы отбора», сезон отбора {{ target }}.</p>{% endif %}
+</section>
+
+{% if data.accuracy.all %}
+<section class="card stack">
+  <h2>Точность модели</h2>
+  <p class="muted small">Проверка на сезонах {{ data.years|first }}–{{ data.years|last }}: для каждого сезона модель училась только на годах до него. Ошибка — среднее отклонение прогноза от настоящего лучшего результата сезона, в процентах. Сравнение с простым правилом «результат = лучший результат прошлого сезона».</p>
+  <div class="an-tiles">
+    {% with a=data.accuracy.all %}<div class="an-tile">Ошибка модели<b>{{ a.model }}%</b><span class="muted small">у правила «= СБ» {{ a.sb }}%</span></div>
+    <div class="an-tile">Модель точнее<b>{{ a.gain }}%</b><span class="muted small">ближе к факту в {{ a.closer }}% случаев</span></div>
+    <div class="an-tile">Факт в диапазоне<b>{{ a.inside }}%</b><span class="muted small">цель 80%, проверено {{ a.n }}</span></div>{% endwith %}
+    {% with a=data.accuracy.team %}{% if a %}<div class="an-tile">Только сборная<b>{{ a.model }}%</b><span class="muted small">у «= СБ» {{ a.sb }}%, в диапазоне {{ a.inside }}%, {{ a.n }} случаев</span></div>{% endif %}{% endwith %}
+  </div>
+  <details><summary class="small">По видам</summary>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Пол</th><th class="num">Случаев</th><th class="num">Ошибка модели</th><th class="num">Ошибка «= СБ»</th><th class="num">Точнее на</th><th class="num">Ближе к факту</th><th class="num">В диапазоне</th></tr>
+    {% for r in data.accuracy.disciplines %}<tr><td>{{ r.discipline }}</td><td>{{ r.sex }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.model }}%</td><td class="num">{{ r.sb }}%</td><td class="num">{% if r.gain > 0 %}<span class="pg-ok">{{ r.gain }}%</span>{% else %}<span class="pg-no">{{ r.gain }}%</span>{% endif %}</td><td class="num">{{ r.closer }}%</td><td class="num">{{ r.inside }}%</td></tr>{% endfor %}
+  </table></div></details>
+</section>
+{% endif %}
+
+<section class="card stack">
+  <h2>Кандидаты <span class="muted small">{{ rows|length }}</span></h2>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th>Состав</th><th class="num">СБ {{ target|add:"-1" }}</th><th class="num">ЛР</th><th class="num">Прогноз</th><th class="num">Диапазон</th><th>Нормативы и финал</th></tr>
+    {% for r in rows|slice:":600" %}<tr>
+      <td>{{ r.d.name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td>
+      <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.region }}</span></td>
+      <td>{{ r.birth }} <span class="muted small">{{ r.group }}</span></td>
+      <td>{% if r.squad %}<span class="pg-tag flat">{{ r.squad }}</span>{% endif %}</td>
+      <td class="num">{{ r.sb }} <span class="muted small">×{{ r.sb_starts }}</span></td>
+      <td class="num">{{ r.pb }} <span class="muted small">{{ r.pb_year }}</span></td>
+      <td class="num"><b>{{ r.expected }}</b> <span class="muted small">{% if r.pct > 0 %}+{% endif %}{{ r.pct }}%</span></td>
+      <td class="num" title="похожих случаев: {{ r.n }}">{{ r.lo }} – {{ r.hi }}</td>
+      <td class="wrap">{% for c in r.checks %}<span class="pg-gap{% if c.p >= 0.5 %} done{% endif %}" title="норматив {{ c.mark }}">{{ c.name }} {{ c.mark }}: {% widthratio c.p 1 100 %}%{% if c.p_final is not None %} · финал {% widthratio c.p_final 1 100 %}%{% endif %}</span>{% empty %}<span class="muted small">—</span>{% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="9" class="muted">Нет кандидатов с результатами в {{ target|add:"-1" }} году.</td></tr>{% endfor %}
+  </table></div>
+  {% if rows|length > 600 %}<p class="muted small">Показаны первые 600 строк, остальные — в CSV или выберите вид.</p>{% endif %}
+</section>
+{% endif %}
 {% endblock %}
