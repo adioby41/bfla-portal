@@ -174,3 +174,20 @@ def test_tech_stats_countries_only_when_several(db):
     if foreign:
         b = Athlete.objects.create(last_name="Б", first_name="Б", sex="M", birth_date=date(2001, 1, 1), region=foreign)
         assert dict(result_doc.tech_stats([block([a, b])]))["Стран"] == 2
+
+
+def test_record_mark_by_age_group():
+    ev = lambda cat: SimpleNamespace(age_group=SimpleNamespace(category=cat))  # noqa: E731
+    assert result_doc.record_mark(ev("SEN")) == "NR"
+    assert result_doc.record_mark(ev("U18")) == "NRU18"
+    assert result_doc.record_mark(ev("U16")) == "NRU18"
+    assert result_doc.record_legend("NRU20") == "рекорд Беларуси U20"
+
+
+def test_grid_same_columns_in_summary_and_heats():
+    grid = result_doc.Grid(team=True, reaction=True, rounds=2)
+    b = {"has_lanes": True}
+    head, tail = result_doc._base_cols(b, grid, lane=True)
+    mid = result_doc._mid_cols(grid)
+    assert sum(c.width for c in mid) == grid.mid
+    assert [c.head for c in tail] == ["Разр.", "Уч.", "Очки"]

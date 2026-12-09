@@ -639,37 +639,44 @@ def _results_sections(b, points) -> None:
     reaction = b["show_reaction"]
     summary = None
     track_like = group in TRACK_GROUPS or group == "relay"
-    if group == "relay" and (len(rounds) > 1 or len(heats) > 1):
-        summary = rd.relay_summary(b, overall, team_cols=team)
-    elif track_like and group != "relay" and (len(rounds) > 1 or len(heats) > 1):
+    multi = len(rounds) > 1 or len(heats) > 1
+    names = []
+    if track_like and group != "relay" and multi:
         names = [(r, {Heat.Round.HEATS: "Забеги", Heat.Round.SEMI: "Полуфинал", Heat.Round.FINAL: "Финал"}[r])
                  for r in rounds]
         if len(rounds) == 1:
             names = [(rounds[0], "Результат")]
+    # одна сетка колонок на все таблицы вида: разряд, участие и очки в одном месте у сводной, финала и забегов
+    grid = rd.Grid(team=team, reaction=reaction, rounds=len(names), nr=rd.record_mark(event))
+    b["nr_mark"] = grid.nr
+    if group == "relay" and multi:
+        summary = rd.relay_summary(b, overall, grid=grid)
+    elif names:
         by_round = {r: {i.entry_row_id: i for h in heats if h.round == r for i in h.entries.all()} for r in rounds}
-        summary = rd.summary_table(b, overall, names, by_round, marks, winds, team_cols=team, wind=wind)
+        summary = rd.summary_table(b, overall, names, by_round, marks, winds, grid=grid, wind=wind)
     b["summary"] = summary
     sections = []
     single = len(heats) == 1
+    shown = rd.attempts_shown([i for h in heats for i in h.entries.all()])
     for rnd in sorted(rounds, reverse=True):
         for heat in [h for h in heats if h.round == rnd]:
             items = heat.sorted_entries
-            team_cols = team and summary is None and rnd == rounds[-1]
+            points = summary is None and rnd == rounds[-1]      # очки там, где итоговые места
             rmarks = marks.get(rnd, {})
             # полоски 1-2-3: только в финале; если есть сводная таблица и нет финала — только в ней
             medals = rnd == Heat.Round.FINAL if len(rounds) > 1 else (summary is None)
             if group == "relay":
-                table = rd.relay_table(b, items, team_cols=team_cols, show_reaction=reaction, medals=medals)
+                table = rd.relay_table(b, items, grid=grid, points=points, medals=medals)
             elif group in TRACK_GROUPS:
-                table = rd.track_table(b, items, rmarks, team_cols=team_cols, show_reaction=reaction, medals=medals)
+                table = rd.track_table(b, items, rmarks, grid=grid, points=points, medals=medals)
             elif group == "jump_v":
                 table = rd.height_table(b, items, getattr(heat, "hj_heights", []), getattr(heat, "hj_jump_off", False),
-                                        rmarks, team_cols=team_cols, medals=medals)
+                                        rmarks, grid=grid, points=points, medals=medals)
             elif group in ("jump_h", "throw"):
-                table = rd.field_table(b, items, rmarks, team_cols=team_cols,
+                table = rd.field_table(b, items, rmarks, grid=grid, shown=shown, points=points,
                                        wind=group == "jump_h" and not competition.is_indoor, medals=medals)
             else:
-                table = rd.simple_table(b, items, team_cols=team_cols,
+                table = rd.simple_table(b, items, grid=grid, points=points,
                                         head="Сумма" if group == "combined" else "Результат", medals=medals)
             title = "" if single else heat.label
             if not title and not single:
@@ -747,6 +754,9 @@ def _results_page_context(competition, blocks) -> dict:
     dates = (f"{s:%d.%m.%Y}" if s == e else f"{s:%d}–{e:%d.%m.%Y}" if (s.year, s.month) == (e.year, e.month)
              else f"{s:%d.%m}–{e:%d.%m.%Y}")
     legend = list(result_doc.LEGEND)
+    marks = sorted({b.get("nr_mark") or result_doc.record_mark(b["event"]) for b in blocks if b.get("event")},
+                   key=lambda m: (m != "NR", m)) or ["NR"]
+    legend += [(m, result_doc.record_legend(m)) for m in marks]
     if competition.meet_records_id:
         legend.append(("MR", result_doc.meet_record_label(competition).lower()))
     if competition.team_scoring:
@@ -814,6 +824,12 @@ def _fonts_css() -> str:
         path = finders.find(f"fonts/pt-sans/PTSans-{name}.ttf")
         if path:
             out.append(f"@font-face {{ font-family: 'PT Sans'; font-weight: {weight}; font-style: {style}; "
+                       f"src: url('{Path(path).as_uri()}') format('truetype'); }}")
+    # узкий PT Sans Narrow: длинные спортшколы и фамилии сжимаются, а не обрезаются
+    for weight, name in ((400, "Regular"), (700, "Bold")):
+        path = finders.find(f"fonts/pt-sans/PTSansNarrow-{name}.ttf")
+        if path:
+            out.append(f"@font-face {{ font-family: 'PT Sans Narrow'; font-weight: {weight}; "
                        f"src: url('{Path(path).as_uri()}') format('truetype'); }}")
     return "\n".join(out)
 
