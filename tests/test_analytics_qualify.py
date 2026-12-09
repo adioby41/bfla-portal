@@ -18,7 +18,8 @@ def test_cutoff_skips_banned_and_caps_three_per_country():
     # USA 1400, 1390, 1380 (четвёртый американец и RUS/BLR не в счёт), KEN 1360 — четвёртое место
     assert c["mu"] == 1360 and not c["extrapolated"] and c["sigma"] >= 10
     longer = q.cutoff([("C%d" % i, 1300 - i) for i in range(50)], 80)
-    assert longer["extrapolated"] and longer["mu"] == pytest.approx(1300 - 79, abs=1)
+    # прямая не дальше четверти списка: место 62, а не 80; неопределённость шире
+    assert longer["extrapolated"] and longer["mu"] == pytest.approx(1300 - 61, abs=1) and longer["sigma"] >= 25
 
 
 def test_placing_tables_and_categories():
@@ -84,6 +85,15 @@ def test_cap_three_per_country_standard_first():
     sel = q.cap(res)
     assert sum(sel.values()) == pytest.approx(3.0)
     assert sel[4] > sel[0]
+
+
+def test_calendar_from_last_year_and_inactive():
+    now = date(2026, 12, 9)
+    st = [(date(2026, 6, 1), 70.0, "B", 1), (date(2026, 7, 1), 70.0, "F", 2), (date(2026, 8, 1), 70.0, "F", 1),
+          (date(2025, 6, 1), 70.0, "C", 5)]
+    assert q.calendar_of(st, now, 1.0) == {"B": 1, "F": 2}
+    assert q.calendar_of(st, now, 1.5) == {"B": 2, "F": 3}
+    assert q.calendar_of([(date(2025, 6, 1), 70.0, "B", 1)], now, 1.0) == {}
 
 
 def test_zones_and_skeleton():

@@ -32,7 +32,7 @@
   <form method="get" class="stack">
     {% for k, v in query.items %}{% if not k|slice:":4" == "cal_" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
     <h3>Конструктор календаря {% if detail.custom %}<span class="pg-tag flat">свой календарь</span>{% endif %}</h3>
-    <p class="muted small">Сколько стартов каждой категории в окне отбора ({{ e.window }}). По умолчанию — как за последний год. На внутренних стартах место — как бывало у спортсмена, на международных — по силе поля.</p>
+    <p class="muted small">Сколько стартов каждой категории в окне отбора ({{ e.window }}). По умолчанию — как за последний год{% if r.inactive %} (у спортсмена стартов за год нет, поэтому календарь пустой — задайте его){% endif %}. На внутренних стартах место — как бывало у спортсмена, на международных — по силе поля.</p>
     <div class="an-filters">{% for c, label, n in detail.cats %}<label class="lbl small" title="{{ label }}">{{ c }} <input class="field" type="number" min="0" max="30" name="cal_{{ c }}" value="{{ n }}" style="width:64px"></label>{% endfor %}
       <button class="btn small dark" type="submit">Пересчитать</button>{% if detail.custom %} <a class="btn small" href="{% querystring cal_GL=None cal_A=None cal_B=None cal_C=None cal_D=None cal_E=None cal_F=None %}#athlete">как сейчас</a>{% endif %}</div>
     <ul class="muted small">{% for c, label, n in detail.cats %}<li>{{ label }}</li>{% endfor %}</ul>
@@ -86,7 +86,7 @@
   <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th class="num">Отбор</th><th>Зона</th><th class="num">Норматив</th><th class="num">Рейтинг</th><th class="num">Открытый календарь</th><th class="num">Очки сейчас / порог</th><th class="num">Форма (пик)</th><th class="num">Лучший / до норматива</th><th>Календарь окна</th></tr>
     {% for r in rows|slice:":400" %}<tr>
       <td>{{ r.ev_name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
-      <td class="wrap"><a href="{% querystring a=r.athlete ev=r.code sex=r.sex %}#athlete">{{ r.name }}</a> <span class="muted small">{{ r.birth }}, {{ r.age }} лет · {{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}</td>
+      <td class="wrap"><a href="{% querystring a=r.athlete ev=r.code sex=r.sex %}#athlete">{{ r.name }}</a> <span class="muted small">{{ r.birth }}, {{ r.age }} лет · {{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}{% if r.inactive %} <span class="muted small" title="Календарь пустой — задайте его в конструкторе">· нет стартов за 12 месяцев</span>{% endif %}</td>
       <td class="num"><span class="oi-p"><i style="width:{% widthratio r.p_sel 1 60 %}px"></i><b>{% widthratio r.p_sel 1 100 %}%</b></span></td>
       <td><span class="qz {{ r.zone }}">{{ r.zone_label }}</span></td>
       <td class="num">{% widthratio r.p_std 1 100 %}%</td>

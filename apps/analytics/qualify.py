@@ -207,9 +207,13 @@ def cutoff(ranking: list[tuple[str, int]], quota: int) -> dict:
         if pos <= len(scores):
             return float(scores[max(pos, 1) - 1])
         return scores[-1] - slope * (pos - len(scores))
-    mu = at(quota)
-    sigma = max(10.0, (at(math.floor(quota * 0.9)) - at(math.ceil(quota * 1.1))) / 2)
-    return {"mu": round(mu, 1), "sigma": round(sigma, 1), "extrapolated": quota > len(scores), "n": len(scores)}
+    # прямую дальше чем на четверть списка не тянем (марафон: в сотне много кенийцев и эфиопов, после «трёх от
+    # страны» остаётся мало) — берём позицию не дальше, а неопределённость шире
+    short = quota > len(scores)
+    pos = min(quota, int(len(scores) * 1.25))
+    mu = at(pos)
+    sigma = max(25.0 if short else 10.0, (at(math.floor(pos * 0.9)) - at(math.ceil(pos * 1.1))) / 2)
+    return {"mu": round(mu, 1), "sigma": round(sigma, 1), "extrapolated": short, "n": len(scores)}
 
 
 # --- Форма спортсмена ---------------------------------------------------------------------------------------------
@@ -475,8 +479,12 @@ def load_candidates(target: str, now: date) -> dict:
 
 
 def calendar_of(st: list, now: date, factor: float) -> dict[str, int]:
-    """Сколько стартов какой категории будет в окне: как за последний год, умножить на длину окна (в сезонах)."""
-    year = [c for day, _v, c, _p in st if (now - day).days <= 365] or [c for _d, _v, c, _p in st]
+    """Сколько стартов какой категории будет в окне: как за последний год, умножить на длину окна (в сезонах).
+    Нет стартов за год — календарь пустой (шанс считается только по уже показанным в окне), задать его можно
+    в конструкторе."""
+    year = [c for day, _v, c, _p in st if (now - day).days <= 365]
+    if not year:
+        return {}
     cnt = defaultdict(int)
     for c in year:
         cnt["C" if c not in CALENDAR_CATS else c] += 1
@@ -533,6 +541,7 @@ def build(target: str, now: date, sims: int = SIMS) -> dict:
                        mu_result=fmt(to_value(tab, f["mu"], lower), d.unit),
                        peak_result=fmt(to_value(tab, f["peak"], lower), d.unit),
                        score_now=score_now, n_now=n_now, k=ev["k"],
+                       inactive=not any((now - day).days <= 365 for day, *_ in st),
                        to_cut=round(score_now - cut["mu"], 1) if score_now is not None else None)
             places = defaultdict(list)
             for _day, _v, c, pl in st:
