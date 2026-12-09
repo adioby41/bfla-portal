@@ -6,6 +6,7 @@
 Высшее выполненное звание или разряд: МСМК, МС, КМС, 1, 2, 3, 1юн, 2юн, 3юн."""
 
 import json
+import re
 from datetime import date
 from decimal import Decimal
 from functools import lru_cache
@@ -65,6 +66,39 @@ def thresholds(key: str, sex: str, age_category: str, on: date | None = None) ->
                 if rows:
                     return rows
     return None
+
+
+# Вес снаряда (кг) или высота барьеров (см) → возрастная группа, чей лист ЕСК для них (пост. №37, разд. 2.1).
+# Нужен, когда вид идёт не со снарядом своей группы (поле CompetitionEvent.implement): например,
+# юноши 2012–13 бегут 60 м с/б через 91,4 см — нормы «юн. 18 лет», а не 84 см.
+IMPLEMENT_CATEGORY = {
+    "M": {"диск": {2.0: "SEN", 1.75: "U20", 1.5: "U18", 1.0: "U14"},
+          "молот": {7.26: "SEN", 6.0: "U20", 5.0: "U18", 4.0: "U16", 3.0: "U14"},
+          "копье": {0.8: "SEN", 0.7: "U18", 0.6: "U16", 0.5: "U14"},
+          "ядро": {7.26: "SEN", 6.0: "U20", 5.0: "U18", 4.0: "U16", 3.0: "U14"},
+          "сб": {106.7: "SEN", 99.1: "U20", 91.4: "U18", 84.0: "U16"}},
+    "F": {"диск": {1.0: "SEN", 0.75: "U14"},
+          "молот": {4.0: "SEN", 3.0: "U18"},
+          "копье": {0.6: "SEN", 0.5: "U18", 0.4: "U14"},
+          "ядро": {4.0: "SEN", 3.0: "U18"},
+          "сб": {84.0: "SEN", 76.2: "U18", 65.0: "U14"}},
+}
+
+
+def implement_category(key: str | None, sex: str, implement: str) -> str | None:
+    """Группа, по чьим нормам считать разряд при снаряде вида «600 г», «1,5 кг», «91,4 см»; None — снаряд не распознан."""
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(кг|г|см)", implement or "")
+    if not key or not m:
+        return None
+    value, unit = float(m.group(1).replace(",", ".")), m.group(2)
+    kind = "сб" if key.endswith("сб") or key.endswith("сбшт") else key
+    table = IMPLEMENT_CATEGORY.get(sex, {}).get(kind)
+    if not table or (unit == "см") != (kind == "сб"):
+        return None
+    if unit == "г":
+        value /= 1000
+    best = min(table, key=lambda v: abs(v - value))
+    return table[best] if abs(best - value) <= (1.5 if unit == "см" else 0.06) else None
 
 
 def rank_for(key: str | None, sex: str, age_category: str, value: Decimal | None, on: date | None = None) -> str:

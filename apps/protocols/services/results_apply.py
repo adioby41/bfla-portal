@@ -201,12 +201,13 @@ def _assign_ranks(event, items: list[HeatEntry]) -> None:
     key = ranks.event_key(d.code, d.group, d.distance_m, getattr(d, "short_track", False))
     # Результат с попутным ветром больше +2,0 не идёт в разряды (как и в рекорды)
     illegal_wind = rules.wind_affects(d.group, d.distance_m) and not event.competition.is_indoor
+    # Снаряд или барьеры не своей группы (поле «вес снаряда» вида) — нормы группы этого снаряда
+    category = ranks.implement_category(key, event.sex, event.implement) or event.age_group.category
     for item in items:
         if item.status or not is_belarusian(item.athlete) or (illegal_wind and rules.wind_not_for_records(item.wind)):
             item.rank = ""
         else:
-            item.rank = ranks.rank_for(key, event.sex, event.age_group.category, item.result_value,
-                                         event.competition.start_date)
+            item.rank = ranks.rank_for(key, event.sex, category, item.result_value, event.competition.start_date)
 
 
 def _rank_group(group: str, items: list[HeatEntry]) -> None:
