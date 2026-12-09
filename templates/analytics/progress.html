@@ -385,7 +385,7 @@ document.addEventListener("DOMContentLoaded", function () {
     {% for e in events %}<tr><td><a href="{% querystring ev=e.code sex=e.sex %}">{{ e.d.name }}</a></td><td>{% if e.sex == "F" %}ж{% else %}м{% endif %}</td>
       <td class="num">{{ e.std }}</td><td class="num">{{ e.zone }}</td><td class="num">{{ e.quota }}</td><td class="num">{{ e.final8|default:"—" }}</td>
       <td>{{ e.leader_name }}</td><td class="num">{% if e.best_gap <= 0 %}<span class="pg-ok">есть</span>{% else %}{{ e.best_gap }}%{% endif %}</td>
-      <td class="num"><b>{{ e.expected }}</b></td><td class="num"><span class="oi-p"><i style="width:{% widthratio e.p_any 1 60 %}px"></i>{% widthratio e.p_any 1 100 %}%</span></td></tr>{% endfor %}
+      <td class="num"><b>{{ e.expected|floatformat:1 }}</b></td><td class="num"><span class="oi-p"><i style="width:{% widthratio e.p_any 1 60 %}px"></i>{% widthratio e.p_any 1 100 %}%</span></td></tr>{% endfor %}
   </table></div>
 </section>
 
@@ -400,22 +400,21 @@ document.addEventListener("DOMContentLoaded", function () {
     <label class="lbl">Вид <select class="field" name="ev" onchange="this.form.submit()"><option value="">Все виды</option>{% for c, label in ev_choices %}<option value="{{ c }}"{% if c == f_ev %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <a class="btn small" href="{% querystring csv='1' %}">Скачать CSV</a>
   </form>
-  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th>Г.р.</th><th class="num">ЛР</th><th class="num">СБ {{ data.base|add:"-1" }} / {{ data.base }}</th><th class="num">До норматива</th><th class="num">Нужно / обычно в год</th><th class="num">Прогноз за окно</th><th class="num">Норматив</th><th class="num">Норматив или зона</th><th class="num">Отбор</th><th class="num">Финал</th><th>Вывод</th></tr>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Вид</th><th>Спортсмен</th><th class="num">Отбор</th><th>Вывод</th><th class="num">До норматива</th><th class="num">ЛР</th><th class="num">СБ {{ data.base|add:"-1" }} / {{ data.base }}</th><th class="num">Прогноз за окно</th><th class="num">Нужно / обычно в год</th><th class="num">Норматив</th><th class="num">Норматив или зона</th><th class="num">Финал</th></tr>
     {% for r in rows|slice:":400" %}<tr>
       <td>{{ r.d.name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}</td>
-      <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}</td>
-      <td>{{ r.birth }} <span class="muted small">{{ r.age }} на Играх</span></td>
+      <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.birth }}, {{ r.age }} на Играх · {{ r.region }}</span>{% if r.squad %} <span class="pg-tag flat">{{ r.squad }}</span>{% endif %}</td>
+      <td class="num">{% if r.p_sel is not None %}<span class="oi-p"><i style="width:{% widthratio r.p_sel 1 60 %}px"></i><b>{% widthratio r.p_sel 1 100 %}%</b></span>{% else %}—{% endif %}</td>
+      <td><span class="oi-st {{ r.status }}">{{ r.status_label }}</span></td>
+      <td class="num">{% if r.gap <= 0 %}<span class="pg-ok">есть</span>{% else %}{{ r.gap }}% <span class="muted small">{{ r.gap_abs }}</span>{% endif %}</td>
       <td class="num">{{ r.pb }} <span class="muted small">{{ r.pb_year }}</span></td>
       <td class="num">{{ r.sb_prev|default:"—" }} / {{ r.sb|default:"—" }}{% if r.starts %} <span class="muted small">×{{ r.starts }}</span>{% endif %}</td>
-      <td class="num">{% if r.gap <= 0 %}<span class="pg-ok">есть</span>{% else %}{{ r.gap }}% <span class="muted small">{{ r.gap_abs }}</span>{% endif %}</td>
-      <td class="num" title="Сколько процентов в год прибавлять до норматива к {{ o.GAMES }}; похожие спортсмены обычно прибавляют (медиана), лучшие 10% — {{ r.best_year }}%">{% if r.need_year is not None %}{% if r.need_year > 0 %}+{{ r.need_year }}%{% else %}0{% endif %} / {% if r.typical_year is not None %}{% if r.typical_year > 0 %}+{% endif %}{{ r.typical_year }}%{% else %}—{% endif %}{% else %}—{% endif %}</td>
       <td class="num" title="Половина похожих случаев. Широкий (80%): {{ r.lo }} – {{ r.hi }}. Похожих случаев: {{ r.n }}">{% if r.expected %}<b>{{ r.expected }}</b> <span class="muted small">{{ r.lo50 }}–{{ r.hi50 }}</span>{% else %}<span class="muted small">нет стартов в {{ data.base }}</span>{% endif %}</td>
+      <td class="num" title="Сколько процентов в год прибавлять до норматива к {{ o.GAMES }}; похожие спортсмены обычно прибавляют (медиана), лучшие 10% — {{ r.best_year }}%">{% if r.need_year is not None %}{% if r.need_year > 0 %}+{{ r.need_year }}%{% else %}0{% endif %} / {% if r.typical_year is not None %}{% if r.typical_year > 0 %}+{% endif %}{{ r.typical_year }}%{% else %}—{% endif %}{% else %}—{% endif %}</td>
       <td class="num">{% if r.p_std is not None %}{% widthratio r.p_std 1 100 %}%{% else %}—{% endif %}</td>
       <td class="num">{% if r.p_zone is not None %}{% widthratio r.p_zone 1 100 %}%{% else %}—{% endif %}</td>
-      <td class="num">{% if r.p_sel is not None %}<span class="oi-p"><i style="width:{% widthratio r.p_sel 1 60 %}px"></i><b>{% widthratio r.p_sel 1 100 %}%</b></span>{% else %}—{% endif %}</td>
       <td class="num">{% if r.p_final is not None %}{% widthratio r.p_final 1 100 %}%{% else %}—{% endif %}</td>
-      <td><span class="oi-st {{ r.status }}">{{ r.status_label }}</span></td>
-    </tr>{% empty %}<tr><td colspan="13" class="muted">Нет кандидатов.</td></tr>{% endfor %}
+    </tr>{% empty %}<tr><td colspan="12" class="muted">Нет кандидатов.</td></tr>{% endfor %}
   </table></div>
   {% if rows|length > 400 %}<p class="muted small">Показаны первые 400 строк, остальные — в CSV или выберите вид.</p>{% endif %}
 </section>
@@ -434,6 +433,7 @@ document.addEventListener("DOMContentLoaded", function () {
     {% for b in c.rows %}<tr><td>{{ b.label }}</td><td class="num">{{ b.n }}</td><td class="num">{{ b.said }}%</td><td class="num"><b>{{ b.was }}%</b></td></tr>{% endfor %}
   </table></div>
   {% endif %}{% endwith %}
+  <p class="small">Как читать: в середине шкалы вероятности честные, по краям модель немного самоуверенна — где она говорит «почти наверняка», на деле бывает реже, а где «почти нет» — чуть чаще. Поэтому 90% лучше читать как «очень вероятно», а не как гарантию.</p>
   <p class="muted small">Чего модель не знает: травмы, смену тренера, условия подготовки и международные старты (их результатов в базе почти нет). Эстафеты и спортивная ходьба не считаются: там отбор только через командные чемпионаты мира и рейтинг.</p>
 </section>
 {% endif %}
