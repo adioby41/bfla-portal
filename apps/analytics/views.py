@@ -25,6 +25,12 @@ _STD = [("run-100", "100 м"), ("run-200", "200 м"), ("run-400", "400 м"), ("r
         ("marathon", "Марафон"), ("run-60", "60 м (манеж)"), ("hurdles-60", "60 м с/б (манеж)")]
 ALLTIME_M = [{"@h": ("hurdles-110", "110 м с/б"), "@c": ("combined-10", "Десятиборье")}.get(c, (c, l)) for c, l in _STD]
 ALLTIME_F = [{"@h": ("hurdles-100", "100 м с/б"), "@c": ("combined-7", "Семиборье")}.get(c, (c, l)) for c, l in _STD]
+# Чемпионат в помещении: бег на шорт-треке — отдельные виды (-sh)
+INDOOR_M = [("run-60", "60 м"), ("run-200-sh", "200 м"), ("run-400-sh", "400 м"), ("run-800-sh", "800 м"),
+            ("run-1500-sh", "1500 м"), ("run-3000-sh", "3000 м"), ("hurdles-60", "60 м с/б"), ("high-jump", "Высота"),
+            ("pole-vault", "Шест"), ("long-jump", "Длина"), ("triple-jump", "Тройной"), ("shot-put", "Ядро"),
+            ("combined-7-sh", "Семиборье")]
+INDOOR_F = INDOOR_M[:-1] + [("combined-5", "Пятиборье")]
 DISCIPLINE_GROUPS = [("", "Все виды"), ("run", "Бег"), ("hurdles", "Барьеры"), ("steeple", "С/п"), ("walk", "Ходьба"),
                      ("jump_h", "Прыжки горизонт."), ("jump_v", "Прыжки вертик."), ("throw", "Метания")]
 
@@ -136,10 +142,10 @@ def analytics(request):
         cat = g.get("cat") if g.get("cat") in ("RB", "U23", "U20", "U18") else "RB"
         ctx.update(cat=cat, data=s.record_hunt(seasons[0], cat), season=seasons[0], hide_seasons=True)
     elif tab == "champs":
-        codes = ALLTIME_M if sex == "M" else ALLTIME_F
+        indoor = g.get("indoor") == "1"
+        codes = (INDOOR_M if sex == "M" else INDOOR_F) if indoor else (ALLTIME_M if sex == "M" else ALLTIME_F)
         by_code = {x.code: x for x in Discipline.objects.filter(code__in=[c for c, _ in codes])}
         standard = [(by_code[c], label) for c, label in codes if c in by_code]
-        indoor = g.get("indoor") == "1"
         dsel = Discipline.objects.filter(pk=discipline_id).first() if g.get("d") else standard[0][0]
         ctx.update(hide_seasons=True, standard=standard, indoor=indoor, champ_d=dsel,
                    data=s.championships(dsel.pk, sex, indoor) if dsel else None)
