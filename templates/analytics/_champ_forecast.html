@@ -1,0 +1,105 @@
+<section class="card stack">
+  <h2>Прогноз чемпионата РБ в помещении {{ cf_year }}</h2>
+  <p class="muted small">Для каждого участника: ожидаемый результат, коридор на 90%, шансы на 1, 2, 3 место, подиум и личный рекорд. Форма — лучший результат зимы (с 1 ноября), а если зимой не стартовал — лучший за 12 месяцев. Как такая форма превращалась в результат на чемпионате, модель смотрит на всех чемпионатах РБ в помещении с 2010 года у похожих участников (та же группа видов, столько же стартов зимой, то же место в заявке по форме), затем «разыгрывает» чемпионат {{ cf.summary.sims|default:5000 }} раз. Сходы, NM и DQ учитываются по их доле на прошлых чемпионатах. Без ручного времени; только взрослый снаряд и барьеры.</p>
+  <div class="an-filters">
+    <div class="row-gap">{% for y in cf_years %}<a class="btn small{% if y == cf_year %} dark{% endif %}" href="{% querystring year=y %}">{{ y }}{% if y == cf_target %} · прогноз{% endif %}</a>{% endfor %}</div>
+    <div class="row-gap">{% for code, label in sexes %}<a class="btn small{% if code == f_sex %} dark{% endif %}" href="{% querystring sex=code %}">{{ label }}</a>{% endfor %}</div>
+  </div>
+  <div class="an-tabs">{% for x in cf_events %}<a class="btn small{% if x.code == cf_code %} sel{% endif %}" href="{% querystring ev=x.code %}">{{ x.name|cut:" шорт-трек" }}</a>{% endfor %}</div>
+  {% if cf.mode == "past" %}<p class="small">Чемпионат {{ cf.day|date:"d.m.Y" }} уже прошёл: показан прогноз, каким он был бы утром дня старта (модель училась только на чемпионатах до {{ cf_year }} года), и рядом — что было на самом деле.</p>
+  {% elif cf.mode == "entries" %}<p class="small">Участники — заявка на портале «{{ cf.competition }}» ({{ cf.day|date:"d.m.Y" }}). Форма на {{ cf.asof|date:"d.m.Y" }}.</p>
+  {% elif cf.mode == "probable" %}<p class="small">Заявки на портале пока нет, поэтому участники — <b>вероятная заявка</b>: {{ cf.rows|length }} сильнейших по форме на {{ cf.asof|date:"d.m.Y" }}. Дата чемпионата {% if cf.competition %}{{ cf.day|date:"d.m.Y" }}{% else %}пока неизвестна, взята обычная — около {{ cf.day|date:"d.m.Y" }}{% endif %}. Чем ближе к чемпионату и чем больше зимних стартов, тем прогноз точнее.</p>{% endif %}
+</section>
+
+{% if cf.rows %}
+<section class="card stack">
+  <h2>{{ cf.discipline.name|cut:" шорт-трек" }}, {% if f_sex == "F" %}женщины{% else %}мужчины{% endif %}: сводка</h2>
+  <div class="an-tiles">
+    <div class="an-tile">Победитель покажет<b>{{ cf.summary.winner_s }}</b><span class="muted small">медиана{% if cf.summary.fact_winner %}; на деле {{ cf.summary.fact_winner }}{% endif %}</span></div>
+    <div class="an-tile">Нужно на подиум<b>{{ cf.summary.third_s }}</b><span class="muted small">результат 3-го места, в половине розыгрышей {{ cf.summary.third_lo_s }} – {{ cf.summary.third_hi_s }}{% if cf.summary.fact_third %}; на деле {{ cf.summary.fact_third }}{% endif %}</span></div>
+    <div class="an-tile">Индекс сенсации<b>{{ cf.summary.sensation_pct }}</b><span class="muted small">шанс, что на подиум попадёт кто-то не из тройки лучших по СБ зимы{% if cf.mode == "past" %}; на деле {% if cf.summary.fact_sensation %}да{% else %}нет{% endif %}{% endif %}</span></div>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Участники <span class="muted small">{{ cf.rows|length }}</span></h2>
+  <div class="table-scroll"><table class="list results-table"><tr><th>Спортсмен</th><th>Г.р.</th><th class="num" title="Место в сезонном рейтинге по СБ зимы">СБ</th><th class="num">ЛР</th><th class="num">Ожидаем</th><th class="num">Коридор 90%</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">Подиум</th><th class="num">ЛР</th>{% if cf.mode == "past" %}<th class="num">Факт</th><th class="num">Место</th>{% endif %}</tr>
+    {% for r in cf.rows %}<tr>
+      <td class="wrap"><a href="{% url 'athletes:detail' r.athlete %}">{{ r.name }}</a> <span class="muted small">{{ r.region }}</span></td>
+      <td>{{ r.birth }}</td>
+      <td class="num">{% if r.source == "winter" %}{{ r.sb }} <span class="muted small">№{{ r.sb_rank }} ×{{ r.starts }}</span>{% else %}<span class="muted small" title="Зимой не стартовал: форма — лучший за 12 месяцев">12 мес.</span> {{ r.base }}{% endif %}</td>
+      <td class="num">{{ r.pb }}</td>
+      <td class="num" title="Разброс σ {{ r.sigma_s }}; похожих случаев {{ r.n }}; без результата {{ r.fail_pct }}"><b>{{ r.mu_s }}</b></td>
+      <td class="num">{{ r.lo_s }} – {{ r.hi_s }}</td>
+      <td class="num">{{ r.p1_pct }}</td><td class="num">{{ r.p2_pct }}</td><td class="num">{{ r.p3_pct }}</td>
+      <td class="num"><span class="pg-bar top" style="width:{% widthratio r.podium 1 60 %}px"></span> <b>{{ r.podium_pct }}</b></td>
+      <td class="num">{{ r.pb_pct }}</td>
+      {% if cf.mode == "past" %}<td class="num">{{ r.fact }}</td><td class="num">{% if r.place and r.place <= 3 %}<b>{{ r.place }}</b>{% else %}{{ r.place|default:"—" }}{% endif %}</td>{% endif %}
+    </tr>{% endfor %}
+  </table></div>
+  {% if cf.no_form %}<p class="muted small">Заявлены, но за 12 месяцев в этом виде не стартовали (шансы не посчитать): {{ cf.no_form|join:", " }}.</p>{% endif %}
+  <p class="muted small">«Ожидаем» — медиана розыгрышей, коридор — 90% розыгрышей (наведите на результат: разброс и число похожих случаев). «ЛР» справа — вероятность личного рекорда.</p>
+</section>
+
+{% if cf.chart %}
+<div class="an-grid">
+<section class="card stack">
+  <h2>Где окажется результат</h2>
+  <div class="an-chart"><canvas id="ch-cf-density"></canvas></div>
+  <p class="muted small">Плотность результата у {{ cf.chart.series|length }} участников с наибольшими шансами на подиум. Пунктир — ожидаемый результат 3-го места ({{ cf.summary.third_s }}). Чем выше и уже кривая — тем стабильнее спортсмен.</p>
+</section>
+<section class="card stack">
+  <h2>Шансы на медали</h2>
+  <div class="an-chart"><canvas id="ch-cf-medals"></canvas></div>
+</section>
+</div>
+{{ cf.chart|json_script:"d-cf" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var c = JSON.parse(document.getElementById("d-cf").textContent);
+  var colors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#8e5bd6", "#7a7a7a"];
+  var pts = function (y) { return c.grid.map(function (x, i) { return {x: x, y: y[i]}; }); };
+  var label = function (v) { return c.labels[Math.round((v - c.grid[0]) / (c.grid[c.grid.length - 1] - c.grid[0]) * (c.grid.length - 1))] || v; };
+  var top = Math.max.apply(null, c.series.map(function (s) { return Math.max.apply(null, s.y); }));
+  var sets = c.series.map(function (s, i) { return {label: s.name, data: pts(s.y), borderColor: colors[i], backgroundColor: colors[i], borderWidth: 2, pointRadius: 0, tension: .3}; });
+  if (c.third !== null) sets.push({label: "3-е место", data: [{x: c.third, y: 0}, {x: c.third, y: top}], borderColor: "#232357", borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0});
+  new Chart(document.getElementById("ch-cf-density"), {type: "line", data: {datasets: sets}, options: {maintainAspectRatio: false, parsing: false,
+    interaction: {mode: "nearest", intersect: false},
+    scales: {x: {type: "linear", reverse: c.lower, min: c.grid[0], max: c.grid[c.grid.length - 1], ticks: {callback: label}, title: {display: true, text: c.lower ? "← медленнее · быстрее →" : "← ближе · дальше →"}},
+             y: {display: false}},
+    plugins: {legend: {position: "bottom", labels: {boxWidth: 12}}, tooltip: {callbacks: {title: function (it) { return label(it[0].raw.x); }, label: function (ctx) { return ctx.dataset.label; }}}}}});
+  var m = c.medals;
+  new Chart(document.getElementById("ch-cf-medals"), {type: "bar", data: {labels: m.map(function (r) { return r.name; }), datasets: [
+      {label: "1 место", data: m.map(function (r) { return r.p1; }), backgroundColor: "#EDC168", borderColor: "#fff", borderWidth: 1},
+      {label: "2 место", data: m.map(function (r) { return r.p2; }), backgroundColor: "#A9AEBB", borderColor: "#fff", borderWidth: 1},
+      {label: "3 место", data: m.map(function (r) { return r.p3; }), backgroundColor: "#C07A45", borderColor: "#fff", borderWidth: 1}]},
+    options: {indexAxis: "y", maintainAspectRatio: false, scales: {x: {stacked: true, max: 100, ticks: {callback: function (v) { return v + "%"; }}}, y: {stacked: true}},
+      plugins: {legend: {position: "bottom", labels: {boxWidth: 12}}, tooltip: {callbacks: {label: function (ctx) { return ctx.dataset.label + ": " + ctx.raw + "%"; }}}}}});
+});
+</script>
+{% endif %}
+{% else %}
+<section class="card"><p class="muted">Нет участников с результатами в этом виде за 12 месяцев.</p></section>
+{% endif %}
+
+{% if cf_acc %}
+<section class="card stack">
+  <h2>Точность на прошлых чемпионатах</h2>
+  <p class="muted small">Чемпионаты {{ cf_acc.checked_years|first }}–{{ cf_acc.checked_years|last }}, {{ cf_acc.events }} видов: для каждого года модель училась только на чемпионатах до него, участники — те, кто на самом деле стартовал, форма — на утро дня старта. Сравнение с простым правилом «медали возьмут трое лучших по СБ зимы».</p>
+  <div class="an-tiles">
+    <div class="an-tile">Фаворит выиграл<b>{{ cf_acc.fav }}%</b><span class="muted small">лидер СБ зимы — {{ cf_acc.sb_fav }}%</span></div>
+    <div class="an-tile">Угадано медалистов<b>{{ cf_acc.medals }} из 3</b><span class="muted small">по СБ зимы — {{ cf_acc.sb_medals }} из 3</span></div>
+    <div class="an-tile">3-е место в коридоре 25–75%<b>{{ cf_acc.third_in }}%</b><span class="muted small">цель 50%; ошибка медианы {{ cf_acc.third_err }}%</span></div>
+    <div class="an-tile">Факт в коридоре 90%<b>{{ cf_acc.in90 }}%</b><span class="muted small">цель 90%</span></div>
+    <div class="an-tile">Сенсации<b>{{ cf_acc.sens }}%</b><span class="muted small">видов с сенсацией; модель ждала {{ cf_acc.sens_p }}%</span></div>
+    <div class="an-tile">Ошибка Брайера<b>{{ cf_acc.brier }}</b><span class="muted small">меньше — лучше; у «по СБ» {{ cf_acc.brier_sb }}</span></div>
+  </div>
+  <details><summary class="small">Калибровка и по годам</summary>
+  <div class="an-grid">
+    <div class="table-scroll"><table class="list results-table"><tr><th>Шанс на подиум</th><th class="num">Участников</th><th class="num">Ждали</th><th class="num">Взяли медаль</th></tr>
+      {% for b in cf_acc.calibration %}<tr><td>{{ b.bucket }}</td><td class="num">{{ b.n }}</td><td class="num">{{ b.p }}%</td><td class="num">{{ b.fact }}%</td></tr>{% endfor %}</table></div>
+    <div class="table-scroll"><table class="list results-table"><tr><th>Год</th><th class="num">Видов</th><th class="num">Фаворит выиграл</th><th class="num">Медалистов: модель</th><th class="num">по СБ</th></tr>
+      {% for y in cf_acc.years %}<tr><td>{{ y.year }}</td><td class="num">{{ y.events }}</td><td class="num">{{ y.fav }}%</td><td class="num">{{ y.medals }}</td><td class="num">{{ y.sb_medals }}</td></tr>{% endfor %}</table></div>
+  </div></details>
+</section>
+{% endif %}
