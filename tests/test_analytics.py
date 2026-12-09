@@ -198,6 +198,10 @@ def test_anomalies_age_mass_and_ok(admin_client, data):
 
 
 def test_championships_places_by_year(admin_client, data):
+    from apps.analytics.models import ChampionshipGuest
+
+    assert ChampionshipGuest.objects.count() > 500          # загружены миграцией из data/champ_guests.jsonl
+    ChampionshipGuest.objects.all().delete()
     rows = []
     for place, (last, v) in enumerate([("Бегун0", 10.4), ("Бегун1", 10.5), ("Бегун2", 10.6)], 1):
         rows.append({"file": "ch.pdf", "comp": "Открытый чемпионат Республики Беларусь", "date": "2025-07-20", "code": "run-100",
@@ -218,13 +222,15 @@ def test_championships_places_by_year(admin_client, data):
                          "source": "ch.pdf"}] * 2)["записано"] == 2
     load_guests([{"year": 2025, "code": "run-100", "sex": "M", "place": 8, "result": "10.95", "value": 10.95,
                   "last": "Петров", "first": "Пётр", "affil": "Россия", "source": "ch.pdf"}])   # повтор файла — замена
-    from apps.analytics.models import ChampionshipGuest
-
     assert ChampionshipGuest.objects.count() == 1
     ch = s.championships.__wrapped__(d.pk, "M", False)
     assert ch["rows"][0]["cells"][3].full_name == "Петров Пётр" and ch["series"][8] == [10.95]
     page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "d": d.pk}).content.decode()
     assert "Петров Пётр" in page and "(Россия)" in page
+    # зал: свой список видов (бег на шорт-треке), переключатель сбрасывает вид
+    page = admin_client.get(reverse("analytics:index"), {"tab": "champs", "sex": "M", "indoor": "1"}).content.decode()
+    sh = Discipline.objects.get(code="run-400-sh")
+    assert f"d={sh.pk}" in page and "Чемпионаты Беларуси в помещении" in page
 
 
 def test_jump_over_others_growing_junior_not_anomaly():
