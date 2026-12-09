@@ -233,6 +233,25 @@ def test_championships_places_by_year(admin_client, data):
     assert f"d={sh.pk}" in page and "Чемпионаты Беларуси в помещении" in page
 
 
+def test_championships_shared_place_fills_next(data):
+    """Делёж: два вторых места, третьего нет — в клетке 3-го места второй из делящих с тем же результатом."""
+    from apps.analytics.models import ChampionshipGuest
+
+    ChampionshipGuest.objects.all().delete()
+    rows = []
+    for last, dob, v, place in [("Бегун0", "1998-05-01", 10.40, 1), ("Бегун1", "2009-05-01", 10.50, 2),
+                                ("Бегун2", "2000-05-01", 10.50, 2)]:
+        rows.append({"file": "tie.pdf", "comp": "Чемпионат Республики Беларусь", "date": "2024-07-20", "code": "run-100",
+                     "sex": "M", "round": "финал", "header": "100 м. Мужчины", "last": last, "first": "Иван", "dob": dob,
+                     "result": f"{v:.2f}", "value": v, "wind": "", "place": place})
+    load(rows)
+    d = Discipline.objects.get(code="run-100")
+    ch = s.championships.__wrapped__(d.pk, "M", False)
+    cells = ch["rows"][0]["cells"]
+    assert [c.result if c else None for c in cells] == ["10.40", "10.50", "10.50", None]
+    assert cells[1].athlete_id != cells[2].athlete_id
+
+
 def test_jump_over_others_growing_junior_not_anomaly():
     from datetime import date
     from apps.analytics.services import jump_over_others

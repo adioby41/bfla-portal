@@ -105,6 +105,18 @@ with transaction.atomic():
         d = codes[code]
         sib = sibling(year, indoor, d)
         cands = find_athlete(sex, last, first, dob)
+        if not cands and last:   # двойная фамилия / опечатка: по началу фамилии и имени, только кто выступал в этом виде
+            stem = norm(last).split("-")[0][:6].replace("е", "[её]")
+            cands = [a for a in Athlete.objects.filter(sex=sex, last_name__iregex=r"^" + stem)
+                     if norm(a.first_name)[:3] == norm(first)[:3]
+                     and ProtocolResult.objects.filter(athlete=a, discipline=d).exists()]
+        if len(cands) > 1:       # дубли карточек / одна дата рождения: тот, у кого больше результатов в этом виде
+            cnt = sorted(((ProtocolResult.objects.filter(athlete=a, discipline=d).count(),
+                           ProtocolResult.objects.filter(athlete=a).count(), a) for a in cands),
+                         key=lambda t: (t[0], t[1]), reverse=True)
+            print("  кандидаты:", "; ".join(f"{a} id{a.pk} {a.birth_date} вид {c1} всего {c2}" for c1, c2, a in cnt))
+            if cnt[0][0] > 0 and cnt[0][0] > cnt[1][0]:
+                cands = [cnt[0][2]]
         who = f"{year} {'зал' if indoor else 'ст'} {code} {sex} {place} {last or dob} {first or ''} {res}"
         if not sib or len(cands) != 1:
             print(f"НЕ НАЙДЕН ({'нет чемпионата' if not sib else f'спортсменов: {len(cands)}'}): {who}")
