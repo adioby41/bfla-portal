@@ -991,7 +991,7 @@ def _start_sections(b) -> None:
         sections.append({"title": title, "heat": heat, "table": table, "count": len(items)})
     b["sections"] = sections
     b["badge"] = rd.implement_badge(event)
-    b["recs"] = rd.records_strip(event, b["records_box"])
+    b["recs"] = rd.start_records(event, b["records_box"])
     b["days"] = sorted({timezone.localtime(h.start_at).date() for h in heats if h.start_at})
     b["start_at"] = min((h.start_at for h in heats if h.start_at), default=None)
     b["count"] = sum(s["count"] for s in sections)

@@ -10,6 +10,9 @@
 .ev .when span.cnt { display: block; font-size: 7.4pt; color: #555; }
 table.toc td.tt { font-family: "IBM Plex Mono", "PT Sans", monospace; font-size: 7.8pt; color: #333; }
 table.toc tr.day td { font-weight: 700; color: #232357; padding-top: 2.5mm; border-bottom: 0.9pt solid #232357; }
+.hp { display: flex; align-items: stretch; margin: 0 0 2.5mm; font-size: 8.6pt; flex-wrap: nowrap; }
+.hp .l { font-weight: 700; color: #232357; margin-right: 3mm; align-self: center; }
+.hp .l { flex: none; } .hp .c { flex: 0 1 12mm; min-width: 0; border: 0.8pt solid #111; margin-left: -0.8pt; text-align: center; padding: 0.8mm 0; font-weight: 700; white-space: nowrap; }
 table.rt.start td { padding-top: 0.9mm; padding-bottom: 0.9mm; }
 </style>
 </head>
@@ -79,7 +82,7 @@ table.rt.start td { padding-top: 0.9mm; padding-bottom: 0.9mm; }
   </div>
   {% if b.recs %}<div class="recs">{% for r in b.recs %}<span><span class="k">{{ r.label }}</span><b>{{ r.result }}</b>{% if r.holder %}<span class="dim">{{ r.holder }}</span>{% endif %}</span>{% endfor %}</div>{% endif %}
   {% if b.advance_lines %}<div class="qual"><b>Выход в следующий круг.</b> {% for line in b.advance_lines %}{{ line }}{% if not forloop.last %} {% endif %}{% endfor %}</div>{% endif %}
-  {% if b.bar_heights %}<div class="qual"><b>Подъём высот:</b> {{ b.bar_heights|join:" – " }}</div>{% endif %}
+  {% if b.bar_heights %}<div class="hp"><span class="l">Подъём высот</span>{% for h in b.bar_heights %}<span class="c">{{ h }}</span>{% endfor %}</div>{% endif %}
   {% for s in b.sections %}
   <div class="sect keep">
     {% if s.title %}<h2>{{ s.title }}<span>{% if s.heat.start_at %}{{ s.heat.start_at|date:"d.m.Y" }} · <b>{{ s.heat.start_at|time:"H:i" }}</b> · {% endif %}{{ s.count }} {% if b.event.discipline.group == "relay" %}ком.{% else %}уч.{% endif %}</span></h2>{% endif %}
