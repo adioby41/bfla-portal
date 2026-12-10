@@ -197,7 +197,7 @@ def save_part(event, index: int, rows: dict, source: str = "") -> int:
             continue
         part = existing.get(pk) or CombinedPart(heat_entry_id=pk, index=index, code=code)
         part.code = code
-        for key in ("status", "result_value", "wind", "manual", "reaction", "status_note"):
+        for key in ("status", "result_value", "wind", "manual", "reaction", "status_note", "attempts"):
             if key in data:
                 setattr(part, key, data[key])
         part.source = source
@@ -275,14 +275,19 @@ def import_field(event, index: int) -> dict:
             cleared = [a.height for a in rows if "O" in (a.cell or "").upper() or "О" in (a.cell or "")]
             best, wind = (max(cleared) if cleared else None), None
             tried = any((a.cell or "").strip("-–") for a in rows)
+            series = {f"{a.height:.2f}": (a.cell or "").upper().replace("О", "O").replace("Х", "X")
+                      for a in sorted(rows, key=lambda a: a.height) if a.cell}
         else:
             marks = [a for a in rows if a.mark is not None]
             top = max(marks, key=lambda a: a.mark) if marks else None
             best, wind = (top.mark, top.wind) if top else (None, None)
             tried = any(a.kind == "X" or a.mark is not None for a in rows)
+            series = [{"m": f"{a.mark:.2f}" if a.mark is not None else (a.kind or "X"),
+                       "w": f"{a.wind:+.1f}" if a.wind is not None and a.mark is not None else ""}
+                      for a in sorted(rows, key=lambda a: a.attempt)]
         if best is None and not tried:
             continue
-        data[item.pk] = {"status": "" if best is not None else "NM", "result_value": best,
+        data[item.pk] = {"status": "" if best is not None else "NM", "result_value": best, "attempts": series,
                          "wind": wind if has_wind(code, event.competition.is_indoor) else None}
     applied = save_part(event, index, data, "lynx") if data else 0
     return {"applied": applied, "unmatched": unmatched}

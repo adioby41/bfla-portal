@@ -243,3 +243,24 @@ def test_record_mark_is_removed_when_result_is_corrected(admin_client, comp):
     recompute_event(run60)
     first.refresh_from_db(); second.refresh_from_db()
     assert not first.record and second.record
+
+
+def test_team_places_like_chrb_protocols():
+    """Места для очков (протоколы ЧРБ): личники пропускаются, равные делят место и следующий идёт сразу за ними,
+    сошедший финалист занимает место после финалистов, не попавшие в финал — дальше."""
+    from types import SimpleNamespace as NS
+
+    from apps.protocols.models import Heat
+    from apps.scoring.services.standings import team_places
+
+    F, H = Heat.Round.FINAL, Heat.Round.HEATS
+
+    def item(pk, rnd, place, status=""):
+        return NS(pk=pk, heat=NS(round=rnd), place=place, status=status)
+
+    items = [item(1, F, 1), item(2, F, 2), item(3, F, 3), item(4, F, 3), item(5, F, None, "DNF"),
+             item(6, H, 10), item(7, H, 11), item(8, H, None, "DQ")]
+    assert team_places(items) == {1: 1, 2: 2, 3: 3, 4: 3, 6: 5, 7: 6}
+    # один круг: сход в конце, места подряд
+    single = [item(1, F, 1), item(2, F, 3), item(3, F, None, "DNF")]
+    assert team_places(single) == {1: 1, 2: 2}

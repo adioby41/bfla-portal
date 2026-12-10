@@ -142,6 +142,8 @@ class CombinedPart(models.Model):
     wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
     manual = models.BooleanField("ручной хронометраж", default=False)
     reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
+    attempts = models.JSONField("серия попыток", default=list, blank=True,
+                                help_text="длина, метания: [{m, w}]; высота, шест: {высота: «XO»}")
     points = models.PositiveSmallIntegerField("очки", null=True, blank=True)
     total = models.PositiveIntegerField("сумма после вида", null=True, blank=True)
     place = models.PositiveSmallIntegerField("место по сумме после вида", null=True, blank=True)

@@ -111,6 +111,22 @@ def rank_for(key: str | None, sex: str, age_category: str, value: Decimal | None
     if not rows:
         return ""
     field = key in FIELD_KEYS.values() or "борье" in key
+    best = _rank_in(rows, value, field)
+    if key.endswith("шт") and on is not None and on < ESK_2026_FROM:
+        # до ЕСК 2026: шорт-трека в старой таблице нет — лучший из стадиона (старая) и шорт-трека (новая ЕСК)
+        sh = next((t.get(s, {}).get(sex, {}).get(key) for t in [_load(DATA_2026)]
+                   for s in (AGE_SHEET.get(age_category, "adult"), "general") if t.get(s, {}).get(sex, {}).get(key)), None)
+        if sh:
+            other = _rank_in(sh, value, field)
+            if other and (not best or RANKS.index(other) < RANKS.index(best)):
+                best = other
+    return best
+
+
+RANKS = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"]
+
+
+def _rank_in(rows, value, field: bool) -> str:
     for rank, threshold in rows:  # от высшего к низшему
         limit = Decimal(str(threshold))
         if (value >= limit) if field else (value <= limit):

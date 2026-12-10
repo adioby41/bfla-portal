@@ -656,5 +656,12 @@ def test_overall_results_add_non_finalists_by_heat_time(db, admin_client, comp):
     assert [r.place for r in timed] == list(range(len(final) + 1, len(final) + 1 + len(timed)))
     assert [r.result_value for r in timed] == sorted(r.result_value for r in timed)
     assert rest[-1].status == "DNF" and rest[-1].place is None
-    # командный зачёт по-прежнему только по финалу
-    assert len(standings._final_items(event)) == len(final)
+    # командный зачёт по итоговому протоколу: места среди «к», не попавшие в финал тоже получают очки (как в ЧРБ)
+    winner = rows[0].entry_row
+    winner.participation = "l"
+    winner.save()
+    team = {item.pk: r.place for r, item in standings.collect_results(comp)
+            if item.heat.event_id == event.pk}
+    assert winner.pk not in {i.entry_row_id for i in HeatEntry.objects.filter(pk__in=team)}
+    assert team[rows[1].pk] == 1 and team[rows[len(final)].pk] == len(final)
+    assert team[rest[-1].pk] is None
