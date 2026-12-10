@@ -1,4 +1,4 @@
-<section class="card stack">
+{% load protocol_tags %}<section class="card stack">
   {% for b in results_blocks %}
   <details class="entered-event" data-key="{{ b.event.pk }}">
     <summary><span>{{ b.event.short_label }}</span><span class="mono">{{ b.rows|length }}</span></summary>
@@ -6,7 +6,7 @@
     <div class="table-scroll"><table class="list results-fixed">
       <colgroup><col class="c-place"><col class="c-name"><col class="c-aff"><col class="c-res"><col class="c-wind"></colgroup>
       <tr><th>Место</th><th class="sticky-col">Спортсмен</th><th>Принадлежность</th><th>Результат</th><th>{% if b.has_wind %}Ветер{% endif %}</th></tr>
-      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="sticky-col">{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.aff }}</td><td class="mono">{{ r.result }}{% if r.record %} <span class="mark-tag nr" title="Рекорд Беларуси">NR</span>{% endif %}{% if r.meet_record %} <span class="mark-tag mr" title="Рекорд турнира">MR</span>{% endif %}</td><td class="mono">{% if b.has_wind %}{{ r.wind|default_if_none:"" }}{% endif %}</td></tr>{% endfor %}
+      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="sticky-col">{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.aff }}</td><td class="mono">{{ r.result|hundredths }}{% if r.record %} <span class="mark-tag nr" title="Рекорд Беларуси">NR</span>{% endif %}{% if r.meet_record %} <span class="mark-tag mr" title="Рекорд турнира">MR</span>{% endif %}</td><td class="mono">{% if b.has_wind %}{{ r.wind|default_if_none:"" }}{% endif %}</td></tr>{% endfor %}
     </table></div>
   </details>
   {% empty %}<div>Результаты появятся во время соревнования.</div>{% endfor %}

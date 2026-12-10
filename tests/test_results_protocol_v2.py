@@ -248,3 +248,10 @@ def test_collection_event_order():
                                    "walk-5000", "relay-4x200-sh", "long-jump", "triple-jump", "high-jump", "pole-vault",
                                    "shot-put", "hammer", "javelin", "discus", "combined-7"]
     assert got[:3] == [("run-60", "M", "U16"), ("run-60", "F", "U18"), ("run-60", "F", "U16")]
+
+
+def test_site_filter_hundredths():
+    from apps.protocols.templatetags.protocol_tags import hundredths
+
+    assert str(hundredths("7.873")).startswith("7.88 <span")
+    assert hundredths("7.87") == "7.87" and hundredths("6.50") == "6.50" and hundredths(None) == ""
