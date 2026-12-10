@@ -38,10 +38,10 @@ def collection_hash(competition) -> str:
     return hashlib.sha1("|".join(event_hash(e) for e in official_events(competition)).encode()).hexdigest()
 
 
-def _store(competition, event, name: str, source: str, content: bytes) -> PublishedProtocol:
-    row = PublishedProtocol.objects.filter(competition=competition, event=event).first()
+def _store(competition, event, name: str, source: str, content: bytes, kind: str = "RS") -> PublishedProtocol:
+    row = PublishedProtocol.objects.filter(competition=competition, event=event, kind=kind).first()
     if row is None:
-        row = PublishedProtocol(competition=competition, event=event)
+        row = PublishedProtocol(competition=competition, event=event, kind=kind)
     elif row.file:
         row.file.delete(save=False)
     row.name, row.size, row.source_hash = name, len(content), source
@@ -65,7 +65,7 @@ def event_protocol(event, base_url: str = BASE_URL) -> PublishedProtocol:
     from . import result_doc
 
     source = event_hash(event)
-    row = PublishedProtocol.objects.filter(competition=event.competition, event=event).first()
+    row = PublishedProtocol.objects.filter(competition=event.competition, event=event, kind="RS").first()
     if _fresh(row, source):
         return row
     competition = event.competition
@@ -84,7 +84,7 @@ def collection_protocol(competition, base_url: str = BASE_URL) -> PublishedProto
     if not events:
         return None
     source = collection_hash(competition)
-    row = PublishedProtocol.objects.filter(competition=competition, event__isnull=True).first()
+    row = PublishedProtocol.objects.filter(competition=competition, event__isnull=True, kind="RS").first()
     if _fresh(row, source):
         return row
     blocks = [views._event_block(e) for e in events]
@@ -92,6 +92,100 @@ def collection_protocol(competition, base_url: str = BASE_URL) -> PublishedProto
     content = views.render_results(competition, blocks, base_url, collection=True)
     name = result_doc.collection_file_name(competition, ProtocolIssue.Kind.RESULTS)
     return _store(competition, None, name, source, content)
+
+
+# ─── стартовые протоколы ───────────────────────────────────────────────────────────────────────────────
+# Дима, 10.12.2026: PDF стартового в каждом виде на вкладке «Стартовые» после формирования, общий сборник —
+# на вкладке «Информация». Только когда секретарь опубликовал старт.
+
+def start_events(competition) -> list:
+    if not competition.start_published_at:
+        return []
+    return list(competition.events.select_related("discipline", "age_group", "competition")
+                .filter(heats__isnull=False).distinct().order_by("start_at", "lynx_number", "pk"))
+
+
+def start_hash(event) -> str:
+    competition = event.competition
+    parts = [VERSION, documents.content_key(event, ProtocolIssue.Kind.START), documents.layout_key(competition),
+             competition.file_code, competition.team_scoring, competition.affiliation_mode, competition.meet_records_id,
+             event.bar_heights, event.multi_round]
+    return hashlib.sha1(repr(parts).encode()).hexdigest()
+
+
+def start_collection_hash(competition) -> str:
+    return hashlib.sha1("|".join(start_hash(e) for e in start_events(competition)).encode()).hexdigest()
+
+
+def start_protocol(event, base_url: str = BASE_URL) -> PublishedProtocol:
+    """Стартовый вида: все круги, которые уже сформированы, каждый со своего листа."""
+    from apps.protocols import views
+
+    from . import result_doc
+
+    source = start_hash(event)
+    competition = event.competition
+    row = PublishedProtocol.objects.filter(competition=competition, event=event, kind="SL").first()
+    if _fresh(row, source):
+        return row
+    blocks = views._round_blocks(event)
+    views._pdf_context(blocks, competition, ProtocolIssue.Kind.START, None)
+    content = views.render_start(competition, blocks, base_url)
+    return _store(competition, event, result_doc.event_file_name(competition, blocks[0]["doc"]["name"]), source,
+                  content, kind="SL")
+
+
+def start_collection(competition, base_url: str = BASE_URL) -> PublishedProtocol | None:
+    from apps.protocols import views
+
+    from . import result_doc
+
+    events = start_events(competition)
+    if not events:
+        return None
+    source = start_collection_hash(competition)
+    row = PublishedProtocol.objects.filter(competition=competition, event__isnull=True, kind="SL").first()
+    if _fresh(row, source):
+        return row
+    blocks = [b for e in events for b in views._round_blocks(e)]
+    views._pdf_context(blocks, competition, ProtocolIssue.Kind.START, None)
+    content = views.render_start(competition, blocks, base_url, collection=True)
+    return _store(competition, None, result_doc.collection_file_name(competition, ProtocolIssue.Kind.START), source,
+                  content, kind="SL")
+
+
+def build_start(competition, base_url: str = BASE_URL) -> int:
+    """Собрать устаревшие стартовые видов и сборник; убрать файлы, если старт снят с публикации."""
+    events = start_events(competition)
+    ids = {e.pk for e in events}
+    for row in PublishedProtocol.objects.filter(competition=competition, kind="SL"):
+        if row.event_id is None and events or row.event_id in ids:
+            continue
+        row.file.delete(save=False)
+        row.delete()
+    stored = {p.event_id: p for p in PublishedProtocol.objects.filter(competition=competition, kind="SL")}
+    built = 0
+    for event in events:
+        if not _fresh(stored.get(event.pk), start_hash(event)):
+            start_protocol(event, base_url)
+            built += 1
+    if events and not _fresh(stored.get(None), start_collection_hash(competition)):
+        start_collection(competition, base_url)
+        built += 1
+    return built
+
+
+def start_ready(competition) -> set[int]:
+    return set(PublishedProtocol.objects.filter(competition=competition, event__isnull=False, kind="SL")
+               .values_list("event_id", flat=True))
+
+
+def start_tile(competition) -> dict | None:
+    """Плитка «Стартовые протоколы» на вкладке «Информация»."""
+    if not competition.start_published_at:
+        return None
+    stored = PublishedProtocol.objects.filter(competition=competition, event__isnull=True, kind="SL").first()
+    return {"size": size_text(stored.size)} if stored and stored.file else None
 
 
 def size_text(size: int) -> str:
@@ -105,13 +199,13 @@ def size_text(size: int) -> str:
 
 def collection_tile(competition) -> dict | None:
     """Плитка «Итоговые протоколы» на вкладке «Информация»: появляется, когда общий файл уже собран."""
-    stored = PublishedProtocol.objects.filter(competition=competition, event__isnull=True).first()
+    stored = PublishedProtocol.objects.filter(competition=competition, event__isnull=True, kind="RS").first()
     return {"size": size_text(stored.size)} if stored and stored.file else None
 
 
 def ready_events(competition) -> set[int]:
     """Виды, у которых готов PDF: только у них в «Результатах» кнопка «Официальный протокол»."""
-    return set(PublishedProtocol.objects.filter(competition=competition, event__isnull=False)
+    return set(PublishedProtocol.objects.filter(competition=competition, event__isnull=False, kind="RS")
                .values_list("event_id", flat=True))
 
 
@@ -119,10 +213,11 @@ def build_competition(competition, base_url: str = BASE_URL) -> int:
     """Собрать устаревшие PDF утверждённых видов и сборник; убрать файлы видов, с которых сняли утверждение."""
     events = list(official_events(competition))
     ids = {e.pk for e in events}
-    for row in PublishedProtocol.objects.filter(competition=competition, event__isnull=False).exclude(event_id__in=ids):
+    for row in PublishedProtocol.objects.filter(competition=competition, event__isnull=False, kind="RS"
+                                                ).exclude(event_id__in=ids):
         row.file.delete(save=False)
         row.delete()
-    stored = {p.event_id: p for p in PublishedProtocol.objects.filter(competition=competition)}
+    stored = {p.event_id: p for p in PublishedProtocol.objects.filter(competition=competition, kind="RS")}
     built = 0
     for event in events:
         if not _fresh(stored.get(event.pk), event_hash(event)):
@@ -135,7 +230,7 @@ def build_competition(competition, base_url: str = BASE_URL) -> int:
     elif not _fresh(stored.get(None), collection_hash(competition)):
         collection_protocol(competition, base_url)
         built += 1
-    return built
+    return built + build_start(competition, base_url)
 
 
 def _build_in_background(competition_id: int) -> None:
@@ -200,8 +295,11 @@ def warm_recent(days: int = 14) -> str:
     built = 0
     from django.core.cache import cache
 
-    for competition in Competition.objects.filter(published=True, end_date__gte=since,
-                                                  events__results_official_at__isnull=False).distinct():
+    from django.db.models import Q
+
+    for competition in Competition.objects.filter(Q(events__results_official_at__isnull=False)
+                                                  | Q(start_published_at__isnull=False),
+                                                  published=True, end_date__gte=since).distinct():
         lock = f"rs-build:{competition.pk}"
         if not cache.add(lock, 1, 1800):
             continue                                    # сейчас собирает фоновый сборщик после утверждения
