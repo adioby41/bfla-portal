@@ -393,6 +393,12 @@ class CompetitionEvent(models.Model):
     advance_place = models.PositiveSmallIntegerField("выходят по месту из каждого забега", null=True, blank=True)
     advance_time = models.PositiveSmallIntegerField("выходят по времени", null=True, blank=True)
     advance_rules = models.JSONField("правила выхода в следующий круг", default=list, blank=True)
+    combined_program = models.CharField(
+        "виды многоборья", max_length=120, blank=True,
+        help_text="по порядку, через запятую: 100, LJ, SP, HJ, 400. Пусто — стандартная программа дисциплины")
+    combined_lynx_from = models.PositiveIntegerField(
+        "номер 1-го вида многоборья в Lynx", null=True, blank=True,
+        help_text="виды многоборья идут в Lynx подряд: 9401, 9402, …")
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)
     schedule_durations = models.JSONField(
         "длительность в техническом расписании, минут", default=dict, blank=True,

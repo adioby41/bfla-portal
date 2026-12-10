@@ -88,6 +88,7 @@
     {% include "protocols/_results_table.html" with t=s.table %}
   </div>
   {% endfor %}
+  {% if b.combined_note %}<div class="note">В каждом виде: результат, ветер, очки по таблицам многоборья World Athletics, сумма после вида и место по сумме в скобках. Под суммой — отставание от лидера.</div>{% endif %}
   {% if not pdf %}<div class="note">Обозначения: {% for a, t in legend %}{{ a }} {{ t }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 </section>
 {% empty %}

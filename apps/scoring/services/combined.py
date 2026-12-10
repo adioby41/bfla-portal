@@ -24,7 +24,7 @@ _PARAMS: dict[tuple[str, str], tuple[float, float, float]] = {
     ("F", "JT"): (15.9803, 3.80, 1.04),
     ("F", "100"): (17.8570, 21.0, 1.81), ("F", "400"): (1.34285, 91.7, 1.81), ("F", "1500"): (0.02883, 535, 1.88),
     ("F", "PV"): (0.44125, 100, 1.35), ("F", "DT"): (12.3311, 3.00, 1.10),
-    ("F", "60H"): (20.0479, 17.00, 1.835),
+    ("F", "60H"): (20.0479, 17.00, 1.835), ("F", "60"): (46.0849, 13.0, 1.81),
 }
 
 PART_NAMES = {
@@ -41,6 +41,8 @@ PROGRAMS: dict[str, list[str]] = {
     "HEP_M_INDOOR": ["60", "LJ", "SP", "HJ", "60H", "PV", "1000"],
     "PEN_M": ["LJ", "JT", "200", "DT", "1500"],
     "PEN_F_INDOOR": ["60H", "HJ", "SP", "LJ", "800"],
+    "PEN_M_INDOOR": ["60H", "LJ", "SP", "HJ", "1000"],
+    "OCT_M": ["100", "LJ", "SP", "400", "110H", "HJ", "JT", "1000"],
 }
 
 
@@ -107,4 +109,74 @@ def running_totals(sex: str, program: str, marks: dict[str, object], manual: set
         pts = points(sex, part, mark, part in manual) if mark not in (None, "") else 0
         total += pts
         out.append(PartScore(part, "" if mark is None else str(mark), pts, total))
+    return out
+
+
+def default_program(code: str, sex: str, indoor: bool = False) -> list[str]:
+    """Программа по дисциплине суммы: десятиборье, семиборье (у мужчин зальное), пятиборье, восьмиборье U18.
+    Для остальных (4-, 6-, 9-борье и нестандартные программы) виды задаются в настройках вида."""
+    n = code.removesuffix("-sh")
+    key = {("combined-10", "M"): "DEC_M", ("combined-10", "F"): "DEC_F", ("combined-7", "F"): "HEP_F",
+           ("combined-7", "M"): "HEP_M_INDOOR", ("combined-5", "F"): "PEN_F_INDOOR",
+           ("combined-8", "M"): "OCT_M"}.get((n, sex))
+    if n == "combined-5" and sex == "M":
+        key = "PEN_M_INDOOR" if indoor or code.endswith("-sh") else "PEN_M"
+    return list(PROGRAMS[key]) if key else []
+
+
+ALIASES = {"60": "60", "100": "100", "200": "200", "400": "400", "800": "800", "1000": "1000", "1500": "1500",
+           "60СБ": "60H", "60H": "60H", "100СБ": "100H", "100H": "100H", "110СБ": "110H", "110H": "110H",
+           "HJ": "HJ", "ВЫСОТА": "HJ", "PV": "PV", "ШЕСТ": "PV", "LJ": "LJ", "ДЛИНА": "LJ", "SP": "SP", "ЯДРО": "SP",
+           "DT": "DT", "ДИСК": "DT", "JT": "JT", "КОПЬЁ": "JT", "КОПЬЕ": "JT"}
+
+
+def parse_program(text: str) -> list[str]:
+    """«100, LJ, SP, HJ, 400» или «100, длина, ядро, высота, 400» -> коды видов. Неизвестный вид — ValueError."""
+    out = []
+    for piece in (text or "").replace(";", ",").split(","):
+        key = piece.strip().upper().replace(" ", "").replace("М", "") if piece.strip()[:1].isdigit() else piece.strip().upper()
+        key = key.replace("С/Б", "СБ")
+        if not key:
+            continue
+        if key not in ALIASES:
+            raise ValueError(f"Неизвестный вид многоборья: {piece.strip()}")
+        out.append(ALIASES[key])
+    return out
+
+
+def has_table(sex: str, part: str) -> bool:
+    return (sex, part) in _PARAMS
+
+
+def places(totals: dict) -> dict:
+    """Места по сумме очков: больше очков — выше; равная сумма делит место, следующее пропускается (TR 39.12).
+    None (нет суммы) — без места."""
+    scored = sorted((v for v in totals.values() if v is not None), reverse=True)
+    return {k: (1 + sum(1 for x in scored if x > v) if v is not None else None) for k, v in totals.items()}
+
+
+@dataclass
+class Standing:
+    """Очки по видам, сумма после каждого вида и место по сумме после него (None — вид ещё не проведён)."""
+
+    points: list
+    totals: list
+    places: list
+
+
+def standings(rows: dict, n: int) -> dict:
+    """rows: ключ -> очки по видам (None — результата нет: вид не проведён или спортсмен не выступал).
+    Сумма после вида есть, если вид у спортсмена есть (очки, 0 у DNF/NM); место — среди тех, у кого она есть."""
+    out = {}
+    for key, pts in rows.items():
+        pts = list(pts[:n]) + [None] * (n - len(pts))
+        totals, total = [], 0
+        for p in pts:
+            total += p or 0
+            totals.append(total if p is not None else None)
+        out[key] = Standing(pts, totals, [None] * n)
+    for i in range(n):
+        ranked = places({k: s.totals[i] for k, s in out.items()})
+        for k, s in out.items():
+            s.places[i] = ranked[k]
     return out

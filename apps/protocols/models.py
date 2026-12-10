@@ -128,6 +128,37 @@ class HeatEntry(models.Model):
         return f"{self.position}: {self.athlete}"
 
 
+class CombinedPart(models.Model):
+    """Результат одного вида многоборья. Запись многоборья (HeatEntry вида-суммы) хранит сумму и итоговое место,
+    здесь — результат вида, ветер, очки по таблицам WA, сумма и место по сумме после этого вида."""
+
+    heat_entry = models.ForeignKey(HeatEntry, on_delete=models.CASCADE, related_name="combined_parts")
+    index = models.PositiveSmallIntegerField("номер вида в программе (с 1)")
+    code = models.CharField("вид", max_length=5)
+    status = models.CharField("статус", max_length=3, choices=HeatEntry.Status.choices, blank=True, default="")
+    status_note = models.CharField("пункт правил", max_length=60, blank=True)
+    result_value = models.DecimalField("результат", max_digits=10, decimal_places=3, null=True, blank=True)
+    result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
+    wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
+    manual = models.BooleanField("ручной хронометраж", default=False)
+    reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
+    points = models.PositiveSmallIntegerField("очки", null=True, blank=True)
+    total = models.PositiveIntegerField("сумма после вида", null=True, blank=True)
+    place = models.PositiveSmallIntegerField("место по сумме после вида", null=True, blank=True)
+    part_place = models.PositiveSmallIntegerField("место в виде", null=True, blank=True)
+    source = models.CharField("откуда", max_length=10, blank=True, help_text="lynx, lif или пусто (ввод)")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["heat_entry", "index"]
+        constraints = [models.UniqueConstraint(fields=["heat_entry", "index"], name="combined_part_unique")]
+        verbose_name = "вид многоборья"
+        verbose_name_plural = "виды многоборья"
+
+    def __str__(self):
+        return f"{self.heat_entry} · {self.index}. {self.code} {self.result}"
+
+
 class ProtocolIssue(models.Model):
     """Выпуск протокола: номер документа, версия, когда и кем сформирован.
     Номер растёт, когда меняется состав забегов, версия — когда меняется шапка (логотип, партнёры, название)."""

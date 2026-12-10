@@ -23,6 +23,7 @@ urlpatterns = [
     path("competitions/<int:competition_id>/tech/pdf/", views.competition_tech_pdf, name="competition_tech_pdf"),
     path("start/event/<int:event_id>/tech/pdf/", views.event_tech_pdf, name="event_tech_pdf"),
     path("results/event/<int:event_id>/", views.event_results, name="results"),
+    path("results/event/<int:event_id>/combined/", views.combined_results, name="combined"),
     # старый адрес ввода результатов
     path("start/event/<int:event_id>/results/", RedirectView.as_view(pattern_name="protocols:results", permanent=True)),
     path("start/event/<int:event_id>/", views.event_start, name="event"),

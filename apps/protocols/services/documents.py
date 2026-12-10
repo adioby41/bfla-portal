@@ -57,7 +57,15 @@ def _hash(data) -> str:
 def content_key(event, kind: str = "") -> str:
     """Состав забегов; у итогового протокола ещё и результаты: правка результата поднимает номер документа."""
     results = kind == ProtocolIssue.Kind.RESULTS
-    return _hash([[h.round, h.number, h.start_at, [[i.position, i.athlete_id, i.entry_row.bib]
+    parts = []
+    if results and event.discipline.group == "combined":
+        from ..models import CombinedPart
+
+        parts = list(CombinedPart.objects.filter(heat_entry__heat__event=event).order_by("heat_entry_id", "index")
+                     .values_list("heat_entry_id", "index", "code", "result", "status", "status_note", "wind",
+                                  "reaction", "points"))
+        parts = [[str(x) for x in p] for p in parts]
+    return _hash(parts + [[h.round, h.number, h.start_at, [[i.position, i.athlete_id, i.entry_row.bib]
                                                   + ([i.result, i.place, i.status, i.status_note, str(i.wind),
                                                       str(i.reaction), i.attempts, i.rank, i.record, i.meet_record,
                                                       i.jump_off] if results else [])

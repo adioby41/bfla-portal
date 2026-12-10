@@ -382,7 +382,21 @@ def approve_run(run: LiveRun) -> dict:
     heat = Heat.objects.filter(event__competition=run.competition, event__lynx_number=run.event_no, round=run.round,
                                number=run.heat).select_related("event__discipline").first()
     if heat is None:
-        return {"applied": 0, "unmatched": [r["bib"] for r in run.rows], "no_heat": True}
+        from apps.protocols.services import combined_parts
+
+        found = combined_parts.locate(run.competition, run.event_no)
+        if found is None:
+            return {"applied": 0, "unmatched": [r["bib"] for r in run.rows], "no_heat": True}
+        event, index = found                                 # вид многоборья (9401, 9402, …)
+        rows = [{"bib": r["bib"], "status": r["status"],
+                 "time": finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds if r.get("time") else None,
+                 "reaction": rif_service._decimal(r["reaction"]) if r.get("reaction") else None} for r in run.rows]
+        wind = None if run.competition.is_indoor else finish.FinishRun(False, "", run.wind, None, None, None).wind
+        res = combined_parts.apply_track_rows(event, index, rows, wind, "lynx")
+        if res["applied"]:
+            run.approved_at = timezone.now()
+            run.save(update_fields=["approved_at"])
+        return {**res, "no_heat": False}
     entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row") if e.entry_row.bib}
     wind = None if run.competition.is_indoor else finish.FinishRun(
         False, "", run.wind, None, None, None).wind
