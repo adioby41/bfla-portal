@@ -26,30 +26,15 @@ def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
     return teams
 
 
-# Спортсмена с двумя областями в виде заявила только вторая область: её коэффициент (положение: вторая ×0,5)
-SECOND_ALONE = Decimal("0.5")
-
-
 def row_teams(row, competition: Competition) -> list[tuple[str, Decimal]]:
     """Команды, которым идут очки старта: по принадлежности в виде (заявки обеих областей или правка секретаря),
-    только области, заявившие спортсмена в команду «к». Первая ×1, вторая ×0,5."""
+    только области, заявившие спортсмена в команду «к». Первая ×1, вторая всегда ×0,5 (Дима, 10.12.2026)."""
     if not row.region_id or competition.affiliation_mode == "school":
         return teams_of(row.athlete, competition)
-    parts = [(row.region, row.participation)]
+    parts = [(row.region, row.first_part, Decimal(1))]
     if row.region2_id:
-        parts.append((row.region2, row.region2_part or row.participation))
-    out = []
-    for i, (region, part) in enumerate(parts):
-        if part != "k":
-            continue
-        if len(parts) == 2:
-            coef = Decimal(1) if i == 0 else Decimal("0.5")
-        else:
-            athlete = row.athlete
-            second = athlete.region2_id == region.pk and athlete.region_id != region.pk
-            coef = SECOND_ALONE if second else Decimal(1)
-        out.append((region.name, coef))
-    return out
+        parts.append((row.region2, row.second_part, Decimal("0.5")))
+    return [(region.name, coef) for region, part, coef in parts if part == "k"]
 
 
 def relay_team(item, competition: Competition) -> list[tuple[str, Decimal]]:

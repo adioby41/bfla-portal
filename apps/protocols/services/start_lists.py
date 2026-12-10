@@ -54,7 +54,7 @@ def event_regions(competition: Competition, rows: list[EntryRow]) -> EntryRow:
     """Строки одного спортсмена в одном виде (заявки разных организаций) → строка для старта с принадлежностью вида.
 
     Спортсмена с двумя областями могут заявить обе области или одна; одна может заявить лично, другая в команду.
-    В протоколе — только заявившие области, очки — только за «к». Ручную правку секретаря не трогаем."""
+    В протоколе всегда обе области, не заявившая — «л»; очки только за «к». Ручную правку секретаря не трогаем."""
     if rows[0].event.discipline.group == Discipline.Group.RELAY:
         return rows[0]
     athlete = rows[0].athlete
@@ -68,12 +68,12 @@ def event_regions(competition: Competition, rows: list[EntryRow]) -> EntryRow:
     if (competition.affiliation_mode == "school" or kept.region_manual or not athlete.region2_id
             or not athlete.second_region_active(competition.start_date) or not by_region):
         return kept
-    regions = [pk for pk in order if pk in by_region]
-    second = by_region.get(order[1]) if len(regions) == 2 else None
-    new = (regions[0], regions[1] if len(regions) == 2 else None, second.participation if second else "")
-    if (kept.region_id, kept.region2_id, kept.region2_part) != new:
-        kept.region_id, kept.region2_id, kept.region2_part = new
-        kept.save(update_fields=["region", "region2", "region2_part"])
+    # в протоколе всегда обе области; не заявившая — «л», очки только за «к» (вторая всегда ×0,5)
+    parts = [by_region[pk].participation if pk in by_region else EntryRow.Participation.PERSONAL for pk in order]
+    new = (order[0], order[1], parts[0], parts[1])
+    if (kept.region_id, kept.region2_id, kept.region_part, kept.region2_part) != new:
+        kept.region_id, kept.region2_id, kept.region_part, kept.region2_part = new
+        kept.save(update_fields=["region", "region2", "region_part", "region2_part"])
     return kept
 
 

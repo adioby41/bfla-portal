@@ -356,7 +356,7 @@ def set_event_affiliation(row, aff: str, part: str) -> str | None:
 
     aff, part = aff.strip(), part.strip().lower().replace(" ", "")
     if not aff:
-        row.region, row.region2, row.region2_part, row.region_manual = None, None, "", False
+        row.region, row.region2, row.region_part, row.region2_part, row.region_manual = None, None, "", "", False
     else:
         try:
             names = [n for n in split_affiliation(aff) if n]
@@ -374,9 +374,12 @@ def set_event_affiliation(row, aff: str, part: str) -> str | None:
         codes = [PART_CODES.get(p) for p in part.split("/")] if part not in PART_CODES else [PART_CODES[part]]
         if None in codes or len(codes) > 2:
             return f"{row.athlete}: участие пишется «к», «л», «в/к» или «л/к»"
-        row.participation = codes[0]
-        row.region2_part = codes[1] if len(codes) > 1 and row.region2_id else ""
-    row.save(update_fields=["region", "region2", "region2_part", "region_manual", "participation"])
+        if row.region_id:
+            row.region_part = codes[0]
+            row.region2_part = (codes[1] if len(codes) > 1 else codes[0]) if row.region2_id else ""
+        else:
+            row.participation = codes[0]
+    row.save(update_fields=["region", "region2", "region_part", "region2_part", "region_manual", "participation"])
     return None
 
 

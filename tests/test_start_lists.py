@@ -184,7 +184,8 @@ def test_affiliation_single_column_region_or_school(comp):
 
 def test_event_affiliation_from_entries_of_both_regions(comp, admin_client):
     """Спортсмена с двумя областями в виде заявили обе: одна лично, другая в команду. В протоколе обе области,
-    очки только той, что заявила в команду (вторая ×0,5). Заявила одна — в протоколе только она."""
+    очки только той, что заявила в команду (вторая всегда ×0,5). Заявила одна — в протоколе всё равно обе,
+    не заявившая — «л» (Дима, 10.12.2026)."""
     from decimal import Decimal as D
 
     from apps.scoring.services.standings import row_teams
@@ -207,7 +208,8 @@ def test_event_affiliation_from_entries_of_both_regions(comp, admin_client):
     assert row.part_label == "л/к" and row.scoring_part() == "k"
     assert row_teams(row, comp) == [("Гродненская", D("0.5"))]
     lj_row = HeatEntry.objects.get(heat__event=lj, athlete=a).entry_row
-    assert lj_row.affiliation(comp) == "Гродненская" and row_teams(lj_row, comp) == [("Гродненская", D("0.5"))]
+    assert lj_row.affiliation(comp) == "Брестская-Гродненская" and lj_row.part_label == "л/к"
+    assert row_teams(lj_row, comp) == [("Гродненская", D("0.5"))]
 
     # секретарь правит принадлежность в виде и участие на странице старта
     page = admin_client.get(reverse("protocols:event", args=[run60.pk])).content.decode()
@@ -215,7 +217,7 @@ def test_event_affiliation_from_entries_of_both_regions(comp, admin_client):
     data = {f"aff-{item.pk}": "Гродненская", f"part-{item.pk}": "к"}
     admin_client.post(reverse("protocols:move", args=[run60.pk]), data)
     row.refresh_from_db()
-    assert row.region_manual and row.affiliation(comp) == "Гродненская" and row_teams(row, comp) == [("Гродненская", D("0.5"))]
+    assert row.region_manual and row.affiliation(comp) == "Гродненская" and row_teams(row, comp) == [("Гродненская", D(1))]
     build_start(comp, seed=2)                       # ручная правка не сбрасывается при пересборке
     row.refresh_from_db()
     assert row.affiliation(comp) == "Гродненская"
