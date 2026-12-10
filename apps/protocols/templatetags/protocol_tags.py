@@ -16,3 +16,11 @@ def hundredths(value):
     if not m:
         return text
     return format_html('{} <span class="muted small">(.{})</span>', hundredths_text(text).split(" (")[0], m["frac"])
+
+
+@register.inclusion_tag("protocols/_dq_datalist.html")
+def dq_datalist():
+    """Подсказки для поля «пункт правил»: причины DQ по Техническим правилам WA 2026."""
+    from apps.protocols.services.dq_reasons import choices
+
+    return {"reasons": choices()}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · по видам{% endblock %}
-{% block content %}
+{% block content %}{% load protocol_tags %}
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a> · <a href="{% url 'protocols:results' event.pk %}">итог многоборья</a></div>
@@ -45,14 +45,14 @@
         <td>{{ r.item.athlete.full_name }}{% if r.item.status %} <span class="muted">· {{ r.item.status }}</span>{% endif %}</td>
         <td><input class="field mono" name="r-{{ r.item.pk }}" value="{% if r.part %}{{ r.part.result }}{% endif %}" style="width:92px" aria-label="Результат"></td>
         {% if wind %}<td><input class="field mono" name="w-{{ r.item.pk }}" value="{% if r.part.wind is not None %}{{ r.part.wind }}{% endif %}" style="width:70px" aria-label="Ветер"></td>{% endif %}
-        <td><input class="field" name="n-{{ r.item.pk }}" value="{{ r.part.status_note|default:'' }}" style="width:90px" placeholder="TR 16.8 / спр" aria-label="Пункт правил или «спр»" title="DQ — пункт правил (TR 16.8); DNF/DNS по справке врача — «спр»"></td>
+        <td><input class="field" name="n-{{ r.item.pk }}" value="{{ r.part.status_note|default:'' }}" style="width:90px" list="dq-reasons" placeholder="TR16.8 / спр" aria-label="Пункт правил или «спр»" title="DQ — пункт правил (TR 16.8); DNF/DNS по справке врача — «спр»"></td>
         <td class="mono">{{ r.part.points|default_if_none:"" }}</td>
         <td class="mono">{{ r.part.part_place|default_if_none:"" }}</td>
         <td class="mono"><b>{{ r.part.total|default_if_none:"" }}</b></td>
         <td class="mono"><b>{{ r.part.place|default_if_none:"" }}</b></td>
       </tr>
       {% endfor %}
-    </table></div>
+    </table></div>{% dq_datalist %}
   </section>
   <div class="row-gap"><button class="btn primary">Сохранить</button>{% if index < codes|length %}<button class="btn" name="next" value="1">Сохранить и к следующему виду</button>{% endif %}</div>
 </form>
