@@ -160,8 +160,11 @@ def _render_results(competition, official) -> str:
         if rows:
             results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
                                    "has_wind": any(i.wind is not None for i in rows)})
+    from apps.protocols.views import _team_matrix
+
     return render_to_string("competitions/_results.html", {
         "results_blocks": results_blocks,
+        "matrix": _team_matrix(competition),
         "wa_top": wa_top_service.top10(competition, official_only=True),
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
     })
@@ -221,12 +224,15 @@ def detail(request, pk):
         program_days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
                         sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
 
-    team_table = []
+    team_table, team_matrix = [], None
     if tab == "team" and competition.team_scoring:
         from apps.scoring.services import standings as team_standings
 
         totals, items = team_standings.standings(competition, official_only=True)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
+        from apps.protocols.views import _team_matrix
+
+        team_matrix = _team_matrix(competition)
     stats, meet_table = None, []
     if tab == "info":
         from apps.protocols.services import meet_records
@@ -252,6 +258,7 @@ def detail(request, pk):
     context = {
         "start_days": start_days,
         "team_table": team_table,
+        "team_matrix": team_matrix,
         "stats": stats,
         "meet_table": meet_table,
         "results_html": results_html,

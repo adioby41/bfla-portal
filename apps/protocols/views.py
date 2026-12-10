@@ -831,6 +831,9 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
         people = result_doc.participants(blocks, competition)
         roster = render_pdf(template, {**base, "part": "roster", "teams": people, "doc_name": "AT-ENTRY"},
                             base_url=base_url) if people else None
+        matrix = _team_matrix(competition)
+        teams_pdf = render_pdf(template, {**base, "part": "teams", "matrix": matrix, "doc_name": "AT-TEAM"},
+                               base_url=base_url) if matrix else None
         cover = render_pdf(template, {**base, "part": "cover", "blocks": blocks}, base_url=base_url)
         tech_ctx = {**base, "part": "tech", "stats": result_doc.tech_stats(blocks), "chiefs": _chiefs(competition),
                     "team_totals": _team_totals(competition), "doc_name": "AT-TECH"}
@@ -840,6 +843,9 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
             for b, part in zip(blocks, parts):
                 toc.append({"title": b["title"], "badge": b.get("badge", ""), "page": page})
                 page += len(PdfReader(BytesIO(part)).pages)
+            if teams_pdf:
+                toc.append({"title": "Командные результаты", "badge": "", "page": page})
+                page += len(PdfReader(BytesIO(teams_pdf)).pages)
             if roster:
                 toc.append({"title": "Список участников с тренерами", "badge": "", "page": page})
             tech = render_pdf(template, {**tech_ctx, "toc": toc}, base_url=base_url)
@@ -847,7 +853,7 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
             if pages == tech_pages:
                 break
             tech_pages = pages
-        parts = [cover, tech] + parts + ([roster] if roster else [])
+        parts = [cover, tech] + parts + ([teams_pdf] if teams_pdf else []) + ([roster] if roster else [])
     writer = PdfWriter()
     for part in parts:
         writer.append(BytesIO(part))
@@ -968,6 +974,31 @@ def _chiefs(competition) -> list[dict]:
         user = found.get(role)
         rows.append({"title": title, "name": (user.get_full_name() or user.get_username()) if user else ""})
     return rows
+
+
+def _points_text(value) -> str:
+    text = f"{value:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _team_matrix(competition) -> dict | None:
+    """Лист «Командные результаты» сборника: команды × виды, очки каждого зачётного результата."""
+    if not competition.team_scoring:
+        return None
+    from apps.scoring.services import standings as team_standings
+
+    try:
+        m = team_standings.team_matrix(competition, official_only=True)
+    except Exception:  # noqa: BLE001
+        return None
+    if not m["rows"]:
+        return None
+    cols = [{"name": e.discipline.short_name or e.discipline.name, "sex": {"M": "м", "F": "ж"}.get(e.sex, "")}
+            for e in m["columns"]]
+    rows = [{**r, "total": _points_text(r["total"]),
+             "cells": [[_points_text(v) for v in c] for c in r["cells"]]} for r in m["rows"]]
+    per = round((277 - 24 - 14 - 10 - 9) / max(len(cols), 1), 2)    # лист альбомный: все виды в одну таблицу
+    return {"columns": cols, "rows": rows, "col_mm": per}
 
 
 def _team_totals(competition) -> list[dict]:

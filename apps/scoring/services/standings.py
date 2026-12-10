@@ -7,6 +7,7 @@ from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results as rules
 
 from .team import Result, Scoring, TeamTotal, base_points, rank_index, score
+from . import ranks
 
 
 def scoring_for(competition: Competition) -> Scoring:
@@ -23,6 +24,14 @@ def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
     if athlete.second_region_active(competition.start_date):
         teams.append((athlete.region2.name, Decimal("0.5")))
     return teams
+
+
+def relay_team(item, competition: Competition) -> list[tuple[str, Decimal]]:
+    """Эстафета приносит очки команде, заявившей её (область заявки), а не области первого участника."""
+    org = item.entry_row.entry.organization
+    if competition.affiliation_mode != "school" and org.region_id:
+        return [(org.region.name, Decimal(1))]
+    return teams_of(item.athlete, competition)
 
 
 def _has_result(heat) -> bool:
@@ -146,13 +155,15 @@ def collect_results(competition: Competition, official_only: bool = False) -> li
         items = [i for i in overall_items(event) if i.entry_row.participation == "k"]
         team_place = team_places(items)
         last = max(team_place.values(), default=0)  # последнее место вида: нужно для штрафов по местам
+        d = event.discipline
+        relay_ranked = group == "relay" and ranks.event_key(d.code, group, d.distance_m) is not None
         for item in items:
-            result = Result(athlete_id=item.athlete_id, event_id=event.pk, relay=group == "relay",
+            result = Result(athlete_id=item.athlete_id, event_id=event.pk, relay=group == "relay", relay_ranked=relay_ranked,
                             combined=group == "combined",
                             place=team_place.get(item.pk), participation="k", rank=item.rank,
                             status=item.status, event_last=last,
                             record=item.record, voided=bool(item.void_reason),
-                            teams=teams_of(item.athlete, competition))
+                            teams=relay_team(item, competition) if group == "relay" else teams_of(item.athlete, competition))
             out.append((result, item))
     return out
 
@@ -181,3 +192,26 @@ def points_by_item(competition: Competition) -> dict[int, Decimal]:
     for result, item in collect_results(competition):
         out[item.pk] = base_points(result, scoring)
     return out
+
+
+def team_matrix(competition: Competition, official_only: bool = True) -> dict:
+    """Командные результаты как в судейском Excel ЧРБ: строки — команды, колонки — виды (м/ж), в клетке очки каждого
+    зачётного результата команды в виде; затем всего, количество зачётов и место."""
+    from apps.protocols.services.result_doc import event_order_key
+
+    pairs = collect_results(competition, official_only)
+    totals = score([r for r, _ in pairs], scoring_for(competition))
+    events = {item.heat.event_id: item.heat.event for _, item in pairs}
+    used = {s.result.event_id for t in totals for s in t.counted}
+    columns = sorted((e for pk, e in events.items() if pk in used), key=event_order_key)
+    rows = []
+    for t in totals:
+        if not t.team:
+            continue
+        cells = {}
+        for s in t.counted:
+            cells.setdefault(s.result.event_id, []).append(s.points)
+        rows.append({"team": t.team, "place": t.rank, "total": t.total, "count": len(t.counted),
+                     "cells": [sorted(cells.get(e.pk, []), reverse=True) for e in columns]})
+    rows.sort(key=lambda r: r["team"])        # как в Excel: по алфавиту, место — в последней колонке
+    return {"columns": columns, "rows": rows}

@@ -107,6 +107,20 @@ span.dqn { font-weight: 400; font-size: 7pt; color: #111; }
 td.lg { font-weight: 700; }
 i.tag { display: block; font-weight: 400; font-size: 7pt; color: #777; }
 .cover { page: cover; height: 297mm; display: flex; flex-direction: column; align-items: center; padding: 28mm 20mm 22mm; text-align: center; }
+@page land { size: A4 landscape; margin: 21mm 10mm 24mm 10mm;
+  @top-left { content: element(runhead); width: 277mm; vertical-align: bottom; }
+  @bottom-left { content: element(runfoot); width: 277mm; vertical-align: top; } }
+.land { page: land; }
+table.tm { width: 277mm; table-layout: fixed; border-collapse: collapse; }
+table.tm th, table.tm td { border: 0.5pt solid #9a9cb0; padding: 0.4mm 0; overflow: hidden; text-align: center; vertical-align: middle; }
+table.tm th { font-size: 6.4pt; color: #232357; letter-spacing: 0; text-transform: none; }
+table.tm th.tmc { height: 20mm; vertical-align: bottom; padding-bottom: 1mm; }
+table.tm .rot { transform: rotate(-90deg); white-space: nowrap; width: 4mm; margin: 0 auto; transform-origin: center; }
+table.tm td.tmn, table.tm th.tmn { text-align: left; font-weight: 700; padding-left: 1.2mm; white-space: nowrap; font-size: 8pt; }
+table.tm td.tmv { font-size: 6.2pt; line-height: 1.2; letter-spacing: -0.2pt; }
+table.tm td.tmv.alt { background: #eef0f5; }
+table.tm td.tmt { font-weight: 700; font-size: 8.5pt; white-space: nowrap; }
+table.tm td.tmk { font-size: 8pt; } table.tm th.tmt, table.tm th.tmk { font-size: 6pt; }
 @page cover { margin: 0; @top-left { content: none; } @bottom-left { content: none; } }
 .cover .grow { flex: 1; }
 .cv-bfla { height: 24mm; }

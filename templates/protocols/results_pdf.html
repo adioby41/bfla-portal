@@ -1,4 +1,4 @@
-<!doctype html>
+{% load l10n %}<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -55,6 +55,20 @@
   <thead><tr><th>Вид</th><th class="r">Стр.</th></tr></thead>
   <tbody>{% for t in toc %}<tr><td><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.title }}{% if t.badge %} <span class="spec sm">{{ t.badge }}</span>{% endif %}</a></td><td class="num r"><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.page }}</a></td></tr>{% endfor %}</tbody>
 </table>
+
+{% elif part == "teams" %}
+<div class="land">
+<div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
+<div class="kicker">Командный зачёт</div>
+<div class="ev"><h1><span class="evt">Командные результаты</span></h1><div class="when">{{ dates }}</div></div>
+{% localize off %}<table class="tm"><colgroup><col style="width:24mm">{% for c in matrix.columns %}<col style="width:{{ matrix.col_mm }}mm">{% endfor %}<col style="width:14mm"><col style="width:10mm"><col style="width:9mm"></colgroup>{% endlocalize %}
+  <thead>
+    <tr><th class="tmn" rowspan="2">Команда</th>{% for c in matrix.columns %}<th class="tmc"><div class="rot">{{ c.name }}</div></th>{% endfor %}<th class="tmt" rowspan="2">Всего</th><th class="tmk" rowspan="2">Кол. зачётов</th><th class="tmk" rowspan="2">Место</th></tr>
+    <tr>{% for c in matrix.columns %}<th class="tms">{{ c.sex }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>{% for r in matrix.rows %}<tr><td class="tmn">{{ r.team }}</td>{% for cell in r.cells %}<td class="tmv{% cycle '' ' alt' %}">{% for v in cell %}<div>{{ v }}</div>{% endfor %}</td>{% endfor %}<td class="tmt">{{ r.total }}</td><td class="tmk">{{ r.count }}</td><td class="tmk"><b>{{ r.place }}</b></td></tr>{% endfor %}</tbody>
+</table>
+</div>
 
 {% elif part == "roster" %}
 <div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>

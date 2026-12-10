@@ -1,0 +1,10 @@
+{# Командные результаты как в судейском Excel ЧРБ: команды × виды (м/ж), очки каждого зачётного результата #}
+<section class="card stack team-matrix-card">
+  <h2>Командные результаты</h2>
+  <div class="muted">По утверждённым видам, пересчитывается после утверждения каждого вида.</div>
+  <div class="table-scroll"><table class="list team-matrix">
+    <tr><th class="sticky-col" rowspan="2">Команда</th>{% for c in matrix.columns %}<th class="tm-ev">{{ c.name }}</th>{% endfor %}<th rowspan="2">Всего</th><th rowspan="2">Кол. зачётов</th><th rowspan="2">Место</th></tr>
+    <tr>{% for c in matrix.columns %}<th class="tm-sex">{{ c.sex }}</th>{% endfor %}</tr>
+    {% for r in matrix.rows %}<tr><td class="sticky-col"><b>{{ r.team }}</b></td>{% for cell in r.cells %}<td class="mono tm-cell">{% for v in cell %}<div>{{ v }}</div>{% endfor %}</td>{% endfor %}<td class="mono"><b>{{ r.total }}</b></td><td class="mono">{{ r.count }}</td><td class="mono"><b>{{ r.place }}</b></td></tr>{% endfor %}
+  </table></div>
+</section>
