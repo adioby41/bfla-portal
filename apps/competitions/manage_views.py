@@ -64,8 +64,8 @@ class CompetitionForm(forms.ModelForm):
     class Meta:
         model = Competition
         fields = ["name", "level", "season", "city", "file_code", "venue", "arena", "start_date", "end_date", "entries_open_at",
-                  "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "masters", "masters_min_age", "masters_best_men", "masters_best_women", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
-                  "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
+                  "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "masters", "masters_min_age", "masters_best_men", "masters_best_women", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_relays_in_best", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
+                  "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "school_teams", "contacts",
                   "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "records_file", "meet_records", "photo_report_url", "lynx_live", "lynx_group", "secretaries"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -125,6 +125,8 @@ class CompetitionForm(forms.ModelForm):
         for name, default in (("masters_min_age", 35), ("masters_best_men", 5), ("masters_best_women", 3)):
             if data.get(name) in (None, ""):
                 data[name] = getattr(keep, name, default) if keep else default
+        if data.get("school_teams"):
+            data["affiliation_mode"] = "school"  # спартакиада: в протоколах команда-школа
         data["bib_from"] = data.get("bib_from") or 1
         data["bib_to"] = data.get("bib_to") or 999
         if data["bib_from"] > data["bib_to"]:
@@ -142,8 +144,8 @@ class RegulationForm(CompetitionForm):
     class Meta(CompetitionForm.Meta):
         fields = ["masters", "masters_min_age", "masters_best_men", "masters_best_women",
                   "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays",
-                  "scoring_min_rank", "team_limit", "max_team_disciplines", "max_team_relays", "bib_from", "bib_to",
-                  "affiliation_mode"]
+                  "scoring_relays_in_best", "scoring_min_rank", "team_limit", "max_team_disciplines", "max_team_relays",
+                  "bib_from", "bib_to", "affiliation_mode", "school_teams"]
         widgets = {}
 
 

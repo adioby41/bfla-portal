@@ -66,6 +66,7 @@ class EventInfo:
     standard: Decimal | None = None
     team_limit: int | None = None
     relay: bool = False
+    relay_size: int = 4
     # Шаблон ввода и разумные пределы результата для этой дисциплины
     mask: str = "10.85 или 1:52.30, метры 7.45"
     example: str = ""
@@ -104,6 +105,8 @@ class CompetitionRules:
     antidoping_blocks: bool = True
     license_blocks: bool = True
     school_required: bool = False
+    # Спартакиада ДЮСШ: «к» только у школ из списка команд соревнования (None — без ограничения)
+    team_org_ids: frozenset | None = None
 
 
 @dataclass
@@ -276,8 +279,9 @@ def check_relay_squads(rows: list[RowInfo], athletes: dict[int, AthleteInfo], ev
         event = events[event_id]
         ids = {m.athlete_id for m in members}
         problems = []
-        if len(ids) != RELAY_SIZE:
-            problems.append(f"В эстафете 4 человека, сейчас {len(ids)}")
+        size = event.relay_size or RELAY_SIZE
+        if len(ids) != size:
+            problems.append(f"В эстафете {size} человека, сейчас {len(ids)}")
         elif event.sex == "X":
             men = sum(athletes[i].sex == "M" for i in ids)
             if men != 2:
@@ -310,6 +314,10 @@ def validate_row(row: RowInfo, athlete: AthleteInfo, event: EventInfo, rules: Co
         add(ERROR, "age", message or f"Год рождения не подходит для группы {event.age_group.label}")
     elif row.participation not in allowed:
         add(ERROR, "age_team" if allowed == {L} else "age_older", message)
+
+    if (row.participation == K and rules.team_scoring and rules.team_org_ids is not None
+            and row.organization_id not in rules.team_org_ids):
+        add(ERROR, "not_team_school", "В командный зачёт идут только школы из списка команд: выберите «лично»")
 
     issues += check_documents(athlete, rules, row.id)
 

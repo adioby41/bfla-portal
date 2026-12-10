@@ -1,46 +1,97 @@
-<!doctype html>
+{% load l10n %}<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <title>Стартовые протоколы · {{ competition.name }}</title>
-{% include "protocols/_pdf_css.html" %}
+{% include "protocols/_results_css.html" %}
+<style>
+.qual { border-left: 1.2mm solid #232357; background: #F7F7FA; padding: 1mm 2.5mm; font-size: 7.8pt; margin: 0 0 2mm; line-height: 1.35; }
+.qual b { color: #232357; }
+.ev .when span.cnt { display: block; font-size: 7.4pt; color: #555; }
+table.toc td.tt { font-family: "IBM Plex Mono", "PT Sans", monospace; font-size: 7.8pt; color: #333; }
+table.toc tr.day td { font-weight: 700; color: #232357; padding-top: 2.5mm; border-bottom: 0.9pt solid #232357; }
+table.rt.start td { padding-top: 0.9mm; padding-bottom: 0.9mm; }
+</style>
 </head>
 <body>
 {% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
-{% for b in blocks %}
-<section class="protocol">
-  {% include "protocols/_pdf_foot.html" with no_sign=True %}
-  {% include "protocols/_pdf_head.html" %}
-  <div class="sl-top">
-    <div>
-      <div class="sl-kind">Стартовый протокол</div>
-      <div class="sl-title">{{ b.title }}{% if b.round_name %} · {{ b.round_name }}{% endif %}</div>
-    </div>
-    {% with first=b.heats.0 %}{% if first.start_at %}<div class="sl-time"><span class="d">{{ first.start_at|date:"d.m.Y" }}</span><small style="display:inline">Начало</small><b>{{ first.start_at|time:"H:i" }}</b></div>{% endif %}{% endwith %}
-  </div>
-  {% if b.advance_lines %}<div class="qual"><b>Выход в следующий круг:</b>{% for line in b.advance_lines %}<div>{{ line }}</div>{% endfor %}</div>{% endif %}
-  {% if b.bar_heights %}<div class="qual"><b>Подъём высот:</b>{{ b.bar_heights|join:" – " }}</div>{% endif %}
-  <table class="recbox">
-    {% for r in b.records_box %}<tr><td class="recbox-label">{{ r.label }}</td><td class="recbox-result">{{ r.result }}</td><td>{{ r.holder }}</td><td class="recbox-date">{{ r.date }}</td></tr>{% endfor %}
-  </table>
-  {% for heat in b.heats %}
-  <div class="heat">
-    <div class="sl-heat">
-      <b>{{ heat.label|default:b.title }}</b>
-      <span>{% if heat.start_at %}{{ heat.start_at|date:"d.m.Y" }} · Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span>
-    </div>
-    <table class="sl">
-      {% if competition.team_scoring %}<colgroup><col style="width:10mm"><col style="width:10mm"><col style="width:44mm"><col style="width:36mm"><col style="width:22mm"><col style="width:16mm"><col style="width:16mm"><col style="width:15mm"></colgroup>{% else %}<colgroup><col style="width:10mm"><col style="width:10mm"><col style="width:50mm"><col style="width:40mm"><col style="width:22mm"><col style="width:18.5mm"><col style="width:18.5mm"></colgroup>{% endif %}
-      <tr><th class="r">{% if b.has_lanes %}Дор.{% else %}Поря-<br>док{% endif %}</th><th class="c">№</th><th>Фамилия, имя</th><th>Принадлежность</th><th>Дата рождения</th><th class="r">PB</th><th class="r">SB</th>{% if competition.team_scoring %}<th class="c">Уч.</th>{% endif %}</tr>
-      {% for item in heat.entries.all %}
-      <tr><td class="r">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.display_name }}</td><td>{{ item.affiliation }}</td><td>{% if item.athlete.is_guest %}{{ item.athlete.birth_year|default_if_none:"" }}{% else %}{{ item.athlete.birth_date|date:"d.m.Y" }}{% endif %}</td><td class="r">{{ item.pb }}</td><td class="r">{{ item.sb }}</td>{% if competition.team_scoring %}<td class="c">{{ item.entry_row.part_label }}</td>{% endif %}</tr>
-      {% endfor %}
+
+{% if part == "cover" %}
+<div class="cover">
+  {% if bfla_uri %}<img class="cv-bfla" src="{{ bfla_uri }}" alt="">{% endif %}
+  <div class="grow"></div>
+  <div class="cv-kicker">Стартовые протоколы</div>
+  <div class="cv-title">{{ competition.name }}</div>
+  {% if logo_uri %}<img class="cv-logo" src="{{ logo_uri }}" alt="">{% endif %}
+  <div class="grow"></div>
+  <div class="cv-place">{% if competition.venue %}{{ competition.venue }}<br>{% endif %}г.{{ competition.city }}<br><b>{{ dates }}</b></div>
+  <div class="cv-made">portal.bfla.eu · сборник сформирован {{ issued }}</div>
+</div>
+
+{% else %}
+{% include "protocols/_results_runhead.html" %}
+
+{% if part == "tech" %}
+<div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
+<div class="kicker"><span class="evt">Техническая информация</span></div>
+<div class="ev"><h1>{{ competition.name }}</h1><div class="when">{{ dates }}</div></div>
+<div class="stats">{% for k, v in stats %}<div><b>{{ v }}</b><span>{{ k }}</span></div>{% endfor %}</div>
+<div class="cols2">
+  <div>
+    <h2>Главная судейская коллегия</h2>
+    <table class="w"><colgroup><col style="width:34mm"><col></colgroup>
+      <tbody>{% for c in chiefs %}<tr><td class="dim">{{ c.title }}</td><td class="nm">{{ c.name }}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
+  <div>
+    <h2>Обозначения <span>правила World Athletics</span></h2>
+    <table class="w"><colgroup><col style="width:22mm"><col></colgroup>
+      <tbody>{% for a, t in legend %}<tr><td class="lg">{{ a }}</td><td>{{ t }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+<h2>Содержание <span>по расписанию</span></h2>
+<table class="toc"><colgroup><col style="width:14mm"><col><col style="width:14mm"></colgroup>
+  <thead><tr><th>Начало</th><th>Вид</th><th class="r">Стр.</th></tr></thead>
+  <tbody>{% for t in toc %}{% ifchanged t.day %}{% if t.day %}<tr class="day"><td colspan="3">{{ t.day|date:"d.m.Y, l" }}</td></tr>{% endif %}{% endifchanged %}<tr><td class="tt">{% if t.time %}{{ t.time|time:"H:i" }}{% endif %}</td><td><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.title }}{% if t.badge %} <span class="spec sm">{{ t.badge }}</span>{% endif %}</a></td><td class="num r"><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.page }}</a></td></tr>{% endfor %}</tbody>
+</table>
+
+{% elif part == "roster" %}
+<div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
+<div class="kicker">Приложение</div>
+<div class="ev"><h1><span class="evt">Список участников</span> <small>с тренерами</small></h1><div class="when">по командам, по алфавиту</div></div>
+{% for t in teams %}
+<h2 class="keep">{{ t.team }} <span>{{ t.rows|length }} уч.</span></h2>
+<table class="w"><colgroup><col style="width:8mm"><col style="width:9mm"><col style="width:46mm"><col style="width:18mm"><col style="width:48mm"><col></colgroup>
+  <thead><tr><th class="r">#</th><th class="c">№</th><th>Фамилия, имя</th><th>Дата рожд.</th><th>Тренеры</th><th>Виды</th></tr></thead>
+  <tbody>{% for p in t.rows %}<tr><td class="num r dim">{{ p.n }}</td><td class="num c">{{ p.bib }}</td><td class="nm">{{ p.name }}{% if p.tag %}<i class="tag">{{ p.tag }}</i>{% endif %}</td><td class="num sm">{{ p.dob }}</td><td class="sm">{{ p.coaches }}</td><td class="sm dim">{{ p.events }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endfor %}
+
+{% else %}
+{% for b in blocks %}
+<section class="protocol">
+  <div class="runfoot">{% if b.partners_uri %}<div class="partners"><img src="{{ b.partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ b.doc.name }}</span><span class="pn"></span><span>Сформирован {{ b.doc.issued }}</span></div></div>
+  <div class="kicker">Стартовый протокол</div>
+  <div class="ev">
+    <h1><span class="evt">{{ b.title }}{% if b.round_name %} · {{ b.round_name }}{% endif %}</span>{% if b.badge %} <span class="spec">{{ b.badge }}</span>{% endif %}</h1>
+    <div class="when">{% for d in b.days %}{{ d|date:"d.m.Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.start_at %} · начало <b>{{ b.start_at|time:"H:i" }}</b>{% endif %}<span class="cnt">{% if b.event.discipline.group == "relay" %}команд{% else %}участников{% endif %}: {{ b.count }}{% if b.heats_text %} · {{ b.heats_text }}{% endif %}</span></div>
+  </div>
+  {% if b.recs %}<div class="recs">{% for r in b.recs %}<span><span class="k">{{ r.label }}</span><b>{{ r.result }}</b>{% if r.holder %}<span class="dim">{{ r.holder }}</span>{% endif %}</span>{% endfor %}</div>{% endif %}
+  {% if b.advance_lines %}<div class="qual"><b>Выход в следующий круг.</b> {% for line in b.advance_lines %}{{ line }}{% if not forloop.last %} {% endif %}{% endfor %}</div>{% endif %}
+  {% if b.bar_heights %}<div class="qual"><b>Подъём высот:</b> {{ b.bar_heights|join:" – " }}</div>{% endif %}
+  {% for s in b.sections %}
+  <div class="sect keep">
+    {% if s.title %}<h2>{{ s.title }}<span>{% if s.heat.start_at %}{{ s.heat.start_at|date:"d.m.Y" }} · <b>{{ s.heat.start_at|time:"H:i" }}</b> · {% endif %}{{ s.count }} {% if b.event.discipline.group == "relay" %}ком.{% else %}уч.{% endif %}</span></h2>{% endif %}
+    {% include "protocols/_results_table.html" with t=s.table %}
+  </div>
   {% endfor %}
+  {% if not pdf %}<div class="note">Обозначения: {% for a, t in legend %}{{ a }} {{ t }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 </section>
 {% empty %}
 <p>Стартовых протоколов пока нет. Нажмите «Сформировать старт».</p>
 {% endfor %}
+{% endif %}
+{% endif %}
 </body>
 </html>

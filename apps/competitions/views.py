@@ -226,7 +226,7 @@ def detail(request, pk):
         program_days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
                         sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
 
-    team_table, team_matrix = [], None
+    team_table, team_matrix, team_groups = [], None, None
     if tab == "team" and competition.team_scoring and competition.masters:
         from apps.protocols.views import _team_matrix
 
@@ -236,6 +236,7 @@ def detail(request, pk):
 
         totals, items = team_standings.standings(competition, official_only=True)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
+        team_groups = team_standings.team_groups(competition, totals)
         from apps.protocols.views import _team_matrix
 
         team_matrix = _team_matrix(competition)
@@ -264,6 +265,7 @@ def detail(request, pk):
     context = {
         "start_days": start_days,
         "team_table": team_table,
+        "team_groups": team_groups,
         "team_matrix": team_matrix,
         "stats": stats,
         "meet_table": meet_table,

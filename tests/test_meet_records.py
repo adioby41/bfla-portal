@@ -124,7 +124,7 @@ def test_meet_record_shown_in_protocol_profile_and_competition(admin_client, cli
     assert "Рекорд чемпионата" in html and "Старый Рекордсмен" in html  # чемпионат: «Рекорд чемпионата», не «турнира»
     assert '<span class="mark">MR</span>' in html and "MR рекорд чемпионата" in html
     start = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
-    assert "Рекорд турнира" in start and "6.90" in start
+    assert "Рекорд чемпионата" in start and "6.90" in start
     info = client.get(reverse("competitions:detail", args=[meet.pk]), {"tab": "info"}).content.decode()
     assert "Рекорды турнира" in info and "6.85" in info and "Девушка" in info
     profile = client.get(reverse("athletes:detail", args=[items[0].athlete_id])).content.decode()

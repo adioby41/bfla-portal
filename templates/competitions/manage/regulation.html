@@ -28,6 +28,7 @@
       {% include "competitions/manage/_field.html" with field=form.scoring_custom %}
       {% include "competitions/manage/_field.html" with field=form.scoring_best_n %}
       {% include "competitions/manage/_field.html" with field=form.scoring_relays %}
+      {% include "competitions/manage/_field.html" with field=form.scoring_relays_in_best %}
       {% include "competitions/manage/_field.html" with field=form.scoring_min_rank %}
     </div>
     <div class="form-grid cols-3">
@@ -43,6 +44,7 @@
     <div class="sub">Принадлежность в протоколах</div>
     <div class="form-grid cols-3">
       {% include "competitions/manage/_field.html" with field=form.affiliation_mode %}
+      {% include "competitions/manage/_field.html" with field=form.school_teams %}
     </div>
     <div class="sub">Что блокирует заявку</div>
     <div class="check-row">

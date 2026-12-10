@@ -111,13 +111,13 @@ def test_expire_due(db):
     Assignment.objects.filter(pk=a.pk).update(approved_at=timezone.now() - timedelta(days=10),
                                               reply_by=TODAY - timedelta(days=1))
     Assignment.objects.filter(pk=late.pk).update(reply_by=TODAY - timedelta(days=1))   # утверждён поздно
-    assert staffing.expire_due() == "напоминаний 0, снято 1"
+    assert staffing.expire_due(TODAY) == "напоминаний 0, снято 1"
     a.refresh_from_db(), late.refresh_from_db()
     assert a.status == S.NO_REPLY and j1.notes.filter(kind=JudgeNote.Kind.NO_REPLY).exists()
     assert late.status == S.APPROVED   # решение за ГС
     Assignment.objects.filter(pk=late.pk).update(reply_by=TODAY + timedelta(days=1))
-    assert staffing.expire_due().startswith("напоминаний 1")
-    assert staffing.expire_due().startswith("напоминаний 0")
+    assert staffing.expire_due(TODAY).startswith("напоминаний 1")
+    assert staffing.expire_due(TODAY).startswith("напоминаний 0")
 
 
 def test_mark_worked_goes_to_book(db):

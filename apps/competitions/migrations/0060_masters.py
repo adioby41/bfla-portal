@@ -10,7 +10,7 @@ def seed(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("competitions", "0057_event_joint_with")]
+    dependencies = [("competitions", "0059_dyussh_disciplines")]
     operations = [
         migrations.AddField("competition", "masters", models.BooleanField(
             "чемпионат ветеранов (WMA)", default=False,

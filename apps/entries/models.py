@@ -108,6 +108,10 @@ class EntryRow(models.Model):
                                    blank=True)
     region2_part = models.CharField("участие за вторую область", max_length=2, choices=Participation.choices,
                                     blank=True)
+    # Спортивная школа, за которую спортсмен выступает в этом виде (спартакиада ДЮСШ). Ставится по школе,
+    # подавшей заявку; пусто — школа из карточки спортсмена. От старта к старту школа может меняться
+    school = models.ForeignKey("athletes.SportsSchool", verbose_name="школа в виде", on_delete=models.PROTECT,
+                               null=True, blank=True, related_name="+")
     region_manual = models.BooleanField("принадлежность в виде задана вручную", default=False)
     # Что поменял секретарь в окончательной заявке: «Было: …»
     final_note = models.CharField("правка в окончательной заявке", max_length=255, blank=True)
@@ -121,10 +125,35 @@ class EntryRow(models.Model):
     def __str__(self):
         return f"{self.athlete} — {self.event}"
 
+    def save(self, *args, **kwargs):
+        # Строка заявки спортивной школы: спортсмен выступает за эту школу, а не за школу из своей карточки
+        if self.pk is None and self.school_id is None and self.entry_id:
+            org = self.entry.organization
+            if org.kind == Organization.Kind.SCHOOL:
+                self.school = org.schools.order_by("pk").first()
+        super().save(*args, **kwargs)
+
+    def school_for(self, competition):
+        """Школа старта: из заявки школы, иначе из карточки спортсмена."""
+        if self.school_id:
+            return self.school
+        return self.athlete.school if self.athlete.school_id else None
+
+    def region_text(self, competition) -> str:
+        """Графа «Область» спартакиады: область школы старта, иначе область спортсмена."""
+        school = self.school_for(competition)
+        if school is not None:
+            return school.region.name
+        return self.athlete.region.name if self.athlete.region_id else ""
+
     def affiliation(self, competition) -> str:
         """Графа «Принадлежность»: команда из стартового списка соревнования без заявок, иначе как у спортсмена."""
         if self.team:
             return self.team
+        if competition.school_teams:
+            school = self.school_for(competition)
+            if school:
+                return competition.team_label(school)
         if self.region_id and competition.affiliation_mode != "school":
             return self.region.name + (f"-{self.region2.name}" if self.region2_id else "")
         if self.athlete.is_guest:

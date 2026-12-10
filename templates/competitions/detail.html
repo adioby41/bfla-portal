@@ -24,6 +24,7 @@
     {% elif st == 'open' and organization %}
       <a class="btn primary small" href="{% url 'entries:start' competition.pk %}">Заявить</a>
     {% endif %}
+    {% if competition.school_teams %}<a class="btn small" href="{% url 'competitions:teams' competition.pk %}">Команды школ</a>{% endif %}
     {% if competition.foreign_entries and st == 'open' and not competition.is_open_mode %}<a class="btn small" href="{% url 'entries:foreign_apply' competition.pk %}">Иностранным спортсменам / Foreign athletes</a>{% endif %}
     {% if is_organizer and competition.is_open_mode %}<a class="btn primary small" href="{% url 'live:participants' competition.pk %}">Участники</a>
     <a class="btn small" href="{% url 'live:operators' competition.pk %}">Операторы (PIN)</a>
@@ -88,11 +89,18 @@
 {% elif tab == 'team' %}
 <section class="card stack">
   {% if team_table %}
-  <div class="muted">{{ competition.get_scoring_system_display }}{% if competition.scoring_best_n %}, в зачёт идут {{ competition.scoring_best_n }} лучших результатов{% if competition.scoring_relays %} плюс {{ competition.scoring_relays }} эстафеты{% endif %}{% endif %}. Очки получают старты с отметкой «к».</div>
+  <div class="muted">{{ competition.get_scoring_system_display }}{% if competition.scoring_best_n %}, в зачёт идут {{ competition.scoring_best_n }} лучших результатов{% if competition.scoring_relays_in_best %} вместе с эстафетами{% elif competition.scoring_relays %} плюс {{ competition.scoring_relays }} эстафеты{% endif %}{% endif %}. Очки получают старты с отметкой «к».</div>
+  {% if team_groups %}{% for title, totals in team_groups %}
+  <h3>{{ title }}</h3>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Команда</th><th>Очки</th></tr>
+    {% for t in totals %}<tr><td class="mono"><b>{{ t.rank }}</b></td><td><b>{{ t.team }}</b></td><td class="mono"><b>{{ t.total|floatformat:"-1" }}</b></td></tr>{% endfor %}
+  </table></div>
+  {% endfor %}{% else %}
   <div class="table-scroll"><table class="list">
     <tr><th>Место</th><th>Команда</th><th>Очки</th></tr>
     {% for t in team_table %}<tr><td class="mono"><b>{{ t.total.rank }}</b></td><td><b>{{ t.total.team }}</b></td><td class="mono"><b>{{ t.total.total|floatformat:"-1" }}</b></td></tr>{% endfor %}
-  </table></div>
+  </table></div>{% endif %}
   {% if team_matrix %}</section>{% include "competitions/_team_matrix.html" with matrix=team_matrix %}<section class="card stack">{% endif %}
   {% for t in team_table %}
   <details class="entered-event">

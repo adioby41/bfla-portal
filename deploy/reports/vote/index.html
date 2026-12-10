@@ -51,7 +51,7 @@ html.lenis,html.lenis body{height:auto}
 .lenis.lenis-stopped{overflow:hidden}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--night);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.6;overflow-x:hidden;overflow-x:clip}
+body{margin:0;font-variant-numeric:lining-nums;background:var(--night);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.6;overflow-x:hidden;overflow-x:clip}
 html{overflow-x:hidden;overflow-x:clip}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--night)}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
@@ -99,7 +99,7 @@ h1{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 @keyframes rise{to{transform:none;opacity:1}}
 .timer{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:420px;margin-top:34px}
 .timer div{background:var(--glass);border:1px solid var(--glass-line);border-radius:14px;padding:12px 6px;text-align:center;backdrop-filter:blur(10px)}
-.timer b{display:block;font:600 30px/1 var(--f-display);color:var(--cream);font-variant-numeric:tabular-nums}
+.timer b{display:block;font:600 30px/1 var(--f-display);color:var(--cream);font-variant-numeric:lining-nums tabular-nums}
 .timer small{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
 .timer-cap{font-size:13px;color:var(--ink);margin:12px auto 0;width:fit-content;padding:6px 14px;border-radius:999px;background:rgba(6,11,29,.72);backdrop-filter:blur(6px)}
 
@@ -181,7 +181,7 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 @media (max-width:640px){.ach li{font-size:13px}}
 .ach li::before{content:"";position:absolute;left:2px;top:.45em;width:6px;height:6px;transform:rotate(45deg);background:var(--gold)}
 .ach b{color:var(--gold);font-weight:600;white-space:nowrap}
-.ach .tag{display:inline-block;font:600 10px/1 var(--f-cond);letter-spacing:.08em;font-style:normal;padding:3px 5px 2px;margin-left:3px;border-radius:4px;border:1px solid rgba(233,201,139,.45);color:var(--gold);vertical-align:1px}
+.ach .tag{display:inline-block;font:600 11px/1 var(--f-cond);letter-spacing:.08em;font-style:normal;padding:3px 5px 2px;margin-left:3px;border-radius:4px;border:1px solid rgba(233,201,139,.45);color:var(--gold);vertical-align:1px}
 .legend{margin:-6px 0 18px;font-size:13px;color:var(--muted)}
 .legend i{font:600 11px/1 var(--f-cond);font-style:normal;letter-spacing:.08em;color:var(--gold);border:1px solid rgba(233,201,139,.45);border-radius:4px;padding:2px 5px 1px}
 .ach-h{font:600 12px/1 var(--f-cond);letter-spacing:.22em;text-transform:uppercase;color:var(--gold-deep)}
@@ -221,14 +221,14 @@ footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-l
 .pick small{color:var(--muted)}
 .tg{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;appearance:none;border:0;cursor:pointer;border-radius:12px;padding:14px;background:#2aabee;color:#fff;font:600 15px/1 var(--f-body)}
 .alt{display:block;width:100%;margin-top:10px;appearance:none;background:none;border:1px solid var(--glass-line);color:var(--ink);border-radius:12px;padding:13px;font:500 14px/1 var(--f-body);cursor:pointer}
-.close{float:right;appearance:none;background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer;line-height:1}
+.close{float:right;appearance:none;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer;line-height:1;width:44px;height:44px;margin:-12px -12px 0 0;display:flex;align-items:center;justify-content:center;border-radius:50%}.close:hover{color:var(--ink);background:var(--glass)}
 .fine{font-size:12px;color:var(--muted);margin-top:14px;text-align:center}
 .ok{font:700 64px/1 var(--f-display);color:var(--gold);text-align:center}
 .testnote{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;font-size:12px;line-height:1.35;color:var(--gold);background:rgba(6,11,29,.88);border:1px solid var(--glass-line);padding:8px 14px;border-radius:14px;backdrop-filter:blur(8px);text-align:center;width:max-content;max-width:calc(100% - 24px)}
 /* скорость: размытие фона только у шапки и окон; у карточек и фото без фильтров */
 .timer div,.timer-cap,.stage,.rule,.card-body{backdrop-filter:none;-webkit-backdrop-filter:none}
 .card-body{background:rgba(12,23,54,.86)}
-.stage,.rule,.timer div{background:rgba(26,38,82,.55)}
+.stage,.rule{background:rgba(26,38,82,.55)}.timer div{background:rgba(16,26,62,.88)}
 .cut{filter:none}
 .note{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;font-size:12px;color:var(--muted);background:rgba(6,11,29,.8);border:1px solid var(--glass-line);padding:8px 14px;border-radius:999px;backdrop-filter:blur(8px);white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
 
@@ -244,7 +244,7 @@ footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-l
 .ring{position:absolute;width:190px;height:190px;border-radius:50%;
   background:conic-gradient(var(--gold) calc(var(--k,0)*360deg),rgba(233,201,139,.12) 0);
   -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1px))}
-.count{position:relative;font:700 64px/1 var(--f-display);color:var(--gold);font-variant-numeric:tabular-nums;background:var(--night);padding:6px 14px}
+.count{position:relative;font:700 64px/1 var(--f-display);color:var(--gold);font-variant-numeric:lining-nums tabular-nums;background:var(--night);padding:6px 14px}
 .count small{font-size:.45em;color:var(--gold-deep);margin-left:2px}
 .lmeta{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font:600 12px/1 var(--f-cond);letter-spacing:.35em;color:var(--muted)}
 .ltick{position:absolute;font:500 11px/1 var(--f-cond);letter-spacing:.2em;color:var(--gold-deep)}

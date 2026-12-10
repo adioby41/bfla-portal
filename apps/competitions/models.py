@@ -54,6 +54,13 @@ class Discipline(models.Model):
     def __str__(self):
         return self.name
 
+    # Эстафеты не из четырёх этапов: шведская 600+400+200 м в манеже (спартакиада ДЮСШ) — три человека
+    RELAY_LEGS = {"relay-600-400-200-sh": 3}
+
+    @property
+    def relay_size(self) -> int:
+        return self.RELAY_LEGS.get(self.code, 4)
+
     @property
     def lower_is_better(self) -> bool:
         return self.unit == self.Unit.TIME
@@ -173,6 +180,9 @@ class Competition(models.Model):
     scoring_best_n = models.PositiveSmallIntegerField("в зачёт идут лучших результатов", null=True, blank=True,
                                                       help_text="Пусто: идут все результаты")
     scoring_relays = models.PositiveSmallIntegerField("эстафет в зачёт сверх лучших", default=0)
+    scoring_relays_in_best = models.BooleanField(
+        "эстафеты входят в N лучших", default=False,
+        help_text="Спартакиада ДЮСШ: 12 лучших результатов вместе с эстафетами. Выключено: эстафеты идут сверх N")
     scoring_min_rank = models.CharField("минимальный разряд для очков", max_length=4, blank=True,
                                         choices=[("", "без условия"), ("3", "не ниже 3-го"), ("2", "не ниже 2-го"),
                                                  ("1", "не ниже 1-го"), ("КМС", "не ниже КМС")])
@@ -198,6 +208,13 @@ class Competition(models.Model):
         choices=[("region", "Область или страна"), ("school", "Спортивная школа")], default="region",
         help_text="Одна графа «Принадлежность» в стартовых, Lynx и выгрузке Excel",
     )
+
+    # Спартакиада ДЮСШ: команды — спортивные школы из списка соревнования (CompetitionTeam). Список ведут
+    # представители областей, школы получают приглашение на почту и подают заявку сами. «к» только у этих школ
+    school_teams = models.BooleanField(
+        "команды — спортивные школы из списка (спартакиада ДЮСШ)", default=False,
+        help_text="Представитель области выбирает отобравшиеся школы и приглашает их по почте; в командный зачёт "
+                  "идут только эти школы, остальные заявляются лично. Принадлежность в протоколах — школа")
 
     image = models.ImageField("картинка", upload_to="competitions/images/", blank=True,
                               help_text="Обложка в календаре и в шапке соревнования, лучше 16:9, от 1200×675")
@@ -252,6 +269,19 @@ class Competition(models.Model):
     def is_indoor(self) -> bool:
         """Манеж: ветра нет ни в беге, ни в прыжках."""
         return self.season == self.Season.INDOOR or bool(self.arena_id and self.arena.kind == "indoor")
+
+    def school_teams_by_school(self) -> dict:
+        """Команды спартакиады по школе (один запрос на объект соревнования)."""
+        cached = getattr(self, "_school_teams", None)
+        if cached is None:
+            cached = {t.school_id: t for t in self.school_team_list.select_related("school", "school__region")}
+            self._school_teams = cached
+        return cached
+
+    def team_label(self, school) -> str:
+        """Принадлежность в протоколах: «9_ГОЦОР Гомель» у команды из списка, иначе название школы."""
+        team = self.school_teams_by_school().get(school.pk) if self.school_teams else None
+        return team.label if team else school.name
 
     def status(self, now: datetime | None = None) -> str:
         now = now or timezone.now()
@@ -455,6 +485,40 @@ class CompetitionEvent(models.Model):
 
         group = sex_group(self.sex, self.age_group.category)
         return f"{self.discipline.name} · {group.lower()}" if group else self.discipline.name
+
+
+class CompetitionTeam(models.Model):
+    """Команда спартакиады ДЮСШ: спортивная школа, отобравшаяся от области. Номер печатается в протоколах
+    («9_ГОЦОР_Гомель»), зачёт идёт отдельно среди городских и районных школ."""
+
+    class Category(models.TextChoices):
+        CITY = "city", "Городская"
+        DISTRICT = "district", "Районная"
+
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="school_team_list")
+    school = models.ForeignKey("athletes.SportsSchool", verbose_name="спортивная школа", on_delete=models.PROTECT,
+                               related_name="competition_teams")
+    number = models.PositiveSmallIntegerField("номер", null=True, blank=True)
+    category = models.CharField("зачёт", max_length=10, choices=Category.choices, default=Category.CITY)
+    email = models.EmailField("почта представителя школы", blank=True)
+    invited_at = models.DateTimeField("приглашение отправлено", null=True, blank=True)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="добавил", on_delete=models.SET_NULL,
+                                 null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["competition", "number", "id"]
+        unique_together = [("competition", "school")]
+        verbose_name = "команда спортивной школы"
+        verbose_name_plural = "команды спортивных школ"
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self) -> str:
+        """Название в протоколах: «9_ГОЦОР Гомель»."""
+        return f"{self.number}_{self.school.name}" if self.number else self.school.name
 
 
 class Venue(models.Model):
