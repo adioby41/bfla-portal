@@ -21,7 +21,7 @@ Python без зависимостей, голоса в SQLite (/data/votes.db, 
 
 Команды обслуживания (внутри контейнера):
   python /app/server.py stats   сводка голосов в консоль
-  python /app/server.py reset   удалить все голоса и пользователей (после тестов, перед стартом)
+  python /app/server.py reset   удалить все голоса, пользователей и привязки устройств (после тестов, перед стартом)
 """
 import base64
 import csv
@@ -45,6 +45,9 @@ SECRET = (os.environ.get("VOTE_SECRET", "").strip() or hashlib.sha256(("vote:" +
 ADMIN_PASSWORD = os.environ.get("VOTE_ADMIN_PASSWORD", "")
 START = os.environ.get("VOTE_START", "") or "2026-12-14T00:00:00+03:00"
 END = os.environ.get("VOTE_END", "") or "2026-12-22T23:59:59+03:00"
+# Тестовое окно (по желанию): голосование открыто и в эти даты; тестовые голоса потом сбрасывают командой reset.
+TEST_START = os.environ.get("VOTE_TEST_START", "")
+TEST_END = os.environ.get("VOTE_TEST_END", "")
 SITE = os.environ.get("VOTE_SITE", "/site")
 DB_PATH = os.environ.get("VOTE_DB", "/data/votes.db")
 COOKIE = "bfla_vote"
@@ -202,8 +205,17 @@ def limited(key, limit, window):
 
 
 # --- логика голосования ----------------------------------------------------
+def test_active(now=None):
+    if not (TEST_START and TEST_END):
+        return False
+    now = now or time.time()
+    return ts(TEST_START) <= now <= ts(TEST_END)
+
+
 def window_state(now=None):
     now = now or time.time()
+    if test_active(now):
+        return True, ""
     s, e = ts(START), ts(END)
     if now < s:
         return False, "Голосование ещё не началось"
@@ -229,8 +241,9 @@ def state(tg_id):
     return {
         "configured": bool(BOT_TOKEN),
         "bot": BOT_NAME,
-        "start": START,
-        "end": END,
+        "start": TEST_START if test_active() else START,
+        "end": TEST_END if test_active() else END,
+        "test": test_active(),
         "open": is_open,
         "message": msg,
         "user": user,
@@ -610,7 +623,7 @@ def main():
         return
     if len(sys.argv) > 1 and sys.argv[1] == "reset":
         with _db_lock:
-            db().executescript("DELETE FROM votes; DELETE FROM users;")
+            db().executescript("DELETE FROM votes; DELETE FROM users; DELETE FROM devices;")
         print("Голоса и пользователи удалены")
         return
     db()
