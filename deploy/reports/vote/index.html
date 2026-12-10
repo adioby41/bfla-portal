@@ -224,6 +224,7 @@ footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-l
 .close{float:right;appearance:none;background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer;line-height:1}
 .fine{font-size:12px;color:var(--muted);margin-top:14px;text-align:center}
 .ok{font:700 64px/1 var(--f-display);color:var(--gold);text-align:center}
+.testnote{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;font-size:12px;line-height:1.35;color:var(--gold);background:rgba(6,11,29,.88);border:1px solid var(--glass-line);padding:8px 14px;border-radius:14px;backdrop-filter:blur(8px);text-align:center;width:max-content;max-width:calc(100% - 24px)}
 .note{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;font-size:12px;color:var(--muted);background:rgba(6,11,29,.8);border:1px solid var(--glass-line);padding:8px 14px;border-radius:999px;backdrop-filter:blur(8px);white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
 
 /* preloader: crosshair counter, then clockwise wipe */
@@ -520,6 +521,9 @@ function devGet(){try{return localStorage.getItem("bfla_dev")||""}catch(e){retur
 function devHdr(h){const d=devGet();if(d)h["X-Device"]=d;return h}
 function applyState(st){
  if(st.device){try{localStorage.setItem("bfla_dev",st.device)}catch(e){}}
+ let tn=document.querySelector(".testnote");
+ if(st.test&&!tn){tn=document.createElement("div");tn.className="testnote";tn.setAttribute("role","status");document.body.appendChild(tn)}
+ if(tn){tn.hidden=!st.test;if(st.test)tn.textContent="Тестовое голосование до "+fmtDate(Date.parse(st.end))+". Тестовые голоса обнулят, основное голосование с 14 декабря"}
  API.user=st.user;API.open=st.open;API.bot=st.bot;API.msg=st.message||"";API.configured=st.configured;
  if(st.start)start=Date.parse(st.start);if(st.end)end=Date.parse(st.end);
  for(const k in votes)delete votes[k];
