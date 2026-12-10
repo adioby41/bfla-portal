@@ -150,13 +150,14 @@ def _render_results(competition, official) -> str:
     ready = ready_events(competition)
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
-        from apps.protocols.services.result_doc import order_key
+        from apps.protocols.services.result_doc import order_key, status_note_text
 
         rows = sorted((i for i in team_standings.overall_items(event) if i.result), key=order_key)
         for item in rows:
             if item.entry_row.athlete_id == item.athlete_id:
                 item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку
             item.aff = item.entry_row.affiliation(competition)
+            item.status_extra = status_note_text(item.status, item.status_note)
         if rows:
             results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
                                    "has_wind": any(i.wind is not None for i in rows)})

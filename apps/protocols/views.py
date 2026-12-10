@@ -287,6 +287,10 @@ def event_start(request, event_id):
     _organizer(request, event)
     context = _event_block(event)
     context["competition"] = event.competition
+    if event.discipline.group in ("run", "walk", "steeple"):
+        context["joint_choices"] = [e for e in event.competition.events.select_related("discipline", "age_group")
+                                    if e.pk != event.pk and e.discipline.group == event.discipline.group
+                                    and not e.joint_with_id]
     tiers = advance.rules(event)
     by_dest = {t["dest"]: t for t in tiers}
     if "finalA" in by_dest or "finalB" in by_dest:
@@ -424,6 +428,24 @@ def move_entries(request, event_id):
         if event.heats.filter(round=first).count() > 1 and first == Heat.Round.FINAL and event.heats.count() == event.heats.filter(round=first).count():
             event.heats.update(round=Heat.Round.HEATS)
     messages.success(request, "Изменения сохранены.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def set_joint(request, event_id):
+    """Общий старт: вид идёт одним забегом с другим видом (ходьба мужчины и женщины, марафон). В Lynx один вид."""
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition"), pk=event_id)
+    _organizer(request, event)
+    other_id = request.POST.get("joint_with", "")
+    other = event.competition.events.filter(pk=other_id).exclude(pk=event.pk).first() if other_id.isdecimal() else None
+    if other is not None and (other.joint_with_id or event.joint_events.exists()):
+        messages.error(request, "Общий старт задаётся от одного основного вида: выберите основной вид без своего общего старта.")
+        return redirect("protocols:event", event_id=event.pk)
+    event.joint_with = other
+    event.save(update_fields=["joint_with"])
+    messages.success(request, f"Общий старт с видом «{other}»: в Lynx один забег, результаты раскладываются по видам."
+                     if other else "Вид стартует отдельно.")
     return redirect("protocols:event", event_id=event.pk)
 
 

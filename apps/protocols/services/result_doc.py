@@ -232,12 +232,22 @@ def hundredths_text(text: str) -> str:
     return f"{head}.{up:02d}{m['tail']} (.{m['frac']})"
 
 
+def status_note_text(status: str, note: str) -> str:
+    """Примечание к статусу: у DQ пункт правил «TR16.8», у DNF/DNS/NM в скобках «(спр)» — снят по справке врача."""
+    note = (note or "").strip()
+    if not note or not status:
+        return ""
+    if status == "DQ":
+        return note
+    return note if note.startswith("(") else f"({note})"
+
+
 def result_cell(item, mark: str = "", nr: str = "NR") -> str:
     """Результат слева, отметка Q/q после цифр и не сдвигает их; рекорды — плашки.
     DQ с пунктом правил: «DQ TR16.8»."""
     text = item.result or ""
-    if item.status == "DQ" and item.status_note:
-        main = format_html('DQ <span class="dqn">{}</span>', item.status_note)
+    if item.status and item.status_note:
+        main = format_html('{} <span class="dqn">{}</span>', item.status, status_note_text(item.status, item.status_note))
     elif getattr(item, "thousandths", False):
         m = THOUSANDTHS.match(text)
         main = format_html('{}<span class="th"> (.{})</span>', hundredths_text(text).split(" (")[0], m["frac"]) if m \
@@ -680,8 +690,8 @@ def combined_part_table(b, items, index: int, code: str, parts: dict, *, wind: b
                              NO_PLACE_ORDER.get(r[1].status, 5), r[0].entry_row.bib or 0))
     for item, p in rows:
         name = item.athlete.full_name
-        res = format_html('DQ <span class="dqn">{}</span>', p.status_note) if p.status == "DQ" and p.status_note \
-            else (p.result or "")
+        res = format_html('{} <span class="dqn">{}</span>', p.status, status_note_text(p.status, p.status_note)) \
+            if p.status and p.status_note else (p.result or "")
         cells = [_cell(p.part_place or "", "pl"), _cell(item.entry_row.bib or "", "num c bib")]
         if heights:
             cells += [_cell(_name_team(item, NAME_MM), "nm"), _cell(dob(item.athlete), "num sm")]

@@ -255,3 +255,16 @@ def test_site_filter_hundredths():
 
     assert str(hundredths("7.873")).startswith("7.88 <span")
     assert hundredths("7.87") == "7.87" and hundredths("6.50") == "6.50" and hundredths(None) == ""
+
+
+def test_status_notes_dq_rule_and_medical_withdrawal():
+    """DQ с пунктом правил, DNF/DNS по справке врача «(спр)» — как в протоколах ЧРБ 2026."""
+    from types import SimpleNamespace
+
+    from apps.protocols.services.result_doc import result_cell, status_note_text
+
+    assert status_note_text("DQ", "TR16.8") == "TR16.8"
+    assert status_note_text("DNF", "спр") == "(спр)" and status_note_text("DNS", "(спр)") == "(спр)"
+    assert status_note_text("", "спр") == ""
+    item = SimpleNamespace(result="DNF", status="DNF", status_note="спр", record=False)
+    assert "DNF" in result_cell(item) and "(спр)" in result_cell(item)
