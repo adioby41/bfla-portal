@@ -9,6 +9,7 @@
       <a href="{% url 'judging:home' %}" class="{% block jg_home %}{% endblock %}">Главная</a>
       <a href="{% url 'judging:registry' %}" class="{% block jg_registry %}{% endblock %}">Реестр судей</a>
       <a href="{% url 'judging:home' %}#path">Категории</a>
+      <a href="{% url 'judging:rules' %}" class="{% block jg_rules %}{% endblock %}">Правила</a>
       {% if user.person.judge %}<a href="{% url 'judging:board' %}" class="{% block jg_board %}{% endblock %}">Доска набора</a>{% endif %}
       {% if is_judging_staff %}<a href="{% url 'judging:competitions' %}" class="{% block jg_comps %}{% endblock %}">Соревнования</a>{% endif %}
       {% if is_judging_chair %}<a href="{% url 'judging:review' %}" class="{% block jg_review %}{% endblock %}">Коллегия</a>{% endif %}
