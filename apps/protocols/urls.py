@@ -23,6 +23,7 @@ urlpatterns = [
     path("competitions/<int:competition_id>/results/pdf/", views.competition_results_pdf, name="competition_results_pdf"),
     path("start/event/<int:event_id>/results/pdf/", views.event_results_pdf, name="event_results_pdf"),
     path("competitions/<int:competition_id>/tech/pdf/", views.competition_tech_pdf, name="competition_tech_pdf"),
+    path("competitions/<int:competition_id>/forms/pdf/", views.judge_forms_pdf, name="judge_forms_pdf"),
     path("start/event/<int:event_id>/tech/pdf/", views.event_tech_pdf, name="event_tech_pdf"),
     path("results/event/<int:event_id>/", views.event_results, name="results"),
     path("results/event/<int:event_id>/combined/", views.combined_results, name="combined"),

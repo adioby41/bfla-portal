@@ -1660,6 +1660,59 @@ def combined_results(request, event_id):
     })
 
 
+@login_required
+def judge_forms_pdf(request, competition_id):
+    """Судейские бланки: формы соответствия электронных измерений, листы проверки снарядов, чек-листы ТД и рефери.
+    ?event=<id> — бланки одного вида."""
+    from apps.athletes.services.records import event_kg
+
+    from .services import judge_forms as jf
+    from .services import result_doc as rd
+
+    competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
+    events = list(competition.events.select_related("discipline", "age_group", "competition")
+                  .order_by("start_at", "lynx_number", "pk"))
+    one = request.GET.get("event", "")
+    if one.isdecimal():
+        events = [e for e in events if e.pk == int(one)]
+
+    def head(event, kind):
+        kg = event_kg(event)
+        return {"kind": kind, "event": event, "title": event_titles(event)[0], "badge": rd.implement_badge(event),
+                "start": timezone.localtime(event.start_at) if event.start_at else None,
+                "sex": {"M": "Муж", "F": "Жен"}.get(event.sex, "Смешанный"),
+                "kg": rd._kg_text(kg) if kg else ""}
+
+    forms = []
+    implements = {e.pk for e in jf.implement_events(events)}
+    for event in jf.edm_events(events):
+        if event.pk in implements:
+            forms.append({**head(event, "implements"), "columns": jf.implement_columns(event),
+                          "rows": range(1, jf.IMPLEMENT_ROWS + 1)})
+        forms.append(head(event, "edm"))
+    if not one:
+        forms += [{"kind": "td", "title": "Технический делегат", "sections": jf.TD_CHECKLIST},
+                  {"kind": "referee", "title": "Рефери", "sections": jf.REFEREE_CHECKLIST}]
+    context = {"competition": competition, "forms": forms, "pdf": True, "edm_rule": jf.EDM_RULE,
+               "edm_points": jf.EDM_POINTS, "edm_when": ["Измерения до начала вида", "Измерения после вида"],
+               "edm_roles": ["Старший судья", "Секретарь", "Судья", "Судья"],
+               "implement_roles": ["Судья по снарядам", "Судья по снарядам", "Рефери"],
+               **_results_page_context(competition, [], start=True)}
+    now = timezone.localtime()
+    context["issued"] = f"{now:%d.%m.%Y} в {now:%H:%M}"
+    from .services.result_doc import file_code
+
+    name = f"{file_code(competition)}_AT-FORMS.pdf"
+    template = "protocols/judge_forms_pdf.html"
+    try:
+        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
+    except PdfUnavailable:
+        context["pdf"] = False
+        return render(request, template, context)
+    return pdf_file_response(content, name)
+
+
 def _touches_start(view):
     """После POST, меняющего старт (формирование, жеребьёвка, перестановки, круги), PDF стартовых пересобираются."""
     from functools import wraps
