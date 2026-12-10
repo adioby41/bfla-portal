@@ -4,6 +4,7 @@
 {% block content %}
 <section class="card stack">
   <h1>Рекорды Республики Беларусь</h1>
+  <p class="small"><a href="{% url 'athletes:veterans' %}">Ветераны: лучшие результаты по возрастным группам и рейтинг</a></p>
   <div class="row-gap">
     {% for code, label in categories %}<a class="btn small {% if code == category %}dark{% endif %}" href="?c={{ code }}&s={{ sex }}">{{ label }}</a>{% endfor %}
   </div>

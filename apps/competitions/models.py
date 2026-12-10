@@ -186,6 +186,16 @@ class Competition(models.Model):
     scoring_min_rank = models.CharField("минимальный разряд для очков", max_length=4, blank=True,
                                         choices=[("", "без условия"), ("3", "не ниже 3-го"), ("2", "не ниже 2-го"),
                                                  ("1", "не ниже 1-го"), ("КМС", "не ниже КМС")])
+    # Чемпионат ветеранов (WMA): группы по 5 лет по возрасту на день старта, коэффициенты WMA, абсолютный
+    # результат, свой командный зачёт (очки WA за абсолютный результат, N лучших мужчин и M лучших женщин)
+    masters = models.BooleanField(
+        "чемпионат ветеранов (WMA)", default=False,
+        help_text="Группы М35-39, Ж40-44 … по возрасту на день старта, коэффициенты WMA 2023, абсолютный результат "
+                  "и место в абсолюте, снаряды по группам, командный зачёт ветеранов")
+    masters_min_age = models.PositiveSmallIntegerField(
+        "ветераны: с какого возраста в зачёте", default=35, help_text="Моложе — вне конкурса (группа М30-34 и младше)")
+    masters_best_men = models.PositiveSmallIntegerField("ветераны: в зачёт лучших результатов мужчин", default=5)
+    masters_best_women = models.PositiveSmallIntegerField("ветераны: в зачёт лучших результатов женщин", default=3)
     # Числа из положения, проверки заявки берут их отсюда
     team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде", default=3)
     max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена", default=2)
@@ -371,6 +381,7 @@ class AgeGroup(models.Model):
         U20 = "U20", "U20"
         U23 = "U23", "U23"
         SEN = "SEN", "Взрослые"
+        MAS = "MAS", "Ветераны"
 
     competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="age_groups")
     category = models.CharField("категория", max_length=3, choices=Category.choices)

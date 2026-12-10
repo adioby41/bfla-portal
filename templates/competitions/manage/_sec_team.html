@@ -4,6 +4,7 @@
   <div class="check-row">
     {% include "competitions/manage/_field.html" with field=form.team_scoring %}
     {% include "competitions/manage/_field.html" with field=form.school_teams %}
+    {% include "competitions/manage/_field.html" with field=form.masters %}
   </div>
   {% if competition and competition.school_teams %}<div class="muted small">Список школ-команд и приглашения: <a href="{% url 'competitions:teams' competition.pk %}">страница «Команды»</a>.</div>{% endif %}
   <div class="sub">Лимиты заявки (только для участия «к», личные без лимитов)</div>
@@ -12,7 +13,7 @@
     {% include "competitions/manage/_field.html" with field=form.max_team_disciplines %}
     {% include "competitions/manage/_field.html" with field=form.max_team_relays %}
   </div>
-  <div class="sub">Очки</div>
+  <div class="sub">Очки по местам</div>
   <div class="form-grid cols-3">
     {% include "competitions/manage/_field.html" with field=form.scoring_system %}
     {% include "competitions/manage/_field.html" with field=form.scoring_custom %}
@@ -23,6 +24,12 @@
     {% include "competitions/manage/_field.html" with field=form.scoring_best_n %}
     {% include "competitions/manage/_field.html" with field=form.scoring_relays %}
     {% include "competitions/manage/_field.html" with field=form.scoring_relays_in_best %}
+  </div>
+  <div class="sub">Зачёт ветеранов (очки WA за абсолютный результат)</div>
+  <div class="form-grid cols-3">
+    {% include "competitions/manage/_field.html" with field=form.masters_min_age %}
+    {% include "competitions/manage/_field.html" with field=form.masters_best_men %}
+    {% include "competitions/manage/_field.html" with field=form.masters_best_women %}
   </div>
   <div class="muted small">Многоборье считается одним результатом с очками ×2. Свой лимит «к» в отдельном виде, многоборье по видам и общий старт видов задаются в «Группах и программе» у вида.</div>
 </section>

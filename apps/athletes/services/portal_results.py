@@ -49,10 +49,45 @@ def _implement(event, athlete: Athlete, day: date) -> str:
     снаряд группы. Вес, указанный у вида (CompetitionEvent.implement, если поле есть), главнее нормы группы."""
     category = event.age_group.category
     weight = getattr(event, "implement", "") or ""
+    if category == "MAS":                    # ветераны: снаряд и барьеры по своей 5-летней группе (WMA)
+        return masters_note(event.discipline.code, athlete.sex, athlete.birth_date, day, event.competition.is_indoor)
     top = GROUP_AGE.get(category)
     if top is None:                          # взрослые и U23: взрослый снаряд
         return pr.implement_note(event.discipline.code, athlete.sex, athlete.birth_date, day, weight, adult=True)
     return pr.implement_note(event.discipline.code, athlete.sex, date(day.year - top, 1, 1), day, weight)
+
+
+# Взрослая высота барьеров, см: если у ветерана та же — пометки нет (результат идёт во взрослый ЛР)
+ADULT_HURDLE_CM = {("hurdles-60", "M"): 106.7, ("hurdles-110", "M"): 106.7, ("hurdles-400", "M"): 91.4,
+                   ("hurdles-60", "F"): 84, ("hurdles-100", "F"): 84, ("hurdles-400", "F"): 76.2,
+                   ("steeple-3000", "M"): 91.4, ("steeple-3000", "F"): 76.2}
+
+
+def masters_note(code: str, sex: str, birth: date | None, day: date, indoor: bool = False) -> str:
+    """Пометка снаряда ветерана в карточке, в формате архива: «ядро 5 кг (U18)», «барьеры 99,1 см (U20)».
+    Пусто — взрослый снаряд. Метание веса всегда с весом: взрослого веса у этого вида нет."""
+    from apps.scoring.services import masters as M
+
+    text = M.implement(sex, code, M.age_on(birth, day), indoor)
+    if not text:
+        return ""
+    code = code.removesuffix("-sh")
+    if ", " in text:                                    # барьеры: «100 м, 84 см»
+        cm = float(text.split(", ")[1].removesuffix(" см").replace(",", "."))
+        adult = ADULT_HURDLE_CM.get((code, sex))
+        if adult is not None and abs(adult - cm) < 0.05:
+            return ""
+        same = [g for g, v in pr.HURDLE_CM.get((code, sex), {}).items() if abs(v - cm) < 0.05]
+        tail = same[-1] if same else ""
+        return f"барьеры {cm:g} см".replace(".", ",") + (f" ({tail})" if tail else "")
+    value, unit = text.split()
+    kg = float(value.replace(",", ".")) / (1000 if unit == "г" else 1)
+    if code == "weight-throw":
+        return f"вес {text}"
+    adult = pr.ADULT_KG.get((code, sex))
+    if adult is None or abs(adult - kg) < 0.001:
+        return ""
+    return pr.throw_text(code, sex, kg)
 
 
 def rows_for_event(event) -> list[ProtocolResult]:

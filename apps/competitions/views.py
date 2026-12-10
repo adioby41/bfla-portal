@@ -227,7 +227,11 @@ def detail(request, pk):
                         sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
 
     team_table, team_matrix, team_groups = [], None, None
-    if tab == "team" and competition.team_scoring:
+    if tab == "team" and competition.team_scoring and competition.masters:
+        from apps.protocols.views import _team_matrix
+
+        team_matrix = _team_matrix(competition)
+    elif tab == "team" and competition.team_scoring:
         from apps.scoring.services import standings as team_standings
 
         totals, items = team_standings.standings(competition, official_only=True)

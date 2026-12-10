@@ -21,6 +21,11 @@
       }
       var inBest = el("scoring_relays_in_best");
       if (inBest && on) dim("scoring_relays", inBest.checked);
+      var masters = el("masters"), m = !!(masters && masters.checked);
+      ["masters_min_age", "masters_best_men", "masters_best_women"].forEach(function (n) { dim(n, !on || !m); });
+      if (on && m) ["scoring_system", "scoring_custom", "scoring_min_rank", "scoring_best_n", "scoring_relays",
+                    "scoring_relays_in_best"].forEach(function (n) { dim(n, true); });
+      if (masters) dim("masters", !on);
       var school = el("school_teams");
       dim("affiliation_mode", !!(school && school.checked));
       var mode = el("entries_mode");
@@ -33,17 +38,20 @@
     form.addEventListener("change", sync); sync();
 
     var PRESETS = {
-      champ: {values: {entries_mode: "entries", team_scoring: true, school_teams: false, scoring_system: "table1",
+      champ: {values: {entries_mode: "entries", team_scoring: true, school_teams: false, masters: false, scoring_system: "table1",
                        scoring_relays_in_best: false, team_limit: 3, max_team_disciplines: 2, max_team_relays: 1,
                        affiliation_mode: "region", license_blocks: true, antidoping_blocks: true},
               check: "Сверьте с положением: сколько лучших результатов в зачёт (30 + 2, 35 + 3…), минимальный разряд (1 или 2)."},
-      dyussh: {values: {entries_mode: "entries", team_scoring: true, school_teams: true, scoring_system: "custom",
+      dyussh: {values: {entries_mode: "entries", team_scoring: true, school_teams: true, masters: false, scoring_system: "custom",
                         scoring_custom: "8,7,6,5,4,3,2,1", scoring_min_rank: "", scoring_best_n: 12, scoring_relays: 0,
                         scoring_relays_in_best: true, team_limit: 3, affiliation_mode: "school"},
                check: "После сохранения добавьте школы-команды на странице «Команды». Число лучших результатов сверьте с положением (в манеже может отличаться)."},
-      personal: {values: {entries_mode: "entries", team_scoring: false, school_teams: false},
+      masters: {values: {entries_mode: "entries", team_scoring: true, school_teams: false, masters: true,
+                         masters_min_age: 35, masters_best_men: 5, masters_best_women: 3, affiliation_mode: "region"},
+                check: "Зачёт ветеранов считается очками WA за абсолютный результат, таблица очков по местам не используется. Сверьте с положением, сколько лучших результатов мужчин и женщин идёт в зачёт."},
+      personal: {values: {entries_mode: "entries", team_scoring: false, school_teams: false, masters: false},
                  check: "Командного зачёта, лимитов и участия «к» не будет."},
-      open: {values: {entries_mode: "open", team_scoring: false, school_teams: false},
+      open: {values: {entries_mode: "open", team_scoring: false, school_teams: false, masters: false},
              check: "Команды не подают заявки: участников вносит секретарь из Excel, вручную или из Lynx."}
     };
     var note = document.getElementById("preset-note");

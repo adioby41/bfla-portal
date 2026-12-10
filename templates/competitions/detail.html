@@ -112,6 +112,7 @@
     </table></div>
   </details>
   {% endfor %}
+  {% elif team_matrix.masters %}</section>{% include "competitions/_team_matrix.html" with matrix=team_matrix %}<section class="card stack"><div class="muted">Зачётные результаты каждой команды — выше, под таблицей.</div>
   {% else %}<div>Командный зачёт появится, когда будут результаты.</div>{% endif %}
 </section>
 {% elif tab == 'results' %}
