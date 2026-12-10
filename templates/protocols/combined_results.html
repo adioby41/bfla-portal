@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · по видам{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a> · <a href="{% url 'protocols:results' event.pk %}">итог многоборья</a></div>
+    <h1>{{ title }} <small class="muted">по видам</small></h1>
+    <div class="comp-meta">Результат вида: время (11.02, 2:45.31) или метры (7.12), либо DNS, DNF, DQ, NM. Очки считаются по таблицам World Athletics, сумма и место после каждого вида — сами. Не вышел на вид (DNS) — снялся с многоборья, в итоговые места не входит.</div>
+  </div>
+  <div class="comp-side">
+    <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
+  </div>
+</section>
+
+<section class="card">
+  <form method="post" class="row-gap">{% csrf_token %}
+    <input type="hidden" name="action" value="settings">
+    <label>Виды по порядку <input class="field mono" name="program" value="{{ program_text }}" style="width:360px" aria-label="Виды многоборья"></label>
+    <label>№ 1-го вида в Lynx <input class="field mono" name="lynx_from" value="{{ event.combined_lynx_from|default_if_none:'' }}" style="width:80px" placeholder="9401" aria-label="Номер первого вида в Lynx"></label>
+    <button class="btn small">Сохранить</button>
+    <span class="muted small">Коды: 60 100 200 400 800 1000 1500 60H 100H 110H HJ PV LJ SP DT JT (можно по-русски: длина, ядро, 110 с/б).
+      Виды идут в Lynx подряд: 9401, 9402, … Файлы .lif и принятые забеги FinishLynx с этими номерами попадают сюда сами.</span>
+    {% if no_table %}<span class="small" style="color:#c62828">Нет таблицы очков WA: {{ no_table|join:", " }} — очки 0.</span>{% endif %}
+  </form>
+</section>
+
+{% if codes %}
+<nav class="row-gap" aria-label="Виды многоборья">
+  {% for n, name in tabs %}<a class="btn small{% if n == index %} primary{% endif %}" href="?part={{ n }}">{{ n }}. {{ name }}</a>{% endfor %}
+</nav>
+
+<form method="post" class="stack">{% csrf_token %}
+  <input type="hidden" name="part" value="{{ index }}">
+  <section class="card stack">
+    <h2>{{ index }}. {% for n, name in tabs %}{% if n == index %}{{ name }}{% endif %}{% endfor %}
+      {% if is_track %}<label class="small" title="Ручной хронометраж: время до 0,1 с, к очкам поправка WA" style="white-space:nowrap"><input type="checkbox" name="manual" {% if manual %}checked{% endif %}> р/х</label>{% endif %}
+      {% if wind and is_track %}<span class="muted">ветер для всех <input class="field mono" name="wind" value="" style="width:70px" aria-label="Ветер для всех"></span>{% endif %}
+      {% if lynx_number %}<button class="btn small" name="action" value="lynx" formnovalidate>Взять из Lynx (вид {{ lynx_number }})</button>{% endif %}
+    </h2>
+    <div class="table-scroll"><table class="list">
+      <tr><th>№</th><th>Спортсмен</th><th>Результат</th>{% if wind %}<th>Ветер</th>{% endif %}<th>Пункт правил</th><th>Очки</th><th>Место в виде</th><th>Сумма</th><th>Место</th></tr>
+      {% for r in rows %}
+      <tr>
+        <td class="mono">{{ r.item.entry_row.bib|default:"" }}</td>
+        <td>{{ r.item.athlete.full_name }}{% if r.item.status %} <span class="muted">· {{ r.item.status }}</span>{% endif %}</td>
+        <td><input class="field mono" name="r-{{ r.item.pk }}" value="{% if r.part %}{{ r.part.result }}{% endif %}" style="width:92px" aria-label="Результат"></td>
+        {% if wind %}<td><input class="field mono" name="w-{{ r.item.pk }}" value="{% if r.part.wind is not None %}{{ r.part.wind }}{% endif %}" style="width:70px" aria-label="Ветер"></td>{% endif %}
+        <td><input class="field" name="n-{{ r.item.pk }}" value="{{ r.part.status_note|default:'' }}" style="width:90px" placeholder="TR 16.8" aria-label="Пункт правил"></td>
+        <td class="mono">{{ r.part.points|default_if_none:"" }}</td>
+        <td class="mono">{{ r.part.part_place|default_if_none:"" }}</td>
+        <td class="mono"><b>{{ r.part.total|default_if_none:"" }}</b></td>
+        <td class="mono"><b>{{ r.part.place|default_if_none:"" }}</b></td>
+      </tr>
+      {% endfor %}
+    </table></div>
+  </section>
+  <div class="row-gap"><button class="btn primary">Сохранить</button>{% if index < codes|length %}<button class="btn" name="next" value="1">Сохранить и к следующему виду</button>{% endif %}</div>
+</form>
+
+<section class="card stack">
+  <h2>Ход многоборья</h2>
+  <div class="table-scroll"><table class="list">
+    <tr><th>М</th><th>Спортсмен</th>{% for name in names %}<th>{{ name }}</th>{% endfor %}<th>Сумма</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td class="mono"><b>{{ r.item.place|default_if_none:"" }}</b></td>
+      <td>{{ r.item.athlete.full_name }}</td>
+      {% for p in r.cells %}<td class="mono small">{% if p %}{{ p.result }}<br><span class="muted">{{ p.points|default_if_none:"" }}{% if p.total is not None %} · {{ p.total }} ({{ p.place }}){% endif %}</span>{% endif %}</td>{% endfor %}
+      <td class="mono"><b>{{ r.item.result }}</b></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% else %}
+<section class="card">Для этой дисциплины нет стандартной программы: впишите виды по порядку и сохраните.</section>
+{% endif %}
+{% endblock %}

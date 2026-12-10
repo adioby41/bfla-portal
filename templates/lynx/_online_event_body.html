@@ -1,5 +1,6 @@
 {% if oob_now %}<div id="event-now" hx-swap-oob="true">{% include "lynx/_online_event_now.html" %}</div>{% endif %}
 {% include "lynx/_online_now.html" %}
+{% if combined %}{% include "lynx/_online_combined.html" %}{% endif %}
 {% if not chosen %}
 <section class="card">Стартовый список появится, когда секретарь сформирует и опубликует старт.</section>
 {% else %}

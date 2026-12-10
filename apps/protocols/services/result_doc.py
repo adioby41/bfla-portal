@@ -568,6 +568,101 @@ def simple_table(b, items, *, grid: Grid, head: str = "Результат", poin
     return t
 
 
+# ─── многоборье по видам (макет v4) ────────────────────────────────────────────────────────────────────
+# Блок на спортсмена: в каждом виде результат, ветер, очки WA, сумма после вида и место по сумме в скобках.
+
+CB_NAME_MM, CB_LBL_MM, CB_SUM_MM, CB_RANK_MM = 34, 8, 13, 11
+
+
+def _ordinal_gone(by: dict) -> str:
+    done = [i for i, p in by.items() if p.status != "DNS" and (p.status or p.result_value is not None)]
+    return f"снялся после {max(done)}-го вида" if done else ""
+
+
+def combined_cell(part, wind: bool):
+    if part is None:
+        return ""
+    res = part.result or ""
+    if part.status == "DQ":
+        res = "DQ"
+    w = wind_text(part.wind) if wind and part.wind is not None and not part.status else ""
+    pts = "" if part.points is None else str(part.points)
+    total = format_html("{}<small> ({})</small>", part.total, part.place) if part.total is not None and part.place \
+        else (str(part.total) if part.total is not None else mark_safe("&nbsp;"))
+    return format_html("<b>{}</b><i>{}</i><span>{}</span><em>{}</em>", res, w or mark_safe("&nbsp;"),
+                       pts or mark_safe("&nbsp;"), total)
+
+
+def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *, grid: Grid, indoor: bool,
+                   wind_codes: set) -> Table:
+    """Итог многоборья: строка на спортсмена, колонки видов одной ширины, сумма с отставанием от лидера."""
+    n = max(len(codes), 1)
+    many = n >= 9                     # десятиборье: без колонки подписей, цифры мельче, фамилия уже
+    name_mm = CB_NAME_MM - (6 if many else 0)
+    tail = _tail_cols(grid)
+    tail[0] = Col("Разр.", CB_RANK_MM, "c")          # «МСМК» целиком
+    fixed = PL_MM + BIB_MM + name_mm + (0 if many else CB_LBL_MM) + CB_SUM_MM + sum(c.width for c in tail)
+    part_mm = round((PAGE_MM - fixed) / n - 0.005, 2)
+    cls = "mb sm10" if many else "mb"
+    cols = [Col("М", PL_MM, "pl"), Col("№", BIB_MM, "c"), Col("Фамилия, имя", name_mm)]
+    cols += [] if many else [Col("", CB_LBL_MM, "mb lbl")]
+    cols += [Col(name, part_mm, cls) for name in names]
+    cols += [Col("Сумма", CB_SUM_MM, "l")] + tail
+    t = Table(cols, kind="combined")
+    leader = max((i.result_value for i in items if i.place == 1 and i.result_value is not None), default=None)
+    label = mark_safe("<b>рез.</b><i>ветер</i><span>очки</span><em>сумма</em>")
+    for item in items:
+        by = parts.get(item.pk, {})
+        name = item.athlete.full_name
+        sub = " · ".join(x for x in (dob(item.athlete), getattr(item, "affiliation", "") or "") if x)
+        gone = _ordinal_gone(by) if item.status == "DNF" else ""
+        who = format_html('<span class="{}">{}</span><span class="team">{}</span>{}', "cond" if len(name) * 1.75 > CB_NAME_MM else "",
+                          name, sub, format_html('<span class="team gone">{}</span>', gone) if gone else "")
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
+                 _cell(who, "nm")] + ([] if many else [_cell(label, "mb lbl")])
+        for i, code in enumerate(codes, 1):
+            cells.append(_cell(combined_cell(by.get(i), code in wind_codes), cls))
+        total = result_cell(item, "", grid.nr) if not item.status else item.status
+        if item.place and item.place > 1 and leader is not None and item.result_value is not None:
+            total = format_html('{}<i>−{}</i>', total, int(leader - item.result_value))
+        cells.append(_cell(total, "res"))
+        cells += _tail_cells(item, grid, points=True)
+        t.rows.append({"cls": _row_cls(item), "cells": cells})
+    return t
+
+
+def combined_part_table(b, items, index: int, code: str, parts: dict, *, wind: bool, reaction: bool,
+                        wind_here: bool = True) -> Table:
+    """Протокол одного вида многоборья: место в виде, результат, ветер, очки, сумма и место после вида."""
+    cols = [Col("М", PL_MM, "pl"), Col("№", BIB_MM, "c"), Col("Фамилия, имя", NAME_MM), Col("Дата рожд.", DOB_MM),
+            Col("Команда", None), Col("Результат", RES_MM, "l")]
+    if wind:
+        cols.append(Col("Ветер", 10, "r"))
+    if reaction:
+        cols.append(Col("Реакция", REACT_MM, "r"))
+    cols += [Col("Очки", 11, "r"), Col("Сумма", 13, "r"), Col("М", PL_MM + 2, "r")]
+    t = Table(cols, kind="combined-part")
+    rows = [(i, parts.get(i.pk, {}).get(index)) for i in items]
+    rows = [(i, p) for i, p in rows if p is not None]
+    rows.sort(key=lambda r: (r[1].part_place is None, r[1].part_place or 0,
+                             NO_PLACE_ORDER.get(r[1].status, 5), r[0].entry_row.bib or 0))
+    for item, p in rows:
+        name = item.athlete.full_name
+        res = format_html('DQ <span class="dqn">{}</span>', p.status_note) if p.status == "DQ" and p.status_note \
+            else (p.result or "")
+        cells = [_cell(p.part_place or "", "pl"), _cell(item.entry_row.bib or "", "num c bib"), _cell(name, name_cls(name)),
+                 _cell(dob(item.athlete), "num sm"), team_cell(getattr(item, "affiliation", "")), _cell(res, "res")]
+        if wind:
+            cells.append(_cell(wind_text(p.wind) if wind_here and not p.status else "", "num r dim"))
+        if reaction:
+            cells.append(_cell(f"{p.reaction:.3f}" if p.reaction is not None else "", "num r dim"))
+        cells += [_cell(p.points if p.points is not None else "", "num r"),
+                  _cell(format_html("<b>{}</b>", p.total) if p.total is not None else "", "num r"),
+                  _cell(p.place or "", "num r dim")]
+        t.rows.append({"cls": "", "cells": cells})
+    return t
+
+
 def summary_table(b, overall, rounds: list[tuple[int, str]], by_round: dict, marks: dict, winds: dict,
                   *, grid: Grid, wind: bool) -> Table:
     """Сводная таблица бега в несколько кругов (или нескольких забегов): все места, результат каждого круга

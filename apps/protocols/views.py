@@ -655,6 +655,8 @@ def _results_sections(b, points) -> None:
         by_round = {r: {i.entry_row_id: i for h in heats if h.round == r for i in h.entries.all()} for r in rounds}
         summary = rd.summary_table(b, overall, names, by_round, marks, winds, grid=grid, wind=wind)
     b["summary"] = summary
+    if group == "combined" and _combined_sections(b, overall, grid):
+        return
     sections = []
     single = len(heats) == 1
     shown = rd.attempts_shown([i for h in heats for i in h.entries.all()])
@@ -688,6 +690,46 @@ def _results_sections(b, points) -> None:
     b["recs"] = rd.records_strip(event, b["records_box"])
     days = sorted({timezone.localtime(h.start_at).date() for h in heats if h.start_at})
     b["days"] = days
+
+
+def _combined_sections(b, overall, grid) -> bool:
+    """Многоборье с результатами по видам: итоговая таблица с блоком на спортсмена, затем протокол каждого вида.
+    False — видов нет (внесена только сумма), протокол как раньше."""
+    from apps.scoring.services import combined as tables
+
+    from .services import combined_parts as cp
+    from .services import result_doc as rd
+
+    event = b["event"]
+    parts = cp.parts_by_item(overall)
+    if not parts:
+        return False
+    indoor = event.competition.is_indoor
+    codes = cp.program(event)
+    n = max([len(codes)] + [i for by in parts.values() for i in by])
+    codes = (codes + [""] * n)[:n]
+    for i, code in enumerate(codes):
+        if not code:
+            codes[i] = next((p.code for by in parts.values() for k, p in by.items() if k == i + 1), "")
+    names = cp.part_names(codes)
+    wind_codes = {c for c in codes if cp.has_wind(c, indoor)}
+    sections = [{"title": "", "heat": None, "wind": "",
+                 "table": rd.combined_table(b, overall, codes, names, parts, grid=grid, indoor=indoor,
+                                            wind_codes=wind_codes)}]
+    # протоколы видов одной сетки колонок: «Ветер» и «Реакция» есть у всех, если есть хоть у одного вида
+    reaction = any(p.reaction is not None for by in parts.values() for p in by.values())
+    for i, code in enumerate(codes, 1):
+        if not any(i in by for by in parts.values()):
+            continue
+        sections.append({"title": f"{i}. {tables.PART_NAMES.get(code, names[i - 1])}", "heat": None, "wind": "",
+                         "table": rd.combined_part_table(b, overall, i, code, parts, wind=bool(wind_codes),
+                                                         reaction=reaction, wind_here=code in wind_codes)})
+    b["sections"] = sections
+    b["badge"] = rd.implement_badge(event)
+    b["recs"] = rd.records_strip(event, b["records_box"])
+    b["days"] = sorted({timezone.localtime(h.start_at).date() for h in b["heats"] if h.start_at})
+    b["combined_note"] = True
+    return True
 
 
 def _image_uri(field) -> str:
@@ -1180,3 +1222,96 @@ def public_collection(request, competition_id):
     if not row.file:
         raise Http404("Протокол ещё готовится")
     return _published_file_response(row)
+
+
+@login_required
+def combined_results(request, event_id):
+    """Многоборье по видам: секретарь вносит результат каждого вида (или берёт из Lynx), портал считает очки
+    по таблицам WA, сумму и место после каждого вида. Сумма и итоговое место — в записи вида многоборья."""
+    from apps.scoring.services import combined as tables
+
+    from .services import combined_parts as cp
+
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id, discipline__group="combined")
+    _organizer(request, event)
+    competition = event.competition
+    url = reverse("protocols:combined", args=[event.pk])
+    if request.method == "POST" and request.POST.get("action") == "settings":
+        text = request.POST.get("program", "").strip()
+        try:
+            codes = tables.parse_program(text)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect(url)
+        bad = [c for c in codes if not tables.has_table(event.sex, c)]
+        if bad:
+            messages.warning(request, "Нет таблицы очков WA для: " + ", ".join(cp.part_names(bad)) + " (очки будут 0).")
+        event.combined_program = ", ".join(codes)
+        raw = request.POST.get("lynx_from", "").strip()
+        event.combined_lynx_from = int(raw) if raw.isdigit() else None
+        event.save(update_fields=["combined_program", "combined_lynx_from"])
+        messages.success(request, "Программа многоборья сохранена.")
+        return redirect(url)
+    codes = cp.program(event)
+    try:
+        index = int(request.GET.get("part") or request.POST.get("part") or 1)
+    except ValueError:
+        index = 1
+    index = min(max(index, 1), max(len(codes), 1))
+    if request.method == "POST" and codes:
+        if request.POST.get("action") == "lynx":
+            res = cp.import_lynx(event, index)
+            if res.get("error"):
+                messages.error(request, "Lynx: " + res["error"])
+            else:
+                messages.success(request, f"Из Lynx внесено: {res['applied']}.")
+            if res.get("unmatched"):
+                messages.warning(request, "Номеров нет в многоборье: " + ", ".join(str(b) for b in res["unmatched"]))
+            return redirect(f"{url}?part={index}")
+        code = codes[index - 1]
+        manual = bool(request.POST.get("manual")) and cp.is_track(code)
+        wind_all = cp.parse_wind(request.POST.get("wind", ""))
+        rows, errors = {}, []
+        for item in cp.items_of(event):
+            key = f"r-{item.pk}"
+            if key not in request.POST:
+                continue
+            try:
+                status, value = cp.parse_input(code, request.POST.get(key, ""))
+            except ValueError:
+                errors.append(f"{item.athlete.full_name}: «{request.POST.get(key)}»")
+                continue
+            wind = cp.parse_wind(request.POST.get(f"w-{item.pk}", "")) if request.POST.get(f"w-{item.pk}", "").strip() \
+                else wind_all
+            rows[item.pk] = {"status": status, "result_value": value, "manual": manual,
+                             "wind": wind if cp.has_wind(code, competition.is_indoor) else None,
+                             "status_note": request.POST.get(f"n-{item.pk}", "").strip()[:60]}
+        cp.save_part(event, index, rows)
+        if errors:
+            messages.warning(request, "Не понял результат: " + "; ".join(errors))
+        messages.success(request, f"{cp.SHORT.get(code, code)}: сохранено, очки и суммы пересчитаны.")
+        nxt = request.POST.get("next")
+        return redirect(f"{url}?part={index + 1 if nxt and index < len(codes) else index}")
+    items = sorted(cp.items_of(event), key=lambda i: (i.place is None, i.place or 0, i.entry_row.bib or 0))
+    parts = cp.parts_by_item(items)
+    code = codes[index - 1] if codes else ""
+    rows = []
+    for item in items:
+        by = parts.get(item.pk, {})
+        current = by.get(index)
+        rows.append({"item": item, "part": current,
+                     "value": (current.result if current and current.status else
+                               (current.result if current else "")),
+                     "cells": [by.get(i) for i in range(1, len(codes) + 1)]})
+    title, _ = event_titles(event)
+    current_parts = [r["part"] for r in rows if r["part"]]
+    return render(request, "protocols/combined_results.html", {
+        "event": event, "competition": competition, "title": title, "codes": codes, "names": cp.part_names(codes),
+        "tabs": list(enumerate(cp.part_names(codes), 1)), "index": index, "code": code, "rows": rows,
+        "is_track": cp.is_track(code) if code else False, "wind": cp.has_wind(code, competition.is_indoor) if code else False,
+        "manual": any(p.manual for p in current_parts), "no_table": [n for c, n in zip(codes, cp.part_names(codes))
+                                                                    if not tables.has_table(event.sex, c)],
+        "program_text": event.combined_program or ", ".join(codes),
+        "lynx_number": event.combined_lynx_from + index - 1 if event.combined_lynx_from and code else None,
+    })

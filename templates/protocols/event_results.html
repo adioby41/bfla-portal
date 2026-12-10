@@ -8,10 +8,12 @@
     <div class="comp-meta">Ввод результатов.
       {% if group == "jump_v" %}Попытки на высоте: O удачно, X неудачно, - пропуск, r отказ.
       {% elif group == "jump_h" or group == "throw" %}Попытки: 6.58, X — неудачная, - пропуск.
+      {% elif group == "combined" %}В графе «Время» — сумма очков. Если внесены результаты по видам, сумма и места считаются по ним.
       {% else %}Время: 10.39 или 1:02.45.{% if group == "run" or group == "hurdles" or group == "relay" %} Реакция меньше 0,100 — фальстарт.{% endif %}{% endif %}
       {% if not event.competition.is_indoor and group == "run" or not event.competition.is_indoor and group == "hurdles" or not event.competition.is_indoor and group == "jump_h" %}Ветер больше +2,0 помечается «*».{% endif %}</div>
   </div>
   <div class="comp-side">
+    {% if group == "combined" %}<a class="btn primary small" href="{% url 'protocols:combined' event.pk %}">Результаты по видам</a>{% endif %}
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
   </div>
 </section>

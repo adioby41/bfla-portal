@@ -103,6 +103,8 @@ def display_result(group: str, item: HeatEntry, distance_m: int | None = None, i
         return item.status
     if item.result_value is None:
         return ""
+    if group == "combined":
+        return str(int(item.result_value))                   # сумма очков
     if group in ("run", "hurdles", "steeple", "walk", "relay"):
         step = rules.time_step(group, distance_m, item.manual)
         if item.thousandths and step == rules.HUNDREDTH:
@@ -217,6 +219,13 @@ def _rank_group(group: str, items: list[HeatEntry]) -> None:
     elif group == "jump_v":
         ranked = rules.rank_vertical([(i.pk, _vertical_record(i)) for i in active],
                                      {i.pk: rules.parse_jump_off(i.jump_off) for i in active if i.jump_off})
+    elif group == "combined":
+        from . import combined_parts
+
+        places = combined_parts.rank(items)
+        for item in items:
+            item.place = places.get(item.pk)
+        return
     else:
         ranked = rules.rank_track([(i.pk, i.result_value) for i in active])
     places = {r.key: r.place for r in ranked}
@@ -235,6 +244,11 @@ def recompute_event(event) -> None:
 
     national = national_records.record_for_event(event)
     meet = meet_records.record_for_event(event)
+    if group == "combined":
+        from . import combined_parts
+
+        # виды многоборья: сумма, статус (снялся) и места после каждого вида
+        combined_parts.apply(event, [i for h in heats for i in h.entries.all()])
     for heat in heats:
         for item in heat.entries.all():
             fill_entry(group, item, event.discipline.distance_m, event.competition.is_indoor)

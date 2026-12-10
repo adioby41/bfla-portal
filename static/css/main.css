@@ -877,3 +877,5 @@ a.jg-stat:hover { background: #2C2D6B; }
 .official-bar .ok { color: #1F8A4C; font-weight: 600; }
 .official-bar .when { color: #6B6B7B; font-size: 14px; flex: 1; }
 .official-bar .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 38px; padding: 0 16px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; }
+.ol-combined td.ol-live-cell { background: #FFF4DC; }
+.ol-combined td.c, .ol-combined th.c { text-align: center; }
