@@ -828,19 +828,9 @@ def tech_stats(blocks) -> list[tuple[str, int]]:
 
 # ─── стартовый протокол нового образца ─────────────────────────────────────────────────────────────────
 # По образцам World Athletics (START LIST) и European Athletics: дорожка/порядок, номер, фамилия, дата рождения,
-# команда, ЛР и СБ; у нас ещё разряд спортсмена и участие в командном зачёте. Колонки те же, что в итоговом.
+# команда, PB и SB; у нас ещё участие в командном зачёте. Разряда в стартовом нет (Дима, 10.12.2026).
 
 PB_MM = 15
-
-
-def athlete_rank(athlete) -> str:
-    """Разряд/звание спортсмена из базы; иностранцам не пишем (Дима, 10.12.2026)."""
-    if athlete is None or getattr(athlete, "is_guest", False):
-        return ""
-    region = getattr(athlete, "region", None)
-    if region is not None and getattr(region, "kind", "") == "country":
-        return ""
-    return athlete.rank or ""
 
 
 def start_lane_head(b) -> str:
@@ -850,16 +840,16 @@ def start_lane_head(b) -> str:
 
 
 def start_table(b, items, *, team: bool) -> Table:
-    """Забег или группа стартового протокола: те же ширины фамилии, даты и разряда, что в итоговом."""
+    """Забег или группа стартового протокола: те же ширины фамилии и даты, что в итоговом."""
     cols = [Col(start_lane_head(b), LANE_MM, "c"), Col("№", BIB_MM, "c"), Col("Фамилия, имя", NAME_MM),
-            Col("Дата рожд.", DOB_MM), Col("Команда", None), Col("Разр.", RANK_MM, "c"),
-            Col("ЛР", PB_MM, "r"), Col("СБ", PB_MM, "r")] + ([Col("Уч.", PART_MM, "c")] if team else [])
+            Col("Дата рожд.", DOB_MM), Col("Команда", None),
+            Col("PB", PB_MM, "r"), Col("SB", PB_MM, "r")] + ([Col("Уч.", PART_MM, "c")] if team else [])
     t = Table(cols, kind="start")
     for item in items:
         name = item.athlete.full_name
         cells = [_cell(item.position, "num c"), _cell(item.entry_row.bib or "", "num c bib"),
                  _cell(name, name_cls(name)), _cell(dob(item.athlete), "num sm"),
-                 team_cell(getattr(item, "affiliation", "")), _cell(athlete_rank(item.athlete), "c"),
+                 team_cell(getattr(item, "affiliation", "")),
                  _cell(hundredths_text(getattr(item, "pb", "") or "").split(" (")[0], "num r"),
                  _cell(hundredths_text(getattr(item, "sb", "") or "").split(" (")[0], "num r")]
         if team:
@@ -884,8 +874,8 @@ def relay_start_table(b, items, *, team: bool) -> Table:
 
 
 START_LEGEND = [
-    ("Дор / Пор", "дорожка / порядок выступления"), ("ЛР", "личный рекорд"), ("СБ", "лучший результат сезона"),
-    ("Разр.", "разряд или звание спортсмена"), ("Q / q", "выход в следующий круг по месту / по времени или результату"),
+    ("Дор / Пор", "дорожка / порядок выступления"), ("PB", "личный рекорд"), ("SB", "лучший результат сезона"),
+("Q / q", "выход в следующий круг по месту / по времени или результату"),
 ]
 
 
