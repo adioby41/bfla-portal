@@ -127,9 +127,9 @@
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
         <td>{{ item.display_name }}</td>
         <td class="mono">{% if item.athlete.is_guest %}{{ item.athlete.birth_year|default_if_none:"" }}{% else %}{{ item.athlete.birth_date|date:"d.m.Y" }}{% endif %}</td>
-        <td>{{ item.affiliation }}</td>
+        <td>{% if item.entry_row.team or competition.affiliation_mode == "school" %}{{ item.affiliation }}{% else %}<input class="field" name="aff-{{ item.pk }}" value="{{ item.affiliation }}" style="width:190px" aria-label="Принадлежность в виде" title="Принадлежность в этом виде: «Брестская» или «Брестская-Гродненская». Пусто — как в карточке спортсмена">{% endif %}</td>
         <td class="mono">{{ item.entry_row.seed_result }}</td>
-        <td>{{ item.entry_row.get_participation_display }}</td>
+        <td>{% if competition.team_scoring %}<input class="field mono" name="part-{{ item.pk }}" value="{{ item.entry_row.part_label }}" style="width:54px" aria-label="Участие" title="к, л, в/к; для двух областей через косую: л/к — первая лично, вторая в команду">{% else %}{{ item.entry_row.get_participation_display }}{% endif %}</td>
         <td class="row-gap">
           <input class="field mono" name="heat-{{ item.pk }}" value="{{ heat.number }}" style="width:64px" aria-label="Забег">
           <input class="field mono" name="pos-{{ item.pk }}" value="{{ item.position }}" style="width:64px" aria-label="Дорожка или порядок">

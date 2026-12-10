@@ -97,6 +97,16 @@ class EntryRow(models.Model):
     bib = models.PositiveIntegerField("нагрудный номер", null=True, blank=True)
     # Соревнование без заявок: команда, клуб или город как в стартовом списке; пусто — принадлежность спортсмена
     team = models.CharField("команда (без заявок)", max_length=120, blank=True)
+    # Принадлежность в этом виде (пусто — как у спортсмена). Спортсмена с двумя областями в виде могут заявить обе
+    # области или одна; одна может заявить лично, другая в команду. Ставится при формировании старта по заявкам
+    # обеих областей или секретарём вручную (region_manual).
+    region = models.ForeignKey("accounts.Region", verbose_name="область в виде", on_delete=models.PROTECT,
+                               null=True, blank=True, related_name="+")
+    region2 = models.ForeignKey("accounts.Region", verbose_name="вторая область в виде", on_delete=models.PROTECT,
+                                null=True, blank=True, related_name="+")
+    region2_part = models.CharField("участие за вторую область", max_length=2, choices=Participation.choices,
+                                    blank=True)
+    region_manual = models.BooleanField("принадлежность в виде задана вручную", default=False)
     # Что поменял секретарь в окончательной заявке: «Было: …»
     final_note = models.CharField("правка в окончательной заявке", max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -113,9 +123,26 @@ class EntryRow(models.Model):
         """Графа «Принадлежность»: команда из стартового списка соревнования без заявок, иначе как у спортсмена."""
         if self.team:
             return self.team
+        if self.region_id and competition.affiliation_mode != "school":
+            return self.region.name + (f"-{self.region2.name}" if self.region2_id else "")
         if self.athlete.is_guest:
             return ""
         return self.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+
+    def scoring_part(self) -> str:
+        """Участие для командного зачёта: «к», если в команду его заявила хотя бы одна из областей вида."""
+        if self.region2_id and self.region2_part == self.Participation.TEAM:
+            return self.Participation.TEAM
+        return self.participation
+
+    @property
+    def part_label(self) -> str:
+        """«к», «л», «в/к»; если области заявили по-разному — через косую черту, как «л/к»."""
+        short = {"k": "к", "l": "л", "vk": "в/к"}
+        first = short.get(self.participation, "")
+        if self.region2_id and self.region2_part and self.region2_part != self.participation:
+            return f"{first}/{short.get(self.region2_part, '')}"
+        return first
 
     # Не идут в заявленные, выгрузку и старт: не отправлены, сняты, заменены, отклонены
     NOT_ENTERED = (Status.DRAFT, Status.REPLACED, Status.REMOVED, Status.REJECTED)

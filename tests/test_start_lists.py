@@ -180,3 +180,45 @@ def test_affiliation_single_column_region_or_school(comp):
     assert f",Спринтер01,Иван,СДЮШОР №1," in competition_evt(comp)
     # у кого школы нет, остаётся область
     assert f",Спринтер00,Иван,Витебская," in competition_evt(comp)
+
+
+def test_event_affiliation_from_entries_of_both_regions(comp, admin_client):
+    """Спортсмена с двумя областями в виде заявили обе: одна лично, другая в команду. В протоколе обе области,
+    очки только той, что заявила в команду (вторая ×0,5). Заявила одна — в протоколе только она."""
+    from decimal import Decimal as D
+
+    from apps.scoring.services.standings import row_teams
+
+    brest, grodno = Region.objects.get(name="Брестская"), Region.objects.get(name="Гродненская")
+    a = Athlete.objects.create(last_name="Двойной", first_name="Иван", sex="M", birth_date=date(2000, 5, 5),
+                               region=brest, region2=grodno)
+    run60, lj = comp.events.get(discipline__code="run-60"), comp.events.get(discipline__code="long-jump")
+    e_brest = Entry.objects.get(competition=comp, organization__name="Брестская область")
+    e_grodno = Entry.objects.create(competition=comp, organization=Organization.objects.get(name="Гродненская область"),
+                                    status=Entry.Status.SUBMITTED)
+    EntryRow.objects.create(status="pending", entry=e_brest, athlete=a, event=run60, participation="l")
+    EntryRow.objects.create(status="pending", entry=e_grodno, athlete=a, event=run60, participation="k")
+    EntryRow.objects.create(status="pending", entry=e_grodno, athlete=a, event=lj, participation="k")
+    build_start(comp, seed=1)
+
+    item = HeatEntry.objects.get(heat__event=run60, athlete=a)
+    row = item.entry_row
+    assert row.entry == e_brest and row.affiliation(comp) == "Брестская-Гродненская"
+    assert row.part_label == "л/к" and row.scoring_part() == "k"
+    assert row_teams(row, comp) == [("Гродненская", D("0.5"))]
+    lj_row = HeatEntry.objects.get(heat__event=lj, athlete=a).entry_row
+    assert lj_row.affiliation(comp) == "Гродненская" and row_teams(lj_row, comp) == [("Гродненская", D("0.5"))]
+
+    # секретарь правит принадлежность в виде и участие на странице старта
+    page = admin_client.get(reverse("protocols:event", args=[run60.pk])).content.decode()
+    assert f'name="aff-{item.pk}"' in page
+    data = {f"aff-{item.pk}": "Гродненская", f"part-{item.pk}": "к"}
+    admin_client.post(reverse("protocols:move", args=[run60.pk]), data)
+    row.refresh_from_db()
+    assert row.region_manual and row.affiliation(comp) == "Гродненская" and row_teams(row, comp) == [("Гродненская", D("0.5"))]
+    build_start(comp, seed=2)                       # ручная правка не сбрасывается при пересборке
+    row.refresh_from_db()
+    assert row.affiliation(comp) == "Гродненская"
+    admin_client.post(reverse("protocols:move", args=[run60.pk]), {f"aff-{item.pk}": "Брестская-Пинская", f"part-{item.pk}": "к"})
+    row.refresh_from_db()
+    assert row.affiliation(comp) == "Гродненская"   # ошибка: такой области нет, ничего не поменялось

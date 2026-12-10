@@ -345,6 +345,41 @@ def redraw_event(request, event_id):
     return redirect("protocols:event", event_id=event.pk)
 
 
+PART_CODES = {"к": "k", "л": "l", "в/к": "vk", "вк": "vk"}
+
+
+def set_event_affiliation(row, aff: str, part: str) -> str | None:
+    """Правка секретаря: принадлежность в виде «Могилевская-г.Минск» и участие по областям «к», «л/к».
+    Пустая принадлежность — как у спортсмена. Возвращает текст ошибки или None."""
+    from apps.accounts.models import Region
+    from apps.accounts.services.regions import split_affiliation
+
+    aff, part = aff.strip(), part.strip().lower().replace(" ", "")
+    if not aff:
+        row.region, row.region2, row.region2_part, row.region_manual = None, None, "", False
+    else:
+        try:
+            names = [n for n in split_affiliation(aff) if n]
+        except ValueError as e:
+            return f"{row.athlete}: {e}"
+        regions = []
+        for name in names:
+            region = Region.objects.filter(name__iexact=name).first()
+            if region is None:
+                return f"{row.athlete}: нет области «{name}»"
+            regions.append(region)
+        row.region, row.region2 = regions[0], regions[1] if len(regions) > 1 else None
+        row.region_manual = True
+    if part:
+        codes = [PART_CODES.get(p) for p in part.split("/")] if part not in PART_CODES else [PART_CODES[part]]
+        if None in codes or len(codes) > 2:
+            return f"{row.athlete}: участие пишется «к», «л», «в/к» или «л/к»"
+        row.participation = codes[0]
+        row.region2_part = codes[1] if len(codes) > 1 and row.region2_id else ""
+    row.save(update_fields=["region", "region2", "region2_part", "region_manual", "participation"])
+    return None
+
+
 @login_required
 @require_POST
 def move_entries(request, event_id):
@@ -368,6 +403,20 @@ def move_entries(request, event_id):
             if pos.isdecimal() and int(pos) > 0:
                 item.position = int(pos)
             item.save(update_fields=["heat", "position"])
+        errors = []
+        for item in HeatEntry.objects.filter(heat__event=event).select_related("entry_row__athlete", "entry_row__region",
+                                                                            "entry_row__region2", "entry_row__event__competition"):
+            if f"aff-{item.pk}" not in request.POST:
+                continue
+            aff, part = request.POST.get(f"aff-{item.pk}", ""), request.POST.get(f"part-{item.pk}", "")
+            row = item.entry_row
+            if aff.strip() == row.affiliation(event.competition) and part.strip() == row.part_label:
+                continue
+            error = set_event_affiliation(row, aff, part)
+            if error:
+                errors.append(error)
+        for error in errors:
+            messages.error(request, error)
         Heat.objects.filter(event=event, round=first, entries__isnull=True).delete()
         if event.heats.filter(round=first).count() > 1 and first == Heat.Round.FINAL and event.heats.count() == event.heats.filter(round=first).count():
             event.heats.update(round=Heat.Round.HEATS)
@@ -599,7 +648,10 @@ def _prepare_results(block, points=None):
             heat.hj_rows = sorted(items, key=lambda i: (i.position is None, i.position or 0))  # порядок жеребьёвки
         for item in items:
             value = (points or {}).get(item.pk)
-            item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""
+            if isinstance(value, list):
+                item.points = "-".join(_points_text(v) for v in value)
+            else:
+                item.points = f"{value:f}".rstrip("0").rstrip(".") if value else ""
         from .services.result_doc import order_key
 
         heat.sorted_entries = sorted(items, key=order_key)

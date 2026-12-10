@@ -50,6 +50,33 @@ def start_rows(competition: Competition):
     )
 
 
+def event_regions(competition: Competition, rows: list[EntryRow]) -> EntryRow:
+    """Строки одного спортсмена в одном виде (заявки разных организаций) → строка для старта с принадлежностью вида.
+
+    Спортсмена с двумя областями могут заявить обе области или одна; одна может заявить лично, другая в команду.
+    В протоколе — только заявившие области, очки — только за «к». Ручную правку секретаря не трогаем."""
+    if rows[0].event.discipline.group == Discipline.Group.RELAY:
+        return rows[0]
+    athlete = rows[0].athlete
+    order = [athlete.region_id, athlete.region2_id]
+    by_region = {}
+    for r in rows:
+        org = r.entry.organization
+        if org.kind == "region_team" and org.region_id in order and org.region_id not in by_region:
+            by_region[org.region_id] = r
+    kept = by_region.get(order[0]) or by_region.get(order[1]) or rows[0]
+    if (competition.affiliation_mode == "school" or kept.region_manual or not athlete.region2_id
+            or not athlete.second_region_active(competition.start_date) or not by_region):
+        return kept
+    regions = [pk for pk in order if pk in by_region]
+    second = by_region.get(order[1]) if len(regions) == 2 else None
+    new = (regions[0], regions[1] if len(regions) == 2 else None, second.participation if second else "")
+    if (kept.region_id, kept.region2_id, kept.region2_part) != new:
+        kept.region_id, kept.region2_id, kept.region2_part = new
+        kept.save(update_fields=["region", "region2", "region2_part"])
+    return kept
+
+
 def number_events(competition: Competition):
     """Номера видов для Lynx по расписанию, если ещё не заданы."""
     events = list(competition.events.select_related("discipline").order_by("start_at", "discipline__sort_order", "id"))
@@ -181,13 +208,13 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
     number_events(competition)
     give_bibs(competition)
     rows_by_event: dict[int, list[EntryRow]] = {}
-    seen: set[tuple[int, int]] = set()
-    for row in start_rows(competition).order_by("entry__submitted_at", "id"):
-        # Спортсмен в виде один раз, даже если его по ошибке заявили две организации
-        if (row.athlete_id, row.event_id) in seen:
-            continue
-        seen.add((row.athlete_id, row.event_id))
-        rows_by_event.setdefault(row.event_id, []).append(row)
+    groups: dict[tuple[int, int], list[EntryRow]] = {}
+    for row in start_rows(competition).select_related("entry__organization", "athlete__region2") \
+            .order_by("entry__submitted_at", "id"):
+        groups.setdefault((row.athlete_id, row.event_id), []).append(row)
+    for (_, event_id), rows in groups.items():
+        # Спортсмен в виде один раз; если его заявили обе его области — принадлежность вида по обеим заявкам
+        rows_by_event.setdefault(event_id, []).append(event_regions(competition, rows))
     total = 0
     blocked = {e.pk for e, _ in blocked_events(competition)} if enforce else set()
     blocked |= {e.pk for e in protected_events(competition)}     # результаты и следующие круги не трогаем
