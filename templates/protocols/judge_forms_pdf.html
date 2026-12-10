@@ -84,7 +84,7 @@ h2.sec { margin-top: 4mm; }
 {% elif f.kind == "implements" %}
   <div class="kicker">Лист проверки снарядов</div>
   <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}{% if f.kg %}<span class="cnt" style="display:block">снаряд {{ f.kg }}</span>{% endif %}</div></div>
-  <div class="rule">Каждый снаряд, принятый к соревнованиям (официальный или личный), записывается отдельной строкой со всеми измерениями. Снаряд, не соответствующий правилам, не допускается; личные снаряды после проверки остаются у судей до конца вида.</div>
+  <div class="rule">Каждый снаряд, официальный или личный, пишется отдельной строкой со всеми замерами. Снаряд не по правилам на сектор не идёт. Личные снаряды после проверки до конца вида остаются у судей.</div>
   <div class="grid4">
     <div><div class="lbl">Весы: модель, №</div><div class="box empty"></div></div>
     <div><div class="lbl">Измерительный инструмент: модель, №</div><div class="box empty"></div></div>
@@ -99,7 +99,7 @@ h2.sec { margin-top: 4mm; }
 {% elif f.kind == "personal" %}
   <div class="kicker">Личные {% if f.pole %}шесты{% else %}снаряды{% endif %}</div>
   <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}{% if f.kg %}<span class="cnt" style="display:block">снаряд {{ f.kg }}</span>{% endif %}</div></div>
-  <div class="rule">{% if f.pole %}Шесты принимают у спортсмена до вида, записывают каждый шест (марка, длина, рейтинг по весу) и после вида выдают обратно под подпись.{% else %}Личный снаряд сдаётся на проверку не позднее срока, объявленного организаторами. Принятый снаряд маркируется и передаётся в общий пул вида: им могут пользоваться все участники. После вида снаряд выдаётся владельцу под подпись. Если снаряд не принят, причина записывается.{% endif %}</div>
+  <div class="rule">{% if f.pole %}Шесты сдаются до начала вида. Каждый шест пишется отдельной строкой: марка, длина, жёсткость (вес прыгуна, кг). После вида шесты отдают прыгуну под роспись.{% else %}Свой снаряд сдаётся на техконтроль до срока, который объявили организаторы. Принятый снаряд маркируют и выносят на сектор вместе с остальными: метать им может любой участник. После вида снаряд отдают хозяину под роспись. Не прошёл проверку — пишем причину.{% endif %}</div>
   {% localize off %}<table class="f tight"><colgroup><col style="width:7mm"><col style="width:12mm"><col style="width:38mm"><col style="width:24mm"><col>{% if f.pole %}<col style="width:16mm"><col style="width:16mm">{% else %}<col style="width:16mm"><col style="width:20mm">{% endif %}<col style="width:20mm"><col style="width:22mm"><col style="width:20mm"></colgroup>{% endlocalize %}
     <thead><tr><th>№</th><th>Нагр. №</th><th>Спортсмен</th><th>Команда</th><th>{% if f.pole %}Шест: марка, цвет{% else %}Снаряд: марка, цвет{% endif %}</th>{% if f.pole %}<th>Длина</th><th>Рейтинг, кг</th>{% else %}<th>Масса</th><th>Сертификат WA №</th>{% endif %}<th>Принят (время, подпись)</th><th>Не принят: причина</th><th>Выдан обратно (подпись)</th></tr></thead>
     <tbody>{% for n in f.rows %}<tr><td class="c">{{ n }}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}</tbody>
@@ -113,7 +113,7 @@ h2.sec { margin-top: 4mm; }
   <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
   <div class="ln"><b>Команда</b><span>{{ team.name }}</span><b>Нагр. №</b><span style="flex:0 0 22mm">{{ team.bib }}</span></div>
   <div class="ln"><b>Круг</b><span><em class="cb">Забеги</em><em class="cb">Финал</em></span></div>
-  <div class="small" style="margin:2mm 0 1mm">Фамилия и имя ПРОПИСНЫМИ БУКВАМИ, нагрудный номер. Заявка сдаётся не позднее чем за 1 час до первого вызова в call room этого круга.</div>
+  <div class="small" style="margin:2mm 0 1mm">Фамилия и имя ПРОПИСНЫМИ БУКВАМИ, нагрудный номер. Состав и порядок этапов заявляются не позже первого вызова в call room на этот круг (TR24.13).</div>
   <table class="f"><colgroup><col style="width:14mm"><col><col style="width:26mm"></colgroup>
     <thead><tr><th>Этап</th><th>Фамилия, имя</th><th>Нагр. №</th></tr></thead>
     <tbody>{% for n in f.legs %}<tr><td class="c">{{ n }}</td><td></td><td></td></tr>{% endfor %}</tbody></table>
@@ -125,7 +125,7 @@ h2.sec { margin-top: 4mm; }
 {% elif f.kind == "protest" %}
   <div class="kicker">Бланк</div>
   <div class="ev"><h1><span class="evt">Протест / запрос</span></h1><div class="when">{{ competition.name }}</div></div>
-  <div class="rule">Протест по результату или ходу вида подаётся рефери устно в течение 30 минут после объявления результатов (Правило 8 Технических правил WA). Письменный протест или запрос на просмотр видео и фотофиниша подаётся в секретариат.</div>
+  <div class="rule">Протест на результат или ход вида подаётся рефери устно, в течение 30 минут после объявления результатов (TR8). Письменный протест и запрос на просмотр видео или фотофиниша сдаются в секретариат.</div>
   <div class="fl2"><div class="ln"><b>Дата</b><span></span></div><div class="ln"><b>Время</b><span></span></div></div>
   <div class="ln"><b>Команда</b><span></span></div>
   <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
@@ -146,7 +146,7 @@ h2.sec { margin-top: 4mm; }
 {% elif f.kind == "appeal" %}
   <div class="kicker">Бланк</div>
   <div class="ev"><h1><span class="evt">Апелляция в жюри</span></h1><div class="when">{{ competition.name }}</div></div>
-  <div class="rule">Апелляция на решение рефери подаётся в апелляционное жюри в течение 30 минут после официального объявления изменённого результата или после сообщения о решении рефери, с залогом. Если апелляция удовлетворена, залог возвращается (Правило 8 Технических правил WA).</div>
+  <div class="rule">Решение рефери обжалуется в апелляционном жюри в течение 30 минут после объявления изменённого результата или после того, как сообщили решение рефери. Апелляция подаётся с залогом. Удовлетворят, залог вернут (TR8).</div>
   <div class="ln"><b>Подаётся от имени команды</b><span></span></div>
   <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
   <div class="ln"><b>Вид</b><span></span><b>Подал</b><span></span></div>
@@ -182,7 +182,7 @@ h2.sec { margin-top: 4mm; }
 {% elif f.kind == "pf_tie" %}
   <div class="kicker">Фотофиниш</div>
   <div class="ev"><h1><span class="evt">Разрешение равенства</span></h1><div class="when">{{ competition.name }}</div></div>
-  <div class="rule">Применяется, когда спортсмены на последнем месте, дающем выход по времени, показали одинаковое время с точностью до 0,01 с. Время читается с точностью до 0,001 с (Правило 21 Технических правил WA). Если равенство сохраняется, решается жребием или все проходят дальше, если это возможно.</div>
+  <div class="rule">Для случая, когда на последнее место по времени претендуют спортсмены с одинаковым временем до 0,01 с. Фотофиниш читает время до 0,001 с (TR21). Если и так равенство, проходят все, когда есть свободные дорожки, иначе жребий.</div>
   <div class="ln"><b>Вид</b><span></span><em class="cb">Муж</em><em class="cb">Жен</em></div>
   <div class="fl2"><div class="ln"><b>Круг</b><span></span></div><div class="ln"><b>Дата</b><span></span></div></div>
   {% for n in "1234" %}
@@ -213,12 +213,12 @@ h2.sec { margin-top: 4mm; }
   <div class="ev"><h1><span class="evt">Не берите на место соревнований</span></h1><div class="when">{{ competition.name }}</div></div>
   <div class="fbar">Эти предметы остаются в call room</div>
   <div class="ban">{% for b in banned %}<div>{{ b }}</div>{% endfor %}</div>
-  <div class="rule" style="margin-top:5mm">Правило 6.3.2 Технических правил WA: наличие или использование на месте соревнований видеокамер, радиоприёмников, плееров, передатчиков, мобильных телефонов и подобных устройств считается недопустимой помощью.</div>
+  <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
 
 {% elif f.kind == "shoe" %}
   <div class="kicker">Проверка обуви</div>
   <div class="ev"><h1><span class="evt">Контроль обуви</span></h1><div class="when">{{ competition.name }}</div></div>
-  <div class="rule">Правило 5 Технических правил WA и Регламент WA по обуви. Обувь, которую проверяют, фотографируют по списку ниже.</div>
+  <div class="rule">TR5 и Регламент WA по обуви. Проверяемую обувь фотографируют по списку ниже.</div>
   {% for n in "12" %}
   <div class="tie" style="padding:2mm 3mm">
   <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
