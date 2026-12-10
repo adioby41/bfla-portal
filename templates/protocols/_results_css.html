@@ -19,7 +19,7 @@ body { font-family: "PT Sans", Arial, sans-serif; font-size: 8.6pt; color: #111;
 .kicker { font-size: 7.5pt; letter-spacing: 1.2pt; text-transform: uppercase; color: #232357; font-weight: 700; margin-top: 1mm; }
 .ev { display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; margin: 0.5mm 0 1.5mm; }
 .ev h1 { font-size: 15pt; margin: 0; font-weight: 700; line-height: 1.1; }
-.ev h1 span.evt { string-set: evname content(text); }
+span.evt { string-set: evname content(text); }
 .ev h1 small { font-weight: 400; color: #444; font-size: 12pt; }
 .ev .when { text-align: right; font-size: 8pt; color: #333; line-height: 1.35; white-space: nowrap; }
 .ev .when b { font-size: 10pt; color: #111; }
@@ -31,6 +31,7 @@ span.spec.sm { font-size: 6.8pt; vertical-align: 0; }
 h2 { font-size: 9pt; margin: 3.5mm 0 0.8mm; display: flex; justify-content: space-between; align-items: baseline; color: #232357; }
 h2 span { font-weight: 400; font-size: 7.5pt; color: #444; } h2 span b { color: #111; }
 .keep { break-inside: avoid; }
+.newpage { break-before: page; }
 h2.keep { break-after: avoid; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th { font-size: 6.6pt; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .2pt; text-align: left; padding: 0.6mm 0.8mm; border-bottom: 0.9pt solid #232357; vertical-align: bottom; line-height: 1.1; }

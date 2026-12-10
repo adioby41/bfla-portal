@@ -25,7 +25,7 @@
 
 {% if part == "tech" %}
 <div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
-<div class="kicker">Техническая информация</div>
+<div class="kicker"><span class="evt">Техническая информация</span></div>
 <div class="ev"><h1>{{ competition.name }}</h1><div class="when">{{ dates }}</div></div>
 <div class="stats">{% for k, v in stats %}<div><b>{{ v }}</b><span>{{ k }}</span></div>{% endfor %}</div>
 <div class="cols2">
@@ -59,7 +59,7 @@
 {% elif part == "roster" %}
 <div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
 <div class="kicker">Приложение</div>
-<div class="ev"><h1>Список участников <small>с тренерами</small></h1><div class="when">по командам, по алфавиту</div></div>
+<div class="ev"><h1><span class="evt">Список участников</span> <small>с тренерами</small></h1><div class="when">по командам, по алфавиту</div></div>
 {% for t in teams %}
 <h2 class="keep">{{ t.team }} <span>{{ t.rows|length }} уч.</span></h2>
 <table class="w"><colgroup><col style="width:8mm"><col style="width:9mm"><col style="width:46mm"><col style="width:18mm"><col style="width:48mm"><col></colgroup>
@@ -83,7 +83,7 @@
     {% for line in b.advance_lines %}<div class="note">{{ line }}</div>{% endfor %}
   {% endif %}
   {% for s in b.sections %}
-  <div class="sect{% if b.summary %} keep{% endif %}">
+  <div class="sect{% if b.summary %} keep{% if forloop.first %} newpage{% endif %}{% endif %}">
     {% if s.title or s.wind %}<h2>{{ s.title|default:"" }}<span>{% if s.heat.start_at %}{{ s.heat.start_at|date:"d.m.Y" }} · {{ s.heat.start_at|time:"H:i" }}{% endif %}{% if s.wind %} · ветер <b>{{ s.wind }}</b>{% endif %}</span></h2>{% endif %}
     {% include "protocols/_results_table.html" with t=s.table %}
   </div>
