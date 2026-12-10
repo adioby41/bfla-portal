@@ -805,6 +805,8 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
     writer = PdfWriter()
     for part in parts:
         writer.append(BytesIO(part))
+    if collection:
+        _link_toc(writer, toc)
     try:
         writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)
     except Exception:  # noqa: BLE001  не критично: файл просто будет больше
@@ -812,6 +814,36 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
+
+
+TOC_LINK = "https://toc.invalid/"
+
+
+def _link_toc(writer, toc) -> None:
+    """Содержание сборника кликабельно: ссылки-заглушки из шаблона ведут на страницу вида внутри файла;
+    плюс закладки PDF по видам. Части рендерятся отдельно, поэтому ссылки переписываются после склейки."""
+    from pypdf.generic import ArrayObject, NameObject, NumberObject
+
+    total = len(writer.pages)
+    for page in writer.pages:
+        for ref in page.get("/Annots") or []:
+            annot = ref.get_object()
+            action = annot.get("/A")
+            uri = str(action.get_object().get("/URI", "")) if action else ""
+            if not uri.startswith(TOC_LINK):
+                continue
+            try:
+                target = int(uri[len(TOC_LINK):]) - 1
+            except ValueError:
+                continue
+            if not 0 <= target < total:
+                continue
+            del annot[NameObject("/A")]
+            annot[NameObject("/Dest")] = ArrayObject([writer.pages[target].indirect_reference, NameObject("/Fit")])
+            annot[NameObject("/Border")] = ArrayObject([NumberObject(0)] * 3)
+    for t in toc:
+        if 0 < t["page"] <= total:
+            writer.add_outline_item(t["title"], t["page"] - 1)
 
 
 def _fonts_css() -> str:

@@ -209,3 +209,22 @@ def test_relay_lane_head():
     ev = lambda d: SimpleNamespace(discipline=SimpleNamespace(distance_m=d))  # noqa: E731
     assert result_doc.relay_lane_head({"has_lanes": False, "event": ev(800)}) == "Дор"
     assert result_doc.relay_lane_head({"has_lanes": False, "event": ev(3200)}) == "Пор"
+
+
+def test_collection_toc_links_go_to_pages(db, admin_client, comp):
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    _results(admin_client, comp)
+    response = admin_client.get(reverse("protocols:competition_results_pdf", args=[comp.pk]))
+    reader = PdfReader(BytesIO(response.content))
+    dests = []
+    for page in reader.pages:
+        for ref in page.get("/Annots") or []:
+            annot = ref.get_object()
+            assert "toc.invalid" not in str(annot.get("/A", ""))
+            if "/Dest" in annot:
+                dests.append(reader.get_page_number(annot["/Dest"][0].get_object()))
+    assert dests and min(dests) >= 2
+    assert reader.outline
