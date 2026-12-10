@@ -320,6 +320,44 @@ def coaches(request):
 
 
 
+def veterans(request):
+    """Раздел «Ветераны»: лучшие результаты по группам 35-39 … 90+, рейтинг по абсолютному результату (WMA),
+    чемпионаты ветеранов на портале и в архиве."""
+    from apps.competitions.models import Competition
+
+    from .models import ArchiveCompetition
+    from .services import veterans as V
+
+    tab = request.GET.get("t", "best")
+    if tab not in ("best", "rating", "events"):
+        tab = "best"
+    sex = request.GET.get("s", "M") if request.GET.get("s") in ("M", "F") else "M"
+    indoor = request.GET.get("v") != "out"
+    ctx = {"tab": tab, "sex": sex, "indoor": indoor, "v": "in" if indoor else "out",
+           "sexes": [("M", "Мужчины"), ("F", "Женщины")], "venues": [("in", "Зал"), ("out", "Стадион")]}
+    if tab == "events":
+        ctx["portal"] = Competition.objects.filter(masters=True).order_by("-start_date")
+        ctx["archive"] = ArchiveCompetition.objects.filter(name__icontains="ветеран").order_by("-start_date")
+        return render(request, "athletes/veterans.html", ctx)
+    items = V.rows(sex, indoor)
+    if tab == "best":
+        ctx["blocks"] = V.best_by_group(items)
+    else:
+        ctx["disciplines"] = V.disciplines(items)
+        ctx["years"] = V.years(items)
+        try:
+            discipline = int(request.GET.get("d", ""))
+        except ValueError:
+            discipline = ctx["disciplines"][0][0] if ctx["disciplines"] else 0
+        year = request.GET.get("y", "")
+        year = int(year) if year.isdigit() else (ctx["years"][0] if ctx["years"] else None)
+        if request.GET.get("y") == "all":
+            year = None
+        ctx.update({"discipline": discipline, "year": year,
+                    "rating": V.rating(items, discipline, year)})
+    return render(request, "athletes/veterans.html", ctx)
+
+
 def records(request):
     """Рекорды Республики Беларусь: список (рекорды, ВНД по возрастам) и пол."""
     from .models import NationalRecord

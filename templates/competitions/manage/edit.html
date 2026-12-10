@@ -57,6 +57,13 @@
   </section>
   <section class="card stack">
     <h2>По положению</h2>
+    <div class="sub">Чемпионат ветеранов</div>
+    {% include "competitions/manage/_field.html" with field=form.masters %}
+    <div class="form-grid cols-3">
+      {% include "competitions/manage/_field.html" with field=form.masters_min_age %}
+      {% include "competitions/manage/_field.html" with field=form.masters_best_men %}
+      {% include "competitions/manage/_field.html" with field=form.masters_best_women %}
+    </div>
     <div class="sub">Командный зачёт</div>
     {% include "competitions/manage/_field.html" with field=form.team_scoring %}
     <div class="form-grid cols-3">
