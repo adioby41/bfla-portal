@@ -150,3 +150,14 @@ def test_test_window(vote, monkeypatch):
     assert st["test"] and st["end"] == "2099-01-01T00:00:00+00:00"
     monkeypatch.setattr(vote, "TEST_END", "2001-01-01T00:00:00+00:00")
     assert vote.window_state()[0] is False and vote.state(None)["start"] == vote.START
+
+
+def test_purge_before(vote):
+    assert vote.cast_vote(42, "m", "a", device="dev42-aaaaaaaaaaaa") == (True, "")
+    assert vote.cast_vote(43, "m", "b", device="dev43-bbbbbbbbbbbb") == (True, "")
+    vote.db().execute("UPDATE votes SET created_at=1000 WHERE tg_id=42")
+    vote.db().execute("UPDATE devices SET created_at=1000 WHERE tg_id=42")
+    assert vote.purge_before("1970-01-01T00:50:00+00:00") == 1  # 3000 с
+    assert vote.user_votes(42) == {} and vote.user_votes(43) == {"m": "b"}
+    # устройство тестового голоса освобождено
+    assert vote.cast_vote(44, "m", "a", device="dev42-aaaaaaaaaaaa") == (True, "")

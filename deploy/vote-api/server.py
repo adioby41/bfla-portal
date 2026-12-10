@@ -46,6 +46,10 @@ ADMIN_PASSWORD = os.environ.get("VOTE_ADMIN_PASSWORD", "")
 START = os.environ.get("VOTE_START", "") or "2026-12-14T00:00:00+03:00"
 END = os.environ.get("VOTE_END", "") or "2026-12-22T23:59:59+03:00"
 # Тестовое окно (по желанию): голосование открыто и в эти даты; тестовые голоса потом сбрасывают командой reset.
+# Дата старта, которую показывает сайт (официальная), если приём открывается раньше неё.
+SHOW_START = os.environ.get("VOTE_SHOW_START", "")
+# Если задано: при запуске удаляются голоса, привязки устройств и пользователи, созданные до этой даты (тестовые).
+PURGE_BEFORE = os.environ.get("VOTE_PURGE_BEFORE", "")
 TEST_START = os.environ.get("VOTE_TEST_START", "")
 TEST_END = os.environ.get("VOTE_TEST_END", "")
 SITE = os.environ.get("VOTE_SITE", "/site")
@@ -241,7 +245,7 @@ def state(tg_id):
     return {
         "configured": bool(BOT_TOKEN),
         "bot": BOT_NAME,
-        "start": TEST_START if test_active() else START,
+        "start": TEST_START if test_active() else (SHOW_START or START),
         "end": TEST_END if test_active() else END,
         "test": test_active(),
         "open": is_open,
@@ -617,6 +621,22 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
+def purge_before(cutoff=None):
+    """Стирает тестовые данные старше даты: голоса, привязки устройств и пользователей без голосов."""
+    cutoff = cutoff or PURGE_BEFORE
+    if not cutoff:
+        return 0
+    t = ts(cutoff)
+    with _db_lock:
+        c = db()
+        n = c.execute("DELETE FROM votes WHERE created_at < ?", (t,)).rowcount
+        c.execute("DELETE FROM devices WHERE created_at < ?", (t,))
+        c.execute("DELETE FROM users WHERE created_at < ? AND tg_id NOT IN (SELECT tg_id FROM votes)", (t,))
+    if n:
+        print(f"удалено тестовых голосов: {n}", file=sys.stderr)
+    return n
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "stats":
         print(json.dumps(results(), ensure_ascii=False, indent=1))
@@ -627,6 +647,7 @@ def main():
         print("Голоса и пользователи удалены")
         return
     db()
+    purge_before()
     port = int(os.environ.get("PORT", "8091"))
     if not BOT_TOKEN:
         print("VOTE_BOT_TOKEN не задан: вход через Telegram выключен", file=sys.stderr)
