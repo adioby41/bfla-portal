@@ -143,14 +143,15 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .nom-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .nom-head h3{font:700 clamp(28px,4vw,40px)/1.05 var(--f-display);color:var(--cream);margin:0}
 .nom-head p{margin:6px 0 0;color:var(--muted);font-size:14px}
-.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;padding-top:56px;perspective:1100px}
-@media (max-width:1050px){.cards{grid-template-columns:repeat(3,1fr);perspective:none}}
-@media (max-width:640px){.cards{grid-template-columns:repeat(2,1fr);row-gap:calc(14px + 9vw)}}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding-top:56px;perspective:1100px}
+@media (max-width:1050px){.cards{grid-template-columns:repeat(3,minmax(0,1fr));perspective:none}}
+@media (hover:none),(max-width:1050px){.card,.pwrap{transform-style:flat}.cut{z-index:1}.poster .vert,.poster .script{z-index:2}}
+@media (max-width:640px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:calc(14px + 9vw)}}
 .card{position:relative;border-radius:18px;border:1px solid transparent;background:transparent;display:flex;flex-direction:column;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.7,.2,1),border-color .3s}
 .card.tilting{transition:transform .08s linear,border-color .3s}
 .card:hover .card-body{border-color:rgba(233,201,139,.55)}
 .pwrap{position:relative;transform-style:preserve-3d}
-.cut{position:absolute;right:-14%;bottom:0;width:104%;height:auto;aspect-ratio:640/565;max-width:none;pointer-events:none;transform:translateZ(50px);transform-origin:50% 100%;filter:drop-shadow(0 18px 22px rgba(3,6,18,.55)) drop-shadow(0 0 1px rgba(246,231,200,.35));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.cut{position:absolute;right:-6%;bottom:0;width:96%;height:auto;aspect-ratio:640/565;max-width:none;pointer-events:none;transform:translateZ(50px);transform-origin:50% 100%;filter:drop-shadow(0 18px 22px rgba(3,6,18,.55)) drop-shadow(0 0 1px rgba(246,231,200,.35));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
 .card:hover .cut{transform:translateZ(80px) scale(1.04)}
 
 .has-cut .init,.poster .ph{display:none}
@@ -254,6 +255,7 @@ footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-l
 .hero-in .lead{margin-inline:auto;text-shadow:0 2px 20px rgba(6,11,29,.9)}
 .hero-in .timer{margin-inline:auto}
 .hint{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font:600 11px/1 var(--f-cond);letter-spacing:.35em;color:var(--muted);z-index:1}
+@media (max-height:700px),(max-width:340px){.hint{display:none}}
 .hint::after{content:"";display:block;width:1px;height:34px;margin:10px auto 0;background:linear-gradient(var(--gold),transparent);animation:drip 1.8s ease-in-out infinite}
 @keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 .reveal span{animation-play-state:paused}
@@ -316,7 +318,7 @@ footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-l
       <p class="sub">Федерация называет по пять претендентов в каждой номинации. Номинанты на «Тренера года» это личные тренеры спортсменов из номинаций «Легкоатлет года» и «Легкоатлетка года», их девять.</p>
       <div class="stages">
         <div class="stage"><div class="n">ЭТАП 1</div><h3>Номинанты</h3><p>Исполком БФЛА определяет претендентов в девяти номинациях.</p></div>
-        <div class="stage now"><div class="n">ЭТАП 2</div><h3>Голосуют зрители</h3><p>С 00:00 14 декабря до 23:59 22 декабря на этом сайте.</p></div>
+        <div class="stage"><div class="n">ЭТАП 2</div><h3>Голосуют зрители</h3><p>С 00:00 14 декабря до 23:59 22 декабря на этом сайте.</p></div>
         <div class="stage"><div class="n">ЭТАП 3</div><h3>Голосует Президиум</h3><p>23 декабря члены Президиума БФЛА голосуют в девяти номинациях.</p></div>
         <div class="stage"><div class="n">ЭТАП 4</div><h3>Лауреаты</h3><p>Подсчёт голосов: итоги складываются 50 на 50. 31 декабря объявляем победителей, они получат денежные призы.</p></div>
       </div>
@@ -417,7 +419,17 @@ function body(){
   </article>`}).join("")}</div>`;
 }
 function prog(){const k=Object.keys(votes).length;$("#prog-txt").textContent=`Вы проголосовали: ${k} из 9`;$("#prog-bar").style.width=(k/9*100)+"%"}
-function render(){tabs();body();prog()}
+function render(){tabs();body();prog();fitVert()}
+/* длинные вертикальные имена уменьшаем, пока не влезут в высоту фото (узкие карточки на телефоне) */
+function fitVert(){requestAnimationFrame(()=>document.querySelectorAll(".poster .vert").forEach(v=>{
+ v.style.fontSize="";const lim=v.parentElement.clientHeight*.86;let f=parseFloat(getComputedStyle(v).fontSize);
+ while(v.scrollHeight>lim&&f>10){f-=1;v.style.fontSize=f+"px"}
+ const sc=v.previousElementSibling;if(sc&&sc.classList.contains("script")){sc.style.fontSize="";let g=parseFloat(getComputedStyle(sc).fontSize);while(sc.scrollHeight>lim&&g>9){g-=.5;sc.style.fontSize=g+"px"}}
+}))}
+addEventListener("resize",()=>{clearTimeout(window.__fv);window.__fv=setTimeout(fitVert,150)});
+/* «идёт сейчас» у этапа по дате: до старта этап 1, во время голосования 2, 23.12 этап 3, потом 4 */
+function markStage(){const st=document.querySelectorAll(".stage"),now=Date.now(),pres=Date.UTC(2026,11,23,20,59,59);
+ const i=now<start?0:now<=end?1:now<=pres?2:3;st.forEach((e,k)=>e.classList.toggle("now",k===i))}
 render();
 
 /* 3D tilt of nominee cards */
@@ -586,7 +598,7 @@ boot();
 /* countdown to 14 Dec 2026 00:00 Minsk (UTC+3) */
 let start=Date.UTC(2026,11,13,21,0,0),end=Date.UTC(2026,11,22,20,59,59);
 function tick(){
- const now=Date.now();let target=start;
+ markStage();const now=Date.now();let target=start;
  if(now>=start){target=end;$("#timer-cap").textContent="До конца голосования, "+fmtDate(end)}
  else $("#timer-cap").textContent="До старта голосования, "+fmtDate(start);
  let d=Math.max(0,target-now)/1000;
