@@ -839,6 +839,9 @@ def _pdf_context(blocks, competition, kind, user):
         for b in blocks:
             _prepare_results(b, points)
             _results_sections(b, points)
+    elif kind == ProtocolIssue.Kind.START:
+        for b in blocks:
+            _start_sections(b)
 
 
 def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kind.START, collection=False):
@@ -852,12 +855,17 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
     try:
         if kind == ProtocolIssue.Kind.RESULTS:
             content = render_results(competition, blocks, request.build_absolute_uri("/"), collection=collection)
+        elif kind == ProtocolIssue.Kind.START:
+            content = render_start(competition, blocks, request.build_absolute_uri("/"), collection=collection)
         else:
             content = _render_blocks(template, context, request.build_absolute_uri("/"))
     except PdfUnavailable:
         # Без WeasyPrint (локально на Windows) отдаём ту же страницу для печати из браузера
         context["pdf"] = False
-        context.update(_results_page_context(competition, blocks) if kind == ProtocolIssue.Kind.RESULTS else {})
+        if kind == ProtocolIssue.Kind.START:
+            context.update(_results_page_context(competition, blocks, start=True))
+        elif kind == ProtocolIssue.Kind.RESULTS:
+            context.update(_results_page_context(competition, blocks))
         return render(request, template, context)
     return pdf_file_response(content, filename)
 
@@ -869,14 +877,14 @@ def pdf_file_response(content: bytes, filename: str) -> HttpResponse:
     return response
 
 
-def _results_page_context(competition, blocks) -> dict:
+def _results_page_context(competition, blocks, start: bool = False) -> dict:
     from .services import result_doc
 
     first = blocks[0] if blocks else {}
     s, e = competition.start_date, competition.end_date
     dates = (f"{s:%d.%m.%Y}" if s == e else f"{s:%d}–{e:%d.%m.%Y}" if (s.year, s.month) == (e.year, e.month)
              else f"{s:%d.%m}–{e:%d.%m.%Y}")
-    legend = list(result_doc.LEGEND)
+    legend = list(result_doc.START_LEGEND if start else result_doc.LEGEND)
     marks = sorted({b.get("nr_mark") or result_doc.record_mark(b["event"]) for b in blocks if b.get("event")},
                    key=lambda m: (m != "NR", m)) or ["NR"]
     legend += [(m, result_doc.record_legend(m)) for m in marks]
@@ -931,6 +939,94 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
                 break
             tech_pages = pages
         parts = [cover, tech] + parts + ([teams_pdf] if teams_pdf else []) + ([roster] if roster else [])
+    writer = PdfWriter()
+    for part in parts:
+        writer.append(BytesIO(part))
+    if collection:
+        _link_toc(writer, toc)
+    _share_images(writer)
+    _compress(writer)
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def _start_sections(b) -> None:
+    """Стартовый протокол нового образца: на каждый забег (группу) таблица одной сетки колонок."""
+    import re
+
+    from .services import result_doc as rd
+
+    event = b["event"]
+    team = event.competition.team_scoring
+    relay = event.discipline.group == "relay"
+    heats = b["heats"]
+    single = len(heats) == 1
+    sections = []
+    for heat in heats:
+        items = sorted(heat.entries.all(), key=lambda i: (i.position is None, i.position or 0))
+        table = rd.relay_start_table(b, items, team=team) if relay else rd.start_table(b, items, team=team)
+        title = "" if single else (heat.label or f"Забег {heat.number}")
+        sections.append({"title": title, "heat": heat, "table": table, "count": len(items)})
+    b["sections"] = sections
+    b["badge"] = rd.implement_badge(event)
+    b["recs"] = rd.records_strip(event, b["records_box"])
+    b["days"] = sorted({timezone.localtime(h.start_at).date() for h in heats if h.start_at})
+    b["start_at"] = min((h.start_at for h in heats if h.start_at), default=None)
+    b["count"] = sum(s["count"] for s in sections)
+    b["heats_text"] = (f"{len(heats)} {'группы' if b.get('is_field') else 'забега'}" if 1 < len(heats) < 5 else
+                       f"{len(heats)} {'групп' if b.get('is_field') else 'забегов'}" if len(heats) >= 5 else "")
+    if b.get("doc") and heats:                       # круг в имени документа: h — забеги, f — финал
+        letter = "f" if all(h.round == Heat.Round.FINAL for h in heats) else "h"
+        b["doc"] = {**b["doc"], "name": re.sub(r"^(AT-.+?-[MWX]-)[a-z](-)", rf"\g<1>{letter}\2", b["doc"]["name"])}
+
+
+def render_start(competition, blocks, base_url, collection=False) -> bytes:
+    """Стартовый протокол нового образца, как итоговый: каждый вид (круг) отдельно; сборник — титул,
+    техническая страница с содержанием по дням, виды по расписанию, список участников с тренерами."""
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+
+    from .services import result_doc
+
+    template = TEMPLATES[ProtocolIssue.Kind.START]
+    if collection:                                   # сборник по расписанию: финал вида там, где он идёт
+        blocks = sorted(blocks, key=lambda b: (b.get("start_at") is None, b.get("start_at") or 0, b["event"].pk))
+    base = {"competition": competition, "pdf": True, **_results_page_context(competition, blocks, start=True)}
+    parts = [render_pdf(template, {**base, "part": "event", "blocks": [b]}, base_url=base_url) for b in blocks]
+    toc = []
+    if not collection:
+        if len(parts) == 1:
+            return parts[0]
+    else:
+        people = result_doc.start_participants(blocks, competition)
+        roster = render_pdf(template, {**base, "part": "roster", "teams": people, "doc_name": "AT-ENTRY"},
+                            base_url=base_url) if people else None
+        cover = render_pdf(template, {**base, "part": "cover", "blocks": blocks}, base_url=base_url)
+        n_people = sum(len(t["rows"]) for t in people)
+        stats = [("Участников", n_people), ("Команд", len(people)), ("Видов", len({b["event"].pk for b in blocks})),
+                 ("Забегов и групп", sum(len(b["heats"]) for b in blocks))]
+        tech_ctx = {**base, "part": "tech", "stats": stats, "chiefs": _chiefs(competition), "doc_name": "AT-TECH"}
+        tech_pages = 1
+        for _ in range(2):
+            page, toc = 2 + tech_pages, []
+            for b, part in zip(blocks, parts):
+                day = timezone.localtime(b["start_at"]).date() if b.get("start_at") else None
+                title = f'{b["title"]} · {b["round_name"]}' if b.get("round_name") else b["title"]
+                toc.append({"title": title, "badge": b.get("badge", ""),
+                            "time": timezone.localtime(b["start_at"]) if b.get("start_at") else None,
+                            "day": day, "page": page})
+                page += len(PdfReader(BytesIO(part)).pages)
+            if roster:
+                toc.append({"title": "Список участников с тренерами", "badge": "", "round": "", "time": None,
+                            "day": None, "page": page})
+            tech = render_pdf(template, {**tech_ctx, "toc": toc}, base_url=base_url)
+            pages = len(PdfReader(BytesIO(tech)).pages)
+            if pages == tech_pages:
+                break
+            tech_pages = pages
+        parts = [cover, tech] + parts + ([roster] if roster else [])
     writer = PdfWriter()
     for part in parts:
         writer.append(BytesIO(part))
