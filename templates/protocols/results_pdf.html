@@ -61,6 +61,20 @@
 <div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
 <div class="kicker">Командный зачёт</div>
 <div class="ev"><h1><span class="evt">Командные результаты</span></h1><div class="when">{{ dates }}</div></div>
+{% if matrix.masters %}
+<table class="w"><colgroup><col style="width:10mm"><col><col style="width:22mm"><col style="width:22mm"><col style="width:22mm"></colgroup>
+  <thead><tr><th class="pl">М</th><th>Команда</th><th class="r">Мужчины</th><th class="r">Женщины</th><th class="r">Очки</th></tr></thead>
+  <tbody>{% for t in matrix.teams %}<tr class="{% if t.place == 1 %}g1{% elif t.place == 2 %}g2{% elif t.place == 3 %}g3{% endif %}"><td class="pl">{{ t.place }}</td><td class="nm">{{ t.team }}</td><td class="num r">{{ t.men }}</td><td class="num r">{{ t.women }}</td><td class="res r"><b>{{ t.total }}</b></td></tr>{% endfor %}</tbody>
+</table>
+<div class="note">Очки World Athletics за абсолютный результат (с коэффициентом WMA). В зачёт идут {{ matrix.best_men }} лучших результатов мужчин и {{ matrix.best_women }} лучших результатов женщин команды.</div>
+{% for t in matrix.teams %}
+<h2 class="keep">{{ t.place }}. {{ t.team }} <span>{{ t.total }} очков</span></h2>
+<table class="w"><colgroup><col style="width:16mm"><col style="width:8mm"><col><col style="width:16mm"><col style="width:18mm"><col style="width:13mm"><col style="width:18mm"><col style="width:12mm"></colgroup>
+  <thead><tr><th>Вид</th><th class="c">М</th><th>Фамилия, имя</th><th>Группа</th><th class="r">Результат</th><th class="r">Коэф.</th><th class="r">Абс.</th><th class="r">Очки</th></tr></thead>
+  <tbody>{% for d in t.details %}<tr><td>{{ d.event }}</td><td class="c">{{ d.place|default:"" }}</td><td class="nm">{{ d.name }}</td><td>{{ d.group }}</td><td class="num r">{{ d.result }}</td><td class="num r dim">{{ d.coef }}</td><td class="num r">{{ d.graded }}</td><td class="num r"><b>{{ d.points }}</b></td></tr>{% endfor %}</tbody>
+</table>
+{% endfor %}
+{% else %}
 {% localize off %}<table class="tm"><colgroup><col style="width:24mm">{% for c in matrix.columns %}<col style="width:{{ matrix.col_mm }}mm">{% endfor %}<col style="width:14mm"><col style="width:10mm"><col style="width:9mm"></colgroup>{% endlocalize %}
   <thead>
     <tr><th class="tmn" rowspan="2">Команда</th>{% for c in matrix.columns %}<th class="tmc"><div class="rot">{{ c.name }}</div></th>{% endfor %}<th class="tmt" rowspan="2">Всего</th><th class="tmk" rowspan="2">Кол. зачётов</th><th class="tmk" rowspan="2">Место</th></tr>
@@ -68,6 +82,7 @@
   </thead>
   <tbody>{% for r in matrix.rows %}<tr><td class="tmn">{{ r.team }}</td>{% for cell in r.cells %}<td class="tmv{% cycle '' ' alt' %}">{% for v in cell %}<div>{{ v }}</div>{% endfor %}</td>{% endfor %}<td class="tmt">{{ r.total }}</td><td class="tmk">{{ r.count }}</td><td class="tmk"><b>{{ r.place }}</b></td></tr>{% endfor %}</tbody>
 </table>
+{% endif %}
 </div>
 
 {% elif part == "roster" %}

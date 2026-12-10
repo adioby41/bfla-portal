@@ -50,7 +50,8 @@ class CompetitionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
         for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
-                     "max_team_relays", "scoring_min_rank", "lynx_group", "entries_mode"):
+                     "max_team_relays", "scoring_min_rank", "lynx_group", "entries_mode", "masters_min_age",
+                     "masters_best_men", "masters_best_women"):
             if name in self.fields:
                 self.fields[name].required = False
         if "secretaries" in self.fields:
@@ -63,7 +64,7 @@ class CompetitionForm(forms.ModelForm):
     class Meta:
         model = Competition
         fields = ["name", "level", "season", "city", "file_code", "venue", "arena", "start_date", "end_date", "entries_open_at",
-                  "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
+                  "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "masters", "masters_min_age", "masters_best_men", "masters_best_women", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
                   "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
                   "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "records_file", "meet_records", "photo_report_url", "lynx_live", "lynx_group", "secretaries"]
         widgets = {
@@ -121,6 +122,9 @@ class CompetitionForm(forms.ModelForm):
             else:
                 data["scoring_custom"] = ",".join(str(v) for v in values)
         data["scoring_relays"] = data.get("scoring_relays") or 0
+        for name, default in (("masters_min_age", 35), ("masters_best_men", 5), ("masters_best_women", 3)):
+            if data.get(name) in (None, ""):
+                data[name] = getattr(keep, name, default) if keep else default
         data["bib_from"] = data.get("bib_from") or 1
         data["bib_to"] = data.get("bib_to") or 999
         if data["bib_from"] > data["bib_to"]:
@@ -136,7 +140,8 @@ class RegulationForm(CompetitionForm):
     """Часть настроек «по положению», которую правит секретарь: командный зачёт, лимиты, номера, принадлежность."""
 
     class Meta(CompetitionForm.Meta):
-        fields = ["team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays",
+        fields = ["masters", "masters_min_age", "masters_best_men", "masters_best_women",
+                  "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays",
                   "scoring_min_rank", "team_limit", "max_team_disciplines", "max_team_relays", "bib_from", "bib_to",
                   "affiliation_mode"]
         widgets = {}

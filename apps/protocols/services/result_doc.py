@@ -764,6 +764,8 @@ def participants(blocks, competition) -> list[dict]:
         relay = b["event"].discipline.group == "relay"
         for item in b.get("overall") or []:
             what = f"{short} — {item.place}" if item.place else f"{short} — {item.result or '—'}"
+            if getattr(item, "masters_place", ""):        # ветераны: место в возрастной группе
+                what = f"{short} — {item.masters_place}"
             if relay:
                 continue                                 # эстафеты в список участников не вносятся (Дима)
             else:

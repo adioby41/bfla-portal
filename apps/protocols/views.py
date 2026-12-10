@@ -768,9 +768,35 @@ def _results_sections(b, points) -> None:
                              "wind": rd.wind_text(heat.wind_value) if wind and heat.wind_value is not None else ""})
     b["sections"] = sections
     b["badge"] = rd.implement_badge(event)
+    if competition.masters and group not in ("relay", "combined"):
+        _masters_sections(b, overall)
     b["recs"] = rd.records_strip(event, b["records_box"])
     days = sorted({timezone.localtime(h.start_at).date() for h in heats if h.start_at})
     b["days"] = days
+
+
+def _masters_sections(b, overall) -> None:
+    """Чемпионат ветеранов: сверху итог по возрастным группам (коэффициент WMA, абсолютный результат, место
+    в абсолюте), ниже забеги и попытки без мест — как в протоколах ЧРБ среди ветеранов 2026."""
+    from .services import masters_doc
+
+    competition = b["event"].competition
+    b["summary"] = masters_doc.masters_table(b, overall, team=competition.team_scoring)
+    b["badge"] = ""                                  # снаряд у каждой группы свой: пишется над группой
+    for s in b["sections"]:
+        table = s["table"]
+        # разряды ЕСК, участие «к/л» и очки по местам к ветеранам не относятся: колонки остаются пустыми
+        blank = [n for n, col in enumerate(table.cols) if col.head in ("Очки", "Уч.", "Разр.")]
+        for n in blank:
+            table.cols[n].head = ""
+        for row in table.rows:
+            cells = row.get("cells")
+            if cells:
+                cells[0] = {"v": "", "cls": "pl"}
+                for n in blank:
+                    if n < len(cells):
+                        cells[n] = {"v": "", "cls": cells[n].get("cls", "")}
+            row["cls"] = ""
 
 
 def _combined_sections(b, overall, grid) -> bool:
@@ -1063,6 +1089,11 @@ def _team_matrix(competition, overall: dict | None = None) -> dict | None:
     overall: уже посчитанные итоговые протоколы видов (вкладка «Результаты»), чтобы не считать их заново."""
     if not competition.team_scoring:
         return None
+    if competition.masters:
+        from .services import masters_doc
+
+        m = masters_doc.competition_standings(competition)
+        return m if m["teams"] else None
     from apps.scoring.services import standings as team_standings
 
     try:
@@ -1082,6 +1113,11 @@ def _team_matrix(competition, overall: dict | None = None) -> dict | None:
 def _team_totals(competition) -> list[dict]:
     if not competition.team_scoring:
         return []
+    if competition.masters:
+        from .services import masters_doc
+
+        return [{"place": t["place"], "team": t["team"], "points": t["total"]}
+                for t in masters_doc.competition_standings(competition)["teams"]]
     from apps.scoring.services import standings as team_standings
 
     try:

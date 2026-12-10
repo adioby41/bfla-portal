@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Ветераны · Портал БФЛА{% endblock %}
+{% block nav_records %}active{% endblock %}
+{% block content %}
+<section class="card stack">
+  <h1>Ветераны</h1>
+  <div class="row-gap">
+    <a class="btn small {% if tab == 'best' %}dark{% endif %}" href="?t=best&s={{ sex }}&v={{ v }}">Лучшие по группам</a>
+    <a class="btn small {% if tab == 'rating' %}dark{% endif %}" href="?t=rating&s={{ sex }}&v={{ v }}">Рейтинг по абсолютному результату</a>
+    <a class="btn small {% if tab == 'events' %}dark{% endif %}" href="?t=events">Чемпионаты</a>
+  </div>
+  {% if tab != "events" %}
+  <div class="row-gap">
+    {% for code, label in sexes %}<a class="btn small {% if code == sex %}dark{% endif %}" href="?t={{ tab }}&s={{ code }}&v={{ v }}">{{ label }}</a>{% endfor %}
+    {% for code, label in venues %}<a class="btn small {% if code == v %}dark{% endif %}" href="?t={{ tab }}&s={{ sex }}&v={{ code }}">{{ label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if tab == "best" %}<p class="muted small">Лучшие результаты в базе портала по возрастным группам WMA (возраст на день старта), со снарядом своей группы, без попутного ветра больше +2,0. Это не официальные рекорды Республики Беларусь среди ветеранов.</p>
+  {% elif tab == "rating" %}<p class="muted small">Абсолютный результат — результат с возрастным коэффициентом WMA 2023 (бег: время × коэф., техника: результат × коэф.). По нему сравнивают ветеранов разного возраста. У каждого спортсмена лучший результат.</p>{% endif %}
+</section>
+
+{% if tab == "best" %}
+  {% for b in blocks %}
+  <section class="card">
+    <h2>{{ b.discipline }}</h2>
+    <div class="table-scroll"><table class="list">
+      <tr><th>Группа</th><th>Результат</th><th>Спортсмен</th><th>Дата рожд.</th><th>Принадлежность</th><th>Соревнование</th><th>Дата</th></tr>
+      {% for r in b.rows %}<tr><td class="mono">{{ r.group }}</td><td class="mono"><b>{{ r.result }}</b></td><td><a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a></td><td class="mono">{{ r.birth|date:"d.m.Y" }}</td><td>{{ r.region }}</td><td>{{ r.competition }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td></tr>{% endfor %}
+    </table></div>
+  </section>
+  {% empty %}<section class="card"><p class="muted">Результатов ветеранов пока нет.</p></section>{% endfor %}
+
+{% elif tab == "rating" %}
+  <section class="card stack">
+    <div class="row-gap">
+      {% for pk, name in disciplines %}<a class="btn small {% if pk == discipline %}dark{% endif %}" href="?t=rating&s={{ sex }}&v={{ v }}&d={{ pk }}&y={{ year|default:'all' }}">{{ name }}</a>{% endfor %}
+    </div>
+    <div class="row-gap">
+      {% for y in years %}<a class="btn small {% if y == year %}dark{% endif %}" href="?t=rating&s={{ sex }}&v={{ v }}&d={{ discipline }}&y={{ y }}">{{ y }}</a>{% endfor %}
+      <a class="btn small {% if not year %}dark{% endif %}" href="?t=rating&s={{ sex }}&v={{ v }}&d={{ discipline }}&y=all">За всё время</a>
+    </div>
+    <div class="table-scroll"><table class="list">
+      <tr><th>М</th><th>Спортсмен</th><th>Группа</th><th>Лет</th><th>Результат</th><th>Коэф.</th><th>Абс.</th><th>Принадлежность</th><th>Соревнование</th><th>Дата</th></tr>
+      {% for r in rating %}<tr><td class="mono">{{ r.place }}</td><td><a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a></td><td class="mono">{{ r.group }}</td><td class="mono">{{ r.age }}</td><td class="mono">{{ r.result }}</td><td class="mono">{{ r.coef }}</td><td class="mono"><b>{{ r.graded_text }}</b></td><td>{{ r.region }}</td><td>{{ r.competition }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td></tr>
+      {% empty %}<tr><td colspan="10" class="muted">Нет результатов.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+
+{% else %}
+  <section class="card">
+    <h2>На портале</h2>
+    <div class="table-scroll"><table class="list">
+      {% for c in portal %}<tr><td class="mono">{{ c.start_date|date:"d.m.Y" }}</td><td><a href="{% url 'competitions:detail' c.pk %}">{{ c.name }}</a></td><td>{{ c.city }}</td></tr>
+      {% empty %}<tr><td class="muted">Чемпионатов ветеранов на портале пока нет.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+  <section class="card">
+    <h2>Архив протоколов</h2>
+    <div class="table-scroll"><table class="list">
+      {% for c in archive %}<tr><td class="mono">{{ c.start_date|date:"d.m.Y" }}</td><td>{{ c.name }}</td><td>{{ c.city }}</td><td>{% if c.indoor %}зал{% else %}стадион{% endif %}</td><td class="mono">{{ c.results }}</td></tr>
+      {% empty %}<tr><td class="muted">В архиве пока нет.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+{% endif %}
+{% endblock %}

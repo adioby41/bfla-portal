@@ -15,7 +15,7 @@ from tests.test_start_lists import comp  # noqa: F401
 # Открыты всем по задумке: публичные страницы, онлайн, вход, инструкции, форма иностранца
 PUBLIC_GET = {
     "competitions:home", "competitions:detail", "athletes:registry", "athletes:detail", "athletes:schools",
-    "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "lynx:online",
+    "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "athletes:veterans", "lynx:online",
     "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
     "competitions:callroom_pdf", "media", "judging:home", "judging:registry", "judging:become",
     "password_reset", "password_reset_done", "password_reset_confirm", "password_reset_complete",
