@@ -26,6 +26,32 @@ def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
     return teams
 
 
+# Спортсмена с двумя областями в виде заявила только вторая область: её коэффициент (положение: вторая ×0,5)
+SECOND_ALONE = Decimal("0.5")
+
+
+def row_teams(row, competition: Competition) -> list[tuple[str, Decimal]]:
+    """Команды, которым идут очки старта: по принадлежности в виде (заявки обеих областей или правка секретаря),
+    только области, заявившие спортсмена в команду «к». Первая ×1, вторая ×0,5."""
+    if not row.region_id or competition.affiliation_mode == "school":
+        return teams_of(row.athlete, competition)
+    parts = [(row.region, row.participation)]
+    if row.region2_id:
+        parts.append((row.region2, row.region2_part or row.participation))
+    out = []
+    for i, (region, part) in enumerate(parts):
+        if part != "k":
+            continue
+        if len(parts) == 2:
+            coef = Decimal(1) if i == 0 else Decimal("0.5")
+        else:
+            athlete = row.athlete
+            second = athlete.region2_id == region.pk and athlete.region_id != region.pk
+            coef = SECOND_ALONE if second else Decimal(1)
+        out.append((region.name, coef))
+    return out
+
+
 def relay_team(item, competition: Competition) -> list[tuple[str, Decimal]]:
     """Эстафета приносит очки команде, заявившей её (область заявки), а не области первого участника."""
     org = item.entry_row.entry.organization
@@ -152,7 +178,7 @@ def collect_results(competition: Competition, official_only: bool = False) -> li
         group = event.discipline.group
         # места среди участников «к» по итоговому протоколу вида (с не попавшими в финал): личники и вне конкурса
         # места не занимают, равные места делят
-        items = [i for i in overall_items(event) if i.entry_row.participation == "k"]
+        items = [i for i in overall_items(event) if i.entry_row.scoring_part() == "k"]
         team_place = team_places(items)
         last = max(team_place.values(), default=0)  # последнее место вида: нужно для штрафов по местам
         d = event.discipline
@@ -163,7 +189,7 @@ def collect_results(competition: Competition, official_only: bool = False) -> li
                             place=team_place.get(item.pk), participation="k", rank=item.rank,
                             status=item.status, event_last=last,
                             record=item.record, voided=bool(item.void_reason),
-                            teams=relay_team(item, competition) if group == "relay" else teams_of(item.athlete, competition))
+                            teams=relay_team(item, competition) if group == "relay" else row_teams(item.entry_row, competition))
             out.append((result, item))
     return out
 
@@ -188,9 +214,12 @@ def points_by_item(competition: Competition) -> dict[int, Decimal]:
     """Очки, которые принёс результат команде: по таблице или местам, с коэффициентом разряда и бонусом за рекорд.
     Только участники «к»; результаты, места по которым ещё не определены, очков не дают."""
     scoring = scoring_for(competition)
-    out: dict[int, Decimal] = {}
+    out: dict[int, Decimal | list[Decimal]] = {}
     for result, item in collect_results(competition):
-        out[item.pk] = base_points(result, scoring)
+        points = base_points(result, scoring)
+        # две области или только вторая: очки каждой области, как в протоколах ЧРБ «4-2»
+        shares = [points * coef for _, coef in result.teams]
+        out[item.pk] = shares if points and (len(shares) > 1 or shares and shares[0] != points) else points
     return out
 
 

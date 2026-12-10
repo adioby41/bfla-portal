@@ -188,7 +188,7 @@ def order_key(item):
 
 
 def participation(item) -> str:
-    return {"k": "к", "l": "л"}.get(item.entry_row.participation, "в/к")
+    return item.entry_row.part_label
 
 
 def dob(athlete) -> str:
