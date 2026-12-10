@@ -1,4 +1,5 @@
-{% load protocol_tags %}<section class="card stack">
+{% load protocol_tags %}{% if matrix %}{% include "competitions/_team_matrix.html" %}{% endif %}
+<section class="card stack">
   {% for b in results_blocks %}
   <details class="entered-event" data-key="{{ b.event.pk }}">
     <summary><span>{{ b.event.short_label }}</span><span class="mono">{{ b.rows|length }}</span></summary>

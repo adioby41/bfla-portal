@@ -42,6 +42,9 @@ def event_key(code: str, group: str, distance: int | None, short_track: bool = F
     if code.startswith("combined-"):
         n = code.split("-")[1]
         return f"{n}борье{'шт' if code.endswith('-sh') or short_track else ''}"
+    if group == "relay":                # эстафеты 4×100 и 4×400 — нормы есть только в старой ЕСК (судейский xlsm)
+        m = re.match(r"^relay-4x(100|400)(-sh)?$", code)
+        return f"4х{m.group(1)}" if m else None
     if not distance:
         return None
     if group == "run":
@@ -65,6 +68,8 @@ def thresholds(key: str, sex: str, age_category: str, on: date | None = None) ->
                 rows = table.get(sheet or "", {}).get(sex, {}).get(k)
                 if rows:
                     return rows
+    if key.startswith("4х"):            # в ЕСК 2026 норм эстафет нет: старые
+        return _load(DATA).get("general", {}).get(sex, {}).get(key)
     return None
 
 

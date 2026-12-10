@@ -27,7 +27,7 @@ SHEETS = {"general": "разряды общие", "adult": "разряды вз�
           "youth": "разряды юноши", "youth_young": "разряды мл юноши"}
 FIELD = {"высота", "шест", "длина", "тройной", "ядро", "диск", "копье", "молот"}
 CM = {"высота", "шест"}
-SKIP = {"4х100", "4х400", "100+200+300+400"}
+SKIP = {"100+200+300+400"}
 DRAFT = ROOT / "docs" / "sources" / "esk_2026_draft_mcmk_ms.json"
 DRAFT_KMS = ROOT / "docs" / "sources" / "esk_2026_draft_kms_ranks.json"
 LOWER_RANKS = ["КМС", "1", "2", "3", "1юн", "2юн", "3юн"]

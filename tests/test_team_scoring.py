@@ -264,3 +264,37 @@ def test_team_places_like_chrb_protocols():
     # один круг: сход в конце, места подряд
     single = [item(1, F, 1), item(2, F, 3), item(3, F, None, "DNF")]
     assert team_places(single) == {1: 1, 2: 2}
+
+
+def test_relay_ranks_and_min_rank_like_chrb_indoor():
+    """ЧРБ в помещении 2026: «Витебская2» 3.33,08 — 2 разряд, при минимальном 1 разряде очков нет. Эстафета без
+    норм разрядов (например, шведская) очки получает без проверки разряда."""
+    from datetime import date
+
+    from apps.scoring.services import ranks
+
+    assert ranks.event_key("relay-4x400-sh", "relay", 1600, True) == "4х400"
+    assert ranks.rank_for("4х400", "M", "SEN", D("201.84"), date(2026, 2, 20)) == "1"
+    assert ranks.rank_for("4х400", "M", "SEN", D("213.08"), date(2026, 2, 20)) == "2"
+    scoring = Scoring(min_rank="1")
+    ranked = Result(athlete_id=1, event_id=1, place=8, rank="2", relay=True, relay_ranked=True, teams=[("В", D(1))])
+    assert base_points(ranked, scoring) == 0
+    other = Result(athlete_id=1, event_id=1, place=8, rank="", relay=True, teams=[("В", D(1))])
+    assert base_points(other, scoring) == 1
+
+
+def test_team_matrix_on_results_page_and_pdf_sheet(admin_client, comp):
+    """Командные результаты (команды × виды) на вкладке «Результаты» и в зачёте: только утверждённые виды."""
+    _enter_times(admin_client, comp)
+    comp.team_scoring = True
+    comp.save()
+    m = standings.team_matrix(comp, official_only=False)
+    assert m["columns"] and m["rows"]
+    row = m["rows"][0]
+    assert row["total"] == sum(sum(c) for c in row["cells"]) and row["count"] == sum(len(c) for c in row["cells"])
+    assert standings.team_matrix(comp, official_only=True)["rows"] == []      # пока ничего не утверждено
+    comp.events.update(results_official_at=timezone.now())
+    page = admin_client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
+    assert "Командные результаты" in page and "Кол. зачётов" in page
+    page = admin_client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=team").content.decode()
+    assert "Командные результаты" in page
