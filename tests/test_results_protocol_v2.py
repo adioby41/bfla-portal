@@ -191,3 +191,21 @@ def test_grid_same_columns_in_summary_and_heats():
     mid = result_doc._mid_cols(grid)
     assert sum(c.width for c in mid) == grid.mid
     assert [c.head for c in tail] == ["Разр.", "Уч.", "Очки"]
+
+
+def test_hundredths_with_thousandths_in_brackets():
+    assert result_doc.hundredths_text("7.873") == "7.88 (.873)"
+    assert result_doc.hundredths_text("7.880") == "7.88 (.880)"
+    assert result_doc.hundredths_text("1:52.995") == "1:53.00 (.995)"
+    assert result_doc.hundredths_text("59.999") == "60.00 (.999)"
+    assert result_doc.hundredths_text("7.88") == "7.88"
+    item = SimpleNamespace(result="7.873", status="", status_note="", thousandths=True)
+    assert str(result_doc.result_cell(item)).startswith("7.88<span")
+    dq = SimpleNamespace(result="DQ", status="DQ", status_note="TR16.8")
+    assert "TR16.8" in str(result_doc.result_cell(dq))
+
+
+def test_relay_lane_head():
+    ev = lambda d: SimpleNamespace(discipline=SimpleNamespace(distance_m=d))  # noqa: E731
+    assert result_doc.relay_lane_head({"has_lanes": False, "event": ev(800)}) == "Дор"
+    assert result_doc.relay_lane_head({"has_lanes": False, "event": ev(3200)}) == "Пор"

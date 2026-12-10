@@ -74,7 +74,7 @@
   <div class="runfoot">{% if b.partners_uri %}<div class="partners"><img src="{{ b.partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ b.doc.name }}</span><span class="pn"></span><span>Сформирован {{ b.doc.issued }}</span></div></div>
   <div class="kicker">Итоговый протокол</div>
   <div class="ev">
-    <h1>{{ b.title }}{% if b.badge %} <span class="spec">{{ b.badge }}</span>{% endif %}</h1>
+    <h1><span class="evt">{{ b.title }}</span>{% if b.badge %} <span class="spec">{{ b.badge }}</span>{% endif %}</h1>
     <div class="when">{% for d in b.days %}{{ d|date:"d.m.Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% with first=b.heats.0 %}{% if first.start_at %} · начало <b>{{ first.start_at|time:"H:i" }}</b>{% endif %}{% endwith %}</div>
   </div>
   {% if b.recs %}<div class="recs">{% for r in b.recs %}<span><span class="k">{{ r.label }}</span><b>{{ r.result }}</b>{% if r.holder %}<span class="dim">{{ r.holder }}</span>{% endif %}</span>{% endfor %}</div>{% endif %}
