@@ -348,7 +348,7 @@ footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-l
       <p class="sub">Чтобы итог был честным, каждый голос привязан к живому аккаунту и проверяется.</p>
       <div class="rules">
         <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4 3 11l6 2 2 7 3-4 5 4z"/></svg></div><h3>Вход через Telegram</h3><p>Подтверждаете аккаунт одной кнопкой. Telegram привязан к номеру телефона, поэтому второй голос с того же человека не пройдёт.</p></div>
-        <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></div><h3>Защита от накрутки</h3><p>Число входов и голосов с одного адреса ограничено. Если с одного адреса голосует много аккаунтов, федерация это видит и может снять подозрительные голоса до подведения итогов.</p></div>
+        <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></div><h3>Защита от накрутки</h3><p>С одного устройства голосует только один аккаунт Telegram. Число входов и голосов с одного адреса ограничено. Если с одного адреса голосует много аккаунтов, федерация это видит и может снять подозрительные голоса до подведения итогов.</p></div>
         <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><h3>Голос в каждой номинации</h3><p>Можно проголосовать во всех девяти номинациях, по одному разу в каждой. После подтверждения выбор изменить нельзя.</p></div>
       </div>
     </div>
@@ -498,7 +498,11 @@ sheet.addEventListener("click",e=>{
 
 /* live voting through /api when the page runs on vote.bfla.eu; otherwise a demo */
 const API={on:false,user:null,open:false,bot:"",msg:"",configured:false};
+/* метка устройства: сервер выдаёт её в cookie, копию держим в localStorage на случай очистки cookie */
+function devGet(){try{return localStorage.getItem("bfla_dev")||""}catch(e){return ""}}
+function devHdr(h){const d=devGet();if(d)h["X-Device"]=d;return h}
 function applyState(st){
+ if(st.device){try{localStorage.setItem("bfla_dev",st.device)}catch(e){}}
  API.user=st.user;API.open=st.open;API.bot=st.bot;API.msg=st.message||"";API.configured=st.configured;
  if(st.start)start=Date.parse(st.start);if(st.end)end=Date.parse(st.end);
  for(const k in votes)delete votes[k];
@@ -506,7 +510,7 @@ function applyState(st){
  authed=!!st.user;
 }
 async function api(path,body){
- const r=await fetch(path,{method:body?"POST":"GET",credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+ const r=await fetch(path,{method:body?"POST":"GET",credentials:"same-origin",headers:devHdr(body?{"Content-Type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
  let j={};try{j=await r.json()}catch(e){}
  if(j.state)applyState(j.state);else if(r.ok&&!j.ok&&j.votes)applyState(j);
  if(!r.ok)throw new Error(j.error||"Не получилось, попробуйте ещё раз");
@@ -521,7 +525,7 @@ function apiVoteFlow(pick){
  if(!API.user){
   if(!API.configured)return msgSheet("Вход пока не работает","Подключение Telegram ещё настраивается. Попробуйте позже.");
   openM(`<button class="close" aria-label="Закрыть">×</button><h3 id="m-title">Подтвердите голос</h3>
-   <p>Войдите через Telegram, чтобы голос засчитался. Один аккаунт может отдать один голос в каждой номинации.</p>${pick}
+   <p>Войдите через Telegram, чтобы голос засчитался. Один аккаунт и одно устройство — один голос в каждой номинации.</p>${pick}
    <div id="tg-slot" style="display:flex;justify-content:center;min-height:48px"></div><p class="fine" id="tg-err"></p>
    <div class="fine">Мы получаем только имя и номер аккаунта Telegram. Телефон не передаётся.</div>`);
   const sc=document.createElement("script");sc.async=true;sc.src="https://telegram.org/js/telegram-widget.js?22";
@@ -551,7 +555,7 @@ function thanks(){
 }
 const LIVE=!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&location.protocol!=="file:";
 async function retryState(){
- try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store"});
+ try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store",headers:devHdr({})});
   if(r.ok&&(r.headers.get("content-type")||"").includes("json")){applyState(await r.json());API.on=true;render();return true}}catch(e){}
  return false;
 }
@@ -559,7 +563,7 @@ async function boot(){
  try{const r=await fetch("nominations.json",{cache:"no-store"});
   if(r.ok){const j=await r.json();
    NOMS.splice(0,NOMS.length,...j.nominations.map(n=>({id:n.id,t:n.title,s:n.sub,coach:!!n.coach,p:n.nominees.map(x=>[x.name,x.discipline||"",x.id,x.photo||"",x.achievements||null])})));}}catch(e){}
- try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store"});
+ try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store",headers:devHdr({})});
   if(r.ok&&(r.headers.get("content-type")||"").includes("json")){applyState(await r.json());API.on=true;const nt=$(".note");if(nt)nt.hidden=true}}catch(e){}
  render();tick();
  afterLogin();
