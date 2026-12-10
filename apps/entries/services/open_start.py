@@ -18,6 +18,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import Organization, Region
+from apps.accounts.services.regions import guess_region_name
 from apps.athletes.models import Athlete
 from apps.competitions.models import Competition, CompetitionEvent
 from apps.protocols.models import Heat, HeatEntry
@@ -66,34 +67,64 @@ def split_name(text: str) -> tuple[str, str]:
     return last, parts[1] if len(parts) > 1 else ""
 
 
-def find_athlete(last: str, first: str, sex: str, year: int | None) -> Athlete | None:
-    """Спортсмен из базы федерации: фамилия, имя и пол совпали, год тоже, если известен. Только если такой один."""
+def find_athlete(last: str, first: str, sex: str, year: int | None, birth_date: date | None = None) -> Athlete | None:
+    """Спортсмен из базы федерации: фамилия, имя и пол совпали, год тоже, если известен. Только если такой один.
+    Если так не нашёлся, но известна полная дата рождения: тот же пол, та же дата и очень похожее ФИО
+    (опечатка «Тациеко»/«Тациенко», «София»/«Софья») — тоже только если такой один."""
     if not last:
         return None
-    query = (Athlete.objects.exclude(status__in=[Athlete.Status.GUEST, Athlete.Status.ARCHIVED])
-             .filter(last_name__iexact=last, sex=sex))
+    base = Athlete.objects.exclude(status__in=[Athlete.Status.GUEST, Athlete.Status.ARCHIVED])
+    query = base.filter(last_name__iexact=last, sex=sex)
     candidates = [a for a in query if _norm(a.first_name) == _norm(first)] if first else list(query)
     if year:
         candidates = [a for a in candidates if a.birth_date.year == year]
-    return candidates[0] if len(candidates) == 1 else None
+    if len(candidates) == 1:
+        return candidates[0]
+    if candidates or birth_date is None or not first:
+        return None
+    from difflib import SequenceMatcher
+
+    from apps.athletes.services.new_athletes import SIMILAR_RATIO, norm
+
+    me = norm(last) + norm(first)
+    similar = [a for a in base.filter(birth_date=birth_date, sex=sex)
+               if SequenceMatcher(None, norm(a.last_name) + norm(a.first_name), me).ratio() >= SIMILAR_RATIO]
+    return similar[0] if len(similar) == 1 else None
+
+
+def region_for_team(team: str) -> Region:
+    """Принадлежность участника без карточки по команде или городу («Пинск БОЦСДЮШОР» → Брестская).
+    Не поняли или иностранец — «Без принадлежности» (разряд РБ ему не ставится)."""
+    name = guess_region_name(team)
+    region = Region.objects.filter(name=name).first() if name else None
+    return region or guest_region()
 
 
 def get_athlete(last: str, first: str, sex: str, year: int | None = None,
-                birth_date: date | None = None) -> tuple[Athlete, bool]:
-    """Спортсмен из базы или участник без карточки (новый или уже заведённый раньше). Второе значение: из базы ли."""
+                birth_date: date | None = None, team: str = "") -> tuple[Athlete, bool]:
+    """Спортсмен из базы или участник без карточки (новый или уже заведённый раньше). Второе значение: из базы ли.
+    Участнику без карточки принадлежность ставится по команде (team), если её удалось понять."""
     year = year or (birth_date.year if birth_date else None)
-    found = find_athlete(last, first, sex, year)
+    found = find_athlete(last, first, sex, year, birth_date)
     if found is not None:
         return found, True
     guests = Athlete.objects.filter(status=Athlete.Status.GUEST, last_name__iexact=last, sex=sex)
     for guest in guests:
         if _norm(guest.first_name) == _norm(first) and (not year or guest.birth_year in (None, year)):
+            changed = []
             if year and guest.birth_year is None:
                 guest.birth_date = birth_date or date(year, 1, 1)
-                guest.save(update_fields=["birth_date"])
+                changed.append("birth_date")
+            if team and (guest.region_id is None or guest.region.name == GUEST_REGION):
+                region = region_for_team(team)
+                if region.name != GUEST_REGION:
+                    guest.region = region
+                    changed.append("region")
+            if changed:
+                guest.save(update_fields=changed)
             return guest, False
     guest = Athlete.objects.create(
-        last_name=last, first_name=first, sex=sex, status=Athlete.Status.GUEST, region=guest_region(),
+        last_name=last, first_name=first, sex=sex, status=Athlete.Status.GUEST, region=region_for_team(team),
         birth_date=birth_date or date(year or UNKNOWN_YEAR, 1, 1))
     return guest, False
 
@@ -242,7 +273,8 @@ def sync_from_lynx(event: CompetitionEvent | None, round_no: int, heat_no: int |
             last, first = split_name(r.get("name", ""))
             if not last:
                 continue
-            athlete, _ = get_athlete(last, first, event.sex if event.sex in ("M", "F") else "M")
+            athlete, _ = get_athlete(last, first, event.sex if event.sex in ("M", "F") else "M",
+                                     team=r.get("team") or "")
         try:
             add_participant(event, athlete, team=r.get("team") or team, bib=bib, heat=heat_no or 1,
                             lane=r.get("lane") or None, round_no=round_no)
@@ -439,7 +471,7 @@ def import_rows(competition: Competition, table: list[list[str]]) -> ImportRepor
             report.problems.append(f"Строка {line_no}: " + "; ".join(problems))
             continue
         athlete, from_db = get_athlete(last, first, event.sex if event.sex in ("M", "F") else (sex or "M"),
-                                       year, birth)
+                                       year, birth, team=cell("team"))
         try:
             add_participant(event, athlete, team=cell("team"), bib=_int(cell("bib")), heat=_int(cell("heat")),
                             lane=_int(cell("lane")))
@@ -561,7 +593,7 @@ def import_evt(competition: Competition, content: bytes) -> EvtReport:
                 a.affiliation = ""
             if athlete is None:
                 athlete, _ = get_athlete(a.last_name, a.first_name, sex,
-                                         a.birth_date.year if a.birth_date else None, a.birth_date)
+                                         a.birth_date.year if a.birth_date else None, a.birth_date, team=a.affiliation)
             try:
                 add_participant(event, athlete, team=a.affiliation, bib=a.bib, heat=parsed.heat,
                                 lane=a.position or None, round_no=parsed.round)
