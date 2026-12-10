@@ -104,6 +104,8 @@ class EntryRow(models.Model):
                                null=True, blank=True, related_name="+")
     region2 = models.ForeignKey("accounts.Region", verbose_name="вторая область в виде", on_delete=models.PROTECT,
                                 null=True, blank=True, related_name="+")
+    region_part = models.CharField("участие за первую область", max_length=2, choices=Participation.choices,
+                                   blank=True)
     region2_part = models.CharField("участие за вторую область", max_length=2, choices=Participation.choices,
                                     blank=True)
     region_manual = models.BooleanField("принадлежность в виде задана вручную", default=False)
@@ -129,20 +131,29 @@ class EntryRow(models.Model):
             return ""
         return self.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
 
+    @property
+    def first_part(self) -> str:
+        """Участие за первую область вида (строка заявки могла прийти от второй области)."""
+        return (self.region_part or self.participation) if self.region_id else self.participation
+
+    @property
+    def second_part(self) -> str:
+        return (self.region2_part or self.participation) if self.region2_id else ""
+
     def scoring_part(self) -> str:
         """Участие для командного зачёта: «к», если в команду его заявила хотя бы одна из областей вида."""
-        if self.region2_id and self.region2_part == self.Participation.TEAM:
+        if self.Participation.TEAM in (self.first_part, self.second_part):
             return self.Participation.TEAM
-        return self.participation
+        return self.first_part
 
     @property
     def part_label(self) -> str:
         """«к», «л», «в/к»; если области заявили по-разному — через косую черту, как «л/к»."""
         short = {"k": "к", "l": "л", "vk": "в/к"}
-        first = short.get(self.participation, "")
-        if self.region2_id and self.region2_part and self.region2_part != self.participation:
-            return f"{first}/{short.get(self.region2_part, '')}"
-        return first
+        first, second = self.first_part, self.second_part
+        if second and second != first:
+            return f"{short.get(first, '')}/{short.get(second, '')}"
+        return short.get(first, "")
 
     # Не идут в заявленные, выгрузку и старт: не отправлены, сняты, заменены, отклонены
     NOT_ENTERED = (Status.DRAFT, Status.REPLACED, Status.REMOVED, Status.REJECTED)
