@@ -5,6 +5,7 @@
 ширина в мм, класс) и строки с ячейками, чтобы забеги и финал были одной формы."""
 
 from dataclasses import dataclass, field
+import re
 from decimal import Decimal
 
 from django.utils.html import format_html
@@ -13,7 +14,7 @@ from django.utils.safestring import mark_safe
 MEDAL = {1: "g1", 2: "g2", 3: "g3"}
 PAGE_MM = 190                       # ширина листа A4 без полей
 PAD_MM = 0                           # ширины колонок в WeasyPrint включают отступы ячейки (box-sizing: border-box)
-NAME_MM, FIELD_NAME_MM, DOB_MM = 40, 50, 16   # одинаковые во всех таблицах: фамилия стоит на одном месте
+NAME_MM, FIELD_NAME_MM, DOB_MM = 40, 46, 16   # одинаковые во всех таблицах: фамилия стоит на одном месте
 
 LEGEND = [
     ("DNS", "не стартовал"), ("DNF", "не финишировал"), ("DQ", "дисквалифицирован (с пунктом правил)"),
@@ -104,7 +105,10 @@ def records_strip(event, box: list[dict]) -> list[dict]:
         year = (row.get("date") or "")[-4:]
         if year and label != "Лидер сезона":
             holder = f"{holder}, {year}" if holder else year
-        out.append({"label": label, "result": row["result"], "holder": holder})
+        result = str(row["result"])
+        if THOUSANDTHS.match(result):                       # лидер сезона с тысячными — до сотых
+            result = hundredths_text(result).split(" (")[0]
+        out.append({"label": label, "result": result, "holder": holder})
     order = {"Лидер сезона": 2}
     return sorted(out, key=lambda r: order.get(r["label"], 1 if "чемпионата" in r["label"] or "турнира" in r["label"] else 0))
 
@@ -179,11 +183,38 @@ def record_legend(mark: str) -> str:
     return "рекорд Беларуси" if mark == "NR" else f"рекорд Беларуси {mark[2:]}"
 
 
+THOUSANDTHS = re.compile(r"^(?P<head>(?:\d+:)*\d+)\.(?P<frac>\d{3})(?P<tail>\**)$")
+
+
+def hundredths_text(text: str) -> str:
+    """Время с тысячными в протоколе — сотые (округление вверх), тысячные в скобках: «7.873» → «7.88 (.873)»."""
+    m = THOUSANDTHS.match(text or "")
+    if not m:
+        return text
+    frac = int(m["frac"])
+    up = -(-frac // 10)                                   # вверх до сотых
+    head = m["head"]
+    if up == 100:                                         # 7.995 → 8.00
+        parts = head.split(":")
+        seconds = int(parts[-1]) + 1
+        if len(parts) > 1 and seconds == 60:
+            parts[-1], parts[-2] = "00", str(int(parts[-2]) + 1)
+        else:
+            parts[-1] = str(seconds).zfill(len(parts[-1]))
+        head, up = ":".join(parts), 0
+    return f"{head}.{up:02d}{m['tail']} (.{m['frac']})"
+
+
 def result_cell(item, mark: str = "", nr: str = "NR") -> str:
-    """Результат слева, отметка Q/q после цифр и не сдвигает их; рекорды — плашки."""
+    """Результат слева, отметка Q/q после цифр и не сдвигает их; рекорды — плашки.
+    DQ с пунктом правил: «DQ TR16.8»."""
     text = item.result or ""
     if item.status == "DQ" and item.status_note:
-        main = format_html('DQ <span class="dim dqn">{}</span>', item.status_note)
+        main = format_html('DQ <span class="dqn">{}</span>', item.status_note)
+    elif getattr(item, "thousandths", False):
+        m = THOUSANDTHS.match(text)
+        main = format_html('{}<span class="th"> (.{})</span>', hundredths_text(text).split(" (")[0], m["frac"]) if m \
+            else format_html("{}", text)
     else:
         main = format_html("{}", text)
     tail = mark_safe("")
@@ -318,7 +349,11 @@ def relay_members(item) -> list[dict]:
     """Состав по этапам; у эстафеты без заявок (одна запись на команду) фамилии берутся из графы команды
     стартового списка, если там перечислены участники («Белоусов, Заулицкий, Воложанин, Сидорович»)."""
     if item.is_relay:
-        return [{"name": a.full_name, "year": a.birth_year or ""} for a in item.relay_members]
+        from apps.entries.models import EntryRow
+
+        rows = EntryRow.objects.filter(entry_id=item.entry_row.entry_id, event_id=item.entry_row.event_id,
+                                       relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
+        return [_member(r.athlete, r.bib) for r in rows]
     text = getattr(item, "affiliation", "") or ""
     names = [n.strip() for n in text.split(",") if n.strip()]
     if len(names) >= 3 and all(len(n) <= 40 for n in names):
@@ -332,19 +367,33 @@ def _member_by_surname(item, surname: str) -> dict:
     from apps.protocols.models import HeatEntry
 
     if " " in surname:
-        return {"name": surname, "year": ""}
-    found = {h.athlete for h in HeatEntry.objects.filter(
-        heat__event__competition_id=item.heat.event.competition_id, athlete__last_name__iexact=surname,
-        athlete__first_name__gt="").select_related("athlete")[:5]}
+        return {"name": surname, "bib": "", "dob": ""}
+    found = {}
+    for h in HeatEntry.objects.filter(heat__event__competition_id=item.heat.event.competition_id,
+                                      athlete__last_name__iexact=surname, athlete__first_name__gt="",
+                                      ).select_related("athlete", "entry_row")[:10]:
+        found.setdefault(h.athlete_id, (h.athlete, h.entry_row.bib))
     if len(found) == 1:
-        a = found.pop()
-        return {"name": a.full_name, "year": a.birth_year or ""}
-    return {"name": surname, "year": ""}
+        athlete, bib = next(iter(found.values()))
+        return _member(athlete, bib)
+    return {"name": surname, "bib": "", "dob": ""}
+
+
+def _member(athlete, bib) -> dict:
+    return {"name": athlete.full_name, "bib": bib or "", "dob": dob(athlete)}
+
+
+def relay_lane_head(b) -> str:
+    """Эстафеты до 4×400 (и смешанные) бегут по дорожкам: «Дор»; 4×800 и длиннее — «Пор»."""
+    if b.get("has_lanes"):
+        return "Дор"
+    distance = getattr(getattr(b.get("event"), "discipline", None), "distance_m", None)
+    return "Дор" if distance and distance <= 1600 else "Пор"
 
 
 def relay_table(b, items, *, grid: Grid, points: bool = True, medals: bool = True, members: bool = True) -> Table:
     """Эстафета: строка команды, под ней состав в 4 ровные колонки (в сводной состав не пишем)."""
-    cols = [Col("М", PL_MM, "pl"), Col("Дор" if b["has_lanes"] else "Пор", LANE_MM, "c"),
+    cols = [Col("М", PL_MM, "pl"), Col(relay_lane_head(b), LANE_MM, "c"),
             Col("Команда" + (" · состав по этапам" if members else ""), None)] + _mid_cols(grid) + _tail_cols(grid)
     t = Table(cols, kind="relay")
     for item in items:
@@ -402,7 +451,7 @@ def _name_team(item, room: float) -> str:
     return format_html('<span{}>{}</span><span class="team">{}</span>', mark_safe(ncls), name, team)
 
 
-ATT_MM, FIELD_RES_MM = 9.1, 14
+ATT_MM, FIELD_RES_MM, ORDER_MM = 9.1, 14, 7
 
 
 def field_table(b, items, marks: dict, *, grid: Grid, wind: bool, shown: bool, points: bool = True,
@@ -410,15 +459,17 @@ def field_table(b, items, marks: dict, *, grid: Grid, wind: bool, shown: bool, p
     """Горизонтальные прыжки и метания: все попытки, ветер под каждой (на стадионе в прыжках).
     Квалификация и финал — одни колонки: фамилия с командой забирает остаток ширины."""
     n = 6
-    head = [Col("М", PL_MM, "pl"), Col("№", BIB_MM, "c"), Col("Фамилия, имя, команда", None), Col("Дата рожд.", DOB_MM)]
+    head = [Col("М", PL_MM, "pl"), Col("Пор", ORDER_MM, "c"), Col("№", BIB_MM, "c"), Col("Фамилия, имя, команда", None),
+            Col("Дата рожд.", DOB_MM)]
     # как у World Athletics: сначала итоговый результат (ветер под ним), потом попытки; разряд в конце
     mid = [Col("Результат", FIELD_RES_MM, "l")] + ([] if shown or not wind else [Col("Ветер", 10, "r")])
     att = [Col(str(k + 1), ATT_MM, "att") for k in range(n)] if shown else []
     t = Table(head + mid + att + _tail_cols(grid), kind="field")
-    room = t.widths()[2]
+    room = t.widths()[3]
     for item in items:
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
-                 _cell(_name_team(item, room), "nm"), _cell(dob(item.athlete), "num sm")]
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c dim"),
+                 _cell(item.entry_row.bib or "", "num c bib"), _cell(_name_team(item, room), "nm"),
+                 _cell(dob(item.athlete), "num sm")]
         res = result_cell(item, marks.get(item.entry_row_id, ""), grid.nr)
         if shown and wind and item.wind is not None:
             res = format_html("{}<i>{}</i>", res, wind_text(item.wind))
@@ -454,7 +505,8 @@ def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, g
     """Высота и шест: колонки как в остальных видах (фамилия фиксированной ширины), затем сетка высот;
     не влезающие высоты переносятся второй строкой."""
     values_head = list(heights) + (["ПО"] if jump_off else [])
-    head = [Col("М", PL_MM, "pl"), Col("№", BIB_MM, "c"), Col("Фамилия, имя, команда", FIELD_NAME_MM),
+    head = [Col("М", PL_MM, "pl"), Col("Пор", ORDER_MM, "c"), Col("№", BIB_MM, "c"),
+            Col("Фамилия, имя, команда", FIELD_NAME_MM),
             Col("Дата рожд.", DOB_MM), Col("Рез.", 13, "l")]
     tail = _tail_cols(grid)
     grid_mm = round(PAGE_MM - sum(c.width for c in head + tail), 2)
@@ -466,8 +518,8 @@ def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, g
     gcol = Col(_grid_html(values_head, per_line, "gh", col_mm), grid_mm, "grid")
     t = Table(head + [gcol] + tail, kind="height")
     for item in items:
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
-                 _cell(_name_team(item, FIELD_NAME_MM), "nm"), _cell(dob(item.athlete), "num sm"),
+        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c dim"),
+                 _cell(item.entry_row.bib or "", "num c bib"), _cell(_name_team(item, FIELD_NAME_MM), "nm"), _cell(dob(item.athlete), "num sm"),
                  _cell(result_cell(item, marks.get(item.entry_row_id, ""), grid.nr), "res")]
         values = list(getattr(item, "hj_cells", []))
         if jump_off:
