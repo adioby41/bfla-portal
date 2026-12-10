@@ -85,7 +85,7 @@ def meet_record_label(competition) -> str:
     return "Рекорд чемпионата" if competition.level == "championship" else "Рекорд турнира"
 
 
-def records_strip(event, box: list[dict]) -> list[dict]:
+def records_strip(event, box: list[dict], keep_empty: bool = False) -> list[dict]:
     """Полоса рекордов: Рекорд РБ (или ВНД для групп) · рекорд чемпионата/турнира · лидер сезона.
     box — строки records_box + рекорд турнира. Пустые («—») пропускаются."""
     from apps.athletes.services.records import season_label
@@ -94,7 +94,7 @@ def records_strip(event, box: list[dict]) -> list[dict]:
     season = season_label(event)
     out = []
     for row in box:
-        if not row or row.get("result") in (None, "", "—"):
+        if not row or (not keep_empty and row.get("result") in (None, "", "—")):
             continue
         label = row["label"]
         if label == season:
@@ -105,7 +105,7 @@ def records_strip(event, box: list[dict]) -> list[dict]:
         year = (row.get("date") or "")[-4:]
         if year and label != "Лидер сезона":
             holder = f"{holder}, {year}" if holder else year
-        result = str(row["result"])
+        result = str(row["result"] or "—")
         if THOUSANDTHS.match(result):                       # лидер сезона с тысячными — до сотых
             result = hundredths_text(result).split(" (")[0]
         out.append({"label": label, "result": result, "holder": holder})
@@ -849,6 +849,16 @@ def tech_stats(blocks) -> list[tuple[str, int]]:
 # команда, PB и SB; у нас ещё участие в командном зачёте. Разряда в стартовом нет (Дима, 10.12.2026).
 
 PB_MM = 15
+
+
+def start_records(event, box: list[dict]) -> list[dict]:
+    """Стартовый: в каждом виде рекорд РБ, рекорд чемпионата (турнира) и лидер сезона, прочерк если нет (Дима, 10.12.2026)."""
+    out = records_strip(event, box, keep_empty=True)
+    meet = meet_record_label(event.competition)
+    if not any(r["label"] == meet for r in out):
+        rb = sum(1 for r in out if r["label"] != "Лидер сезона")
+        out.insert(rb, {"label": meet, "result": "—", "holder": ""})
+    return out
 
 
 def start_lane_head(b) -> str:

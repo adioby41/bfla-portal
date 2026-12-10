@@ -113,7 +113,10 @@ def start_overview(request, competition_id):
     days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
             sorted(days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
     formed = start_lists.start_formed(competition)
+    from .services.judge_forms import GENERIC_FORMS
+
     return render(request, "protocols/start_overview.html", {
+        "judge_forms_generic": GENERIC_FORMS + [("td", "Чек-лист ТД"), ("referee", "Чек-лист рефери")],
         "competition": competition, "days": days, "start_formed": formed,
         "can_rebuild": is_federation_admin(request.user),
         "unformed": len(start_lists.unformed_events(competition)) if formed else 0})
@@ -1017,7 +1020,7 @@ def _start_sections(b) -> None:
         sections.append({"title": title, "heat": heat, "table": table, "count": len(items)})
     b["sections"] = sections
     b["badge"] = rd.implement_badge(event)
-    b["recs"] = rd.records_strip(event, b["records_box"])
+    b["recs"] = rd.start_records(event, b["records_box"])
     b["days"] = sorted({timezone.localtime(h.start_at).date() for h in heats if h.start_at})
     b["start_at"] = min((h.start_at for h in heats if h.start_at), default=None)
     b["count"] = sum(s["count"] for s in sections)
@@ -1694,6 +1697,75 @@ def combined_results(request, event_id):
         "program_text": event.combined_program or ", ".join(codes),
         "lynx_number": event.combined_lynx_from + index - 1 if event.combined_lynx_from and code else None,
     })
+
+
+@login_required
+def judge_forms_pdf(request, competition_id):
+    """Судейские бланки: формы соответствия электронных измерений, листы проверки снарядов, чек-листы ТД и рефери.
+    ?event=<id> — бланки одного вида."""
+    from apps.athletes.services.records import event_kg
+
+    from .services import judge_forms as jf
+    from .services import result_doc as rd
+
+    competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
+    events = list(competition.events.select_related("discipline", "age_group", "competition")
+                  .order_by("start_at", "lynx_number", "pk"))
+    one = request.GET.get("event", "")
+    if one.isdecimal():
+        events = [e for e in events if e.pk == int(one)]
+
+    def head(event, kind):
+        kg = event_kg(event)
+        return {"kind": kind, "event": event, "title": event_titles(event)[0], "badge": rd.implement_badge(event),
+                "start": timezone.localtime(event.start_at) if event.start_at else None,
+                "sex": {"M": "Муж", "F": "Жен"}.get(event.sex, "Смешанный"),
+                "kg": rd._kg_text(kg) if kg else ""}
+
+    forms = []
+    implements = {e.pk for e in jf.implement_events(events)}
+    personal = {e.pk for e in jf.personal_events(events)}
+    edm = {e.pk for e in jf.edm_events(events)}
+    for event in events:
+        if event.pk in personal:
+            forms.append({**head(event, "personal"), "rows": range(1, jf.PERSONAL_ROWS + 1),
+                          "pole": event.discipline.code in jf.VERTICAL})
+        if event.pk in implements:
+            forms.append({**head(event, "implements"), "columns": jf.implement_columns(event),
+                          "rows": range(1, jf.IMPLEMENT_ROWS + 1)})
+        if event.pk in edm:
+            forms.append(head(event, "edm"))
+        if event.discipline.is_relay:
+            teams = jf.relay_teams(event)
+            for i in range(0, len(teams), 2):
+                forms.append({**head(event, "relay"), "teams": teams[i:i + 2],
+                              "legs": range(1, event.discipline.relay_size + 1)})
+    if not one:
+        extra = [{"kind": k, "title": title} for k, title in jf.GENERIC_FORMS
+                 if k != "pf_tie" or jf.running_events(events)]
+        extra += [{"kind": "td", "title": "Технический делегат", "sections": jf.TD_CHECKLIST},
+                  {"kind": "referee", "title": "Рефери", "sections": jf.REFEREE_CHECKLIST}]
+        kind = request.GET.get("kind", "")
+        forms = [f for f in extra if f["kind"] == kind] if kind else forms + extra
+    context = {"competition": competition, "forms": forms, "pdf": True, "edm_rule": jf.EDM_RULE,
+               "edm_when": [("До начала вида", "от ожидаемого среднего результата", jf.EDM_POINTS),
+                            ("После вида", "от лучшего результата вида", jf.EDM_POINTS_AFTER)],
+               "edm_roles": jf.EDM_ROLES, "banned": jf.CALL_ROOM_BANNED, "shoe_photos": jf.SHOE_PHOTOS,
+               "implement_roles": ["Судья по снарядам", "Судья по снарядам", "Рефери"],
+               **_results_page_context(competition, [], start=True)}
+    now = timezone.localtime()
+    context["issued"] = f"{now:%d.%m.%Y} в {now:%H:%M}"
+    from .services.result_doc import file_code
+
+    name = f"{file_code(competition)}_AT-FORMS.pdf"
+    template = "protocols/judge_forms_pdf.html"
+    try:
+        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
+    except PdfUnavailable:
+        context["pdf"] = False
+        return render(request, template, context)
+    return pdf_file_response(content, name)
 
 
 def _touches_start(view):

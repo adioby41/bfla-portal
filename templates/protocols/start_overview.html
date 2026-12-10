@@ -29,6 +29,8 @@
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field" title="Технические виды для FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: технические (FieldLynx)</a>
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые протоколы</a>
     <a class="btn small" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические для судей</a>
+    <a class="btn small" href="{% url 'protocols:judge_forms_pdf' competition.pk %}" target="_blank">Бланки судей</a>
+    <span class="small muted">отдельно:{% for k, t in judge_forms_generic %} <a href="{% url 'protocols:judge_forms_pdf' competition.pk %}?kind={{ k }}" target="_blank">{{ t|lower }}</a>{% if not forloop.last %} ·{% endif %}{% endfor %}</span>
     <form method="post" action="{% url 'protocols:publish_start' competition.pk %}">{% csrf_token %}
       {% if competition.start_published_at %}<button class="btn small" name="action" value="hide" title="Опубликованы {{ competition.start_published_at|date:'d.m H:i' }}. Сейчас их видят все на вкладке «Стартовые»">Снять стартовые с публикации</button>
       {% else %}<button class="btn small" name="action" value="publish" title="Стартовые протоколы увидят все на странице соревнования, вкладка «Стартовые»">Опубликовать стартовые</button>{% endif %}
@@ -55,7 +57,7 @@
       <td class="mono">{% if r.first %}{{ e.n_entered }}{% endif %}</td>
       <td class="mono">{% if r.formed %}{{ r.started }}{% if r.first and r.started != e.n_entered and not e.multi_round %} <span class="issue warning">≠</span>{% endif %}{% else %}—{% endif %}</td>
       <td class="mono">{% if r.formed %}{{ r.heats }}{% else %}—{% endif %}</td>
-      <td>{% if r.formed %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}{% if r.round %}?round={{ r.round }}{% endif %}" target="_blank">Стартовый протокол</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}{% if r.round %}?round={{ r.round }}{% endif %}" target="_blank">Технический протокол</a>{% else %}<span class="muted small">не сформирован</span>{% endif %}</td>
+      <td>{% if r.formed %}<a class="small" href="{% url 'protocols:event_pdf' e.pk %}{% if r.round %}?round={{ r.round }}{% endif %}" target="_blank">Стартовый протокол</a> · <a class="small" href="{% url 'protocols:event_tech_pdf' e.pk %}{% if r.round %}?round={{ r.round }}{% endif %}" target="_blank">Технический протокол</a>{% if e.discipline.group in "jump_h throw relay" and e.discipline.group != "combined" or e.discipline.code == "pole-vault" %} · <a class="small" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?event={{ e.pk }}" target="_blank">Бланки</a>{% endif %}{% else %}<span class="muted small">не сформирован</span>{% endif %}</td>
     </tr>
     {% endwith %}{% endfor %}
   </table></div>

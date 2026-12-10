@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · результаты{% endblock %}
-{% block content %}
+{% block content %}{% load protocol_tags %}
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a> · <a href="{% url 'protocols:event' event.pk %}">старт</a></div>
@@ -171,13 +171,13 @@
         {% endif %}
         <td><input class="field" name="void-{{ item.pk }}" value="{{ item.void_reason }}" style="width:130px" placeholder="причина" aria-label="Снять очки"></td>
         <td><select class="field" name="status-{{ item.pk }}" aria-label="Статус"><option value="">—</option>{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></td>
-        {% if not is_field %}<td><input class="field" name="snote-{{ item.pk }}" value="{{ item.status_note }}" style="width:90px" placeholder="TR 16.8 / спр" aria-label="Пункт правил или «спр»" title="DQ — пункт правил (TR 16.8); DNF/DNS по справке врача — «спр»"></td>{% endif %}
+        {% if not is_field %}<td><input class="field" name="snote-{{ item.pk }}" value="{{ item.status_note }}" style="width:90px" list="dq-reasons" placeholder="TR16.8 / спр" aria-label="Пункт правил или «спр»" title="DQ — пункт правил (TR 16.8); DNF/DNS по справке врача — «спр»"></td>{% endif %}
         <td class="mono"><b>{{ item.result }}</b></td>
         <td class="mono">{{ item.rank }}</td>
         <td class="mono"><b>{{ item.place|default_if_none:"" }}</b></td>
       </tr>
       {% endfor %}
-    </table></div>
+    </table></div>{% dq_datalist %}
   </section>
   {% endfor %}
   {% include "protocols/_legend.html" %}

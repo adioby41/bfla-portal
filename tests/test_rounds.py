@@ -120,7 +120,8 @@ def test_bar_heights_in_start_tech_protocols_and_results_entry(db, admin_client,
     event.refresh_from_db()
     assert event.bar_heights == "1.60 1.65 1.70 1.75 1.80"
     start = admin_client.get(reverse("protocols:event_pdf", args=[event.pk])).content.decode()
-    assert "Подъём высот" in start and "1.60 – 1.65 – 1.70 – 1.75 – 1.80" in start
+    assert "Подъём высот" in start and "".join(f'<span class="c">{h}</span>' for h in
+                                              ("1.60", "1.65", "1.70", "1.75", "1.80")) in start   # ячейки, как у WA
     tech = admin_client.get(reverse("protocols:event_tech_pdf", args=[event.pk])).content.decode()
     assert ">1.65<" in tech and 'colspan="3"' in tech and "Заявл. высота" in tech
     results = admin_client.get(reverse("protocols:results", args=[event.pk])).content.decode()

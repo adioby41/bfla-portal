@@ -78,3 +78,15 @@ def test_start_pdfs_published_on_start_tab_and_info(admin_client, client, comp, 
     published.build_start(comp)
     assert not PublishedProtocol.objects.filter(competition=comp, kind="SL").exists()
     assert client.get(url).status_code == 404
+
+
+def test_start_shows_national_meet_record_and_season_leader_always(admin_client, comp):
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    from apps.protocols import views
+
+    run = comp.events.get(discipline__code="run-60")
+    block = views._round_blocks(run)[0]
+    views._start_sections(block)
+    labels = [r["label"] for r in block["recs"]]
+    assert labels[0].startswith("Рекорд РБ") and labels[-1] == "Лидер сезона"
+    assert result_doc.meet_record_label(comp) in labels and len(labels) == 3
