@@ -206,10 +206,15 @@ def _assign_ranks(event, items: list[HeatEntry]) -> None:
     # Снаряд или барьеры не своей группы (поле «вес снаряда» вида) — нормы группы этого снаряда
     category = ranks.implement_category(key, event.sex, event.implement) or event.age_group.category
     for item in items:
-        if item.status or not is_belarusian(item.athlete) or (illegal_wind and rules.wind_not_for_records(item.wind)):
+        value = item.result_value
+        if illegal_wind and rules.wind_not_for_records(item.wind):
+            # лучшая попытка с попутным больше +2,0: разряд по лучшей попытке с допустимым ветром
+            legal = [m for m, w in _valid_marks(item) if not rules.wind_not_for_records(w)] if d.group == "jump_h" else []
+            value = max(legal) if legal else None
+        if item.status or not is_belarusian(item.athlete) or value is None:
             item.rank = ""
         else:
-            item.rank = ranks.rank_for(key, event.sex, category, item.result_value, event.competition.start_date)
+            item.rank = ranks.rank_for(key, event.sex, category, value, event.competition.start_date)
 
 
 def _rank_group(group: str, items: list[HeatEntry]) -> None:

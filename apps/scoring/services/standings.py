@@ -6,7 +6,7 @@ from apps.competitions.models import Competition
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results as rules
 
-from .team import Result, Scoring, TeamTotal, base_points, score
+from .team import Result, Scoring, TeamTotal, base_points, rank_index, score
 
 
 def scoring_for(competition: Competition) -> Scoring:
@@ -59,8 +59,22 @@ def _final_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
 def overall_items(event) -> list[HeatEntry]:
     """Итоговый протокол вида: места финала, затем не попавшие в финал по результатам предыдущих кругов
     (WA: сначала выбывшие в полуфинале, затем в забегах; внутри круга по времени, все забеги вместе).
-    Для командного зачёта не используется: очки идут только по местам финала."""
+    По этим местам считается и командный зачёт (как в протоколах ЧРБ). Разряд — по лучшему результату вида
+    (за забег он тоже присваивается)."""
     heats = _event_heats(event)
+    items = _overall(event, heats)
+    best = {}
+    for h in heats:
+        for i in h.entries.all():
+            if i.rank and (i.entry_row_id not in best or rank_index(i.rank) < rank_index(best[i.entry_row_id])):
+                best[i.entry_row_id] = i.rank
+    for item in items:
+        if not item.status and best.get(item.entry_row_id):
+            item.rank = best[item.entry_row_id]
+    return items
+
+
+def _overall(event, heats: list[Heat]) -> list[HeatEntry]:
     items = sorted(_final_items(event, heats), key=lambda i: (i.place is None, i.place or 0))
     final_ids = {h.pk for h in heats if h.round == Heat.Round.FINAL}
     field = event.discipline.group in ("jump_h", "jump_v", "throw")
@@ -98,6 +112,28 @@ def overall_items(event) -> list[HeatEntry]:
     return items
 
 
+def team_places(items: list[HeatEntry]) -> dict[int, int]:
+    """Места для очков среди участников «к» (как в протоколах ЧРБ): личники и вне конкурса места не занимают;
+    равный результат — одно место, следующий идёт сразу за ним (3, 3, 4); финалист, сошедший или
+    дисквалифицированный в финале, занимает место после финалистов (очков не получает), не попавшие в финал — дальше."""
+    final = [i for i in items if i.heat.round == Heat.Round.FINAL]
+    multi = len(final) < len(items) and any(i.heat.round != Heat.Round.FINAL for i in items)
+    order = sorted((i for i in final if i.place and not i.status), key=lambda i: i.place)
+    if multi:
+        order += [i for i in final if not i.place or i.status]
+        order += sorted((i for i in items if i.heat.round != Heat.Round.FINAL and i.place and not i.status),
+                        key=lambda i: i.place)
+    out, slot, prev = {}, 0, None
+    for i in order:
+        key = (i.heat.round == Heat.Round.FINAL, i.place) if i.place and not i.status else None
+        if key is None or key != prev:
+            slot += 1
+        prev = key
+        if i.place and not i.status:
+            out[i.pk] = slot
+    return out
+
+
 def collect_results(competition: Competition, official_only: bool = False) -> list[tuple[Result, HeatEntry]]:
     """official_only: только виды, результаты которых утвердил секретарь (публичные страницы)."""
     out = []
@@ -105,14 +141,15 @@ def collect_results(competition: Competition, official_only: bool = False) -> li
         if official_only and event.results_official_at is None:
             continue
         group = event.discipline.group
-        items = _final_items(event)
-        last = max((i.place or 0 for i in items), default=0)  # последнее место вида: нужно для штрафов по местам
+        # места среди участников «к» по итоговому протоколу вида (с не попавшими в финал): личники и вне конкурса
+        # места не занимают, равные места делят
+        items = [i for i in overall_items(event) if i.entry_row.participation == "k"]
+        team_place = team_places(items)
+        last = max(team_place.values(), default=0)  # последнее место вида: нужно для штрафов по местам
         for item in items:
-            if item.entry_row.participation != "k":
-                continue
             result = Result(athlete_id=item.athlete_id, event_id=event.pk, relay=group == "relay",
                             combined=group == "combined",
-                            place=None if item.status else item.place, participation="k", rank=item.rank,
+                            place=team_place.get(item.pk), participation="k", rank=item.rank,
                             status=item.status, event_last=last,
                             record=item.record, voided=bool(item.void_reason),
                             teams=teams_of(item.athlete, competition))
@@ -131,7 +168,7 @@ def scored_rows(total: TeamTotal, items: dict[int, HeatEntry], competition: Comp
     rows = []
     for s in total.counted:
         item = items[id(s.result)]
-        rows.append({"athlete": item.athlete, "event": item.heat.event, "place": s.result.place, "rank": s.result.rank,
+        rows.append({"athlete": item.athlete, "event": item.heat.event, "place": item.place, "rank": s.result.rank,
                      "points": s.points, "record": s.result.record, "result": item.result})
     return rows
 

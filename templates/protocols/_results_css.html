@@ -65,6 +65,9 @@ table.grid { border-collapse: collapse; table-layout: fixed; }
 table.grid td { border: none; padding: 0.2mm 0; text-align: center; white-space: nowrap; overflow: visible; }
 table.grid td.gh { font-size: 6.4pt; font-weight: 700; color: #555; line-height: 1.15; }
 table.grid td.gc { font-size: 7pt; letter-spacing: -0.2pt; line-height: 1.2; }
+table.grid.two td { border-left: 0.5pt solid #c9cbd6; }
+table.grid.two td:first-child { border-left: none; }
+table.grid.two tr + tr td { border-top: 0.5pt solid #c9cbd6; }
 table.height th.h { font-size: 6.2pt; letter-spacing: 0; text-transform: none; }
 tr.team td { border-bottom: none; padding-bottom: 0.2mm; }
 td.relay-m { font-size: 7.2pt; color: #444; white-space: normal; padding-top: 0; }

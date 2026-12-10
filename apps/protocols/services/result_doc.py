@@ -530,7 +530,8 @@ def _grid_html(values: list[str], per_line: int, cls: str, col_mm: float = 8.2) 
         cells += f'<td class="{cls}"></td>' * (per_line - len(line))
         out.append(f"<tr>{cells}</tr>")
     cols = f'<col style="width:{col_mm}mm">' * per_line
-    return mark_safe(f'<table class="grid" style="width:{round(per_line * col_mm, 2)}mm"><colgroup>{cols}</colgroup>'
+    two = " two" if len(lines) > 1 else ""            # высоты в 2 строки: сетка линий, чтобы было видно что к чему
+    return mark_safe(f'<table class="grid{two}" style="width:{round(per_line * col_mm, 2)}mm"><colgroup>{cols}</colgroup>'
                      + "".join(out) + "</table>")
 
 
@@ -558,6 +559,7 @@ def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, g
         values = list(getattr(item, "hj_cells", []))
         if jump_off:
             values.append(item.jump_off_text if item.jump_off else "")
+        values += [""] * (n - len(values))
         cells.append(_cell(_grid_html(values, per_line, "gc", col_mm), "grid"))
         cells += _tail_cells(item, grid, points=points)
         t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
@@ -641,24 +643,60 @@ def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *,
 def combined_part_table(b, items, index: int, code: str, parts: dict, *, wind: bool, reaction: bool,
                         wind_here: bool = True) -> Table:
     """Протокол одного вида многоборья: место в виде, результат, ветер, очки, сумма и место после вида."""
-    cols = [Col("М", PL_MM, "pl"), Col("№", BIB_MM, "c"), Col("Фамилия, имя", NAME_MM), Col("Дата рожд.", DOB_MM),
-            Col("Команда", None), Col("Результат", RES_MM, "l")]
-    if wind:
-        cols.append(Col("Ветер", 10, "r"))
-    if reaction:
-        cols.append(Col("Реакция", REACT_MM, "r"))
-    cols += [Col("Очки", 11, "r"), Col("Сумма", 13, "r"), Col("М", PL_MM + 2, "r")]
-    t = Table(cols, kind="combined-part")
+    from types import SimpleNamespace
+
     rows = [(i, parts.get(i.pk, {}).get(index)) for i in items]
     rows = [(i, p) for i, p in rows if p is not None]
+    # серия попыток в технических видах: горизонтальные — колонки попыток, высота и шест — сетка высот
+    vertical = code in ("HJ", "PV")
+    horizontal = code in ("LJ", "SP", "DT", "JT")
+    n_att, heights = 0, []
+    if horizontal:
+        n_att = max([len(p.attempts) for _, p in rows if isinstance(p.attempts, list)] + [0])
+        n_att = max(n_att, 3) if n_att else 0
+    if vertical:
+        heights = sorted({Decimal(h) for _, p in rows if isinstance(p.attempts, dict) for h in p.attempts})
+    # с сеткой высот команда пишется под фамилией (как в высоте и шесте): место отдаётся высотам
+    cols = [Col("М", PL_MM, "pl"), Col("№", BIB_MM, "c"),
+            Col("Фамилия, имя, команда" if heights else "Фамилия, имя", NAME_MM), Col("Дата рожд.", DOB_MM)]
+    cols += [] if heights else [Col("Команда", None)]
+    cols += [Col("Результат", RES_MM, "l")]
+    cols += [Col(str(k + 1), ATT_MM, "att") for k in range(n_att)]
+    grid_cols = per_line = 0
+    col_mm = HEIGHT_COL_MM
+    tail = ([Col("Ветер", 10, "r")] if wind else []) + ([Col("Реакция", REACT_MM, "r")] if reaction else []) + \
+        [Col("Очки", 11, "r"), Col("Сумма", 13, "r"), Col("М", PL_MM + 2, "r")]
+    if heights:
+        # не влезает в строку — переносится, как в высоте и шесте
+        room = Table(cols + tail)._free() - PAD_MM
+        lines = max(1, -(-len(heights) * col_mm // max(room, col_mm)))
+        per_line = int(-(-len(heights) // lines))
+        grid_cols = per_line
+        cols.append(Col(_grid_html([f"{h:.2f}" for h in heights], per_line, "gh", col_mm), round(per_line * col_mm, 2),
+                        "grid"))
+    cols += tail
+    t = Table(cols, kind="combined-part")
     rows.sort(key=lambda r: (r[1].part_place is None, r[1].part_place or 0,
                              NO_PLACE_ORDER.get(r[1].status, 5), r[0].entry_row.bib or 0))
     for item, p in rows:
         name = item.athlete.full_name
         res = format_html('DQ <span class="dqn">{}</span>', p.status_note) if p.status == "DQ" and p.status_note \
             else (p.result or "")
-        cells = [_cell(p.part_place or "", "pl"), _cell(item.entry_row.bib or "", "num c bib"), _cell(name, name_cls(name)),
-                 _cell(dob(item.athlete), "num sm"), team_cell(getattr(item, "affiliation", "")), _cell(res, "res")]
+        cells = [_cell(p.part_place or "", "pl"), _cell(item.entry_row.bib or "", "num c bib")]
+        if heights:
+            cells += [_cell(_name_team(item, NAME_MM), "nm"), _cell(dob(item.athlete), "num sm")]
+        else:
+            cells += [_cell(name, name_cls(name)), _cell(dob(item.athlete), "num sm"),
+                      team_cell(getattr(item, "affiliation", ""))]
+        cells.append(_cell(res, "res"))
+        if n_att:
+            fake = SimpleNamespace(attempts=p.attempts if isinstance(p.attempts, list) else [], result=p.result)
+            for a in attempt_cells(fake, n_att, wind_here and code == "LJ"):
+                w = wind_here and code == "LJ"
+                cells.append(_cell(format_html("{}<i>{}</i>", a["m"], a["w"] or " ") if w else a["m"], a["cls"]))
+        if grid_cols:
+            got = {Decimal(h): c for h, c in (p.attempts.items() if isinstance(p.attempts, dict) else [])}
+            cells.append(_cell(_grid_html([got.get(h, "") for h in heights], per_line, "gc", col_mm), "grid"))
         if wind:
             cells.append(_cell(wind_text(p.wind) if wind_here and not p.status else "", "num r dim"))
         if reaction:

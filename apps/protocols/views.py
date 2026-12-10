@@ -680,6 +680,10 @@ def _results_sections(b, points) -> None:
             else:
                 table = rd.simple_table(b, items, grid=grid, points=points,
                                         head="Сумма" if group == "combined" else "Результат", medals=medals)
+            if not points:                                  # в забегах колонка очков пустая: без заголовка
+                for col in table.cols:
+                    if col.head == "Очки":
+                        col.head = ""
             title = "" if single else heat.label
             if not title and not single:
                 title = advance.round_name(event, rnd)
