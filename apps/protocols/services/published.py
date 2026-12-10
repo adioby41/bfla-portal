@@ -11,7 +11,7 @@ from django.core.files.base import ContentFile
 from ..models import ProtocolIssue, PublishedProtocol
 from . import documents
 
-VERSION = "rs-2026-12-10c"
+VERSION = "rs-2026-12-10d"
 BASE_URL = "https://portal.bfla.eu/"      # для ссылок внутри PDF; картинки и шрифты берутся с диска          # меняется вместе с шаблоном: старые файлы пересоберутся
 
 
@@ -23,10 +23,15 @@ def event_hash(event) -> str:
     return hashlib.sha1(repr(parts).encode()).hexdigest()
 
 
-def official_events(competition):
-    return (competition.events.select_related("discipline", "age_group", "competition")
-            .filter(results_official_at__isnull=False, heats__isnull=False).distinct()
-            .order_by("start_at", "lynx_number", "pk"))
+def official_events(competition) -> list:
+    """Утверждённые виды в порядке сборника (Дима, 10.12): бег, барьеры, препятствия, ходьба, эстафеты,
+    прыжки, метания, многоборье; внутри — по дистанции, мужчины раньше женщин, старшие раньше младших."""
+    from .result_doc import event_order_key
+
+    events = (competition.events.select_related("discipline", "age_group", "competition")
+              .filter(results_official_at__isnull=False, heats__isnull=False).distinct()
+              .order_by("start_at", "lynx_number", "pk"))
+    return sorted(events, key=event_order_key)
 
 
 def collection_hash(competition) -> str:

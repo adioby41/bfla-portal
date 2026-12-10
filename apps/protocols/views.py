@@ -956,7 +956,10 @@ def _events_for_pdf(competition, day, kind=None, official_only=False):
         events = events.filter(results_official_at__isnull=False)
     picked = [e for e in events if not day or (e.start_at and timezone.localtime(e.start_at).date().isoformat() == day)]
     if kind == ProtocolIssue.Kind.RESULTS:
-        return [_event_block(e) for e in picked]          # итоговый: все круги вида в одном протоколе
+        from .services.result_doc import event_order_key
+
+        # итоговый: все круги вида в одном протоколе, виды в порядке сборника (бег … многоборье)
+        return [_event_block(e) for e in sorted(picked, key=event_order_key)]
     return [b for e in picked for b in _round_blocks(e)]
 
 
