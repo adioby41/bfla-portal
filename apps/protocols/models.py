@@ -251,13 +251,14 @@ class RoundDraft(models.Model):
 
 
 class PublishedProtocol(models.Model):
-    """Готовый PDF итогового протокола для публики: вид (event) или весь сборник (event пусто).
+    """Готовый PDF для публики, итоговый (RS) или стартовый (SL): вид (event) или весь сборник (event пусто).
     Файл пересобирается, когда меняются результаты вида или шапка (source_hash)."""
 
     competition = models.ForeignKey("competitions.Competition", on_delete=models.CASCADE,
                                     related_name="published_protocols")
     event = models.ForeignKey(CompetitionEvent, on_delete=models.CASCADE, null=True, blank=True,
                               related_name="published_protocols")
+    kind = models.CharField("вид документа", max_length=2, default="RS")    # RS итоговый, SL стартовый
     name = models.CharField("имя файла", max_length=120)
     file = models.FileField("PDF", upload_to="protocols/published/")
     size = models.PositiveIntegerField("размер, байт", default=0)
@@ -265,9 +266,10 @@ class PublishedProtocol(models.Model):
     created_at = models.DateTimeField("сформирован", auto_now=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["competition", "event"], name="published_protocol_unique"),
-                       models.UniqueConstraint(fields=["competition"], condition=models.Q(event__isnull=True),
-                                               name="published_collection_unique")]
+        constraints = [models.UniqueConstraint(fields=["competition", "event", "kind"],
+                                               name="published_protocol_kind_unique"),
+                       models.UniqueConstraint(fields=["competition", "kind"], condition=models.Q(event__isnull=True),
+                                               name="published_collection_kind_unique")]
         verbose_name = "опубликованный протокол"
         verbose_name_plural = "опубликованные протоколы"
 

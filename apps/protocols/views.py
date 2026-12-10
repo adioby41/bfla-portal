@@ -34,6 +34,13 @@ def _organizer(request, obj=None):
         raise PermissionDenied("Это соревнование ведёт другой секретарь")
 
 
+def _start_changed(competition_id) -> None:
+    """Старт поменялся: PDF стартовых для публики пересобираются в фоне."""
+    from .services import published as _published
+
+    _published.schedule(competition_id)
+
+
 def _event_block(event: CompetitionEvent) -> dict:
     title, _ = event_titles(event)
     heats = list(
@@ -1513,7 +1520,7 @@ def public_event_protocol(request, competition_id, event_id):
     """Готовый PDF утверждённого вида: файл собран в фоне при утверждении, здесь только отдаётся с диска."""
     from .models import PublishedProtocol
 
-    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event_id=event_id,
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event_id=event_id, kind="RS",
                             competition__published=True, event__results_official_at__isnull=False)
     if not row.file:
         raise Http404("Протокол ещё готовится")
@@ -1523,10 +1530,40 @@ def public_event_protocol(request, competition_id, event_id):
 def public_collection(request, competition_id):
     from .models import PublishedProtocol
 
-    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event__isnull=True,
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event__isnull=True, kind="RS",
                             competition__published=True)
     if not row.file:
         raise Http404("Протокол ещё готовится")
+    return _published_file_response(row)
+
+
+def public_event_start(request, competition_id, event_id):
+    """Стартовый вида для публики: если состав поменялся после сборки, файл пересобирается тут же (один вид — секунды)."""
+    from .services import published
+
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+                              pk=event_id, competition_id=competition_id, competition__published=True,
+                              competition__start_published_at__isnull=False)
+    if not event.heats.exists():
+        raise Http404("Старт вида ещё не сформирован")
+    try:
+        row = published.start_protocol(event)
+    except PdfUnavailable:
+        raise Http404("PDF недоступен")
+    return _published_file_response(row)
+
+
+def public_start_collection(request, competition_id):
+    """Сборник стартовых: отдаётся готовый файл, устаревший пересобирается в фоне."""
+    from .models import PublishedProtocol
+    from .services import published
+
+    row = get_object_or_404(PublishedProtocol, competition_id=competition_id, event__isnull=True, kind="SL",
+                            competition__published=True, competition__start_published_at__isnull=False)
+    if not row.file:
+        raise Http404("Протокол ещё готовится")
+    if row.source_hash != published.start_collection_hash(row.competition):
+        published.schedule(competition_id)
     return _published_file_response(row)
 
 
@@ -1621,3 +1658,34 @@ def combined_results(request, event_id):
         "program_text": event.combined_program or ", ".join(codes),
         "lynx_number": event.combined_lynx_from + index - 1 if event.combined_lynx_from and code else None,
     })
+
+
+def _touches_start(view):
+    """После POST, меняющего старт (формирование, жеребьёвка, перестановки, круги), PDF стартовых пересобираются."""
+    from functools import wraps
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        response = view(request, *args, **kwargs)
+        if request.method == "POST":
+            competition_id = kwargs.get("competition_id")
+            if competition_id is None and kwargs.get("event_id"):
+                competition_id = CompetitionEvent.objects.filter(pk=kwargs["event_id"]).values_list(
+                    "competition_id", flat=True).first()
+            if competition_id:
+                _start_changed(competition_id)
+        return response
+    return wrapped
+
+
+build = _touches_start(build)
+publish_start = _touches_start(publish_start)
+redraw_event = _touches_start(redraw_event)
+move_entries = _touches_start(move_entries)
+set_joint = _touches_start(set_joint)
+toggle_rounds = _touches_start(toggle_rounds)
+set_heights = _touches_start(set_heights)
+set_advance = _touches_start(set_advance)
+build_by_rules = _touches_start(build_by_rules)
+next_round = _touches_start(next_round)
+drop_round = _touches_start(drop_round)

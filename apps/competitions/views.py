@@ -245,11 +245,12 @@ def detail(request, pk):
                        .values_list("athlete_id", "athlete__sex"))  # без order_by distinct считал бы строки заявок
         stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
                  "women": sum(1 for _, s in athletes if s == "F")}
-    results_protocol = None
+    results_protocol = start_protocol = None
     if tab == "info":
         from apps.protocols.services import published
 
         results_protocol = published.collection_tile(competition)
+        start_protocol = published.start_tile(competition)
     results_html = ""
     if tab == "results":
         results_html = mark_safe(_results_html(competition))  # HTML собран своим шаблоном с автоэкранированием
@@ -267,6 +268,7 @@ def detail(request, pk):
         "meet_table": meet_table,
         "results_html": results_html,
         "results_protocol": results_protocol,
+        "start_protocol": start_protocol,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
         "competition": competition,
         "tab": tab,

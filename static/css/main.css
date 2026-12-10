@@ -886,6 +886,9 @@ a.jg-stat:hover { background: #2C2D6B; }
 .team-matrix th.tm-sex { font-size: 12px; font-weight: 400; color: #6B6C85; }
 .team-matrix td.tm-cell { font-size: 13px; line-height: 1.25; vertical-align: top; min-width: 30px; }
 .team-matrix tr:nth-child(odd) td.tm-cell { background: #F7F7FB; }
+.doc-tile.start { background: #EEEEFB; }
+.start-pdf { margin: 6px 0 10px; }
+.start-pdf .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 36px; padding: 0 14px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; display: inline-flex; align-items: center; }
 
 /* Страница настроек соревнования: оглавление разделов, быстрая настройка, подсветка изменённых полей */
 .set-nav { position: sticky; top: 8px; z-index: 5; background: rgba(244,244,244,.92); backdrop-filter: blur(6px); padding: 8px; border-radius: 999px; }
