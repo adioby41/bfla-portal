@@ -2,6 +2,8 @@
 
 from decimal import Decimal
 
+from django.db.models import Prefetch
+
 from apps.competitions.models import Competition
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results as rules
@@ -49,9 +51,36 @@ def _has_result(heat) -> bool:
     return any(i.result_value is not None or i.status or i.attempts for i in heat.entries.all())
 
 
+def _entries_qs():
+    # области строки заявки и спортсмена одним запросом вместе с записями, а не по запросу на каждую строку
+    return HeatEntry.objects.select_related(
+        "entry_row__region", "entry_row__region2", "entry_row__entry__organization__region",
+        "athlete__region", "athlete__region2", "athlete__school")
+
+
+def _link_athletes(heats) -> None:
+    """Спортсмен строки заявки — тот же, что в записи забега: без отдельного запроса на row.athlete."""
+    for h in heats:
+        for i in h.entries.all():
+            if i.entry_row.athlete_id == i.athlete_id:
+                i.entry_row.athlete = i.athlete
+
+
 def _event_heats(event) -> list[Heat]:
-    return list(event.heats.prefetch_related("entries__entry_row", "entries__athlete__region",
-                                             "entries__athlete__region2", "entries__athlete__school"))
+    heats = list(event.heats.prefetch_related(Prefetch("entries", queryset=_entries_qs())))
+    _link_athletes(heats)
+    return heats
+
+
+def competition_heats(competition: Competition) -> dict[int, list[Heat]]:
+    """Забеги всех видов соревнования с записями: два запроса на всё соревнование вместо шести на каждый вид."""
+    heats = list(Heat.objects.filter(event__competition=competition).select_related("event__discipline", "event__age_group")
+                 .prefetch_related(Prefetch("entries", queryset=_entries_qs())))
+    _link_athletes(heats)
+    out: dict[int, list[Heat]] = {}
+    for h in heats:
+        out.setdefault(h.event_id, []).append(h)
+    return out
 
 
 def _final_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
@@ -76,12 +105,13 @@ def _final_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
     return items
 
 
-def overall_items(event) -> list[HeatEntry]:
+def overall_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
     """Итоговый протокол вида: места финала, затем не попавшие в финал по результатам предыдущих кругов
     (WA: сначала выбывшие в полуфинале, затем в забегах; внутри круга по времени, все забеги вместе).
     По этим местам считается и командный зачёт (как в протоколах ЧРБ). Разряд — по лучшему результату вида
     (за забег он тоже присваивается)."""
-    heats = _event_heats(event)
+    if heats is None:
+        heats = _event_heats(event)
     items = _overall(event, heats)
     best = {}
     for h in heats:
@@ -154,16 +184,24 @@ def team_places(items: list[HeatEntry]) -> dict[int, int]:
     return out
 
 
-def collect_results(competition: Competition, official_only: bool = False) -> list[tuple[Result, HeatEntry]]:
-    """official_only: только виды, результаты которых утвердил секретарь (публичные страницы)."""
+def collect_results(competition: Competition, official_only: bool = False,
+                    overall: dict | None = None) -> list[tuple[Result, HeatEntry]]:
+    """official_only: только виды, результаты которых утвердил секретарь (публичные страницы).
+    overall: уже посчитанные итоговые протоколы видов {event_id: overall_items}, чтобы не считать их второй раз."""
     out = []
+    heats = None
     for event in competition.events.select_related("discipline", "age_group"):
         if official_only and event.results_official_at is None:
             continue
         group = event.discipline.group
         # места среди участников «к» по итоговому протоколу вида (с не попавшими в финал): личники и вне конкурса
         # места не занимают, равные места делят
-        items = [i for i in overall_items(event) if i.entry_row.scoring_part() == "k"]
+        if overall is not None and event.pk in overall:
+            full = overall[event.pk]
+        else:
+            heats = competition_heats(competition) if heats is None else heats
+            full = overall_items(event, heats.get(event.pk, []))
+        items = [i for i in full if i.entry_row.scoring_part() == "k"]
         team_place = team_places(items)
         last = max(team_place.values(), default=0)  # последнее место вида: нужно для штрафов по местам
         d = event.discipline
@@ -208,12 +246,12 @@ def points_by_item(competition: Competition) -> dict[int, Decimal]:
     return out
 
 
-def team_matrix(competition: Competition, official_only: bool = True) -> dict:
+def team_matrix(competition: Competition, official_only: bool = True, overall: dict | None = None) -> dict:
     """Командные результаты как в судейском Excel ЧРБ: строки — команды, колонки — виды (м/ж), в клетке очки каждого
     зачётного результата команды в виде; затем всего, количество зачётов и место."""
     from apps.protocols.services.result_doc import event_order_key
 
-    pairs = collect_results(competition, official_only)
+    pairs = collect_results(competition, official_only, overall)
     totals = score([r for r, _ in pairs], scoring_for(competition))
     events = {item.heat.event_id: item.heat.event for _, item in pairs}
     used = {s.result.event_id for t in totals for s in t.counted}
