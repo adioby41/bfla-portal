@@ -281,6 +281,7 @@ def _cell(value, cls: str = "") -> dict:
 # в две строки, если не влезает в одну.
 
 PL_MM, LANE_MM, BIB_MM, RANK_MM, PART_MM, PTS_MM, REACT_MM, RES_MM = 7, 8, 9, 11, 7, 10, 13, 22   # «МСМК» влезает
+REGION_MM = 22                        # «Гродненская» узким шрифтом
 ROUND_MM = 15.5                       # колонка круга в сводной: результат и ветер под ним
 
 
@@ -290,6 +291,7 @@ class Grid:
     reaction: bool = False
     rounds: int = 0                   # кругов в сводной таблице
     nr: str = "NR"
+    region: bool = False              # спартакиада ДЮСШ: колонка «Область» после «Команда»
 
     @property
     def mid(self) -> float:
@@ -310,6 +312,8 @@ def _base_cols(b, grid: Grid, *, lane: bool, dob_col: bool = True, lane_head: st
     if dob_col:
         head.append(Col("Дата рожд.", DOB_MM))
     head.append(Col("Команда", None))                # остаток листа: колонки справа стоят на одном месте
+    if grid.region:
+        head.append(Col("Область", REGION_MM))
     return head, _tail_cols(grid)
 
 
@@ -324,7 +328,7 @@ def name_cls(name: str, room: float = NAME_MM) -> str:
     return "nm cond" if len(name) * 1.75 > room else "nm"
 
 
-def _person_cells(b, item, *, lane: bool, dob_col: bool = True) -> list[dict]:
+def _person_cells(b, item, *, lane: bool, dob_col: bool = True, grid: Grid | None = None) -> list[dict]:
     cells = [_cell(item.place if item.place is not None else "", "pl")]
     if lane:
         cells.append(_cell(item.position, "num c"))
@@ -334,6 +338,8 @@ def _person_cells(b, item, *, lane: bool, dob_col: bool = True) -> list[dict]:
     if dob_col:
         cells.append(_cell(dob(item.athlete), "num sm"))
     cells.append(team_cell(getattr(item, "affiliation", "")))
+    if grid is not None and grid.region:
+        cells.append(_cell(getattr(item, "region_text", ""), "tm"))
     return cells
 
 
@@ -368,7 +374,7 @@ def track_table(b, items, marks: dict, *, grid: Grid, points: bool = True, medal
     head, tail = _base_cols(b, grid, lane=True)
     t = Table(head + _mid_cols(grid) + tail, kind="track")
     for item in items:
-        cells = _person_cells(b, item, lane=True) + _mid_cells(item, grid, marks.get(item.entry_row_id, ""))
+        cells = _person_cells(b, item, lane=True, grid=grid) + _mid_cells(item, grid, marks.get(item.entry_row_id, ""))
         cells += _tail_cells(item, grid, points=points)
         t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
     return t
@@ -377,6 +383,8 @@ def track_table(b, items, marks: dict, *, grid: Grid, points: bool = True, medal
 def relay_team_name(item) -> str:
     """Команда эстафеты: с составом по этапам — область команды; без состава запись забега и есть команда
     («Могилев МогЦОР»). Графа team в заявке здесь не годится: в ней бывают тренеры."""
+    if getattr(item, "region_text", None) is not None and item.is_relay:
+        return getattr(item, "affiliation", "") or item.athlete.full_name   # спартакиада: команда-школа
     if item.is_relay and item.athlete.region_id:
         from apps.entries.models import EntryRow
 
@@ -438,12 +446,15 @@ def relay_lane_head(b) -> str:
 def relay_table(b, items, *, grid: Grid, points: bool = True, medals: bool = True, members: bool = True) -> Table:
     """Эстафета: строка команды, под ней состав в 4 ровные колонки (в сводной состав не пишем)."""
     cols = [Col("М", PL_MM, "pl"), Col(relay_lane_head(b), LANE_MM, "c"),
-            Col("Команда" + (" · состав по этапам" if members else ""), None)] + _mid_cols(grid) + _tail_cols(grid)
+            Col("Команда" + (" · состав по этапам" if members else ""), None)]
+    cols += ([Col("Область", REGION_MM)] if grid.region else []) + _mid_cols(grid) + _tail_cols(grid)
     t = Table(cols, kind="relay")
     for item in items:
         team = relay_team_name(item)
         cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c"),
-                 _cell(team, name_cls(team, 60))] + _mid_cells(item, grid, "")
+                 _cell(team, name_cls(team, 60))]
+        cells += [_cell(getattr(item, "region_text", ""), "tm")] if grid.region else []
+        cells += _mid_cells(item, grid, "")
         cells += _tail_cells(item, grid, points=points)
         people = relay_members(item) if members else []
         t.rows.append({"cls": _row_cls(item, "team" if people else "", medals=medals), "cells": cells,
@@ -453,7 +464,7 @@ def relay_table(b, items, *, grid: Grid, points: bool = True, medals: bool = Tru
 
 def relay_summary(b, overall, *, grid: Grid) -> Table:
     """Сводный протокол эстафеты по забегам: все команды по местам, без состава; полоски 1-2-3 только здесь."""
-    no_react = Grid(team=grid.team, reaction=False, rounds=grid.rounds, nr=grid.nr)
+    no_react = Grid(team=grid.team, reaction=False, rounds=grid.rounds, nr=grid.nr, region=grid.region)
     t = relay_table(b, overall, grid=no_react, members=False)
     if grid.reaction:                                  # ширина блока результата как в забегах
         t.cols[3] = Col("Результат", grid.mid, "l")
@@ -491,6 +502,8 @@ def attempts_shown(items) -> bool:
 
 def _name_team(item, room: float) -> str:
     name, team = item.athlete.full_name, getattr(item, "affiliation", "") or ""
+    if getattr(item, "region_text", ""):
+        team = f"{team} · {item.region_text}" if team else item.region_text   # в технике команда под фамилией
     ncls = ' class="cond"' if len(name) * 1.75 > room else ""
     return format_html('<span{}>{}</span><span class="team">{}</span>', mark_safe(ncls), name, team)
 
@@ -581,7 +594,7 @@ def simple_table(b, items, *, grid: Grid, head: str = "Результат", poin
     h, tail = _base_cols(b, grid, lane=False)
     t = Table(h + [Col(head, RES_MM, "l")] + tail, kind="simple")
     for item in items:
-        cells = _person_cells(b, item, lane=False) + [_cell(result_cell(item, "", grid.nr), "res")]
+        cells = _person_cells(b, item, lane=False, grid=grid) + [_cell(result_cell(item, "", grid.nr), "res")]
         cells += _tail_cells(item, grid, points=points)
         t.rows.append({"cls": _row_cls(item, medals=medals), "cells": cells})
     return t
@@ -633,7 +646,8 @@ def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *,
     for item in items:
         by = parts.get(item.pk, {})
         name = item.athlete.full_name
-        sub = " · ".join(x for x in (dob(item.athlete), getattr(item, "affiliation", "") or "") if x)
+        sub = " · ".join(x for x in (dob(item.athlete), getattr(item, "affiliation", "") or "",
+                                     getattr(item, "region_text", "") or "") if x)
         gone = _ordinal_gone(by) if item.status == "DNF" else ""
         who = format_html('<span class="{}">{}</span><span class="team">{}</span>{}', "cond" if len(name) * 1.75 > CB_NAME_MM else "",
                           name, sub, format_html('<span class="team gone">{}</span>', gone) if gone else "")
@@ -696,8 +710,10 @@ def combined_part_table(b, items, index: int, code: str, parts: dict, *, wind: b
         if heights:
             cells += [_cell(_name_team(item, NAME_MM), "nm"), _cell(dob(item.athlete), "num sm")]
         else:
-            cells += [_cell(name, name_cls(name)), _cell(dob(item.athlete), "num sm"),
-                      team_cell(getattr(item, "affiliation", ""))]
+            team = getattr(item, "affiliation", "") or ""
+            if getattr(item, "region_text", ""):
+                team = f"{team} · {item.region_text}"
+            cells += [_cell(name, name_cls(name)), _cell(dob(item.athlete), "num sm"), team_cell(team)]
         cells.append(_cell(res, "res"))
         if n_att:
             fake = SimpleNamespace(attempts=p.attempts if isinstance(p.attempts, list) else [], result=p.result)
@@ -729,7 +745,7 @@ def summary_table(b, overall, rounds: list[tuple[int, str]], by_round: dict, mar
     t = Table(head + mid + tail, kind="summary")
     last_final = max((i.place or 0) for i in overall if i.heat.round == 3) if any(i.heat.round == 3 for i in overall) else 0
     for item in overall:
-        cells = _person_cells(b, item, lane=True)
+        cells = _person_cells(b, item, lane=True, grid=grid)
         cells[1] = _cell("", "")                       # место «Дор» пустое: колонки как в финале и забегах
         for rnd, _ in rounds:
             src = by_round.get(rnd, {}).get(item.entry_row_id)

@@ -30,6 +30,13 @@
 <div class="stats">{% for k, v in stats %}<div><b>{{ v }}</b><span>{{ k }}</span></div>{% endfor %}</div>
 <div class="cols2">
   <div>
+    {% for g in team_groups %}
+    <h2>{{ g.title }}</h2>
+    <table><colgroup><col style="width:9mm"><col><col style="width:20mm"></colgroup>
+      <thead><tr><th class="pl">М</th><th>Команда</th><th class="r">Очки</th></tr></thead>
+      <tbody>{% for t in g.rows %}<tr class="{% if t.place == 1 %}g1{% elif t.place == 2 %}g2{% elif t.place == 3 %}g3{% endif %}"><td class="pl">{{ t.place }}</td><td class="nm">{{ t.team }}</td><td class="res r">{{ t.points }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endfor %}
     {% if team_totals %}
     <h2>Командный зачёт</h2>
     <table><colgroup><col style="width:9mm"><col><col style="width:20mm"></colgroup>
@@ -69,6 +76,24 @@
   <tbody>{% for r in matrix.rows %}<tr><td class="tmn">{{ r.team }}</td>{% for cell in r.cells %}<td class="tmv{% cycle '' ' alt' %}">{% for v in cell %}<div>{{ v }}</div>{% endfor %}</td>{% endfor %}<td class="tmt">{{ r.total }}</td><td class="tmk">{{ r.count }}</td><td class="tmk"><b>{{ r.place }}</b></td></tr>{% endfor %}</tbody>
 </table>
 </div>
+
+{% elif part == "schools" %}
+<div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
+<div class="kicker">Приложение</div>
+<div class="ev"><h1><span class="evt">Нумерация команд</span></h1><div class="when">согласно официальным протоколам соревнований</div></div>
+{% if school_teams %}
+<table class="w"><colgroup><col style="width:9mm"><col style="width:52mm"><col><col style="width:26mm"><col style="width:20mm"></colgroup>
+  <thead><tr><th class="c">№</th><th>Команда</th><th>Полное название учреждения</th><th>Область</th><th>Зачёт</th></tr></thead>
+  <tbody>{% for t in school_teams %}<tr><td class="num c">{{ t.number }}</td><td class="nm">{{ t.label }}</td><td class="sm">{{ t.full_name }}</td><td class="sm">{{ t.region }}</td><td class="sm dim">{{ t.category }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if personal_schools %}
+<h2 class="keep">Школы в личном первенстве</h2>
+<table class="w"><colgroup><col style="width:61mm"><col><col style="width:26mm"></colgroup>
+  <thead><tr><th>Команда (личное участие)</th><th>Полное название учреждения</th><th>Область</th></tr></thead>
+  <tbody>{% for x in personal_schools %}<tr><td class="nm">{{ x.name }}</td><td class="sm">{{ x.full_name }}</td><td class="sm">{{ x.region }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
 
 {% elif part == "roster" %}
 <div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
