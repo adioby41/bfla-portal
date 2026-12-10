@@ -53,7 +53,7 @@
 <h2>Содержание</h2>
 <table class="toc"><colgroup><col><col style="width:14mm"></colgroup>
   <thead><tr><th>Вид</th><th class="r">Стр.</th></tr></thead>
-  <tbody>{% for t in toc %}<tr><td>{{ t.title }}{% if t.badge %} <span class="spec sm">{{ t.badge }}</span>{% endif %}</td><td class="num r">{{ t.page }}</td></tr>{% endfor %}</tbody>
+  <tbody>{% for t in toc %}<tr><td><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.title }}{% if t.badge %} <span class="spec sm">{{ t.badge }}</span>{% endif %}</a></td><td class="num r"><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.page }}</a></td></tr>{% endfor %}</tbody>
 </table>
 
 {% elif part == "roster" %}
