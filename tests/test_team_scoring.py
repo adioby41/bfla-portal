@@ -224,6 +224,25 @@ def test_settings_image_blocks_describe_sizes(admin_client, comp):
     assert page.count('type="file"') >= 5 and 'class="imgfield"' in page      # три блока картинок и два файла документов
 
 
+def test_settings_page_grouped_by_sections(admin_client, comp):
+    """Настройки соревнования по разделам в порядке работы, с оглавлением и быстрой настройкой по типу."""
+    page = admin_client.get(reverse("competitions:manage_edit", args=[comp.pk])).content.decode()
+    titles = ["Основное", "Участники и заявки", "Команды и командный зачёт", "Протоколы и номера", "Онлайн и Lynx",
+              "Страница соревнования"]
+    positions = [page.index(f"<h2>{t}</h2>") for t in titles]
+    assert positions == sorted(positions)
+    for anchor in ("set-main", "set-entries", "set-team", "set-protocol", "set-live", "set-page"):
+        assert f'href="#{anchor}"' in page and f'id="{anchor}"' in page
+    assert 'data-preset="champ"' in page and 'data-preset="dyussh"' in page and 'data-preset="open"' in page
+    # каждое поле формы на странице ровно один раз
+    for name in ("team_scoring", "school_teams", "license_blocks", "lynx_live", "file_code", "affiliation_mode"):
+        assert page.count(f'name="{name}"') == 1, name
+    # у секретаря те же разделы зачёта и протоколов, без полей администратора и без пустых подписей
+    reg = admin_client.get(reverse("competitions:regulation", args=[comp.pk])).content.decode()
+    assert "Команды и командный зачёт" in reg and "Протоколы и номера" in reg
+    assert 'name="license_blocks"' not in reg and 'data-preset="open"' not in reg and "Заявку блокирует" not in reg
+
+
 def test_record_mark_is_removed_when_result_is_corrected(admin_client, comp):
     """Опечатка оператора (рекорд), потом исправление: отметка NR снимается; ручная отметка секретаря остаётся."""
     from apps.athletes.models import NationalRecord

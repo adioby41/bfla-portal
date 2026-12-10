@@ -1,0 +1,4 @@
+{# Оглавление настроек: разделы по порядку работы #}
+<nav class="tabs set-nav" aria-label="Разделы настроек">
+  {% for id, title in sections %}<a href="#{{ id }}">{{ title }}</a>{% endfor %}
+</nav>

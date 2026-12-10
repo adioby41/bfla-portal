@@ -1,0 +1,71 @@
+<script>
+  // Настройки соревнования: что от чего зависит и быстрая настройка по типу.
+  // Отключаются (не отправляются) только поля зачёта и лимитов при выключенном зачёте, как и раньше:
+  // форма сохраняет их прежние значения. Остальное лишь приглушается, чтобы не менять сохранение галочек.
+  (function () {
+    var form = document.getElementById("settings-form");
+    if (!form) return;
+    function el(n) { return form.querySelector("[name=" + n + "]"); }
+    function box(n) { var e = el(n); return e ? (e.closest("label") || e) : null; }
+    function dim(n, off) { var b = box(n); if (b) b.classList.toggle("is-off", off); }
+    var team = el("team_scoring"), system = el("scoring_system"), custom = el("scoring_custom");
+    var teamFields = ["scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank",
+                      "team_limit", "max_team_disciplines", "max_team_relays"];
+    function sync() {
+      var on = !team || team.checked;
+      teamFields.forEach(function (n) { var e = el(n); if (e) { e.disabled = !on; dim(n, !on); } });
+      ["scoring_relays_in_best", "school_teams"].forEach(function (n) { dim(n, !on); });
+      if (custom && system) {
+        var customOn = on && system.value === "custom";
+        custom.disabled = !customOn; dim("scoring_custom", !customOn);
+      }
+      var inBest = el("scoring_relays_in_best");
+      if (inBest && on) dim("scoring_relays", inBest.checked);
+      var school = el("school_teams");
+      dim("affiliation_mode", !!(school && school.checked));
+      var mode = el("entries_mode");
+      var open = !!(mode && mode.value === "open");
+      ["entries_open_at", "entries_deadline", "entries_public", "foreign_entries", "license_blocks",
+       "antidoping_blocks", "school_required"].forEach(function (n) { dim(n, open); });
+      var openNote = document.getElementById("open-mode-note");
+      if (openNote) openNote.hidden = !open;
+    }
+    form.addEventListener("change", sync); sync();
+
+    var PRESETS = {
+      champ: {values: {entries_mode: "entries", team_scoring: true, school_teams: false, scoring_system: "table1",
+                       scoring_relays_in_best: false, team_limit: 3, max_team_disciplines: 2, max_team_relays: 1,
+                       affiliation_mode: "region", license_blocks: true, antidoping_blocks: true},
+              check: "Сверьте с положением: сколько лучших результатов в зачёт (30 + 2, 35 + 3…), минимальный разряд (1 или 2)."},
+      dyussh: {values: {entries_mode: "entries", team_scoring: true, school_teams: true, scoring_system: "custom",
+                        scoring_custom: "8,7,6,5,4,3,2,1", scoring_min_rank: "", scoring_best_n: 12, scoring_relays: 0,
+                        scoring_relays_in_best: true, team_limit: 3, affiliation_mode: "school"},
+               check: "После сохранения добавьте школы-команды на странице «Команды». Число лучших результатов сверьте с положением (в манеже может отличаться)."},
+      personal: {values: {entries_mode: "entries", team_scoring: false, school_teams: false},
+                 check: "Командного зачёта, лимитов и участия «к» не будет."},
+      open: {values: {entries_mode: "open", team_scoring: false, school_teams: false},
+             check: "Команды не подают заявки: участников вносит секретарь из Excel, вручную или из Lynx."}
+    };
+    var note = document.getElementById("preset-note");
+    form.querySelectorAll("[data-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var p = PRESETS[btn.dataset.preset], changed = [];
+        form.querySelectorAll(".preset-hit").forEach(function (x) { x.classList.remove("preset-hit"); });
+        Object.keys(p.values).forEach(function (n) {
+          var e = el(n), v = p.values[n];
+          if (!e) return;
+          if (e.type === "checkbox") { if (e.checked === v) return; e.checked = v; }
+          else { if (String(e.value) === String(v)) return; e.value = v; }
+          changed.push(n); box(n).classList.add("preset-hit");
+        });
+        sync();
+        form.querySelectorAll("[data-preset]").forEach(function (b) { b.classList.toggle("on", b === btn); });
+        if (note) {
+          note.hidden = false;
+          note.textContent = (changed.length ? "Изменено полей: " + changed.length + ", они подсвечены. "
+                                             : "Все поля уже так и настроены. ") + p.check + " Затем нажмите «Сохранить».";
+        }
+      });
+    });
+  })();
+</script>

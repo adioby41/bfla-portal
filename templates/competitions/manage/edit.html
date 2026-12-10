@@ -15,17 +15,27 @@
   {% endif %}
 </section>
 
-<form method="post" enctype="multipart/form-data" class="stack">
+<form method="post" enctype="multipart/form-data" class="stack" id="settings-form">
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
-  <section class="card stack">
+  {% if form.errors %}<div class="flash error">Проверьте поля, отмеченные ниже.</div>{% endif %}
+  {% include "competitions/manage/_settings_nav.html" %}
+  {% include "competitions/manage/_settings_presets.html" with full=True %}
+
+  <section class="card stack set-sec" id="set-main">
     <h2>Основное</h2>
     <div class="form-grid">
       {% include "competitions/manage/_field.html" with field=form.name wide=True %}
       {% include "competitions/manage/_field.html" with field=form.level %}
       {% include "competitions/manage/_field.html" with field=form.season %}
+      {% include "competitions/manage/_field.html" with field=form.start_date %}
+      {% include "competitions/manage/_field.html" with field=form.end_date %}
+    </div>
+    <div class="sub">Место</div>
+    <div class="form-grid">
       {% include "competitions/manage/_field.html" with field=form.city %}
       {% include "competitions/manage/_field.html" with field=form.arena %}
+      {% include "competitions/manage/_field.html" with field=form.venue %}
       <details class="lbl wide" id="new-arena">
         <summary>Объекта нет в списке? Описать новый (<a href="{% url 'competitions:manage_venues' %}">все объекты</a>)</summary>
         <div class="form-grid" style="margin-top:10px">
@@ -38,80 +48,70 @@
           </div>
         </div>
       </details>
-      {% include "competitions/manage/_field.html" with field=form.venue %}
-      {% include "competitions/manage/_field.html" with field=form.start_date %}
-      {% include "competitions/manage/_field.html" with field=form.end_date %}
-      {% include "competitions/manage/_field.html" with field=form.entries_open_at %}
-      {% include "competitions/manage/_field.html" with field=form.entries_deadline %}
-      <div class="lbl wide">{{ form.secretaries.label|capfirst }}
-        <span class="muted small">Отмеченные ведут заявки, старт и результаты этого соревнования. Если никого не отметить, его ведёт любой организатор.</span>
-        {% for box in form.secretaries %}<label class="row-gap">{{ box.tag }} {{ box.choice_label }}</label>{% empty %}<span class="muted small">Пользователей с ролью «Организатор» пока нет.</span>{% endfor %}
-        {% for e in form.secretaries.errors %}<span class="issue error">{{ e }}</span>{% endfor %}
-      </div>
+    </div>
+    <div class="sub">Кто ведёт и кто видит</div>
+    <div class="lbl">{{ form.secretaries.label|capfirst }}
+      <span class="muted small">Отмеченные ведут заявки, старт и результаты этого соревнования. Если никого не отметить, его ведёт любой организатор.</span>
+      {% for box in form.secretaries %}<label class="row-gap">{{ box.tag }} {{ box.choice_label }}</label>{% empty %}<span class="muted small">Пользователей с ролью «Организатор» пока нет.</span>{% endfor %}
+      {% for e in form.secretaries.errors %}<span class="issue error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="check-row">
       {% include "competitions/manage/_field.html" with field=form.published %}
       {% include "competitions/manage/_field.html" with field=form.is_test %}
+    </div>
+  </section>
+
+  <section class="card stack set-sec" id="set-entries">
+    <h2>Участники и заявки</h2>
+    <div class="form-grid cols-3">
       {% include "competitions/manage/_field.html" with field=form.entries_mode %}
+      {% include "competitions/manage/_field.html" with field=form.entries_open_at %}
+      {% include "competitions/manage/_field.html" with field=form.entries_deadline %}
+    </div>
+    <div class="muted small" id="open-mode-note" hidden>Без заявок: сроки, видимость и допуск ниже не действуют. Дату «приём заявок до» всё равно нужно указать, на работу она не влияет.</div>
+    <div class="check-row">
       {% include "competitions/manage/_field.html" with field=form.entries_public %}
       {% include "competitions/manage/_field.html" with field=form.foreign_entries %}
     </div>
-  </section>
-  <section class="card stack">
-    <h2>По положению</h2>
-    <div class="sub">Командный зачёт</div>
-    {% include "competitions/manage/_field.html" with field=form.team_scoring %}
-    <div class="form-grid cols-3">
-      {% include "competitions/manage/_field.html" with field=form.scoring_system %}
-      {% include "competitions/manage/_field.html" with field=form.scoring_custom %}
-      {% include "competitions/manage/_field.html" with field=form.scoring_best_n %}
-      {% include "competitions/manage/_field.html" with field=form.scoring_relays %}
-      {% include "competitions/manage/_field.html" with field=form.scoring_relays_in_best %}
-      {% include "competitions/manage/_field.html" with field=form.scoring_min_rank %}
-    </div>
-    <div class="form-grid cols-3">
-      {% include "competitions/manage/_field.html" with field=form.team_limit %}
-      {% include "competitions/manage/_field.html" with field=form.max_team_disciplines %}
-      {% include "competitions/manage/_field.html" with field=form.max_team_relays %}
-    </div>
-    <div class="sub">Нагрудные номера</div>
-    <div class="form-grid cols-3">
-      {% include "competitions/manage/_field.html" with field=form.bib_from %}
-      {% include "competitions/manage/_field.html" with field=form.bib_to %}
-    </div>
-    <div class="sub">Принадлежность в протоколах</div>
-    <div class="form-grid cols-3">
-      {% include "competitions/manage/_field.html" with field=form.affiliation_mode %}
-      {% include "competitions/manage/_field.html" with field=form.school_teams %}
-    </div>
-    <div class="sub">Что блокирует заявку</div>
+    <div class="sub">Заявку блокирует</div>
     <div class="check-row">
       {% include "competitions/manage/_field.html" with field=form.license_blocks %}
       {% include "competitions/manage/_field.html" with field=form.antidoping_blocks %}
       {% include "competitions/manage/_field.html" with field=form.school_required %}
     </div>
+    <div class="muted small">Документ, просроченный на дату старта, блокирует заявку. Медсправка в системе не проверяется.</div>
   </section>
-  <section class="card stack">
-    <h2>Документы и контакты</h2>
-    <div class="form-grid">
-      {% include "competitions/manage/_field.html" with field=form.file_code %}
+
+  {% include "competitions/manage/_sec_team.html" %}
+  {% include "competitions/manage/_sec_protocol.html" with full=True %}
+
+  <section class="card stack set-sec" id="set-live">
+    <h2>Онлайн и Lynx</h2>
+    <div class="form-grid cols-3">
+      {% include "competitions/manage/_field.html" with field=form.lynx_live %}
+      {% include "competitions/manage/_field.html" with field=form.lynx_group %}
     </div>
+    {% if competition %}<div class="muted small">Ключ для Сборщика LIMIT на ноутбуках судей: <a href="{% url 'lynx:ingest' competition.pk %}">страница «Lynx»</a>.</div>{% endif %}
+  </section>
+
+  <section class="card stack set-sec" id="set-page">
+    <h2>Страница соревнования</h2>
     <div class="imgfields">
       {% include "competitions/manage/_image_field.html" with field=form.image current=competition.image specs=cover_specs %}
-      {% include "competitions/manage/_image_field.html" with field=form.protocol_logo current=competition.protocol_logo specs=logo_specs %}
-      {% include "competitions/manage/_image_field.html" with field=form.partners_image current=competition.partners_image specs=partners_specs wide=True %}
     </div>
+    <div class="form-grid">
+      {% include "competitions/manage/_field.html" with field=form.contacts wide=True %}
+    </div>
+    <div class="sub">Документы для скачивания</div>
     <div class="form-grid">
       {% include "competitions/manage/_field.html" with field=form.regulations %}
       {% include "competitions/manage/_field.html" with field=form.rules_file %}
       {% include "competitions/manage/_field.html" with field=form.schedule_file %}
       {% include "competitions/manage/_field.html" with field=form.records_file %}
-      {% include "competitions/manage/_field.html" with field=form.meet_records %}
       {% include "competitions/manage/_field.html" with field=form.photo_report_url %}
-      {% include "competitions/manage/_field.html" with field=form.lynx_live %}
-      {% include "competitions/manage/_field.html" with field=form.lynx_group %}
-      {% include "competitions/manage/_field.html" with field=form.contacts wide=True %}
     </div>
   </section>
-  <div class="row-gap"><button class="btn primary">{% if competition %}Сохранить{% else %}Создать и перейти к программе{% endif %}</button></div>
+  <div class="row-gap set-save"><button class="btn primary">{% if competition %}Сохранить{% else %}Создать и перейти к программе{% endif %}</button></div>
 </form>
 
 {% if competition %}
@@ -123,28 +123,7 @@
   </form>
 </section>
 {% endif %}
-<script>
-  // Командный зачёт выключен: настройки зачёта и лимиты недоступны; своя таблица очков только для системы «своя»
-  (function () {
-    var form = document.querySelector("form[enctype]");
-    if (!form) return;
-    var team = form.querySelector("[name=team_scoring]"), system = form.querySelector("[name=scoring_system]"),
-        custom = form.querySelector("[name=scoring_custom]");
-    var names = ["scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank",
-                 "team_limit", "max_team_disciplines", "max_team_relays"];
-    function sync() {
-      var on = team.checked;
-      names.forEach(function (n) {
-        var el = form.querySelector("[name=" + n + "]");
-        if (el) { el.disabled = !on; el.closest("label").classList.toggle("is-off", !on); }
-      });
-      var customOn = on && system.value === "custom";
-      custom.disabled = !customOn;
-      custom.closest("label").classList.toggle("is-off", !customOn);
-    }
-    team.addEventListener("change", sync); system.addEventListener("change", sync); sync();
-  })();
-</script>
+{% include "competitions/manage/_settings_js.html" %}
 <script>
   (function () {
     var kind = document.getElementById("id_new_arena_kind"), st = document.getElementById("na-stadium"), ind = document.getElementById("na-indoor");
