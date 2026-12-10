@@ -27,7 +27,7 @@ def registry(request):
     qs = (Athlete.objects.exclude(status=Athlete.Status.ARCHIVED)
           .exclude(Q(region__kind=Region.Kind.COUNTRY) & ~Q(region__name="Беларусь"))
           .select_related("region", "region2", "school"))
-    qs = public(qs, request.user)       # карточки без результатов скрыты до первого результата
+    qs = public(qs, request.user, whole_base=True)       # карточки без результатов скрыты до первого результата
     q = request.GET.get("q", "").strip()
     sex = request.GET.get("sex", "")
     region = request.GET.get("region", "")

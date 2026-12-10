@@ -1058,14 +1058,15 @@ def _points_text(value) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-def _team_matrix(competition) -> dict | None:
-    """Лист «Командные результаты» сборника: команды × виды, очки каждого зачётного результата."""
+def _team_matrix(competition, overall: dict | None = None) -> dict | None:
+    """Лист «Командные результаты» сборника: команды × виды, очки каждого зачётного результата.
+    overall: уже посчитанные итоговые протоколы видов (вкладка «Результаты»), чтобы не считать их заново."""
     if not competition.team_scoring:
         return None
     from apps.scoring.services import standings as team_standings
 
     try:
-        m = team_standings.team_matrix(competition, official_only=True)
+        m = team_standings.team_matrix(competition, official_only=True, overall=overall)
     except Exception:  # noqa: BLE001
         return None
     if not m["rows"]:

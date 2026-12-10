@@ -147,15 +147,16 @@ def _render_results(competition, official) -> str:
 
     from apps.protocols.services.published import ready_events
 
+    from apps.protocols.services.result_doc import order_key, status_note_text
+
     ready = ready_events(competition)
+    heats = team_standings.competition_heats(competition)     # все забеги соревнования за пару запросов
+    overall = {}                                               # итог вида считается один раз: и для блоков, и для зачёта
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
-        from apps.protocols.services.result_doc import order_key, status_note_text
-
-        rows = sorted((i for i in team_standings.overall_items(event) if i.result), key=order_key)
+        overall[event.pk] = team_standings.overall_items(event, heats.get(event.pk, []))
+        rows = sorted((i for i in overall[event.pk] if i.result), key=order_key)
         for item in rows:
-            if item.entry_row.athlete_id == item.athlete_id:
-                item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку
             item.aff = item.entry_row.affiliation(competition)
             item.status_extra = status_note_text(item.status, item.status_note)
         if rows:
@@ -165,7 +166,7 @@ def _render_results(competition, official) -> str:
 
     return render_to_string("competitions/_results.html", {
         "results_blocks": results_blocks,
-        "matrix": _team_matrix(competition),
+        "matrix": _team_matrix(competition, overall),
         "wa_top": wa_top_service.top10(competition, official_only=True),
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
     })
