@@ -137,3 +137,16 @@ def test_old_db_gets_device_column(tmp_path, vote, monkeypatch):
     monkeypatch.setattr(vote, "_conn", None)
     assert vote.cast_vote(2, "m", "b", device="dev2-123456789012") == (True, "")
     assert vote.results()
+
+
+def test_test_window(vote, monkeypatch):
+    monkeypatch.setattr(vote, "START", "2100-01-01T00:00:00+00:00")
+    monkeypatch.setattr(vote, "END", "2100-02-01T00:00:00+00:00")
+    assert vote.window_state()[0] is False
+    monkeypatch.setattr(vote, "TEST_START", "2000-01-01T00:00:00+00:00")
+    monkeypatch.setattr(vote, "TEST_END", "2099-01-01T00:00:00+00:00")
+    assert vote.window_state() == (True, "")
+    st = vote.state(None)
+    assert st["test"] and st["end"] == "2099-01-01T00:00:00+00:00"
+    monkeypatch.setattr(vote, "TEST_END", "2001-01-01T00:00:00+00:00")
+    assert vote.window_state()[0] is False and vote.state(None)["start"] == vote.START
