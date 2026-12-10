@@ -807,13 +807,54 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
         writer.append(BytesIO(part))
     if collection:
         _link_toc(writer, toc)
-    try:
-        writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)
-    except Exception:  # noqa: BLE001  не критично: файл просто будет больше
-        pass
+    _share_images(writer)
+    _compress(writer)
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
+
+
+def _compress(writer) -> None:
+    """Одинаковые объекты частей (картинки, шрифты) — один раз. pypdf 7: remove_duplicates/remove_unreferenced
+    (старые remove_identicals/remove_orphans бросают DeprecationError — из-за этого сборник весил 8 МБ)."""
+    try:
+        writer.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
+    except Exception:  # noqa: BLE001  не критично: файл просто будет больше
+        import logging
+
+        logging.getLogger(__name__).warning("PDF: не удалось убрать одинаковые объекты", exc_info=True)
+
+
+def _share_images(writer) -> None:
+    """Части сборника рендерятся отдельно, и каждая несёт свою копию логотипов. Одинаковые картинки
+    (с одинаковой маской прозрачности) заменяются ссылкой на первую; лишние копии уходят при сжатии."""
+    import hashlib
+
+    from pypdf.generic import NameObject
+
+    def digest(obj) -> str:
+        obj = obj.get_object()
+        mask = obj.get("/SMask")
+        return hashlib.sha1(obj._data + (mask.get_object()._data if mask is not None else b"")
+                            + repr((obj.get("/Width"), obj.get("/Height"))).encode()).hexdigest()
+
+    first = {}
+    for page in writer.pages:
+        resources = page.get("/Resources")
+        xobjects = resources.get_object().get("/XObject") if resources is not None else None
+        if xobjects is None:
+            continue
+        xobjects = xobjects.get_object()
+        for name in list(xobjects.keys()):
+            ref = xobjects.raw_get(name)
+            obj = ref.get_object()
+            if obj.get("/Subtype") != "/Image" or not hasattr(obj, "_data"):
+                continue
+            key = digest(obj)
+            if key in first:
+                xobjects[NameObject(name)] = first[key]
+            else:
+                first[key] = ref
 
 
 TOC_LINK = "https://toc.invalid/"
@@ -914,10 +955,7 @@ def _render_blocks(template, context, base_url) -> bytes:
     for block in blocks:
         part = render_pdf(template, {**context, "blocks": [block]}, base_url=base_url)
         writer.append(BytesIO(part))
-    try:
-        writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)   # логотипы не дублируются в файле
-    except Exception:  # noqa: BLE001  не критично: файл просто будет больше
-        pass
+    _compress(writer)
     out = BytesIO()
     writer.write(out)
     return out.getvalue()
@@ -926,7 +964,9 @@ def _render_blocks(template, context, base_url) -> bytes:
 def _bfla_logo_uri() -> str:
     from django.contrib.staticfiles import finders
 
-    path = finders.find("img/logo-bfla.svg")
+    # PNG 1840×520 (≈550 dpi на титуле): векторный SVG WeasyPrint рисует заново на каждом листе (~170 КБ на лист),
+    # а картинка встраивается один раз и повторяется ссылкой
+    path = finders.find("img/logo-bfla-print.png") or finders.find("img/logo-bfla.svg")
     return Path(path).as_uri() if path else ""
 
 
