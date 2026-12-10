@@ -18,6 +18,7 @@ PUBLIC_GET = {
     "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "athletes:veterans", "lynx:online",
     "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
     "competitions:callroom_pdf", "media", "judging:home", "judging:registry", "judging:become",
+    "judging:rules", "judging:rules_doc",
     "password_reset", "password_reset_done", "password_reset_confirm", "password_reset_complete",
 }
 # Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*).

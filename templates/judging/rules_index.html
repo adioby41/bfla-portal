@@ -1,0 +1,39 @@
+{% extends "judging/layout.html" %}
+{% block title %}Правила · Судейство · Портал БФЛА{% endblock %}
+{% block jg_rules %}on{% endblock %}
+{% block content %}
+<div class="jg-head">
+  <h1>Правила</h1>
+  <p>Правила соревнований World Athletics 2026 и руководства для судей WA, European Athletics и WMA на русском языке. Перевод полный: все пункты, примечания и толкования оригинала.</p>
+</div>
+<section class="card stack">
+  <form method="get" class="rb-search" role="search">
+    <label class="lbl">Поиск по всем правилам и руководствам
+      <input class="field" name="q" value="{{ q }}" placeholder="Например, фальстарт, ветромер, 17.3.1" minlength="3"></label>
+    <button class="jg-btn dark">Найти</button>
+  </form>
+  {% if q %}
+    {% if hits %}
+      <p class="muted">Найдено: {{ hits|length }}{% if hits|length >= 60 %} (показаны первые 60, уточните запрос){% endif %}</p>
+      <ol class="rb-hits">{% for h in hits %}
+        <li><a href="{% url 'judging:rules_doc' h.doc.slug %}#{{ h.anchor }}"><b>{{ h.doc.title }}</b>{% if h.section %} · {{ h.section }}{% endif %}</a>
+          <p>{{ h.before }}<mark>{{ h.match }}</mark>{{ h.after }}</p></li>{% endfor %}
+      </ol>
+    {% else %}<p class="muted">Ничего не нашлось. Попробуйте другое слово или номер пункта.</p>{% endif %}
+  {% endif %}
+</section>
+{% for code, title, docs in groups %}
+<section class="jg-section rb-group">
+  <h2>{{ title }}</h2>
+  <div class="rb-shelf">{% for d in docs %}
+    <a class="rb-book" href="{% url 'judging:rules_doc' d.slug %}">
+      <span class="org">{{ d.org }}</span>
+      <b>{{ d.title }}</b>
+      <span class="orig">{{ d.original }}</span>
+      {% if d.date and d.date != "не указана" and d.date != "без даты" %}<span class="date">{{ d.date }}</span>{% endif %}
+    </a>{% endfor %}
+  </div>
+</section>
+{% endfor %}
+<p class="jg-note">Перевод неофициальный, сделан для судей БФЛА. При расхождении действует английский оригинал на сайтах World Athletics, European Athletics и World Masters Athletics.</p>
+{% endblock %}
