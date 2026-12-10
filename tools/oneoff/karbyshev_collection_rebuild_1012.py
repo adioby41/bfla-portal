@@ -13,7 +13,7 @@ from apps.competitions.models import Competition
 from apps.protocols.models import PublishedProtocol
 from apps.protocols.services import published
 
-NEW = "rs-2026-12-10c"
+NEW = "rs-2026-12-10e"
 
 comps = list(Competition.objects.filter(name__icontains="Карбышев").order_by("-start_date"))
 print("соревнования:", [(c.pk, c.name, str(c.start_date)) for c in comps])
