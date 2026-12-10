@@ -113,6 +113,33 @@ def records_strip(event, box: list[dict]) -> list[dict]:
     return sorted(out, key=lambda r: order.get(r["label"], 1 if "чемпионата" in r["label"] or "турнира" in r["label"] else 0))
 
 
+# ─── порядок видов в сборнике ──────────────────────────────────────────────────────────────────────────
+# Дима, 10.12.2026: спринт, средние, выносливость, барьеры, препятствия, ходьба, эстафеты, длина, тройной,
+# высота, шест, ядро, молот, копьё, диск, многоборье.
+
+FIELD_ORDER = {"long-jump": 7, "triple-jump": 8, "high-jump": 9, "pole-vault": 10, "shot-put": 11, "hammer": 12,
+               "javelin": 13, "javelin-old": 13, "discus": 14}
+GROUP_ORDER = {"hurdles": 3, "steeple": 4, "walk": 5, "relay": 6, "combined": 15}
+SEX_ORDER = {"M": 0, "F": 1, "X": 2}
+AGE_ORDER = {"SEN": 0, "U23": 1, "U20": 2, "U18": 3, "U16": 4, "U14": 5}
+
+
+def event_order_key(event) -> tuple:
+    d = event.discipline
+    distance = d.distance_m or 0
+    if d.code in FIELD_ORDER:
+        rank = FIELD_ORDER[d.code]
+    elif d.group == "run":
+        rank = 0 if distance <= 400 else 1 if distance <= 1609 else 2       # спринт, средние, выносливость
+    else:
+        rank = GROUP_ORDER.get(d.group, 16)
+    if d.group == "combined":
+        distance = int("".join(ch for ch in d.code if ch.isdigit()) or 0)
+    age = getattr(getattr(event, "age_group", None), "category", "") or ""
+    return (rank, distance, SEX_ORDER.get(event.sex, 3), AGE_ORDER.get(age, 6),
+            event.start_at.timestamp() if event.start_at else 0, event.pk)
+
+
 # ─── таблицы ───────────────────────────────────────────────────────────────────────────────────────────
 
 @dataclass

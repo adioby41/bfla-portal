@@ -228,3 +228,23 @@ def test_collection_toc_links_go_to_pages(db, admin_client, comp):
                 dests.append(reader.get_page_number(annot["/Dest"][0].get_object()))
     assert dests and min(dests) >= 2
     assert reader.outline
+
+
+def test_collection_event_order():
+    from datetime import datetime
+
+    def ev(code, group, dist=None, sex="M", age="SEN", pk=1):
+        return SimpleNamespace(discipline=SimpleNamespace(code=code, group=group, distance_m=dist), sex=sex,
+                               age_group=SimpleNamespace(category=age), start_at=datetime(2026, 1, 1), pk=pk)
+
+    events = [ev("combined-7", "combined"), ev("discus", "throw"), ev("hammer", "throw"), ev("long-jump", "jump_h"),
+              ev("relay-4x200-sh", "relay", 800), ev("walk-5000", "walk", 5000), ev("steeple-2000", "steeple", 2000),
+              ev("hurdles-60", "hurdles", 60), ev("run-3000", "run", 3000), ev("run-800", "run", 800),
+              ev("run-60", "run", 60, "F", "U16"), ev("run-60", "run", 60, "F", "U18"), ev("run-60", "run", 60, "M", "U16"),
+              ev("pole-vault", "jump_v"), ev("triple-jump", "jump_h"), ev("high-jump", "jump_v"), ev("shot-put", "throw"),
+              ev("javelin", "throw")]
+    got = [(e.discipline.code, e.sex, e.age_group.category) for e in sorted(events, key=result_doc.event_order_key)]
+    assert [g[0] for g in got] == ["run-60", "run-60", "run-60", "run-800", "run-3000", "hurdles-60", "steeple-2000",
+                                   "walk-5000", "relay-4x200-sh", "long-jump", "triple-jump", "high-jump", "pole-vault",
+                                   "shot-put", "hammer", "javelin", "discus", "combined-7"]
+    assert got[:3] == [("run-60", "M", "U16"), ("run-60", "F", "U18"), ("run-60", "F", "U16")]
