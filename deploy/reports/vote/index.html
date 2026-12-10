@@ -150,11 +150,9 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .card.tilting{transition:transform .08s linear,border-color .3s}
 .card:hover .card-body{border-color:rgba(233,201,139,.55)}
 .pwrap{position:relative;transform-style:preserve-3d}
-.cut{position:absolute;right:-4%;bottom:0;height:116%;width:auto;max-width:none;pointer-events:none;transform:translateZ(50px);transform-origin:50% 100%;filter:drop-shadow(0 18px 22px rgba(3,6,18,.55)) drop-shadow(0 0 1px rgba(246,231,200,.35));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.cut{position:absolute;right:-14%;bottom:0;width:104%;height:auto;aspect-ratio:640/565;max-width:none;pointer-events:none;transform:translateZ(50px);transform-origin:50% 100%;filter:drop-shadow(0 18px 22px rgba(3,6,18,.55)) drop-shadow(0 0 1px rgba(246,231,200,.35));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
 .card:hover .cut{transform:translateZ(80px) scale(1.04)}
-.cut.wide{height:auto;width:124%;right:-12%}
-.cut.bust{height:60%;right:2%}
-@media (max-width:640px){.cut{height:110%;right:-2%}}
+
 .has-cut .init,.poster .ph{display:none}
 .shine{position:absolute;inset:0;border-radius:17px;pointer-events:none;background:radial-gradient(60% 50% at var(--gx,50%) var(--gy,0%),rgba(246,231,200,.18),transparent 70%);opacity:0;transition:opacity .3s;z-index:4}
 .card:hover .shine{opacity:1}
@@ -166,8 +164,10 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .poster::after{width:20%;height:14%;right:10%;bottom:30%;clip-path:polygon(0 100%,100% 0,70% 100%);background:#3b0715;opacity:.9}
 .poster .shard{position:absolute;width:30%;height:22%;left:50%;top:18%;background:#e04a7a;opacity:.35;clip-path:polygon(0 60%,100% 0,60% 100%)}
 .poster .init{position:absolute;inset:auto 0 22% 0;text-align:center;font:700 clamp(46px,6vw,70px)/1 var(--f-display);color:rgba(233,201,139,.16)}
-.poster .vert{position:absolute;left:10px;bottom:12px;writing-mode:vertical-rl;transform:rotate(180deg);font:600 clamp(18px,2.2vw,24px)/1 var(--f-cond);text-transform:uppercase;color:var(--gold);letter-spacing:.02em;max-height:88%}
-.poster .script{position:absolute;left:38px;bottom:14px;writing-mode:vertical-rl;transform:rotate(180deg);font:500 14px/1 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;color:var(--cream);opacity:.8;white-space:nowrap}
+.poster .vert{position:absolute;left:10px;bottom:12px;writing-mode:vertical-rl;transform:translateZ(90px) rotate(180deg);font:600 clamp(18px,2.2vw,24px)/1 var(--f-cond);text-transform:uppercase;color:var(--gold);letter-spacing:.02em;max-height:88%}
+.poster .vert.l{font-size:clamp(16px,1.8vw,20px)}
+.poster .vert.xl{font-size:clamp(14px,1.5vw,17px)}
+.poster .script{position:absolute;left:38px;bottom:14px;writing-mode:vertical-rl;transform:translateZ(90px) rotate(180deg);font:500 14px/1 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;color:var(--cream);opacity:.8;white-space:nowrap}
 .poster .script.long{font-size:12px}
 .poster .ph{position:absolute;right:10px;top:10px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--cream);opacity:.6}
 .card-body{position:relative;z-index:3;padding:14px 14px 16px;display:flex;flex-direction:column;gap:10px;flex:1;background:rgba(12,23,54,.72);border:1px solid var(--glass-line);border-radius:17px;backdrop-filter:blur(12px);transform:translateZ(1px);transition:border-color .3s}
@@ -177,7 +177,10 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .ach li{position:relative;padding-left:16px;font-size:14px;line-height:1.35;color:var(--ink)}
 @media (max-width:640px){.ach li{font-size:13px}}
 .ach li::before{content:"";position:absolute;left:2px;top:.45em;width:6px;height:6px;transform:rotate(45deg);background:var(--gold)}
-.ach b{color:var(--gold);font-weight:600}
+.ach b{color:var(--gold);font-weight:600;white-space:nowrap}
+.ach .tag{display:inline-block;font:600 10px/1 var(--f-cond);letter-spacing:.08em;font-style:normal;padding:3px 5px 2px;margin-left:3px;border-radius:4px;border:1px solid rgba(233,201,139,.45);color:var(--gold);vertical-align:1px}
+.legend{margin:-6px 0 18px;font-size:13px;color:var(--muted)}
+.legend i{font:600 11px/1 var(--f-cond);font-style:normal;letter-spacing:.08em;color:var(--gold);border:1px solid rgba(233,201,139,.45);border-radius:4px;padding:2px 5px 1px}
 .ach-h{font:600 12px/1 var(--f-cond);letter-spacing:.22em;text-transform:uppercase;color:var(--gold-deep)}
 .vote{appearance:none;cursor:pointer;border:1px solid rgba(233,201,139,.55);background:transparent;color:var(--gold);font:600 12px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;padding:15px 10px;min-height:44px;border-radius:999px;transition:background .2s,color .2s}
 .vote:hover:not([disabled]){background:var(--gold);color:#2a1a05}
@@ -200,7 +203,9 @@ h2{font-family:var(--f-display);font-weight:700;color:var(--gold);font-size:clam
 .rule .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(233,201,139,.12);color:var(--gold);margin-bottom:14px}
 
 footer{border-top:1px solid var(--glass-line);padding-block:32px;color:var(--muted);font-size:13px}
-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+footer .dev-logo{display:block;height:40px;width:auto;opacity:.85;transition:opacity .2s}
+footer .dev-logo-link:hover .dev-logo,footer .dev-logo-link:focus-visible .dev-logo{opacity:1}
 
 /* modal */
 .modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(3,6,18,.72);backdrop-filter:blur(8px)}
@@ -300,7 +305,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
           <div><b id="tm">00</b><small>минут</small></div>
           <div><b id="ts">00</b><small>секунд</small></div>
         </div>
-        <div class="timer-cap" id="timer-cap">До старта голосования, 12 декабря в 13:00</div>
+        <div class="timer-cap" id="timer-cap">До старта голосования, 14 декабря в 00:00</div>
     </div>
     <div class="hint" id="hint">ЛИСТАЙТЕ</div>
   </div></div>
@@ -308,12 +313,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <section id="stages">
     <div class="wrap">
       <h2>Как выбираем</h2>
-      <p class="sub">Федерация называет по пять претендентов в каждой номинации. Номинанты на «Тренера года» это личные тренеры спортсменов из номинаций «Легкоатлет года» и «Легкоатлетка года».</p>
+      <p class="sub">Федерация называет по пять претендентов в каждой номинации. Номинанты на «Тренера года» это личные тренеры спортсменов из номинаций «Легкоатлет года» и «Легкоатлетка года», их девять.</p>
       <div class="stages">
-        <div class="stage"><div class="n">ЭТАП 1</div><h3>Номинанты</h3><p>БФЛА определяет претендентов в девяти номинациях.</p></div>
-        <div class="stage now"><div class="n">ЭТАП 2</div><h3>Голосуют зрители</h3><p>С 13:00 12 декабря до 23:59 21 декабря на этом сайте.</p></div>
-        <div class="stage"><div class="n">ЭТАП 3</div><h3>Голосует Президиум</h3><p>23 декабря члены Президиума БФЛА выбирают своих лауреатов.</p></div>
-        <div class="stage"><div class="n">ЭТАП 4</div><h3>Лауреаты</h3><p>Итоги складываются 50 на 50. Победители получат денежные призы.</p></div>
+        <div class="stage"><div class="n">ЭТАП 1</div><h3>Номинанты</h3><p>Исполком БФЛА определяет претендентов в девяти номинациях.</p></div>
+        <div class="stage now"><div class="n">ЭТАП 2</div><h3>Голосуют зрители</h3><p>С 00:00 14 декабря до 23:59 22 декабря на этом сайте.</p></div>
+        <div class="stage"><div class="n">ЭТАП 3</div><h3>Голосует Президиум</h3><p>23 декабря члены Президиума БФЛА голосуют в девяти номинациях.</p></div>
+        <div class="stage"><div class="n">ЭТАП 4</div><h3>Лауреаты</h3><p>Подсчёт голосов: итоги складываются 50 на 50. 31 декабря объявляем победителей, они получат денежные призы.</p></div>
       </div>
       <div class="split">
         <div class="half"><b>50%</b><span>голосование на сайте</span></div>
@@ -326,6 +331,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div class="wrap">
       <h2>Номинации</h2>
       <p class="sub">В каждой номинации можно отдать один голос. Изменить выбор после подтверждения нельзя.</p>
+      <p class="legend"><i>PB</i> личный рекорд · <i>NR</i> рекорд Беларуси · <i>NU23R</i> <i>NU20R</i> рекорд Беларуси U23 и U20</p>
       <div class="tabs" role="tablist" id="tabs"></div>
       <div class="nomwrap"><span class="beam" id="beam"></span><div id="nom-swap" role="tabpanel" aria-labelledby="nom-title">
       <div class="nom-head">
@@ -342,15 +348,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <p class="sub">Чтобы итог был честным, каждый голос привязан к живому аккаунту и проверяется.</p>
       <div class="rules">
         <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4 3 11l6 2 2 7 3-4 5 4z"/></svg></div><h3>Вход через Telegram</h3><p>Подтверждаете аккаунт одной кнопкой. Telegram привязан к номеру телефона, поэтому второй голос с того же человека не пройдёт.</p></div>
-        <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></div><h3>Защита от накрутки</h3><p>Проверка «я не робот», лимиты по сети и устройству, ночной контроль всплесков. Подозрительные голоса федерация может снять до подведения итогов.</p></div>
-        <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>Тайна выбора</h3><p>Мы храним только идентификатор аккаунта, чтобы не принять голос дважды. Кто за кого голосовал, не публикуется.</p></div>
+        <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></div><h3>Защита от накрутки</h3><p>С одного устройства голосует только один аккаунт Telegram. Число входов и голосов с одного адреса ограничено. Если с одного адреса голосует много аккаунтов, федерация это видит и может снять подозрительные голоса до подведения итогов.</p></div>
+        <div class="rule"><div class="ic"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><h3>Голос в каждой номинации</h3><p>Можно проголосовать во всех девяти номинациях, по одному разу в каждой. После подтверждения выбор изменить нельзя.</p></div>
       </div>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap"><span>© Белорусская федерация лёгкой атлетики, 2026</span><span>vote.bfla.eu</span></div>
+  <div class="wrap"><span>© Белорусская федерация лёгкой атлетики, 2026</span><a class="dev-logo-link" href="https://www.instagram.com/dziamidzikdzmitry/" target="_blank" rel="noopener" title="Instagram Dziamidzik"><img class="dev-logo" src="img/developed-by-dziamidzik.webp" width="83" height="40" alt="developed by Dziamidzik"></a></div>
 </footer>
 
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-title">
@@ -360,29 +366,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script>
-const PHOTOS={"Никита Жигар":"img/zhigar.webp"};
+const PHOTOS={};
 const NOMS=[
- {id:"m",t:"Легкоатлет года",s:"Лучший спортсмен сезона среди мужчин",p:[
-  ["Матвей Волков","прыжок с шестом"],["Алексей Дудинский","бег на средние дистанции"],["Никита Жигар","бег на средние дистанции"],["Алексей Котковец","метание копья"],["Олег Томашевич","толкание ядра"]]},
- {id:"w",t:"Легкоатлетка года",s:"Лучшая спортсменка сезона",p:[
-  ["Карина Демидик","прыжок в высоту"],["Алёна Дубицкая","толкание ядра"],["Юлия Котковец","спринт"],["Елена Томашевич","барьерный бег"],["Татьяна Холодович","метание копья"]]},
- {id:"c",t:"Тренер года",s:"Личные тренеры номинантов в главных номинациях",p:[
-  ["Константин Волков","тренер"],["Валерий Губкин","тренер"],["Владимир Демянчук","тренер"],["Валентин Курдюк","тренер"],["Валерий Оксенчук","тренер"],["Григорий Синицын","тренер"],["Борис Хаткевич","тренер"]],coach:true},
- {id:"m23",t:"Восходящая звезда. Мужчины U23",s:"Спортсмены до 23 лет",p:[
-  ["Евгений Бриги","толкание ядра"],["Матвей Волков","прыжок с шестом"],["Денис Галух","тройной прыжок"],["Никита Жигар","бег на средние дистанции"],["Ярослав Климов","бег"]]},
- {id:"w23",t:"Восходящая звезда. Женщины U23",s:"Спортсменки до 23 лет",p:[]},
- {id:"m20",t:"Восходящая звезда. Юниоры U20",s:"Спортсмены до 20 лет",p:[]},
- {id:"w20",t:"Восходящая звезда. Юниорки U20",s:"Спортсменки до 20 лет",p:[]},
- {id:"m18",t:"Восходящая звезда. Юноши U18",s:"Спортсмены до 18 лет",p:[]},
- {id:"w18",t:"Восходящая звезда. Девушки U18",s:"Спортсменки до 18 лет",p:[]}
+ {id:"m",t:"Легкоатлет года",s:"Лучший спортсмен сезона среди мужчин",p:[["Максим Андралойть","десятиборье","maksim-andraloyt","img/n/andraloyt-maksim.webp",["Десятиборье <b>8310 очков</b> <i class=\"tag\">PB</i>", "Победитель Кубка сильнейших спортсменов", "Чемпион РБ"]],["Матвей Волков","прыжок с шестом","matvey-volkov","img/n/volkov-matvey.webp",["Прыжок с шестом <b>6.01</b> <i class=\"tag\">NR</i>", "Чемпион РБ", "Обладатель четвёртого результата сезона в мире", "Рекордсмен Республики Беларусь"]],["Анатолий Гомелев","спортивная ходьба 10000 м","anatoliy-gomelev","img/n/gomelev-anatoliy.webp",["Спортивная ходьба 10000 м <b>38:41.47</b> <i class=\"tag\">NR</i>", "Чемпион РБ", "Обладатель шестого результата сезона в Европе", "Рекордсмен Республики Беларусь"]],["Алексей Котковец","метание копья","aleksey-kotkovets","img/n/kotkovets-aleksey.webp",["Метание копья <b>85.65</b>", "Победитель Кубка сильнейших спортсменов", "Чемпион РБ", "Обладатель третьего результата сезона в Европе"]],["Александр Шиманович","метание молота","aleksandr-shimanovich","img/n/shimanovich-aleksandr.webp",["Метание молота <b>77.21</b>", "Серебряный призёр Кубка сильнейших спортсменов", "Чемпион РБ"]]]},
+ {id:"w",t:"Легкоатлетка года",s:"Лучшая спортсменка сезона среди женщин",p:[["Елизавета Валуева","прыжок в высоту","elizaveta-valueva","img/n/valueva-elizaveta.webp",["Прыжок в высоту <b>1.94</b>", "Чемпионка РБ", "Обладательница девятого результата сезона в Европе"]],["Анастасия Маслова","метание молота","anastasiya-maslova","img/n/maslova-anastasiya.webp",["Метание молота <b>77.67</b> <i class=\"tag\">PB</i>", "Победительница Открытого Кубка РБ по длинным метаниям", "Лидер сезона в Европе"]],["Карина Таранда","прыжок в высоту","karina-taranda","img/n/taranda-karina.webp",["Прыжок в высоту <b>1.94</b>", "Серебряный призёр Кубка сильнейших спортсменов", "Обладательница девятого результата сезона в Европе"]],["Елена Томашевич","метание молота","elena-tomashevich","img/n/tomashevich-elena.webp",["Метание молота <b>73.67</b>", "Серебряный призёр Кубка сильнейших спортсменов", "Чемпионка РБ"]],["Алина Ющенко","спортивная ходьба 21.097 км","alina-yuschenko","img/n/yuschenko-alina.webp",["Спортивная ходьба 21.097 км <b>1:33:43</b> <i class=\"tag\">PB</i>", "Чемпионка РБ", "Обладательница восьмого результата сезона в Европе"]]]},
+ {id:"c",t:"Тренер года",s:"Личные тренеры номинантов в главных номинациях",coach:true,p:[["Василий Борсук","тренер","vasiliy-borsuk","img/n/borsuk-vasiliy.webp",["Личный тренер <b>Елизаветы Валуевой</b>", "Прыжок в высоту"]],["Константин Волков","тренер","konstantin-volkov","img/n/volkov-konstantin.webp",["Личный тренер <b>Матвея Волкова</b>", "Прыжок с шестом"]],["Виктор Гинько","тренер","viktor-ginko","img/n/ginko-viktor.webp",["Личный тренер <b>Анатолия Гомелева</b>", "Спортивная ходьба 10000 м"]],["Валерий Губкин","тренер","valeriy-gubkin","img/n/gubkin-valeriy.webp",["Личный тренер <b>Александра Шимановича</b> и <b>Елены Томашевич</b>", "Метание молота"]],["Валентин Курдюк","тренер","valentin-kurdyuk","img/n/kurdyuk-valentin.webp",["Личный тренер <b>Карины Таранда</b>", "Прыжок в высоту"]],["Павел Мелешко","тренер","pavel-meleshko","img/n/meleshko-pavel.webp",["Личный тренер <b>Алексея Котковца</b>", "Метание копья"]],["Игорь Сиводедов","тренер","igor-sivodedov","img/n/sivodedov-igor.webp",["Личный тренер <b>Максима Андралойтя</b>", "Десятиборье"]],["Николай Сипчук","тренер","nikolay-sipchuk","img/n/sipchuk-nikolay.webp",["Личный тренер <b>Алины Ющенко</b>", "Спортивная ходьба 21.097 км"]],["Игорь Цицорин","тренер","igor-tsitsorin","img/n/tsitsorin-igor.webp",["Личный тренер <b>Анастасии Масловой</b>", "Метание молота"]]]},
+ {id:"m23",t:"Восходящая звезда. Мужчины U23",s:"Спортсмены до 23 лет",p:[["Матвей Волков","прыжок с шестом","matvey-volkov","img/n/volkov-matvey.webp",["Прыжок с шестом <b>6.01</b> <i class=\"tag\">NR</i> <i class=\"tag\">NU23R</i>", "Чемпион РБ", "Обладатель четвёртого результата сезона в мире", "Рекордсмен Республики Беларусь"]],["Никита Данилов","прыжок в высоту","nikita-danilov","img/n/danilov-nikita.webp",["Прыжок в высоту <b>2.28</b>", "Бронзовый призёр Кубка сильнейших спортсменов", "Чемпион РБ", "Обладатель четвёртого результата европейского сезона U23"]],["Дмитрий Мирончик","десятиборье","dmitriy-mironchik","img/n/mironchik-dmitriy.webp",["Десятиборье <b>7508</b> <i class=\"tag\">PB</i>", "Бронзовый призёр Кубка сильнейших спортсменов", "Чемпион РБ в беге на 110 м с барьерами"]],["Артём Пинчук","тройной прыжок","artem-pinchuk","img/n/pinchuk-artem.webp",["Тройной прыжок <b>16.19</b>", "Победитель Открытого первенства РБ среди молодёжи", "Обладатель шестого результата европейского сезона U23"]],["Дмитрий Радьков","толкание ядра","dmitriy-radkov","img/n/radkov-dmitriy.webp",["Толкание ядра <b>18.52</b> <i class=\"tag\">PB</i>", "Победитель Открытого первенства РБ среди молодёжи"]]]},
+ {id:"w23",t:"Восходящая звезда. Женщины U23",s:"Спортсменки до 23 лет",p:[["Елизавета Валуева","прыжок в высоту","elizaveta-valueva","img/n/valueva-elizaveta.webp",["Прыжок в высоту <b>1.94</b>", "Чемпионка РБ", "Обладательница девятого результата сезона в Европе"]],["Анастасия Дрозд","тройной прыжок","anastasiya-drozd","img/n/drozd-anastasiya.webp",["Тройной прыжок <b>14.19</b> <i class=\"tag\">PB</i>", "Прыжок в длину <b>6.56</b> <i class=\"tag\">PB</i>", "Двукратный серебряный призёр Кубка сильнейших спортсменов", "Чемпионка РБ", "Обладательница третьего результата европейского сезона U23 в тройном прыжке"]],["Елизавета Кобелева","60 м с барьерами","elizaveta-kobeleva","img/n/kobeleva-elizaveta.webp",["60 м с барьерами <b>8.33</b> <i class=\"tag\">PB</i>", "100 м с барьерами <b>13.66</b>", "Чемпионка РБ в помещении"]],["Алеся Савоневская","спортивная ходьба 20 км","alesya-savonevskaya","img/n/savonevskaya-alesya.webp",["Спортивная ходьба 20 км <b>1:31:14</b> <i class=\"tag\">PB</i>", "Серебряный призёр Открытого чемпионата РБ в помещении", "Серебряный призёр Открытого Кубка РБ по спортивной ходьбе"]],["Карина Соловьёва","200 м","karina-soloveva","img/n/soloveva-karina.webp",["200 м <b>23.27</b>", "Чемпионка РБ в помещении"]]]},
+ {id:"m20",t:"Восходящая звезда. Юниоры U20",s:"Спортсмены до 20 лет",p:[["Роман Антохин","100 м","roman-antokhin","img/n/antokhin-roman.webp",["100 м <b>10.44</b>", "200 м <b>20.73</b> <i class=\"tag\">NU20R</i>", "200 м шорт-трэк <b>21.58</b> <i class=\"tag\">NU20R</i>", "Чемпион РБ", "Двукратный серебряный призёр Матчевой встречи среди команд Союзного государства", "Обладатель высших национальных достижений среди юниоров в беге на 200 м и 200 м шорт-трэк"]],["Иван Власовец","метание копья","ivan-vlasovets","img/n/vlasovets-ivan.webp",["Метание копья <b>74.91</b> <i class=\"tag\">PB</i>", "Победитель Открытого первенства РБ среди юниоров", "Обладатель второго результата европейского сезона U20"]],["Матвей Волейко","метание копья","matvey-voleyko","img/n/voleyko-matvey.webp",["Метание копья <b>72.71</b> <i class=\"tag\">PB</i>", "Бронзовый призёр Матчевой встречи среди команд Союзного государства", "Обладатель восьмого результата европейского сезона U20"]],["Артём Пилатов","метание диска","artem-pilatov","img/n/pilatov-artem.webp",["Метание диска (1.75 кг) <b>61.57</b>", "Победитель Матчевой встречи среди команд Союзного государства", "Победитель Открытого первенства РБ среди юниоров", "Обладатель шестого результата европейского сезона U20"]],["Денис Ураков","прыжок в длину","denis-urakov","img/n/urakov-denis.webp",["Прыжок в длину <b>8.04</b> <i class=\"tag\">NU20R</i>", "Тройной прыжок <b>15.61</b> <i class=\"tag\">PB</i>", "Победитель и серебряный призёр Матчевой встречи среди команд Союзного государства", "Обладатель шестого результата мирового сезона U20 в прыжке в длину", "Обладатель высшего национального достижения среди юниоров в прыжке в длину"]]]},
+ {id:"w20",t:"Восходящая звезда. Юниорки U20",s:"Спортсменки до 20 лет",p:[["Алина Апанович","400 м с барьерами","alina-apanovich","img/n/apanovich-alina.webp",["400 м с барьерами <b>58.92</b> <i class=\"tag\">PB</i>", "Серебряный призёр Матчевой встречи среди команд Союзного государства", "Серебряный призёр Открытого чемпионата РБ", "Победительница Открытого первенства РБ"]],["Дарья Васильчик","метание диска","darya-vasilchik","img/n/vasilchik-darya.webp",["Метание диска <b>57.80</b> <i class=\"tag\">PB</i>", "Толкание ядра <b>16.22</b> <i class=\"tag\">PB</i>", "Двукратная победительница Матчевой встречи среди команд Союзного государства", "Лидер европейского сезона U20 в метании диска", "Обладательница шестого результата европейского сезона U20 в толкании ядра"]],["Кристал Шаннон Ком","тройной прыжок","kristal-shannon-kom","img/n/kom-kristal-shannon.webp",["Тройной прыжок <b>13.47</b> <i class=\"tag\">PB</i>", "Прыжок в длину <b>6.44</b> <i class=\"tag\">PB</i>", "Двукратная победительница Матчевой встречи среди команд Союзного государства", "Обладательница восьмого результата мирового сезона U20 в тройном прыжке", "Обладательница пятого результата европейского сезона U20 в прыжке в длину"]],["Диана Марачёва","прыжок в длину","diana-maracheva","img/n/maracheva-diana.webp",["Прыжок в длину <b>6.23</b> <i class=\"tag\">PB</i>", "Бронзовый призёр Матчевой встречи среди команд Союзного государства", "Серебряный призёр Открытого первенства РБ среди юниоров"]],["Анастасия Ярощик","прыжок в высоту","anastasiya-yaroschik","img/n/yaroschik-anastasiya.webp",["Прыжок в высоту <b>1.88</b> <i class=\"tag\">PB</i>", "Серебряный призёр Матчевой встречи среди команд Союзного государства", "Победительница Открытого первенства РБ среди юниоров", "Обладательница четвёртого результата европейского сезона U20"]]]},
+ {id:"m18",t:"Восходящая звезда. Юноши U18",s:"Спортсмены до 18 лет",p:[["Павел Артемьев","тройной прыжок","pavel-artemev","img/n/artemev-pavel.webp",["Тройной прыжок <b>15.85</b> <i class=\"tag\">PB</i>", "Прыжок в длину <b>7.61</b> <i class=\"tag\">PB</i>", "Двукратный победитель Матчевой встречи среди команд Союзного государства", "Обладатель третьего результата мирового сезона U18 в тройном прыжке", "Обладатель шестого результата европейского сезона U18 в прыжке в длину"]],["Максим Гапов","прыжок в высоту","maksim-gapov","img/n/gapov-maksim.webp",["Прыжок в высоту <b>2.12</b> <i class=\"tag\">PB</i>", "Серебряный призёр Матчевой встречи среди команд Союзного государства", "Победитель Матчевой встречи U18 в помещении", "Обладатель третьего результата европейского сезона U18"]],["Илья Мамайко","спортивная ходьба 5000 м","ilya-mamayko","img/n/mamayko-ilya.webp",["Спортивная ходьба 5000 м <b>20:31.55</b> <i class=\"tag\">PB</i>", "Спортивная ходьба 3000 м шорт-трэк <b>11:50.33</b> <i class=\"tag\">PB</i>", "Победитель Матчевой встречи среди команд Союзного государства", "Победитель Матчевой встречи U18 в помещении", "Обладатель четвёртого результата европейского сезона U18 на дистанции 5000 м с/х"]],["Никита Таравский","метание молота","nikita-taravskiy","img/n/taravskiy-nikita.webp",["Метание молота <b>75.55</b> <i class=\"tag\">PB</i>", "Победитель Матчевой встречи среди команд Союзного государства", "Обладатель третьего результата европейского сезона U18"]],["Анатолий Хомич","толкание ядра","anatoliy-khomich","img/n/khomich-anatoliy.webp",["Толкание ядра <b>20.98</b> <i class=\"tag\">PB</i>", "Победитель Матчевой встречи среди команд Союзного государства", "Победитель Матчевой встречи U18 в помещении", "Обладатель лучшего результата европейского сезона U18"]]]},
+ {id:"w18",t:"Восходящая звезда. Девушки U18",s:"Спортсменки до 18 лет",p:[["Полина Борейко","прыжок в длину","polina-boreyko","img/n/boreyko-polina.webp",["Прыжок в длину <b>6.15</b> <i class=\"tag\">PB</i>", "Тройной прыжок <b>12.74</b> <i class=\"tag\">PB</i>", "Серебряный и бронзовый призёр Матчевой встречи среди команд Союзного государства", "Победительница Олимпийских дней молодёжи РБ"]],["София Каралёнок","метание молота","sofiya-karalenok","img/n/karalenok-sofiya.webp",["Метание молота <b>64.22</b> <i class=\"tag\">PB</i>", "Серебряный призёр Матчевой встречи среди команд Союзного государства", "Победительница Олимпийских дней молодёжи РБ"]],["Руслана Моцар","прыжок с шестом","ruslana-motsar","img/n/motsar-ruslana.webp",["Прыжок с шестом <b>3.90</b> <i class=\"tag\">PB</i>", "Бронзовый призёр Матчевой встречи среди команд Союзного государства", "Бронзовый призёр Матчевой встречи U18 в помещении", "Победительница Олимпийских дней молодёжи РБ"]],["Ксения Сидор","спортивная ходьба 5000 м","kseniya-sidor","img/n/sidor-kseniya.webp",["Спортивная ходьба 5000 м <b>23:24.90</b> <i class=\"tag\">PB</i>", "Спортивная ходьба 5 км <b>22:43</b> <i class=\"tag\">PB</i>", "Победительница Олимпийских дней молодёжи РБ", "Обладательница третьего результата европейского сезона U18 на дистанции 5 км с/х"]],["Елизавета Ситкевич","семиборье","elizaveta-sitkevich","img/n/sitkevich-elizaveta.webp",["Семиборье <b>5322</b> <i class=\"tag\">PB</i>", "Пятиборье <b>3780</b> <i class=\"tag\">PB</i>", "Победительница Матчевой встречи среди команд Союзного государства", "Победительница Олимпийских дней молодёжи РБ"]]]}
 ];
 const votes={};let cur="m";
 const $=s=>document.querySelector(s);
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-const ACH={
- "Никита Жигар":["<b>1 место</b> чемпионат Беларуси, 800 м","<b>Личный рекорд</b> 1:46,xx","Финал молодёжного первенства Европы"]
-};
+const ACH={};
 function achOf(p,n){
  if(p[4]&&p[4].length)return p[4];
  if(ACH[p[0]])return ACH[p[0]];
@@ -409,8 +409,8 @@ function body(){
   const ph=p[3]||PHOTOS[p[0]];
   return `<article class="card${chosen?" chosen":""}${ph?" has-cut":""}"><span class="shine"></span>
    <div class="pwrap"><div class="poster"><span class="shard"></span><span class="init">${init}</span><span class="ph">фото</span>
-    <span class="script${p[1].length>16?" long":""}">${esc(p[1])}</span><span class="vert">${esc(vert)}</span></div>
-    ${ph?`<img class="cut" src="${ph}" alt="${esc(p[0])}" decoding="async" onload="const r=this.naturalWidth/this.naturalHeight;this.classList.add(r>1?'wide':r>.55?'bust':'full')">`:""}</div>
+    <span class="script${p[1].length>16?" long":""}">${esc(p[1])}</span><span class="vert${vert.length>20?" xl":vert.length>16?" l":""}">${esc(vert)}</span></div>
+    ${ph?`<img class="cut" src="${ph}" alt="${esc(p[0])}" decoding="async">`:""}</div>
    <div class="card-body"><h4 class="nm">${esc(p[0])}</h4><div class="ds">${esc(p[1])}</div>
     <div class="ach-h">Сезон 2026</div><ul class="ach">${achOf(p,n).map(a=>`<li>${a}</li>`).join("")}</ul>
     <button class="vote" data-i="${i}" ${v!=null?`disabled title="В этой номинации вы уже проголосовали"`:""}>${chosen?"Ваш голос":"Голосовать"}</button></div>
@@ -498,7 +498,11 @@ sheet.addEventListener("click",e=>{
 
 /* live voting through /api when the page runs on vote.bfla.eu; otherwise a demo */
 const API={on:false,user:null,open:false,bot:"",msg:"",configured:false};
+/* метка устройства: сервер выдаёт её в cookie, копию держим в localStorage на случай очистки cookie */
+function devGet(){try{return localStorage.getItem("bfla_dev")||""}catch(e){return ""}}
+function devHdr(h){const d=devGet();if(d)h["X-Device"]=d;return h}
 function applyState(st){
+ if(st.device){try{localStorage.setItem("bfla_dev",st.device)}catch(e){}}
  API.user=st.user;API.open=st.open;API.bot=st.bot;API.msg=st.message||"";API.configured=st.configured;
  if(st.start)start=Date.parse(st.start);if(st.end)end=Date.parse(st.end);
  for(const k in votes)delete votes[k];
@@ -506,7 +510,7 @@ function applyState(st){
  authed=!!st.user;
 }
 async function api(path,body){
- const r=await fetch(path,{method:body?"POST":"GET",credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+ const r=await fetch(path,{method:body?"POST":"GET",credentials:"same-origin",headers:devHdr(body?{"Content-Type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
  let j={};try{j=await r.json()}catch(e){}
  if(j.state)applyState(j.state);else if(r.ok&&!j.ok&&j.votes)applyState(j);
  if(!r.ok)throw new Error(j.error||"Не получилось, попробуйте ещё раз");
@@ -521,7 +525,7 @@ function apiVoteFlow(pick){
  if(!API.user){
   if(!API.configured)return msgSheet("Вход пока не работает","Подключение Telegram ещё настраивается. Попробуйте позже.");
   openM(`<button class="close" aria-label="Закрыть">×</button><h3 id="m-title">Подтвердите голос</h3>
-   <p>Войдите через Telegram, чтобы голос засчитался. Один аккаунт может отдать один голос в каждой номинации.</p>${pick}
+   <p>Войдите через Telegram, чтобы голос засчитался. Один аккаунт и одно устройство — один голос в каждой номинации.</p>${pick}
    <div id="tg-slot" style="display:flex;justify-content:center;min-height:48px"></div><p class="fine" id="tg-err"></p>
    <div class="fine">Мы получаем только имя и номер аккаунта Telegram. Телефон не передаётся.</div>`);
   const sc=document.createElement("script");sc.async=true;sc.src="https://telegram.org/js/telegram-widget.js?22";
@@ -551,7 +555,7 @@ function thanks(){
 }
 const LIVE=!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&location.protocol!=="file:";
 async function retryState(){
- try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store"});
+ try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store",headers:devHdr({})});
   if(r.ok&&(r.headers.get("content-type")||"").includes("json")){applyState(await r.json());API.on=true;render();return true}}catch(e){}
  return false;
 }
@@ -559,7 +563,7 @@ async function boot(){
  try{const r=await fetch("nominations.json",{cache:"no-store"});
   if(r.ok){const j=await r.json();
    NOMS.splice(0,NOMS.length,...j.nominations.map(n=>({id:n.id,t:n.title,s:n.sub,coach:!!n.coach,p:n.nominees.map(x=>[x.name,x.discipline||"",x.id,x.photo||"",x.achievements||null])})));}}catch(e){}
- try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store"});
+ try{const r=await fetch("/api/state",{credentials:"same-origin",cache:"no-store",headers:devHdr({})});
   if(r.ok&&(r.headers.get("content-type")||"").includes("json")){applyState(await r.json());API.on=true;const nt=$(".note");if(nt)nt.hidden=true}}catch(e){}
  render();tick();
  afterLogin();
@@ -579,8 +583,8 @@ function afterLogin(){
 }
 boot();
 
-/* countdown to 12 Dec 2026 13:00 Minsk (UTC+3) */
-let start=Date.UTC(2026,11,12,10,0,0),end=Date.UTC(2026,11,21,20,59,59);
+/* countdown to 14 Dec 2026 00:00 Minsk (UTC+3) */
+let start=Date.UTC(2026,11,13,21,0,0),end=Date.UTC(2026,11,22,20,59,59);
 function tick(){
  const now=Date.now();let target=start;
  if(now>=start){target=end;$("#timer-cap").textContent="До конца голосования, "+fmtDate(end)}
