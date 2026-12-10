@@ -13,7 +13,7 @@ Python без зависимостей, голоса в SQLite (/data/votes.db, 
   VOTE_SECRET          ключ подписи cookie; если пусто, выводится из токена
   VOTE_ADMIN_PASSWORD  пароль страницы итогов /api/admin (логин admin)
   VOTE_START, VOTE_END начало и конец приёма голосов, ISO 8601 с поясом
-                       (по умолчанию 2026-12-12T13:00:00+03:00 и 2026-12-21T23:59:59+03:00)
+                       (по умолчанию 2026-12-14T00:00:00+03:00 и 2026-12-22T23:59:59+03:00)
 
 Команды обслуживания (внутри контейнера):
   python /app/server.py stats   сводка голосов в консоль
@@ -39,8 +39,8 @@ BOT_TOKEN = os.environ.get("VOTE_BOT_TOKEN", "").strip()
 BOT_NAME = os.environ.get("VOTE_BOT_NAME", "vote_bfla_bot").strip().lstrip("@")
 SECRET = (os.environ.get("VOTE_SECRET", "").strip() or hashlib.sha256(("vote:" + BOT_TOKEN).encode()).hexdigest()).encode()
 ADMIN_PASSWORD = os.environ.get("VOTE_ADMIN_PASSWORD", "")
-START = os.environ.get("VOTE_START", "") or "2026-12-12T13:00:00+03:00"
-END = os.environ.get("VOTE_END", "") or "2026-12-21T23:59:59+03:00"
+START = os.environ.get("VOTE_START", "") or "2026-12-14T00:00:00+03:00"
+END = os.environ.get("VOTE_END", "") or "2026-12-22T23:59:59+03:00"
 SITE = os.environ.get("VOTE_SITE", "/site")
 DB_PATH = os.environ.get("VOTE_DB", "/data/votes.db")
 COOKIE = "bfla_vote"
