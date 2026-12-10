@@ -108,7 +108,7 @@ class HeatEntry(models.Model):
         if not self.is_relay:
             return []
         rows = EntryRow.objects.filter(entry_id=self.entry_row.entry_id, event_id=self.entry_row.event_id,
-                                       relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
+                                       relay_team=self.entry_row.relay_team, relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
         return [r.athlete for r in rows]
 
     @property

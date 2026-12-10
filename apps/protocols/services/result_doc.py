@@ -270,7 +270,7 @@ def _cell(value, cls: str = "") -> dict:
 # всегда стоят в одном месте. Команда (спортшкола) забирает остаток ширины листа и пишется узким шрифтом
 # в две строки, если не влезает в одну.
 
-PL_MM, LANE_MM, BIB_MM, RANK_MM, PART_MM, PTS_MM, REACT_MM, RES_MM = 7, 8, 9, 9, 7, 10, 13, 22
+PL_MM, LANE_MM, BIB_MM, RANK_MM, PART_MM, PTS_MM, REACT_MM, RES_MM = 7, 8, 9, 11, 7, 10, 13, 22   # «МСМК» влезает
 ROUND_MM = 15.5                       # колонка круга в сводной: результат и ветер под ним
 
 
@@ -368,7 +368,13 @@ def relay_team_name(item) -> str:
     """Команда эстафеты: с составом по этапам — область команды; без состава запись забега и есть команда
     («Могилев МогЦОР»). Графа team в заявке здесь не годится: в ней бывают тренеры."""
     if item.is_relay and item.athlete.region_id:
-        return item.athlete.region.name
+        from apps.entries.models import EntryRow
+
+        name = item.athlete.region.name
+        row = item.entry_row
+        several = row.relay_team and EntryRow.objects.filter(
+            entry_id=row.entry_id, event_id=row.event_id, relay_leg__isnull=False).exclude(relay_team=row.relay_team).exists()
+        return f"{name} {row.relay_team}" if several else name      # две команды области: «Гомельская 1», «Гомельская 2»
     return item.athlete.full_name
 
 
@@ -379,6 +385,7 @@ def relay_members(item) -> list[dict]:
         from apps.entries.models import EntryRow
 
         rows = EntryRow.objects.filter(entry_id=item.entry_row.entry_id, event_id=item.entry_row.event_id,
+                                       relay_team=item.entry_row.relay_team,
                                        relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
         return [_member(r.athlete, r.bib) for r in rows]
     text = getattr(item, "affiliation", "") or ""
@@ -731,7 +738,8 @@ def participants(blocks, competition) -> list[dict]:
         for p in sorted(teams[team], key=lambda x: x["athlete"].full_name):
             n += 1
             a = p["athlete"]
-            coaches = ", ".join(str(c) for c in a.current_coaches.all()) or ", ".join(str(c) for c in a.coaches.all())
+            coaches = (", ".join(str(c) for c in a.current_coaches.all()) or ", ".join(str(c) for c in a.coaches.all())
+                       or (a.coaches_text or "").strip())            # тренеры текстом из заявки, если не привязаны
             rows.append({"n": n, "bib": p["bib"], "name": a.full_name, "tag": p["tag"], "dob": dob(a),
                          "coaches": coaches, "events": ", ".join(p["events"])})
         out.append({"team": team, "rows": rows})
