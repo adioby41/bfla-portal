@@ -1,0 +1,15 @@
+{# Быстрая настройка: заполняет поля типичными значениями, сохраняется только по кнопке «Сохранить» #}
+<section class="card stack set-presets">
+  <div>
+    <h2>Быстрая настройка по типу</h2>
+    <div class="muted small">Подставляет обычные для такого соревнования значения. Ничего не сохраняется, пока не нажмёте «Сохранить»; изменённые поля подсвечиваются.</div>
+  </div>
+  <div class="chips">
+    <button type="button" class="chip" data-preset="champ">Чемпионат или первенство РБ<span class="why">командный, таблица № 1, лимиты 3 / 2 / 1</span></button>
+    <button type="button" class="chip" data-preset="dyussh">Спартакиада ДЮСШ<span class="why">школы из списка, 8…1, 12 лучших с эстафетами</span></button>
+    <button type="button" class="chip" data-preset="masters">Чемпионат ветеранов<span class="why">группы WMA, очки WA, 5 М + 3 Ж</span></button>
+    <button type="button" class="chip" data-preset="personal">Личное<span class="why">заявки без командного зачёта</span></button>
+    {% if full %}<button type="button" class="chip" data-preset="open">Без заявок<span class="why">участников вносит секретарь, сразу онлайн</span></button>{% endif %}
+  </div>
+  <div class="flash" id="preset-note" hidden></div>
+</section>

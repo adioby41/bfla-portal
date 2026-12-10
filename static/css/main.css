@@ -889,3 +889,11 @@ a.jg-stat:hover { background: #2C2D6B; }
 .doc-tile.start { background: #EEEEFB; }
 .start-pdf { margin: 6px 0 10px; }
 .start-pdf .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 36px; padding: 0 14px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; display: inline-flex; align-items: center; }
+
+/* Страница настроек соревнования: оглавление разделов, быстрая настройка, подсветка изменённых полей */
+.set-nav { position: sticky; top: 8px; z-index: 5; background: rgba(244,244,244,.92); backdrop-filter: blur(6px); padding: 8px; border-radius: 999px; }
+.set-sec { scroll-margin-top: 70px; }
+.set-presets .chip { min-height: 48px; padding: 6px 14px; }
+.lbl.preset-hit { outline: 2px solid #EDC168; outline-offset: 4px; border-radius: 10px; }
+.set-save { position: sticky; bottom: 0; z-index: 5; padding: 10px 0; background: linear-gradient(rgba(244,244,244,0), #F4F4F4 35%); }
+@media (max-width: 720px) { .set-nav { border-radius: 14px; overflow-x: auto; flex-wrap: nowrap; } .set-nav a { white-space: nowrap; } }
