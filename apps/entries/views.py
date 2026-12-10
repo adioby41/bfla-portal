@@ -284,6 +284,8 @@ def _toggle_row(request, entry: Entry, athlete, event: CompetitionEvent):
     else:
         allowed, _ = v.age_participations(athlete.birth_date, checks.age_group_info(event.age_group),
                                           entry.competition.start_date.year, entry.competition.team_scoring)
+        if not checks.entry_can_team(entry):
+            allowed = allowed - {EntryRow.Participation.TEAM}   # школа не из списка команд: только лично
         team_full = checks.team_counts(entry).get(event.id, 0) >= (event.team_limit or entry.competition.team_limit)
         # Заявочный: SB этого сезона, иначе прошлого; взятый из SB не правится
         sb = checks.season_best(athlete, event)

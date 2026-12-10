@@ -35,6 +35,7 @@ class Scoring:
     table: int = 1  # устаревший способ выбрать таблицу № 1 или № 2: system важнее
     best_n: int | None = None     # None: идут все результаты
     relays: int = 0               # сколько эстафет добавляется к N лучшим
+    relays_in_best: bool = False  # эстафеты входят в N лучших (спартакиада ДЮСШ: 12 лучших вместе с эстафетами)
     min_rank: str = ""            # «» без условия, иначе не ниже этого разряда
     dns_penalty: int = 5          # по местам: неучастие = последнее место + 5
     dnf_penalty: int = 2          # по местам: сход = последнее место + 2
@@ -148,7 +149,10 @@ def score(results: list[Result], scoring: Scoring) -> list[TeamTotal]:
         sign = 1 if lower_wins(scoring) else -1  # по местам берутся наименьшие суммы, по таблицам наибольшие
         regular = sorted((s for s in items if not s.result.relay), key=lambda s: sign * s.points)
         relays = sorted((s for s in items if s.result.relay), key=lambda s: sign * s.points)
-        if scoring.best_n is not None:
+        if scoring.best_n is not None and scoring.relays_in_best:
+            regular = sorted(regular + relays, key=lambda s: sign * s.points)[: scoring.best_n]
+            relays = []
+        elif scoring.best_n is not None:
             regular, relays = regular[: scoring.best_n], relays[: scoring.relays]
         counted = regular + relays
         places: dict[int, int] = defaultdict(int)
@@ -157,11 +161,27 @@ def score(results: list[Result], scoring: Scoring) -> list[TeamTotal]:
                 places[s.result.place] += 1
         totals.append(TeamTotal(team, sum((s.points for s in counted), Decimal(0)), counted, dict(places)))
 
+    return rank_totals(totals, scoring)
+
+
+def rank_totals(totals: list[TeamTotal], scoring: Scoring) -> list[TeamTotal]:
+    """Места команд: по таблицам побеждает наибольшая сумма, по местам наименьшая; при равенстве больше 1-х, 2-х
+    и далее мест. Отдельно для каждой группы (городские и районные школы) — тот же порядок внутри группы."""
     def key(t: TeamTotal):
-        # по таблицам побеждает наибольшая сумма, по местам наименьшая; при равенстве больше 1-х, 2-х и далее мест
         return ((t.total if lower_wins(scoring) else -t.total), *[-t.places.get(p, 0) for p in range(1, 9)])
 
-    totals.sort(key=key)
+    totals = sorted(totals, key=key)
     for i, t in enumerate(totals):
         t.rank = totals[i - 1].rank if i and key(totals[i - 1]) == key(t) else i + 1
     return totals
+
+
+def split_groups(totals: list[TeamTotal], group_of: dict[str, str], titles: list[tuple[str, str]],
+                 scoring: Scoring) -> list[tuple[str, list[TeamTotal]]]:
+    """Итог по группам (спартакиада ДЮСШ: городские и районные школы). Очки за места разыгрываются в общем протоколе
+    вида, делятся только итоги; места команд считаются внутри своей группы."""
+    out = []
+    for code, title in titles:
+        part = [TeamTotal(t.team, t.total, t.counted, t.places) for t in totals if group_of.get(t.team) == code]
+        out.append((title, rank_totals(part, scoring)))
+    return out

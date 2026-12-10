@@ -15,7 +15,8 @@ from . import ranks
 def scoring_for(competition: Competition) -> Scoring:
     custom = [int(x) for x in competition.scoring_custom.split(",") if x.strip().isdigit()]
     return Scoring(system=competition.scoring_system, custom_points=custom, best_n=competition.scoring_best_n or None,
-                   relays=competition.scoring_relays, min_rank=competition.scoring_min_rank)
+                   relays=competition.scoring_relays, min_rank=competition.scoring_min_rank,
+                   relays_in_best=competition.scoring_relays_in_best)
 
 
 def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
@@ -31,6 +32,11 @@ def teams_of(athlete, competition: Competition) -> list[tuple[str, Decimal]]:
 def row_teams(row, competition: Competition) -> list[tuple[str, Decimal]]:
     """Команды, которым идут очки старта: по принадлежности в виде (заявки обеих областей или правка секретаря),
     только области, заявившие спортсмена в команду «к». Первая ×1, вторая всегда ×0,5 (Дима, 10.12.2026)."""
+    if competition.school_teams:
+        # спартакиада ДЮСШ: очки только школе из списка команд, за которую спортсмен выступает в этом виде
+        school = row.school_for(competition)
+        team = competition.school_teams_by_school().get(school.pk) if school else None
+        return [(team.label, Decimal(1))] if team else []
     if not row.region_id or competition.affiliation_mode == "school":
         return teams_of(row.athlete, competition)
     parts = [(row.region, row.first_part, Decimal(1))]
@@ -41,6 +47,8 @@ def row_teams(row, competition: Competition) -> list[tuple[str, Decimal]]:
 
 def relay_team(item, competition: Competition) -> list[tuple[str, Decimal]]:
     """Эстафета приносит очки команде, заявившей её (область заявки), а не области первого участника."""
+    if competition.school_teams:
+        return row_teams(item.entry_row, competition)
     org = item.entry_row.entry.organization
     if competition.affiliation_mode != "school" and org.region_id:
         return [(org.region.name, Decimal(1))]
@@ -202,6 +210,10 @@ def collect_results(competition: Competition, official_only: bool = False,
             heats = competition_heats(competition) if heats is None else heats
             full = overall_items(event, heats.get(event.pk, []))
         items = [i for i in full if i.entry_row.scoring_part() == "k"]
+        if competition.school_teams:
+            # спартакиада: «к» школы не из списка команд места не занимает (заявка такую не пропустит, но секретарь
+            # мог поставить вручную)
+            items = [i for i in items if row_teams(i.entry_row, competition)]
         team_place = team_places(items)
         last = max(team_place.values(), default=0)  # последнее место вида: нужно для штрафов по местам
         d = event.discipline
@@ -221,6 +233,20 @@ def standings(competition: Competition, official_only: bool = False) -> tuple[li
     pairs = collect_results(competition, official_only)
     totals = score([r for r, _ in pairs], scoring_for(competition))
     return totals, {id(r): item for r, item in pairs}
+
+
+def team_groups(competition: Competition, totals: list[TeamTotal]):
+    """Спартакиада ДЮСШ: итог отдельно среди городских и районных школ. Иначе одна таблица (None)."""
+    if not competition.school_teams:
+        return None
+    from .team import split_groups
+
+    group_of = {t.label: t.category for t in competition.school_teams_by_school().values()}
+    titles = [("city", "Командные результаты среди городских ДЮСШ"),
+              ("district", "Командные результаты среди районных ДЮСШ")]
+    groups = split_groups(totals, group_of, titles, scoring_for(competition))
+    present = {c for c in group_of.values()}
+    return [(title, items) for (code, _), (title, items) in zip(titles, groups) if code in present]
 
 
 def scored_rows(total: TeamTotal, items: dict[int, HeatEntry], competition: Competition):

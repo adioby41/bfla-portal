@@ -1,12 +1,13 @@
 from django.urls import path
 
-from . import manage_views, views
+from . import manage_views, team_views, views
 
 app_name = "competitions"
 
 urlpatterns = [
     path("", views.home, name="home"),
     path("competitions/<int:pk>/", views.detail, name="detail"),
+    path("competitions/<int:pk>/teams/", team_views.teams, name="teams"),
     path("competitions/<int:pk>/timetable/", views.timetable, name="timetable"),
     # Кабинет организатора
     path("manage/", manage_views.manage, name="manage"),

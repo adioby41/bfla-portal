@@ -40,9 +40,12 @@ def _event_block(event: CompetitionEvent) -> dict:
         event.heats.prefetch_related("entries__athlete__region", "entries__athlete__region2",
                                      "entries__athlete__school", "entries__entry_row")
     )
+    school_teams = event.competition.school_teams
     for heat in heats:
         for item in heat.entries.all():
             item.affiliation = item.entry_row.affiliation(event.competition)
+            if school_teams:
+                item.region_text = item.entry_row.region_text(event.competition)
     record = records.record_for_event(event)
     meet_row = meet_records.box_row(meet_records.record_for_event(event))
     meet_box = [meet_row] if meet_row else []
@@ -706,6 +709,8 @@ def _results_sections(b, points) -> None:
         if item is None:
             continue
         o.affiliation, o.points = item.affiliation, item.points
+        if hasattr(item, "region_text"):
+            o.region_text = item.region_text
         overall.append(o)
     overall.sort(key=rd.order_key)                        # без места: NM, DNF, DQ, DNS в конце
     b["overall"] = overall
@@ -724,7 +729,8 @@ def _results_sections(b, points) -> None:
         if len(rounds) == 1:
             names = [(rounds[0], "Результат")]
     # одна сетка колонок на все таблицы вида: разряд, участие и очки в одном месте у сводной, финала и забегов
-    grid = rd.Grid(team=team, reaction=reaction, rounds=len(names), nr=rd.record_mark(event))
+    grid = rd.Grid(team=team, reaction=reaction, rounds=len(names), nr=rd.record_mark(event),
+                   region=event.competition.school_teams)
     b["nr_mark"] = grid.nr
     if group == "relay" and multi:
         summary = rd.relay_summary(b, overall, grid=grid)
@@ -912,11 +918,19 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
         teams_pdf = render_pdf(template, {**base, "part": "teams", "matrix": matrix, "doc_name": "AT-TEAM"},
                                base_url=base_url) if matrix else None
         cover = render_pdf(template, {**base, "part": "cover", "blocks": blocks}, base_url=base_url)
+        groups = _team_groups(competition)
         tech_ctx = {**base, "part": "tech", "stats": result_doc.tech_stats(blocks), "chiefs": _chiefs(competition),
-                    "team_totals": _team_totals(competition), "doc_name": "AT-TECH"}
+                    "team_totals": [] if groups else _team_totals(competition), "team_groups": groups,
+                    "doc_name": "AT-TECH"}
+        school_lists = _school_lists(competition)
+        schools_pdf = render_pdf(template, {**base, "part": "schools", **school_lists, "doc_name": "AT-CLUBS"},
+                                 base_url=base_url) if school_lists else None
         tech_pages = 1
         for _ in range(2):          # содержание с номерами страниц: техническая страница может занять больше листа
             page, toc = 2 + tech_pages, []
+            if schools_pdf:
+                toc.append({"title": "Список команд и школ", "badge": "", "page": page})
+                page += len(PdfReader(BytesIO(schools_pdf)).pages)
             for b, part in zip(blocks, parts):
                 toc.append({"title": b["title"], "badge": b.get("badge", ""), "page": page})
                 page += len(PdfReader(BytesIO(part)).pages)
@@ -930,7 +944,7 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
             if pages == tech_pages:
                 break
             tech_pages = pages
-        parts = [cover, tech] + parts + ([teams_pdf] if teams_pdf else []) + ([roster] if roster else [])
+        parts = [cover, tech] + ([schools_pdf] if schools_pdf else []) + parts + ([teams_pdf] if teams_pdf else []) + ([roster] if roster else [])
     writer = PdfWriter()
     for part in parts:
         writer.append(BytesIO(part))
@@ -1077,6 +1091,49 @@ def _team_matrix(competition, overall: dict | None = None) -> dict | None:
              "cells": [[_points_text(v) for v in c] for c in r["cells"]]} for r in m["rows"]]
     per = round((277 - 24 - 14 - 10 - 9) / max(len(cols), 1), 2)    # лист альбомный: все виды в одну таблицу
     return {"columns": cols, "rows": rows, "col_mm": per}
+
+
+def _points_plain(value) -> str:
+    text = f"{value:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _team_groups(competition) -> list[dict]:
+    """Спартакиада ДЮСШ: командные результаты отдельно среди городских и районных школ (титул сборника)."""
+    if not (competition.team_scoring and competition.school_teams):
+        return []
+    from apps.scoring.services import standings as team_standings
+
+    try:
+        totals, _ = team_standings.standings(competition, official_only=True)
+        groups = team_standings.team_groups(competition, totals) or []
+    except Exception:  # noqa: BLE001
+        return []
+    return [{"title": title, "rows": [{"place": t.rank, "team": t.team, "points": _points_plain(t.total)}
+                                      for t in items]} for title, items in groups if items]
+
+
+def _school_lists(competition) -> dict:
+    """Спартакиада ДЮСШ: нумерация команд (номер, команда, полное название, область) и школы, выступающие лично."""
+    if not competition.school_teams:
+        return {}
+    from apps.entries.models import EntryRow
+
+    teams = sorted(competition.school_teams_by_school().values(), key=lambda t: (t.number or 999, t.pk))
+    team_ids = {t.school_id for t in teams}
+    personal = {}
+    rows = EntryRow.entered(competition).select_related("school__region", "athlete__school__region")
+    for row in rows:
+        school = row.school_for(competition)
+        if school is not None and school.pk not in team_ids:
+            personal[school.pk] = school
+    personal_rows = sorted(personal.values(), key=lambda x: (x.region.sort_order, x.region.name, x.name))
+    if not teams and not personal_rows:
+        return {}
+    return {"school_teams": [{"number": t.number or "", "label": t.label, "full_name": t.school.full_name,
+                              "region": t.school.region.name, "category": t.get_category_display()} for t in teams],
+            "personal_schools": [{"name": x.name, "full_name": x.full_name, "region": x.region.name}
+                                 for x in personal_rows]}
 
 
 def _team_totals(competition) -> list[dict]:
