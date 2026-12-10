@@ -397,7 +397,11 @@ def approve_run(run: LiveRun) -> dict:
             run.approved_at = timezone.now()
             run.save(update_fields=["approved_at"])
         return {**res, "no_heat": False}
-    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row") if e.entry_row.bib}
+    from apps.protocols.services.start_lists import joint_heats
+
+    together = joint_heats(heat)                # общий старт нескольких видов: один забег в Lynx
+    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat__in=together).select_related("entry_row")
+               if e.entry_row.bib}
     wind = None if run.competition.is_indoor else finish.FinishRun(
         False, "", run.wind, None, None, None).wind
     applied, unmatched = 0, []
@@ -428,7 +432,8 @@ def approve_run(run: LiveRun) -> dict:
         entry.save(update_fields=["status", "status_note", "result_value", "reaction", "wind", "thousandths"])
         applied += 1
     if applied:
-        results_apply.recompute_event(heat.event)
+        for h in together:
+            results_apply.recompute_event(h.event)
         run.approved_at = timezone.now()
         run.save(update_fields=["approved_at"])
     return {"applied": applied, "unmatched": unmatched, "no_heat": False}

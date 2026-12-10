@@ -47,8 +47,11 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
             return report
         report.errors.append(f"нет забега: вид {lif.event}, круг {lif.round}, забег {lif.heat}")
         return report
-    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row", "athlete")
-               if e.entry_row.bib}
+    from apps.protocols.services.start_lists import joint_heats
+
+    together = joint_heats(heat)                # общий старт нескольких видов: один забег в Lynx
+    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat__in=together)
+               .select_related("entry_row", "athlete") if e.entry_row.bib}
     changed = []
     split = split_by_thousandths({row.bib: row.time for row in lif.rows if not row.status and row.time is not None})
     for row in lif.rows:
@@ -73,5 +76,6 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
         changed.append(entry)
         report.applied += 1
     if changed:
-        results_apply.recompute_event(heat.event)
+        for event in {e.heat.event_id: e.heat.event for e in changed}.values():
+            results_apply.recompute_event(event)
     return report

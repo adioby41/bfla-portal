@@ -399,6 +399,10 @@ class CompetitionEvent(models.Model):
     combined_lynx_from = models.PositiveIntegerField(
         "номер 1-го вида многоборья в Lynx", null=True, blank=True,
         help_text="виды многоборья идут в Lynx подряд: 9401, 9402, …")
+    # Общий старт: вид бежит/идёт одним забегом с другим видом (ходьба 21 км м + ж, марафон). В Lynx один вид
+    # с номером основного, результаты раскладываются по своим видам по нагрудному номеру.
+    joint_with = models.ForeignKey("self", verbose_name="общий старт с видом", on_delete=models.SET_NULL, null=True,
+                                   blank=True, related_name="joint_events")
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)
     schedule_durations = models.JSONField(
         "длительность в техническом расписании, минут", default=dict, blank=True,

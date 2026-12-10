@@ -230,6 +230,18 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
     return total
 
 
+def joint_heats(heat: Heat) -> list[Heat]:
+    """Забег и забеги видов с общим стартом (тот же номер забега, первый круг присоединённого вида): в Lynx это
+    один забег основного вида."""
+    out, seen = [heat], set()
+    for other in (Heat.objects.filter(event__joint_with=heat.event_id, number=heat.number)
+                  .select_related("event__discipline").order_by("event_id", "round")):
+        if other.event_id not in seen:
+            seen.add(other.event_id)
+            out.append(other)
+    return out
+
+
 def evt_heats(competition: Competition) -> list[EvtHeat]:
     heats = (
         Heat.objects.filter(event__competition=competition)
@@ -239,15 +251,28 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
         .order_by("start_at", "event__lynx_number", "round", "number")
     )
     result = []
+    heats = list(heats)
+    joined: dict[tuple, list[Heat]] = {}       # общий старт: забеги присоединённых видов уходят в забег основного
+    first_round: dict[int, int] = {}
+    for heat in heats:
+        first_round[heat.event_id] = min(first_round.get(heat.event_id, heat.round), heat.round)
+    for heat in heats:
+        if heat.event.joint_with_id and heat.round == first_round[heat.event_id]:
+            joined.setdefault((heat.event.joint_with_id, heat.number), []).append(heat)
     for heat in heats:
         event = heat.event
+        if event.joint_with_id:
+            continue
         _, name = event_titles(event)
+        extra = joined.get((event.pk, heat.number), []) if heat.round == first_round[event.pk] else []
+        if extra:
+            name = " + ".join([name] + [event_titles(h.event)[1] for h in extra])
         prefix = FIELD_PREFIX.get(event.discipline.group, "")
         code = event.discipline.lynx_code.rstrip("0123456789")
         evt = EvtHeat(event_number=event.lynx_number or event.id, round=heat.round, heat=heat.number, name=name,
                       start=timezone.localtime(heat.start_at) if heat.start_at else None,
                       competition_id=competition.id, field_prefix=prefix, field_code=code)
-        for item in heat.entries.all():
+        for item in [i for h in [heat] + extra for i in h.entries.all()]:
             a = item.athlete
             if item.is_relay:
                 evt.athletes.append(EvtRelayTeam(bib=item.entry_row.bib, lane=item.position,
@@ -272,6 +297,8 @@ def planned_heats(competition: Competition, have: set) -> list[EvtHeat]:
     tz = timezone.get_current_timezone()
     out = []
     for event in competition.events.select_related("discipline", "age_group"):
+        if event.joint_with_id:
+            continue                  # общий старт: идёт забегом основного вида
         _, name = event_titles(event)
         prefix = FIELD_PREFIX.get(event.discipline.group, "")
         code = event.discipline.lynx_code.rstrip("0123456789")
