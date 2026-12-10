@@ -840,3 +840,77 @@ def tech_stats(blocks) -> list[tuple[str, int]]:
     if records:
         stats.append(("Рекордов РБ", records))
     return stats
+
+
+# ─── стартовый протокол нового образца ─────────────────────────────────────────────────────────────────
+# По образцам World Athletics (START LIST) и European Athletics: дорожка/порядок, номер, фамилия, дата рождения,
+# команда, PB и SB; у нас ещё участие в командном зачёте. Разряда в стартовом нет (Дима, 10.12.2026).
+
+PB_MM = 15
+
+
+def start_lane_head(b) -> str:
+    if b["event"].discipline.group == "relay":
+        return relay_lane_head(b)
+    return "Дор" if b.get("has_lanes") else "Пор"
+
+
+def start_table(b, items, *, team: bool) -> Table:
+    """Забег или группа стартового протокола: те же ширины фамилии и даты, что в итоговом."""
+    cols = [Col(start_lane_head(b), LANE_MM, "c"), Col("№", BIB_MM, "c"), Col("Фамилия, имя", NAME_MM),
+            Col("Дата рожд.", DOB_MM), Col("Команда", None),
+            Col("PB", PB_MM, "r"), Col("SB", PB_MM, "r")] + ([Col("Уч.", PART_MM, "c")] if team else [])
+    t = Table(cols, kind="start")
+    for item in items:
+        name = item.athlete.full_name
+        cells = [_cell(item.position, "num c"), _cell(item.entry_row.bib or "", "num c bib"),
+                 _cell(name, name_cls(name)), _cell(dob(item.athlete), "num sm"),
+                 team_cell(getattr(item, "affiliation", "")),
+                 _cell(hundredths_text(getattr(item, "pb", "") or "").split(" (")[0], "num r"),
+                 _cell(hundredths_text(getattr(item, "sb", "") or "").split(" (")[0], "num r")]
+        if team:
+            cells.append(_cell(participation(item), "c"))
+        t.rows.append({"cls": "", "cells": cells})
+    return t
+
+
+def relay_start_table(b, items, *, team: bool) -> Table:
+    """Эстафета: команда, под ней заявленный состав по этапам (номер, фамилия и имя, дата рождения)."""
+    cols = [Col(start_lane_head(b), LANE_MM, "c"), Col("", BIB_MM, "c"), Col("Команда · состав по этапам", None)] + \
+        ([Col("Уч.", PART_MM, "c")] if team else [])
+    t = Table(cols, kind="relay")
+    for item in items:
+        name = relay_team_name(item)
+        cells = [_cell(item.position, "num c"), _cell(""), _cell(name, name_cls(name, 120))]
+        if team:
+            cells.append(_cell(participation(item), "c"))
+        people = relay_members(item)
+        t.rows.append({"cls": "team" if people else "", "cells": cells, "members": people, "span": len(cols) - 2})
+    return t
+
+
+START_LEGEND = [
+    ("Дор / Пор", "дорожка / порядок выступления"), ("PB", "личный рекорд"), ("SB", "лучший результат сезона"),
+("Q / q", "выход в следующий круг по месту / по времени или результату"),
+]
+
+
+def start_participants(blocks, competition) -> list[dict]:
+    """Список участников по командам для сборника стартовых: виды каждого спортсмена вместо мест."""
+    for b in blocks:
+        if b["event"].discipline.group == "relay":
+            b["overall"] = []
+            continue
+        seen, items = set(), []
+        for heat in b["heats"]:
+            for item in heat.entries.all():
+                if item.athlete_id not in seen:
+                    seen.add(item.athlete_id)
+                    item.place, item.result = None, ""
+                    items.append(item)
+        b["overall"] = items
+    rows = participants(blocks, competition)
+    for team in rows:
+        for r in team["rows"]:
+            r["events"] = r["events"].replace(" — —", "")
+    return rows

@@ -28,6 +28,12 @@ def discipline_code(discipline) -> str:
     if code in _FIELD:
         return _FIELD[code]
     dist = discipline.distance_m
+    if discipline.group == "relay":                       # как у WA: 4X100, 4X400, 4X400MX
+        import re
+
+        m = re.search(r"(\d+)x(\d+)", code)
+        if m:
+            return f"{m[1]}X{m[2]}{'MX' if 'mix' in code else ''}{sh}"
     if dist:
         if discipline.group == "hurdles":
             return f"{dist}H"
