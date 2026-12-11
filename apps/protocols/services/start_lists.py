@@ -35,6 +35,25 @@ def default_lanes(event: CompetitionEvent) -> int | None:
     return 8 if d.distance_m <= 800 else None
 
 
+def event_lanes(event: CompetitionEvent) -> int | None:
+    """Дорожек в виде с учётом настройки секретаря (Дима, 11.12.2026: 500–800 м по дорожкам или общим стартом).
+    event.lanes: пусто — по умолчанию для дисциплины и объекта, 0 — общий старт, число — по дорожкам."""
+    if event.lanes is not None:
+        return event.lanes or None
+    return default_lanes(event)
+
+
+def lane_choice(event: CompetitionEvent) -> int | None:
+    """Сколько дорожек дать при выборе «по дорожкам», если по умолчанию вид бежит общим стартом."""
+    lanes = default_lanes(event)
+    if lanes:
+        return lanes
+    arena = event.competition.arena
+    if arena is not None:
+        return (arena.oval_lanes if arena.kind == "indoor" else arena.lanes) or None
+    return 6 if event.competition.is_indoor else 8
+
+
 def default_per_heat(event: CompetitionEvent) -> int | None:
     d = event.discipline
     if d.group in ("run", "steeple") and d.distance_m and d.distance_m <= 1500:
@@ -112,7 +131,7 @@ def build_event(event: CompetitionEvent, rows: list[EntryRow], rng: random.Rando
     if not rows:
         return []
     discipline = event.discipline
-    lanes = event.lanes or default_lanes(event)
+    lanes = event_lanes(event)
     per_heat = event.per_heat or default_per_heat(event)
     by_key = {r.id: r for r in rows}
     plans = plan_event([Starter(key=r.id, seed=r.seed_value, athlete_id=r.athlete_id) for r in rows],

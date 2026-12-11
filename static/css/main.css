@@ -998,3 +998,5 @@ a.jg-stat:hover { background: #2C2D6B; }
 .docb .db.main { background: var(--navy); border-color: var(--navy); color: #fff; }
 .docb .db.all { background: #EDC168; border-color: #EDC168; color: #232357; }
 @media (hover: hover) and (pointer: fine) { .docb .db:hover { border-color: var(--link); } .docb .db.main:hover { background: #2C2D6B; } }
+.docb .db.tech { background: #2E8B7A; border-color: #2E8B7A; color: #fff; }
+@media (hover: hover) and (pointer: fine) { .docb .db.tech:hover { background: #26766A; } }

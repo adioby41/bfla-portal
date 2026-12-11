@@ -75,8 +75,12 @@ def _event_block(event: CompetitionEvent) -> dict:
             "wind_field": bool(event.discipline.group == "jump_h" and not event.competition.is_indoor),
             "is_pole": event.discipline.code == "pole-vault",
             "hj_cell_mm": round(min(4.6, 112 / (len(cols) * 3)), 2), "height_small": len(cols) > 12, "is_field": event.discipline.group in
-            ("jump_h", "jump_v", "throw"), "lanes": event.lanes or start_lists.default_lanes(event),
-            "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
+            ("jump_h", "jump_v", "throw"), "lanes": start_lists.event_lanes(event),
+            "has_lanes": bool(start_lists.event_lanes(event)),
+            "start_mode_choice": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
+                                      and 300 <= event.discipline.distance_m <= 1000),
+            "default_has_lanes": bool(start_lists.default_lanes(event)),
+            "start_mode": "" if event.lanes is None else ("lanes" if event.lanes else "common")}
 
 
 @login_required
@@ -141,8 +145,18 @@ def print_center(request, competition_id):
         day = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(day, []).append(event)
     days = dict(sorted(days.items(), key=lambda kv: (kv[0] is None, kv[0])))
+    # колонки бланков: только те, что есть у видов соревнования, в постоянном порядке
+    order = ["sector", "personal", "implements", "edm", "relay"]
+    titles = {"sector": "Проверка сектора", "personal": "Личные снаряды, шесты", "implements": "Проверка снарядов",
+              "edm": "EDM", "relay": "Порядок этапов"}
+    present = {k for evs in days.values() for e in evs for k, _ in e.forms}
+    columns = [(k, titles[k]) for k in order if k in present]
+    for evs in days.values():
+        for e in evs:
+            mine = dict(e.forms)
+            e.cells = [(k, mine.get(k, "")) for k, _ in columns]
     return render(request, "protocols/print_center.html", {
-        "competition": competition, "days": days,
+        "competition": competition, "days": days, "columns": columns,
         "generic": judge_forms.GENERIC_FORMS + [("td", "Чек-лист ТД"), ("referee", "Чек-лист рефери")]})
 
 
@@ -305,7 +319,11 @@ def public_start_days(competition) -> dict:
             round_name = advance.round_name(event, heat.round) if event.multi_round else ""
             block = blocks[(event.pk, heat.round)] = {
                 "event": event, "title": title, "round_name": round_name, "start": heat.start_at, "heats": [],
-                "has_lanes": bool(event.lanes or start_lists.default_lanes(event))}
+                "has_lanes": bool(start_lists.event_lanes(event)),
+            "start_mode_choice": bool(event.discipline.group in ("run", "hurdles") and event.discipline.distance_m
+                                      and 300 <= event.discipline.distance_m <= 1000),
+            "default_has_lanes": bool(start_lists.default_lanes(event)),
+            "start_mode": "" if event.lanes is None else ("lanes" if event.lanes else "common")}
         items = sorted(heat.entries.all(), key=lambda i: i.position)
         for item in items:
             item.affiliation = item.entry_row.affiliation(competition)
@@ -383,6 +401,32 @@ def redraw_event(request, event_id):
     rows = [r for r in start_lists.start_rows(event.competition) if r.event_id == event.id]
     start_lists.build_event(event, rows, random.Random())
     messages.success(request, "Жеребьёвка вида проведена заново.")
+    return redirect("protocols:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def set_start_mode(request, event_id):
+    """Старт вида по дорожкам или общий (Дима, 11.12.2026: 500–800 м бегут по-разному, от этого «Дор» или «Пор»).
+    Без результатов вид сразу жеребьётся заново."""
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
+    _organizer(request, event)
+    mode = request.POST.get("mode", "")
+    event.lanes = {"lanes": start_lists.lane_choice(event), "common": 0}.get(mode)
+    event.save(update_fields=["lanes"])
+    text = "по дорожкам" if start_lists.event_lanes(event) else "общим стартом"
+    if not event.heats.exists():
+        messages.success(request, f"Вид бежит {text}.")
+    elif start_lists.has_results(event):
+        messages.warning(request, f"Вид бежит {text}. В виде уже есть результаты, поэтому забеги не пережеребьёвывались: "
+                                  "поправьте дорожки вручную.")
+    else:
+        rows = [r for r in start_lists.start_rows(event.competition) if r.event_id == event.id]
+        if rows:
+            start_lists.build_event(event, rows, random.Random())
+            messages.success(request, f"Вид бежит {text}, жеребьёвка проведена заново.")
+        else:
+            messages.success(request, f"Вид бежит {text}.")
     return redirect("protocols:event", event_id=event.pk)
 
 
