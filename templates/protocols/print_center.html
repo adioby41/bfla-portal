@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Печать · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Секретарь · печать</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}</div>
+    <div class="row-gap small"><a href="{% url 'protocols:start' competition.pk %}">← Стартовые протоколы</a></div>
+  </div>
+  <div class="comp-side">
+    <div class="small muted" style="margin-bottom:6px">Всё соревнование</div>
+    <div class="docb">
+      <a class="db main" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые</a>
+      <a class="db main" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические</a>
+      <a class="db all" href="{% url 'protocols:judge_forms_pdf' competition.pk %}" target="_blank">Все бланки</a>
+    </div>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Общие бланки</h2>
+  <div class="docb">{% for k, t in generic %}<a class="db" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?kind={{ k }}" target="_blank">{{ t }}</a>{% endfor %}</div>
+</section>
+
+{% for day, events in days.items %}
+<section class="card stack">
+  <div class="row-gap" style="justify-content:space-between;align-items:center;flex-wrap:wrap">
+    <h2 style="margin:0">{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
+    {% if day %}<div class="docb">
+      <a class="db main" href="{% url 'protocols:competition_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Стартовые за день</a>
+      <a class="db main" href="{% url 'protocols:competition_tech_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Технические за день</a>
+      <a class="db all" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Бланки за день</a>
+    </div>{% endif %}
+  </div>
+  <div class="table-wrap"><table class="table">
+    <tr><th>Время</th><th>Вид</th><th>Документы</th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="mono">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% else %}—{% endif %}</td>
+      <td>{{ e.title }}</td>
+      <td><div class="docb"><a class="db main" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">Стартовый</a><a class="db main" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">Технический</a>{% for k, label in e.forms %}<a class="db" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?event={{ e.pk }}&kind={{ k }}" target="_blank">{{ label }}</a>{% endfor %}{% if e.forms|length > 1 %}<a class="db all" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?event={{ e.pk }}" target="_blank">Все бланки</a>{% endif %}</div></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% empty %}
+<section class="card"><p class="muted">Старт ещё не сформирован.</p></section>
+{% endfor %}
+{% endblock %}

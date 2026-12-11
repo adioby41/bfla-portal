@@ -991,3 +991,10 @@ a.jg-stat:hover { background: #2C2D6B; }
   .rb { display: block; }
   .rb-page { box-shadow: none; }
 }
+
+/* Кнопки документов вида на странице стартовых (Дима, 11.12.2026: «красивыми кнопками, но не большими») */
+.docb { display: flex; flex-wrap: wrap; gap: 4px; }
+.docb .db { display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border-radius: 999px; font-size: 12px; line-height: 1; white-space: nowrap; text-decoration: none; border: 1px solid #D4D4E4; background: #fff; color: var(--link); }
+.docb .db.main { background: var(--navy); border-color: var(--navy); color: #fff; }
+.docb .db.all { background: #EDC168; border-color: #EDC168; color: #232357; }
+@media (hover: hover) and (pointer: fine) { .docb .db:hover { border-color: var(--link); } .docb .db.main:hover { background: #2C2D6B; } }

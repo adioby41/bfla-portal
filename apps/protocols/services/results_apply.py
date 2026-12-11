@@ -340,7 +340,7 @@ def _posted_ids(post) -> set[str]:
     ids = set()
     for name in post:
         prefix, _, rest = name.partition("-")
-        if prefix in ("status", "time", "react", "void", "snote", "note", "rec", "m", "w", "h", "seen"):
+        if prefix in ("status", "time", "react", "void", "snote", "note", "rec", "m", "w", "h", "seen", "card", "crule"):
             ids.add(rest.split("-")[0])
     return ids
 
@@ -368,6 +368,11 @@ def read_post(event, post, conflicts: list | None = None, keep_thousandths: bool
             item.status_note = post.get(f"snote-{key}", "").strip()[:60]
         if f"note-{key}" in post:
             item.note = post.get(f"note-{key}", "").strip()[:120]
+        if f"card-{key}" in post:
+            item.card = post.get(f"card-{key}", "")
+            if item.card not in {c for c, _ in HeatEntry.Card.choices}:
+                item.card = ""
+            item.card_rule = post.get(f"crule-{key}", "").strip()[:20] if item.card else ""
         if group == "jump_v":
             cells = {}
             # только высоты из поля: ошибочную высоту секретарь стирает — её клетки и колонка убираются
@@ -397,7 +402,7 @@ def read_post(event, post, conflicts: list | None = None, keep_thousandths: bool
         if f"rec-{key}" in post:
             item.record = item.record_manual = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
-        item.save(update_fields=["status", "status_note", "note", "attempts", "jump_off", "result_value", "reaction",
+        item.save(update_fields=["status", "status_note", "card", "card_rule", "note", "attempts", "jump_off", "result_value", "reaction",
                                  "wind", "record", "record_manual", "void_reason", "manual", "thousandths", "updated_at"])
     return heights
 

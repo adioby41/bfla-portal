@@ -71,6 +71,17 @@ class HeatEntry(models.Model):
 
     status = models.CharField("статус", max_length=3, choices=Status.choices, blank=True, default="")
     status_note = models.CharField("пункт правил", max_length=60, blank=True)
+
+    # Карточки (TR7.1, Дима 11.12.2026): жёлтая, вторая жёлтая с красной, красная. Пишутся в итоговом протоколе;
+    # жёлтая показывается в стартовых следующих видов соревнования
+    class Card(models.TextChoices):
+        NONE = "", "—"
+        YC = "YC", "жёлтая"
+        YRC = "YRC", "вторая жёлтая и красная"
+        RC = "RC", "красная"
+
+    card = models.CharField("карточка", max_length=3, choices=Card.choices, blank=True, default="")
+    card_rule = models.CharField("карточка: пункт правил", max_length=20, blank=True)
     result_value = models.DecimalField("результат", max_digits=10, decimal_places=3, null=True, blank=True)
     result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
     wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)

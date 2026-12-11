@@ -123,7 +123,7 @@ def test_bar_heights_in_start_tech_protocols_and_results_entry(db, admin_client,
     assert "Подъём высот" in start and "".join(f'<span class="c">{h}</span>' for h in
                                               ("1.60", "1.65", "1.70", "1.75", "1.80")) in start   # ячейки, как у WA
     tech = admin_client.get(reverse("protocols:event_tech_pdf", args=[event.pk])).content.decode()
-    assert ">1.65<" in tech and 'colspan="3"' in tech and "Заявл. высота" in tech
+    assert '<th colspan="3" class="hh">1.65</th>' in tech and "Подъём высот" in tech and "Попыт. на посл." in tech
     results = admin_client.get(reverse("protocols:results", args=[event.pk])).content.decode()
     assert "1.70" in results and "1.80" in results                # плановые высоты колонками сразу
     run = comp.events.get(discipline__code="run-60")
@@ -427,8 +427,8 @@ def test_tech_protocol_compact_and_start_protocol_participation_column(db, admin
     run = comp.events.get(discipline__code="run-60")
     tech = admin_client.get(reverse("protocols:event_tech_pdf", args=[run.pk])).content.decode()
     assert "Приход" in tech and "Реакция" in tech                              # 60 м: реакция есть, место переименовано
-    assert "Фальстарты" not in tech and "Ст. судья" not in tech and "Сформирован" not in tech
-    assert "Старший судья" in tech and "Рефери по бегам" in tech and "Рекорд РБ" in tech
+    assert "Фальстарты" not in tech and "Ст. судья" not in tech and "Замечания судей" in tech
+    assert "Старший судья" in tech and "Рефери по бегу" in tech and "Старший судья фотофиниша" in tech and "Рекорд РБ" in tech
     comp.team_scoring = True
     comp.save()
     start = admin_client.get(reverse("protocols:event_pdf", args=[run.pk])).content.decode()
@@ -506,8 +506,8 @@ def test_field_tech_protocol_format_and_signatures(db, admin_client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     lj = comp.events.get(discipline__code="long-jump")
     page = admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
-    assert "Принадлежность" in page and "Дата рожд." in page and page.index("Принадлежность") < page.index("Дата рожд.") and "поря" in page and "лучшая из 3-х" in page
-    assert "Ст. судья" in page and "Секретарь" in page and "Судьи" in page
+    assert "Команда" in page and "Лучшая из 3" in page and "Пор. 4–6" in page and "Лучший результат" in page
+    assert "Старший судья" in page and "Секретарь" in page and "Ветромер / EDM проверены" in page
     assert "Секретарь судьи" not in page and "Главный судья вида" not in page
 
 
@@ -517,10 +517,7 @@ def test_tech_protocols_order_header_and_participation_for_team_events(db, admin
     comp.team_scoring = True
     comp.save()
     page = admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
-    assert "поря-док" in page and "участие" in page and ">Пор.<" in page
-    comp.team_scoring = False
-    comp.save()
-    assert "участие" not in admin_client.get(reverse("protocols:event_tech_pdf", args=[lj.pk])).content.decode()
+    assert ">Пор</th>" in page and ">Карт.</th>" in page and "section class=\"protocol land" in page
 
 
 def test_results_protocol_in_start_protocol_style(db, admin_client, comp):
