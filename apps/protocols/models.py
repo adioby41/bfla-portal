@@ -159,6 +159,7 @@ class CombinedPart(models.Model):
     total = models.PositiveIntegerField("сумма после вида", null=True, blank=True)
     place = models.PositiveSmallIntegerField("место по сумме после вида", null=True, blank=True)
     part_place = models.PositiveSmallIntegerField("место в виде", null=True, blank=True)
+    heat = models.PositiveSmallIntegerField("забег (беговые виды)", null=True, blank=True)
     source = models.CharField("откуда", max_length=10, blank=True, help_text="lynx, lif или пусто (ввод)")
     updated_at = models.DateTimeField(auto_now=True)
 

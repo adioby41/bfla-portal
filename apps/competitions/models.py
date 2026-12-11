@@ -437,6 +437,9 @@ class CompetitionEvent(models.Model):
     combined_program = models.CharField(
         "виды многоборья", max_length=120, blank=True,
         help_text="по порядку, через запятую: 100, LJ, SP, HJ, 400. Пусто — стандартная программа дисциплины")
+    combined_times = models.JSONField(
+        "начало видов многоборья", default=list, blank=True,
+        help_text="по порядку видов: «2026-12-04 10:00», пусто — время не указано")
     combined_lynx_from = models.PositiveIntegerField(
         "номер 1-го вида многоборья в Lynx", null=True, blank=True,
         help_text="виды многоборья идут в Lynx подряд: 9401, 9402, …")

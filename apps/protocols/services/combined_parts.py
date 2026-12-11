@@ -197,7 +197,7 @@ def save_part(event, index: int, rows: dict, source: str = "") -> int:
             continue
         part = existing.get(pk) or CombinedPart(heat_entry_id=pk, index=index, code=code)
         part.code = code
-        for key in ("status", "result_value", "wind", "manual", "reaction", "status_note", "attempts"):
+        for key in ("status", "result_value", "wind", "manual", "reaction", "status_note", "attempts", "heat"):
             if key in data:
                 setattr(part, key, data[key])
         part.source = source
@@ -232,8 +232,10 @@ def bib_items(event) -> dict:
     return {i.entry_row.bib: i for i in items_of(event) if i.entry_row.bib}
 
 
-def apply_track_rows(event, index: int, rows: list[dict], wind: Decimal | None, source: str) -> dict:
-    """Строки забега Lynx (bib, status, time в секундах, reaction) -> результаты вида многоборья."""
+def apply_track_rows(event, index: int, rows: list[dict], wind: Decimal | None, source: str,
+                     heat: int | None = None) -> dict:
+    """Строки забега Lynx (bib, status, time в секундах, reaction) -> результаты вида многоборья.
+    heat — номер забега: в протоколе вид многоборья идёт по забегам, ветер над забегом (Вера, 11.12.2026)."""
     by_bib = bib_items(event)
     data, unmatched = {}, []
     indoor = event.competition.is_indoor
@@ -249,7 +251,8 @@ def apply_track_rows(event, index: int, rows: list[dict], wind: Decimal | None, 
         if not status and seconds is None:
             continue                                 # забег не закончен
         data[item.pk] = {"status": status, "result_value": None if status else rules.round_time_up(Decimal(str(seconds))),
-                         "reaction": r.get("reaction"), "wind": None if indoor else wind, "manual": False}
+                         "reaction": r.get("reaction"), "wind": None if indoor else wind, "manual": False,
+                         "heat": heat}
     applied = save_part(event, index, data, source) if data else 0
     return {"applied": applied, "unmatched": unmatched}
 
@@ -312,10 +315,46 @@ def import_lynx(event, index: int) -> dict:
             reaction = parse_mark(r.get("reaction") or "")
             rows.append({"bib": r.get("bib"), "status": r.get("status") or "", "time": seconds, "reaction": reaction})
         wind = finish.FinishRun(False, "", run.wind, None, None, None).wind
-        res = apply_track_rows(event, index, rows, wind, "lynx")
+        res = apply_track_rows(event, index, rows, wind, "lynx", heat=run.heat)
         total["applied"] += res["applied"]
         total["unmatched"] += res["unmatched"]
     return total
+
+
+def part_start(event, index: int):
+    """Начало вида многоборья из настройки секретаря: datetime или None."""
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    times = event.combined_times or []
+    raw = times[index - 1] if 0 < index <= len(times) else ""
+    if not raw:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"):
+        try:
+            return timezone.make_aware(datetime.strptime(raw, fmt))
+        except ValueError:
+            continue
+    return None
+
+
+def parse_times(texts: list[str], day) -> list[str]:
+    """Ввод «10:00» или «05.12 10:00» по видам -> «2026-12-05 10:00»; день по умолчанию — день вида-суммы."""
+    import re
+
+    out = []
+    for t in texts:
+        t = (t or "").strip()
+        m = re.fullmatch(r"(?:(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\s+)?(\d{1,2})[:.](\d{2})", t)
+        if not m or day is None and not m.group(1):
+            out.append("")
+            continue
+        d, mo, y, h, mi = m.groups()
+        year = int(y) if y else day.year
+        date = (f"{year:04d}-{int(mo):02d}-{int(d):02d}" if d else day.isoformat())
+        out.append(f"{date} {int(h):02d}:{mi}")
+    return out
 
 
 # ─── для протокола ────────────────────────────────────────────────────────────────────────────────────

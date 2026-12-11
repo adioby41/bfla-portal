@@ -41,7 +41,7 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
             event, index = found
             rows = [{"bib": r.bib, "status": STATUS_MAP.get(r.status, r.status), "time": r.time,
                      "reaction": r.reaction if r.reaction and r.reaction > 0 else None} for r in lif.rows]
-            res = combined_parts.apply_track_rows(event, index, rows, lif.wind, "lif")
+            res = combined_parts.apply_track_rows(event, index, rows, lif.wind, "lif", heat=lif.heat)
             report.applied = res["applied"]
             report.errors += [f"№ {b}: нет в многоборье" for b in res["unmatched"]]
             return report
