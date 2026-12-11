@@ -1936,7 +1936,9 @@ def judge_forms_pdf(request, competition_id):
             teams = jf.relay_teams(event)
             for i in range(0, len(teams), 2):
                 forms.append({**head(event, "relay"), "teams": teams[i:i + 2],
-                              "legs": range(1, event.discipline.relay_size + 1)})
+                              "legs": range(1, event.discipline.relay_size + 1),
+                              # строк вдвое больше этапов: вписать всех, кто может бежать (Дима 11.12.2026)
+                              "rows": range(1, 2 * event.discipline.relay_size + 1)})
     if not one and not day:
         forms += [{"kind": k, "title": title, "doc": jf.form_doc(None, k), "rk": "", "wind": True, "comp": competition}
                   for k, title in jf.GENERIC_FORMS

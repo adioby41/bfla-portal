@@ -35,7 +35,8 @@ h2.sec { margin-top: 4mm; }
 .cb:before { content: ""; width: 3.6mm; height: 3.6mm; border: 0.8pt solid #232357; }
 .office { border: 0.8pt solid #232357; padding: 1.5mm 3mm 2mm; margin-top: 3mm; }
 .office .t { font-size: 7.6pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #232357; }
-.half { height: 116mm; overflow: hidden; } .half + .half { border-top: 0.6pt dashed #888; padding-top: 4mm; }
+.half { height: 116mm; overflow: hidden; }
+.half table.rl td { height: 5.2mm; } .half .office { margin-top: 1.5mm; } .half + .half { border-top: 0.6pt dashed #888; padding-top: 4mm; }
 .ban { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin-top: 4mm; }
 .ban div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 4mm 3mm; min-height: 24mm; font-size: 11pt; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; }
 .ev.cr { display: block; } .ev.cr .when { text-align: left; margin-top: 1mm; }
@@ -130,12 +131,12 @@ ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-
   <div class="kicker">Заявка на порядок этапов</div>
   <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
   <div class="ln"><b>Команда</b><span>{{ team.name }}</span><b>Нагр. №</b><span style="flex:0 0 22mm">{{ team.bib }}</span></div>
-  <div class="ln"><b>Круг</b><span><em class="cb">Забеги</em><em class="cb">Финал</em></span></div>
-  <div class="small" style="margin:2mm 0 1mm">Фамилия и имя ПРОПИСНЫМИ БУКВАМИ, нагрудный номер. Состав и порядок этапов заявляются не позже первого вызова в call room на этот круг (TR24.13).</div>
-  <table class="f"><colgroup><col style="width:14mm"><col><col style="width:26mm"></colgroup>
-    <thead><tr><th>Этап</th><th>Фамилия, имя</th><th>Нагр. №</th></tr></thead>
-    <tbody>{% for n in f.legs %}<tr><td class="c">{{ n }}</td><td></td><td></td></tr>{% endfor %}</tbody></table>
-  <div class="fl2" style="margin-top:4mm"><div class="ln"><b>Представитель команды</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  <div class="ln"><b>Круг</b><span class="cbs"><em class="cb">Забеги</em><em class="cb">Финал</em></span></div>
+  <div class="small" style="margin:1.5mm 0 1mm">Впишите всех заявленных на эстафету (до {{ f.rows|length }} человек), ПРОПИСНЫМИ БУКВАМИ. Номер этапа ({{ f.legs|first }}–{{ f.legs|last }}) ставится только тем, кто бежит этот круг. Состав и порядок этапов заявляются не позже первого вызова в call room на этот круг (TR24.13).</div>
+  <table class="f rl"><colgroup><col style="width:8mm"><col style="width:16mm"><col><col style="width:24mm"></colgroup>
+    <thead><tr><th></th><th>Этап</th><th>Фамилия, имя</th><th>Нагр. №</th></tr></thead>
+    <tbody>{% for n in f.rows %}<tr><td class="c" style="color:#888">{{ n }}</td><td class="c"></td><td></td><td></td></tr>{% endfor %}</tbody></table>
+  <div class="fl2" style="margin-top:2mm"><div class="ln"><b>Представитель команды</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
   <div class="office"><div class="t">Отметка секретариата</div><div class="fl2"><div class="ln"><b>Принято: дата, время</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div></div>
   </div>
   {% endfor %}
