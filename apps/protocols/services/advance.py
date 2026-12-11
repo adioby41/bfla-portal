@@ -121,7 +121,7 @@ def next_round_options(event: CompetitionEvent) -> list[tuple[int, str]]:
 def build_next_round(event: CompetitionEvent, to_round: int, *, by_place: int, by_time: int,
                      rng: random.Random | None = None) -> int:
     """Создаёт следующий круг из результатов последнего. Возвращает число прошедших."""
-    from .start_lists import default_lanes, default_per_heat
+    from .start_lists import default_per_heat, event_lanes
 
     rng = rng or random.Random()
     last = last_round(event)
@@ -137,7 +137,7 @@ def build_next_round(event: CompetitionEvent, to_round: int, *, by_place: int, b
         chosen = pick_qualifiers(rows, by_place, by_time, lower)
     if not chosen:
         return 0
-    lanes = event.lanes or default_lanes(event)
+    lanes = event_lanes(event)
     per_heat = event.per_heat or default_per_heat(event)
     starters, seed_lower = _starters(chosen, lower, discipline.group not in TECH)
     by_row = {r["item"].entry_row_id: r["item"] for r in chosen}
@@ -246,7 +246,7 @@ def plan_from_rules(event: CompetitionEvent, rng: random.Random | None = None,
     athletes {строка: спортсмен}, qual {строка: Q/q}}]. Ошибки правил и равенства как ValueError.
     tied: список, куда сложить строки равных на последнем проходном месте, если всем не хватает дорожек; тогда
     вместо ошибки они в круг не ставятся (кого взять, решает жребий секретаря)."""
-    from .start_lists import default_lanes, default_per_heat
+    from .start_lists import default_per_heat, event_lanes
 
     rng = rng or random.Random()
     tiers = rules(event)
@@ -272,7 +272,7 @@ def plan_from_rules(event: CompetitionEvent, rng: random.Random | None = None,
             picked.append((tier, chosen))
     else:
         picked = qualify(rows, tiers, lower)
-    lanes = event.lanes or default_lanes(event)
+    lanes = event_lanes(event)
     per_heat = event.per_heat or default_per_heat(event)
     previous = max((h.start_at for h in event.heats.all() if h.start_at), default=None)
     base = previous + timedelta(hours=1) if previous else None
