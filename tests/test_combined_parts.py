@@ -162,3 +162,28 @@ def test_online_sum_updates_after_live_attempt(pent, client):
     assert row["total"] == tables.points("F", "60H", 8.60) + hj and row["place"] == 1 and view["done"] == 2
     page = client.get(reverse("lynx:online_event", args=[comp.pk, pent.pk])).content.decode()
     assert "Многоборье после 2 из 5 видов" in page and str(row["total"]) in page
+
+
+def test_part_protocol_by_heats_wind_on_top_and_start_time(pent, admin_client):
+    """Вера Епимашко 11.12.2026: у вида многоборья дата и время, бег по забегам с ветром над забегом, колонки
+    «Ветер» нет там, где ветра нет."""
+    items = list(_items(pent).values())
+    cp.save_part(pent, 1, {i.pk: {"result_value": D("8.40") + n, "heat": 1 + n // 2, "wind": D("0.5")}
+                           for n, i in enumerate(items)})
+    cp.save_part(pent, 2, {i.pk: {"result_value": D("1.70")} for i in items})
+    url = reverse("protocols:combined", args=[pent.pk])
+    admin_client.post(url + "?part=2", {"part": 2, "start": "11:30", **{f"r-{i.pk}": "1.70" for i in items}})
+    pent.refresh_from_db()
+    assert pent.combined_times[1] == "2027-01-20 11:30" and cp.part_start(pent, 2).hour == 11
+    assert cp.parse_times(["21.01 9:05", "x"], date(2027, 1, 20)) == ["2027-01-21 09:05", ""]
+    from apps.protocols import views
+
+    block = views._event_block(pent)
+    block["heats"] = list(block["heats"])
+    views._prepare_results(block)
+    views._results_sections(block, None)
+    titles = [s["title"] for s in block["sections"][1:]]
+    assert titles == ["1. 60 м с/б", "2. Высота"]                     # манеж: ветра нет, забеги одной таблицей
+    hj = block["sections"][2]
+    assert hj["heat"].start_at.hour == 11 and "Ветер" not in [c.head for c in hj["table"].cols]
+    assert "ветер" not in str(block["sections"][0]["table"].rows[0]["cells"][3]["v"])   # в манеже строки «ветер» нет

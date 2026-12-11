@@ -33,6 +33,7 @@
   <input type="hidden" name="part" value="{{ index }}">
   <section class="card stack">
     <h2>{{ index }}. {% for n, name in tabs %}{% if n == index %}{{ name }}{% endif %}{% endfor %}
+      <label class="small" title="Начало вида: «10:00» (день вида) или «05.12 10:00». Идёт в итоговый протокол" style="white-space:nowrap">начало <input class="field mono" name="start" value="{% if part_start %}{{ part_start|date:'d.m H:i' }}{% endif %}" style="width:100px" placeholder="10:00" aria-label="Начало вида"></label>
       {% if is_track %}<label class="small" title="Ручной хронометраж: время до 0,1 с, к очкам поправка WA" style="white-space:nowrap"><input type="checkbox" name="manual" {% if manual %}checked{% endif %}> р/х</label>{% endif %}
       {% if wind and is_track %}<span class="muted">ветер для всех <input class="field mono" name="wind" value="" style="width:70px" aria-label="Ветер для всех"></span>{% endif %}
       {% if lynx_number %}<button class="btn small" name="action" value="lynx" formnovalidate>Взять из Lynx (вид {{ lynx_number }})</button>{% endif %}

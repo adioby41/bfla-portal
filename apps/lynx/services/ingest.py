@@ -392,7 +392,7 @@ def approve_run(run: LiveRun) -> dict:
                  "time": finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds if r.get("time") else None,
                  "reaction": rif_service._decimal(r["reaction"]) if r.get("reaction") else None} for r in run.rows]
         wind = None if run.competition.is_indoor else finish.FinishRun(False, "", run.wind, None, None, None).wind
-        res = combined_parts.apply_track_rows(event, index, rows, wind, "lynx")
+        res = combined_parts.apply_track_rows(event, index, rows, wind, "lynx", heat=run.heat)
         if res["applied"]:
             run.approved_at = timezone.now()
             run.save(update_fields=["approved_at"])

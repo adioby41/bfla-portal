@@ -907,14 +907,37 @@ def _combined_sections(b, overall, grid) -> bool:
     sections = [{"title": "", "heat": None, "wind": "",
                  "table": rd.combined_table(b, overall, codes, names, parts, grid=grid, indoor=indoor,
                                             wind_codes=wind_codes)}]
-    # протоколы видов одной сетки колонок: «Ветер» и «Реакция» есть у всех, если есть хоть у одного вида
-    reaction = any(p.reaction is not None for by in parts.values() for p in by.values())
+    # Протокол каждого вида (Вера Епимашко, 11.12.2026): дата и время начала вида; колонка «Ветер» только в длине
+    # (ветер лучшей попытки); в беге с ветром — по забегам, ветер над забегом справа, как в обычных видах.
+    from types import SimpleNamespace
+
+    any_reaction = any(p.reaction is not None for by in parts.values() for p in by.values())
+    lj_wind = "LJ" in wind_codes
     for i, code in enumerate(codes, 1):
         if not any(i in by for by in parts.values()):
             continue
-        sections.append({"title": f"{i}. {tables.PART_NAMES.get(code, names[i - 1])}", "heat": None, "wind": "",
-                         "table": rd.combined_part_table(b, overall, i, code, parts, wind=bool(wind_codes),
-                                                         reaction=reaction, wind_here=code in wind_codes)})
+        title = f"{i}. {tables.PART_NAMES.get(code, names[i - 1])}"
+        start = cp.part_start(event, i)
+        head = SimpleNamespace(start_at=timezone.localtime(start)) if start else None
+        here = [p for by in parts.values() for k, p in by.items() if k == i]
+        reaction = cp.is_track(code) and any(p.reaction is not None for p in here)
+        heats = sorted({p.heat for p in here if p.heat}) if cp.is_track(code) else []
+        if code in wind_codes and cp.is_track(code):
+            groups = heats if len(heats) > 1 else [None]
+            for h in groups:
+                rows_here = [p for p in here if h is None or p.heat == h]
+                winds = {p.wind for p in rows_here if p.wind is not None and not p.status}
+                one = rd.wind_text(next(iter(winds))) if len(winds) == 1 else ""
+                sections.append({"title": f"{title} · забег {h}" if h else title, "heat": head, "wind": one,
+                                 "table": rd.combined_part_table(b, overall, i, code, parts, wind=lj_wind or len(winds) > 1,
+                                                                 wind_head=len(winds) > 1, wind_here=len(winds) > 1,
+                                                                 reaction=any_reaction, reaction_head=reaction,
+                                                                 only_heat=h)})
+            continue
+        sections.append({"title": title, "heat": head, "wind": "",
+                         "table": rd.combined_part_table(b, overall, i, code, parts, wind=lj_wind,
+                                                         wind_head=code == "LJ", wind_here=code in wind_codes,
+                                                         reaction=any_reaction, reaction_head=reaction)})
     b["sections"] = sections
     b["badge"] = rd.implement_badge(event)
     b["recs"] = rd.records_strip(event, b["records_box"])
@@ -1804,6 +1827,13 @@ def combined_results(request, event_id):
             rows[item.pk] = {"status": status, "result_value": value, "manual": manual,
                              "wind": wind if cp.has_wind(code, competition.is_indoor) else None,
                              "status_note": request.POST.get(f"n-{item.pk}", "").strip()[:60]}
+        if "start" in request.POST:
+            day = timezone.localtime(event.start_at).date() if event.start_at else None
+            times = list(event.combined_times or [])
+            times += [""] * (len(codes) - len(times))
+            times[index - 1] = cp.parse_times([request.POST.get("start", "")], day)[0]
+            event.combined_times = times[:len(codes)]
+            event.save(update_fields=["combined_times"])
         cp.save_part(event, index, rows)
         if errors:
             messages.warning(request, "Не понял результат: " + "; ".join(errors))
@@ -1831,6 +1861,7 @@ def combined_results(request, event_id):
                                                                     if not tables.has_table(event.sex, c)],
         "program_text": event.combined_program or ", ".join(codes),
         "lynx_number": event.combined_lynx_from + index - 1 if event.combined_lynx_from and code else None,
+        "part_start": cp.part_start(event, index) if code else None,
     })
 
 

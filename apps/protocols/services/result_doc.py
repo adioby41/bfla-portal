@@ -632,7 +632,8 @@ def _ordinal_gone(by: dict) -> str:
     return f"снялся после {max(done)}-го вида" if done else ""
 
 
-def combined_cell(part, wind: bool):
+def combined_cell(part, wind: bool, wind_line: bool = True):
+    """Клетка вида в итоге многоборья. wind_line=False — строки «ветер» нет совсем (манеж, виды без ветра)."""
     if part is None:
         return ""
     res = part.result or ""
@@ -642,6 +643,8 @@ def combined_cell(part, wind: bool):
     pts = "" if part.points is None else str(part.points)
     total = format_html("{}<small> ({})</small>", part.total, part.place) if part.total is not None and part.place \
         else (str(part.total) if part.total is not None else mark_safe("&nbsp;"))
+    if not wind_line:
+        return format_html("<b>{}</b><span>{}</span><em>{}</em>", res, pts or mark_safe("&nbsp;"), total)
     return format_html("<b>{}</b><i>{}</i><span>{}</span><em>{}</em>", res, w or mark_safe("&nbsp;"),
                        pts or mark_safe("&nbsp;"), total)
 
@@ -663,7 +666,9 @@ def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *,
     cols += [Col("Сумма", CB_SUM_MM, "l")] + tail
     t = Table(cols, kind="combined")
     leader = max((i.result_value for i in items if i.place == 1 and i.result_value is not None), default=None)
-    label = mark_safe("<b>рез.</b><i>ветер</i><span>очки</span><em>сумма</em>")
+    wind_line = bool(wind_codes)
+    label = mark_safe("<b>рез.</b><i>ветер</i><span>очки</span><em>сумма</em>" if wind_line else
+                      "<b>рез.</b><span>очки</span><em>сумма</em>")
     for item in items:
         by = parts.get(item.pk, {})
         name = item.athlete.full_name
@@ -675,7 +680,7 @@ def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *,
         cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
                  _cell(who, "nm")] + ([] if many else [_cell(label, "mb lbl")])
         for i, code in enumerate(codes, 1):
-            cells.append(_cell(combined_cell(by.get(i), code in wind_codes), cls))
+            cells.append(_cell(combined_cell(by.get(i), code in wind_codes, wind_line), cls))
         total = result_cell(item, "", grid.nr) if not item.status else item.status
         if item.place and item.place > 1 and leader is not None and item.result_value is not None:
             total = format_html('{}<i>−{}</i>', total, int(leader - item.result_value))
@@ -686,12 +691,13 @@ def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *,
 
 
 def combined_part_table(b, items, index: int, code: str, parts: dict, *, wind: bool, reaction: bool,
-                        wind_here: bool = True) -> Table:
+                        wind_here: bool = True, only_heat: int | None = None, wind_head: bool = True,
+                        reaction_head: bool = True) -> Table:
     """Протокол одного вида многоборья: место в виде, результат, ветер, очки, сумма и место после вида."""
     from types import SimpleNamespace
 
     rows = [(i, parts.get(i.pk, {}).get(index)) for i in items]
-    rows = [(i, p) for i, p in rows if p is not None]
+    rows = [(i, p) for i, p in rows if p is not None and (only_heat is None or p.heat == only_heat)]
     # серия попыток в технических видах: горизонтальные — колонки попыток, высота и шест — сетка высот
     vertical = code in ("HJ", "PV")
     horizontal = code in ("LJ", "SP", "DT", "JT")
@@ -709,7 +715,9 @@ def combined_part_table(b, items, index: int, code: str, parts: dict, *, wind: b
     cols += [Col(str(k + 1), ATT_MM, "att") for k in range(n_att)]
     grid_cols = per_line = 0
     col_mm = HEIGHT_COL_MM
-    tail = ([Col("Ветер", 10, "r")] if wind else []) + ([Col("Реакция", REACT_MM, "r")] if reaction else []) + \
+    # колонки-слоты одной ширины во всех видах многоборья: столбцы не «гуляют», заголовок только там, где есть данные
+    tail = ([Col("Ветер" if wind_head else "", 10, "r")] if wind else []) + \
+        ([Col("Реакция" if reaction_head else "", REACT_MM, "r")] if reaction else []) + \
         [Col("Очки", 11, "r"), Col("Сумма", 13, "r"), Col("М", PL_MM + 2, "r")]
     if heights:
         # не влезает в строку — переносится, как в высоте и шесте
