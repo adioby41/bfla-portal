@@ -1,5 +1,6 @@
-{% if oob_now %}<div id="event-now" hx-swap-oob="true">{% include "lynx/_online_event_now.html" %}</div>{% endif %}
+{% load protocol_tags %}{% if oob_now %}<div id="event-now" hx-swap-oob="true">{% include "lynx/_online_event_now.html" %}</div>{% endif %}
 {% include "lynx/_online_now.html" %}
+{% if combined %}{% include "lynx/_online_combined.html" %}{% endif %}
 {% if not chosen %}
 <section class="card">Стартовый список появится, когда секретарь сформирует и опубликует старт.</section>
 {% else %}
@@ -11,7 +12,7 @@
     {% for r in chosen.summary %}<tr><td class="mono"><b>{{ r.overall|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td><td class="hide-sm">{{ r.team }}</td>
       <td class="muted">{{ r.heat_label }}{% if r.place %}, {{ r.place }} м.{% endif %}</td>
-      <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}">{{ f }}</span>{% endfor %}</td>
+      <td class="mono"><b>{{ r.result|hundredths }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}">{{ f }}</span>{% endfor %}{% if r.abs %}<div class="muted small">{{ r.abs }}</div>{% endif %}</td>
       <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td></tr>{% endfor %}
   </table></div>
 </details>
@@ -40,7 +41,7 @@
       {% else %}
         {% for n in b.cols %}<td class="mono att-col">{% for a in r.attempts %}{% if forloop.counter == n %}{% if a.missing %}<span class="badge warn" title="Попытка не пришла из Lynx">нет</span>{% else %}{{ a.m }}{% if a.w %}<span class="att-wind">{{ a.w }}</span>{% endif %}{% if a.photo %} <a href="{{ a.photo }}" target="_blank" title="Фото заступа">фото</a>{% endif %}{% endif %}{% endif %}{% endfor %}</td>{% endfor %}
       {% endif %}
-      <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
+      <td class="mono"><b>{{ r.result|hundredths }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}{% if r.abs %}<div class="muted small">{{ r.abs }}</div>{% endif %}</td>
       <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>
       <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td>
     </tr>
@@ -55,7 +56,7 @@
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
       <td class="hide-sm">{{ r.team }}</td>
       {% if cols_res %}
-      <td class="mono"><b>{{ r.result }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
+      <td class="mono"><b>{{ r.result|hundredths }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}{% if r.abs %}<div class="muted small">{{ r.abs }}</div>{% endif %}</td>
       {% if show_reaction %}<td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td>{% endif %}
       {% endif %}
       <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>

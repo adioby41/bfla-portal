@@ -21,10 +21,15 @@ def performances(competition: Competition, official_only: bool = False) -> tuple
     best: dict[tuple[int, int], tuple[float, HeatEntry]] = {}
     events = adult_events(competition, official_only)
     done = False
+    by_event_items: dict[int, list[HeatEntry]] = {}
+    # один запрос на все взрослые виды, а не по запросу на вид
+    for item in (HeatEntry.objects.filter(heat__event__in=[e.pk for e in events])
+                 .select_related("athlete__region", "athlete__school", "heat")):
+        by_event_items.setdefault(item.heat.event_id, []).append(item)
     for event in events:
         has_result = False
         field = event.discipline.group in FIELD_GROUPS
-        for item in HeatEntry.objects.filter(heat__event=event).select_related("athlete__region", "athlete__school", "heat"):
+        for item in by_event_items.get(event.pk, []):
             if item.status or item.void_reason or item.result_value is None:
                 continue
             has_result = True

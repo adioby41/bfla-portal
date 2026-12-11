@@ -15,9 +15,10 @@ from tests.test_start_lists import comp  # noqa: F401
 # Открыты всем по задумке: публичные страницы, онлайн, вход, инструкции, форма иностранца
 PUBLIC_GET = {
     "competitions:home", "competitions:detail", "athletes:registry", "athletes:detail", "athletes:schools",
-    "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "lynx:online",
+    "athletes:school", "athletes:coaches", "athletes:coach", "athletes:records", "athletes:veterans", "lynx:online",
     "lynx:online_event", "login", "robots", "help", "help_docx", "live:op_login", "entries:foreign_apply",
     "competitions:callroom_pdf", "media", "judging:home", "judging:registry", "judging:become",
+    "judging:rules", "judging:rules_doc",
     "password_reset", "password_reset_done", "password_reset_confirm", "password_reset_complete",
 }
 # Не трогаем: выход и админка Django (у неё своя проверка is_staff, её проверяет test_admin_*).
@@ -79,7 +80,7 @@ def _url(name, pattern, ids, brest):
 # Свои страницы: кабинет, свои спортсмены, создание своей заявки. Чужого в них нет, это проверяют другие тесты.
 OWN = {
     "rep": {"entries:my", "athletes:my", "athletes:add", "athletes:add_template", "athletes:upload", "entries:start"},
-    "org": {"entries:my", "competitions:manage", "lynx:monitor", "entries:start"},
+    "org": {"entries:my", "competitions:manage", "lynx:monitor", "lynx:test_key", "entries:start"},
 }
 
 

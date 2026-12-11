@@ -224,6 +224,25 @@ def test_settings_image_blocks_describe_sizes(admin_client, comp):
     assert page.count('type="file"') >= 5 and 'class="imgfield"' in page      # три блока картинок и два файла документов
 
 
+def test_settings_page_grouped_by_sections(admin_client, comp):
+    """Настройки соревнования по разделам в порядке работы, с оглавлением и быстрой настройкой по типу."""
+    page = admin_client.get(reverse("competitions:manage_edit", args=[comp.pk])).content.decode()
+    titles = ["Основное", "Участники и заявки", "Команды и командный зачёт", "Протоколы и номера", "Онлайн и Lynx",
+              "Страница соревнования"]
+    positions = [page.index(f"<h2>{t}</h2>") for t in titles]
+    assert positions == sorted(positions)
+    for anchor in ("set-main", "set-entries", "set-team", "set-protocol", "set-live", "set-page"):
+        assert f'href="#{anchor}"' in page and f'id="{anchor}"' in page
+    assert 'data-preset="champ"' in page and 'data-preset="dyussh"' in page and 'data-preset="open"' in page
+    # каждое поле формы на странице ровно один раз
+    for name in ("team_scoring", "school_teams", "license_blocks", "lynx_live", "file_code", "affiliation_mode"):
+        assert page.count(f'name="{name}"') == 1, name
+    # у секретаря те же разделы зачёта и протоколов, без полей администратора и без пустых подписей
+    reg = admin_client.get(reverse("competitions:regulation", args=[comp.pk])).content.decode()
+    assert "Команды и командный зачёт" in reg and "Протоколы и номера" in reg
+    assert 'name="license_blocks"' not in reg and 'data-preset="open"' not in reg and "Заявку блокирует" not in reg
+
+
 def test_record_mark_is_removed_when_result_is_corrected(admin_client, comp):
     """Опечатка оператора (рекорд), потом исправление: отметка NR снимается; ручная отметка секретаря остаётся."""
     from apps.athletes.models import NationalRecord
@@ -243,3 +262,58 @@ def test_record_mark_is_removed_when_result_is_corrected(admin_client, comp):
     recompute_event(run60)
     first.refresh_from_db(); second.refresh_from_db()
     assert not first.record and second.record
+
+
+def test_team_places_like_chrb_protocols():
+    """Места для очков (протоколы ЧРБ): личники пропускаются, равные делят место и следующий идёт сразу за ними,
+    сошедший финалист занимает место после финалистов, не попавшие в финал — дальше."""
+    from types import SimpleNamespace as NS
+
+    from apps.protocols.models import Heat
+    from apps.scoring.services.standings import team_places
+
+    F, H = Heat.Round.FINAL, Heat.Round.HEATS
+
+    def item(pk, rnd, place, status=""):
+        return NS(pk=pk, heat=NS(round=rnd), place=place, status=status)
+
+    items = [item(1, F, 1), item(2, F, 2), item(3, F, 3), item(4, F, 3), item(5, F, None, "DNF"),
+             item(6, H, 10), item(7, H, 11), item(8, H, None, "DQ")]
+    assert team_places(items) == {1: 1, 2: 2, 3: 3, 4: 3, 6: 5, 7: 6}
+    # один круг: сход в конце, места подряд
+    single = [item(1, F, 1), item(2, F, 3), item(3, F, None, "DNF")]
+    assert team_places(single) == {1: 1, 2: 2}
+
+
+def test_relay_ranks_and_min_rank_like_chrb_indoor():
+    """ЧРБ в помещении 2026: «Витебская2» 3.33,08 — 2 разряд, при минимальном 1 разряде очков нет. Эстафета без
+    норм разрядов (например, шведская) очки получает без проверки разряда."""
+    from datetime import date
+
+    from apps.scoring.services import ranks
+
+    assert ranks.event_key("relay-4x400-sh", "relay", 1600, True) == "4х400"
+    assert ranks.rank_for("4х400", "M", "SEN", D("201.84"), date(2026, 2, 20)) == "1"
+    assert ranks.rank_for("4х400", "M", "SEN", D("213.08"), date(2026, 2, 20)) == "2"
+    scoring = Scoring(min_rank="1")
+    ranked = Result(athlete_id=1, event_id=1, place=8, rank="2", relay=True, relay_ranked=True, teams=[("В", D(1))])
+    assert base_points(ranked, scoring) == 0
+    other = Result(athlete_id=1, event_id=1, place=8, rank="", relay=True, teams=[("В", D(1))])
+    assert base_points(other, scoring) == 1
+
+
+def test_team_matrix_on_results_page_and_pdf_sheet(admin_client, comp):
+    """Командные результаты (команды × виды) на вкладке «Результаты» и в зачёте: только утверждённые виды."""
+    _enter_times(admin_client, comp)
+    comp.team_scoring = True
+    comp.save()
+    m = standings.team_matrix(comp, official_only=False)
+    assert m["columns"] and m["rows"]
+    row = m["rows"][0]
+    assert row["total"] == sum(sum(c) for c in row["cells"]) and row["count"] == sum(len(c) for c in row["cells"])
+    assert standings.team_matrix(comp, official_only=True)["rows"] == []      # пока ничего не утверждено
+    comp.events.update(results_official_at=timezone.now())
+    page = admin_client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
+    assert "Командные результаты" in page and "Кол. зачётов" in page
+    page = admin_client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=team").content.decode()
+    assert "Командные результаты" in page

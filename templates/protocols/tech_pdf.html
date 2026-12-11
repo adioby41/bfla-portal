@@ -1,93 +1,100 @@
-<!doctype html>
+{% load l10n %}<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <title>Технические протоколы · {{ competition.name }}</title>
-{% include "protocols/_pdf_css.html" %}
+{% include "protocols/_results_css.html" %}
 <style>
-  @page { size: A4 portrait; margin: 9mm 10mm; }
-  @page field { size: A4 landscape; margin: 8mm 10mm; }
-  td.w { height: 5.6mm; }
-  .protocol th, .protocol td { padding-top: 0.4pt; padding-bottom: 0.4pt; }
-  .protocol td { font-size: 9pt; }
-  .tech-name { text-align: center; font-size: 12pt; font-weight: bold; border-top: 0.8pt solid #000; border-bottom: 0.8pt solid #000; padding: 2mm 0; margin-bottom: 2mm; }
-  .protocol h1 { font-size: 12pt; letter-spacing: 3pt; margin: 1mm 0 1mm; }
-  .protocol .event { margin: 1mm 0; }
-  .climate { margin: 1mm 0; }
-  .heat + .heat { margin-top: 3mm; }
-  .recbox { margin: 1mm 0 2mm; }
-  .sig2 { display: flex; justify-content: space-between; line-height: 2.3; margin-top: 3mm; }
-  .sig2 .line { width: 62mm; }
-  table.ff th.sm { font-size: 6.5pt; padding: 0 1mm; }
-  table.ff th.s3 { width: 17mm; }
-  table.ff th.so { width: 12mm; }
-  table.ff td.att { width: 17mm; }
-  table.ff td.grey, table.ff th.grey { background: #d9d9d9; }
-  th.ord { font-size: 7pt; line-height: 1.05; }
-  table.hj { table-layout: fixed; }
-  table.hj th, table.hj td { font-size: 7.5pt; padding: 0.3pt 1pt; }
-  table.hj th.hh { font-size: 7.5pt; font-weight: bold; text-align: center; }
-  table.hj th.t3 { font-size: 5.5pt; padding: 0; color: #666; }
-  table.hj td.k { border-left: 0.3pt dashed #999; border-right: 0.3pt dashed #999; }
-  table.hj td.k1 { border-left: 1.4pt solid #000; }
-  table.hj th.hh { border-left: 1.4pt solid #000; }
-  table.hj th.t3:nth-child(3n+1) { border-left: 1.4pt solid #000; }
-  table.hj th.vs { font-size: 6pt; }
-  table.hj td.w { height: 5.6mm; }
-  th.hs { font-size: 6.5pt; padding: 0; }
-  td.att { width: 17mm; }
-  .judges { margin-top: 4mm; font-size: 9pt; line-height: 1.9; }
-  .judges span.line { width: 50mm; }
+.ev .when span.cnt { display: block; font-size: 7.4pt; color: #555; }
+.qual { border-left: 1.2mm solid #232357; background: #F7F7FA; padding: 1mm 2.5mm; font-size: 7.8pt; margin: 0 0 2mm; line-height: 1.35; }
+.qual b { color: #232357; }
+.hp { display: flex; align-items: stretch; margin: 0 0 2mm; font-size: 8.6pt; flex-wrap: nowrap; }
+.hp .l { flex: none; font-weight: 700; color: #232357; margin-right: 3mm; align-self: center; }
+.hp .c { flex: 0 1 12mm; min-width: 0; border: 0.8pt solid #111; margin-left: -0.8pt; text-align: center; padding: 0.8mm 0; font-weight: 700; white-space: nowrap; }
+.boxes { display: flex; gap: 3mm; margin: 0 0 2.5mm; }
+.boxes > div { flex: 1; }
+.lbl { font-size: 7pt; font-weight: 700; font-style: italic; color: #232357; margin-bottom: 0.5mm; }
+.box { border: 0.6pt solid #333; height: 6mm; }
+.hd { break-after: avoid; display: flex; align-items: flex-end; gap: 4mm; margin: 2.5mm 0 1mm; }
+.hd h2 { margin: 0; flex: 1; }
+.hd .fillw { font-size: 7.6pt; color: #232357; font-weight: 700; white-space: nowrap; }
+.hd .fillw i { display: inline-block; width: 18mm; border-bottom: 0.6pt solid #333; margin-left: 1mm; }
+table.tg { border-collapse: collapse; width: 100%; table-layout: fixed; }
+table.tg th { background: #111; color: #fff; font-size: 6.8pt; font-weight: 700; text-transform: none; letter-spacing: 0; text-align: center; padding: 0.8mm 0.4mm; border: 0.5pt solid #111; line-height: 1.1; white-space: normal; }
+table.tg th.g, table.tg td.g { background: #E4E4EA; }
+table.tg th.g { color: #111; }
+table.tg th.hh { border-left: 1.2pt solid #111; }
+table.tg th.a3 { background: #fff; color: #777; font-size: 5.6pt; padding: 0; border: 0.5pt solid #888; }
+table.tg td { border: 0.5pt solid #555; height: 6.4mm; font-size: 8.4pt; padding: 0 1mm; white-space: nowrap; overflow: hidden; }
+table.tg td.c { text-align: center; padding: 0; }
+table.tg td.num { font-family: "IBM Plex Mono", "PT Sans", monospace; }
+table.tg td.nm { font-weight: 700; }
+table.tg td.tm { font-size: 7pt; white-space: normal; line-height: 1.05; }
+table.tg td.k { border-left: 0.3pt dashed #999; border-right: 0.3pt dashed #999; padding: 0; }
+table.tg td.k1 { border-left: 1.2pt solid #111; }
+table.tg td.wd { background: #F4F4F8; }
+.signs { display: flex; gap: 4mm; margin-top: 3.5mm; }
+.signs > div { flex: 1; }
+.signs .box { height: 7mm; }
+.land .signs { margin-top: 2.5mm; }
+.land table.tg td { height: 5.6mm; }
+.signs { break-inside: avoid; break-before: avoid; }
 </style>
 </head>
 <body>
 {% if not pdf %}<div class="screen-note">Печать в PDF: Ctrl+P → «Сохранить как PDF».</div>{% endif %}
+{% include "protocols/_results_runhead.html" %}
 {% for b in blocks %}
-<section class="protocol{% if b.is_field %} field{% endif %}">
-  <div class="tech-name">{{ competition.name }}</div>
-  <h1>ТЕХНИЧЕСКИЙ ПРОТОКОЛ</h1>
-  <div class="event"><b>{{ b.title }}{% if b.round_name %} · {{ b.round_name }}{% endif %}</b><span>{% with first=b.heats.0 %}{% if b.event.start_at %}{{ b.event.start_at|date:"d.m.Y" }}{% endif %}{% if b.heats|length == 1 and first.start_at %} · Начало: {{ first.start_at|time:"H.i" }}{% endif %}{% endwith %}</span></div>
-  <table class="recbox">
-    {% for r in b.records_box %}<tr><td class="recbox-label">{{ r.label }}</td><td class="recbox-result">{{ r.result }}</td><td>{{ r.holder }}</td><td class="recbox-date">{{ r.date }}</td></tr>{% endfor %}
-  </table>
-  <div class="climate">
-    <span>Начало: <span class="fill"></span></span><span>Окончание: <span class="fill"></span></span>
-    <span>Температура: <span class="fill" style="width:12mm"></span> °C</span><span>Влажность: <span class="fill" style="width:12mm"></span> %</span>
+<section class="protocol{% if b.is_field %} land{% endif %}">
+  <div class="runfoot">{% if b.partners_uri %}<div class="partners"><img src="{{ b.partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ b.doc.name }}</span><span class="pn"></span><span>Сформирован {{ b.doc.issued }}</span></div></div>
+  <div class="kicker">Технический протокол</div>
+  <div class="ev">
+    <h1><span class="evt">{{ b.title }}{% if b.round_name %} · {{ b.round_name }}{% endif %}</span>{% if b.badge %} <span class="spec">{{ b.badge }}</span>{% endif %}</h1>
+    <div class="when">{% for d in b.days %}{{ d|date:"d.m.Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.start_at %} · начало <b>{{ b.start_at|time:"H:i" }}</b>{% endif %}<span class="cnt">{% if b.group == "relay" %}команд{% else %}участников{% endif %}: {{ b.count }}{% if b.heats_text %} · {{ b.heats_text }}{% endif %}</span></div>
   </div>
-  {% for heat in b.heats %}
-  <div class="heat">
-    <div class="meta"><span>{{ heat.label }}</span><span>{% if b.heats|length > 1 and heat.start_at %}Начало: {{ heat.start_at|time:"H.i" }}{% endif %}</span><span>{% if b.wind_applies %}Ветер: <span class="fill" style="width:16mm"></span> м/с{% endif %}</span></div>
+  {% if b.recs %}<div class="recs">{% for r in b.recs %}<span><span class="k">{{ r.label }}</span><b>{{ r.result }}</b>{% if r.holder %}<span class="dim">{{ r.holder }}</span>{% endif %}</span>{% endfor %}</div>{% endif %}
+  {% if b.advance_lines %}<div class="qual"><b>Выход в следующий круг.</b> {% for line in b.advance_lines %}{{ line }}{% if not forloop.last %} {% endif %}{% endfor %}</div>{% endif %}
+  {% if b.bar_heights %}<div class="hp"><span class="l">Подъём высот</span>{% for h in b.bar_heights %}<span class="c">{{ h }}</span>{% endfor %}</div>{% endif %}
+  <div class="boxes">
+    <div><div class="lbl">Фактическое начало</div><div class="box"></div></div>
+    <div><div class="lbl">Окончание</div><div class="box"></div></div>
+    <div><div class="lbl">Температура, °C</div><div class="box"></div></div>
+    <div><div class="lbl">Влажность, %</div><div class="box"></div></div>
+    {% if b.is_field %}<div><div class="lbl">Ветромер / EDM проверены</div><div class="box"></div></div>{% endif %}
+  </div>
+
+  {% for s in b.tech %}
+  <div class="sect">
+    <div class="hd"><h2>{% if s.title %}{{ s.title }}{% else %}{% if b.is_field %}Группа{% else %}Забег{% endif %}{% endif %}<span>{% if s.heat.start_at %}{{ s.heat.start_at|date:"d.m.Y" }} · <b>{{ s.heat.start_at|time:"H:i" }}</b> · {% endif %}{{ s.items|length }} {% if b.group == "relay" %}ком.{% else %}уч.{% endif %}</span></h2>
+      {% if b.wind_applies %}<span class="fillw">Ветер, м/с<i></i></span>{% endif %}{% if not b.is_field %}<span class="fillw">Время старта<i></i></span>{% endif %}</div>
+    {% localize off %}
     {% if b.group == "jump_v" %}
-    <table class="hj">
-      <colgroup><col style="width:8mm"><col style="width:9mm"><col style="width:36mm"><col style="width:22mm"><col style="width:16mm">{% if competition.team_scoring %}<col style="width:6mm">{% endif %}<col style="width:11mm">{% if b.is_pole %}<col style="width:11mm">{% endif %}{% for h in b.height_cols %}<col style="width:{{ b.hj_cell_mm }}mm"><col style="width:{{ b.hj_cell_mm }}mm"><col style="width:{{ b.hj_cell_mm }}mm">{% endfor %}<col style="width:13mm"><col style="width:13mm"><col style="width:13mm"><col style="width:11mm"></colgroup>
-      <tr><th rowspan="2">Пор.</th><th rowspan="2">№</th><th rowspan="2">Фамилия, Имя</th><th rowspan="2">Принадлеж-ность</th><th rowspan="2">Дата рожд.</th>{% if competition.team_scoring %}<th rowspan="2" class="vert"><span>участие</span></th>{% endif %}<th rowspan="2">Заявл. высота</th>{% if b.is_pole %}<th rowspan="2">Стойки</th>{% endif %}{% for h in b.height_cols %}<th colspan="3" class="hh">{{ h }}</th>{% endfor %}<th rowspan="2">Резуль-тат</th><th rowspan="2" class="vs">Попыток на посл. взятой</th><th rowspan="2" class="vs">Всего неудачных</th><th rowspan="2">Место</th></tr>
-      <tr>{% for h in b.height_cols %}<th class="t3">1</th><th class="t3">2</th><th class="t3">3</th>{% endfor %}</tr>
-      {% for item in heat.entries.all %}
-      <tr><td class="c w">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c small">{{ item.affiliation }}</td><td class="c small">{{ item.athlete.birth_date|date:"d.m.Y" }}</td>{% if competition.team_scoring %}<td class="c small">{% if item.entry_row.participation == "k" %}к{% elif item.entry_row.participation == "l" %}л{% else %}в/к{% endif %}</td>{% endif %}<td class="c"></td>{% if b.is_pole %}<td></td>{% endif %}{% for h in b.height_cols %}<td class="k k1"></td><td class="k"></td><td class="k"></td>{% endfor %}<td></td><td></td><td></td><td></td></tr>
-      {% endfor %}
+    <table class="tg"><colgroup><col style="width:8mm"><col style="width:9mm"><col style="width:{{ b.tw.name }}mm"><col style="width:{{ b.tw.team }}mm">{% if b.is_pole %}<col style="width:11mm">{% endif %}{% for h in b.height_cols %}<col style="width:{{ b.tw.cell }}mm"><col style="width:{{ b.tw.cell }}mm"><col style="width:{{ b.tw.cell }}mm">{% endfor %}<col style="width:13mm"><col style="width:10mm"><col style="width:10mm"><col style="width:9mm"><col style="width:10mm"></colgroup>
+      <thead><tr><th rowspan="2">Пор</th><th rowspan="2">№</th><th rowspan="2">Фамилия, имя</th><th rowspan="2">Команда</th>{% if b.is_pole %}<th rowspan="2">Стойки, см</th>{% endif %}{% for h in b.height_cols %}<th colspan="3" class="hh">{{ h }}</th>{% endfor %}<th rowspan="2" class="g">Резуль-тат</th><th rowspan="2">Попыт. на посл.</th><th rowspan="2">Всего неуд.</th><th rowspan="2">Место</th><th rowspan="2">Карт.</th></tr>
+        <tr>{% for h in b.height_cols %}<th class="a3 hh">1</th><th class="a3">2</th><th class="a3">3</th>{% endfor %}</tr></thead>
+      <tbody>{% for item in s.items %}<tr><td class="c num">{{ item.position }}</td><td class="c num">{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.tech_name }}</td><td class="tm">{{ item.affiliation }}</td>{% if b.is_pole %}<td></td>{% endif %}{% for h in b.height_cols %}<td class="k k1"></td><td class="k"></td><td class="k"></td>{% endfor %}<td class="g"></td><td></td><td></td><td></td><td></td></tr>{% endfor %}</tbody>
     </table>
     {% elif b.is_field %}
-    <table class="ff">
-      <tr><th rowspan="2">Пор.</th><th rowspan="2">№</th><th rowspan="2">Фамилия, Имя</th><th rowspan="2">Принадлежность</th><th rowspan="2">Дата рожд.</th>{% if competition.team_scoring %}<th rowspan="2" class="vert"><span>участие</span></th>{% endif %}<th colspan="{% if b.wind_field %}14{% else %}8{% endif %}">Результаты попыток, м,см</th><th rowspan="2" class="grey">Лучший<br>результат</th><th rowspan="2">Место</th></tr>
-      <tr>{% for n in b.attempt_cols %}{% if n == 4 %}<th class="grey sm s3">лучшая из 3-х</th><th class="grey sm so">поря-док</th>{% endif %}<th{% if b.wind_field %} colspan="2"{% endif %}>{{ n }}</th>{% endfor %}</tr>
-      {% for item in heat.entries.all %}
-      <tr><td class="c w">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c small">{{ item.affiliation }}</td><td class="c small">{{ item.athlete.birth_date|date:"d.m.Y" }}</td>{% if competition.team_scoring %}<td class="c small">{% if item.entry_row.participation == "k" %}к{% elif item.entry_row.participation == "l" %}л{% else %}в/к{% endif %}</td>{% endif %}{% for n in b.attempt_cols %}{% if n == 4 %}<td class="grey"></td><td class="grey"></td>{% endif %}<td class="att"></td>{% if b.wind_field %}<td style="width:10mm"></td>{% endif %}{% endfor %}<td class="grey"></td><td></td></tr>
-      {% endfor %}
+    <table class="tg"><colgroup><col style="width:8mm"><col style="width:9mm"><col style="width:{{ b.tw.name }}mm"><col style="width:{{ b.tw.team }}mm">{% for n in b.attempt_cols %}{% if n == 4 %}<col style="width:16mm"><col style="width:9mm">{% endif %}<col style="width:{{ b.tw.att }}mm">{% if b.wind_field %}<col style="width:10mm">{% endif %}{% endfor %}<col style="width:16mm"><col style="width:10mm"><col style="width:10mm"></colgroup>
+      <thead><tr><th rowspan="2">Пор</th><th rowspan="2">№</th><th rowspan="2">Фамилия, имя</th><th rowspan="2">Команда</th>{% for n in b.attempt_cols %}{% if n == 4 %}<th rowspan="2" class="g">Лучшая из 3</th><th rowspan="2" class="g">Пор. 4–6</th>{% endif %}<th{% if b.wind_field %} colspan="2"{% endif %} class="hh">{{ n }}</th>{% endfor %}<th rowspan="2" class="g">Лучший результат</th><th rowspan="2">Место</th><th rowspan="2">Карт.</th></tr>
+        <tr>{% for n in b.attempt_cols %}<th class="a3 hh">м, см</th>{% if b.wind_field %}<th class="a3">ветер</th>{% endif %}{% endfor %}</tr></thead>
+      <tbody>{% for item in s.items %}<tr><td class="c num">{{ item.position }}</td><td class="c num">{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.tech_name }}</td><td class="tm">{{ item.affiliation }}</td>{% for n in b.attempt_cols %}{% if n == 4 %}<td class="g"></td><td class="g"></td>{% endif %}<td class="k1"></td>{% if b.wind_field %}<td class="wd"></td>{% endif %}{% endfor %}<td class="g"></td><td></td><td></td></tr>{% endfor %}</tbody>
+    </table>
+    {% elif b.group == "relay" %}
+    <table class="tg"><colgroup><col style="width:9mm"><col><col style="width:9mm"><col style="width:9mm"><col style="width:9mm"><col style="width:9mm"><col style="width:12mm"><col style="width:22mm"><col style="width:12mm"><col style="width:14mm"><col style="width:30mm"></colgroup>
+      <thead><tr><th>{% if b.has_lanes %}Дор{% else %}Пор{% endif %}</th><th>Команда</th><th>Эт. 1</th><th>Эт. 2</th><th>Эт. 3</th><th>Эт. 4</th><th>Приход</th><th class="g">Результат</th><th>Статус</th><th>Карт.</th><th>Замечания судей</th></tr></thead>
+      <tbody>{% for item in s.items %}<tr><td class="c num">{{ item.position }}</td><td class="nm">{{ item.tech_name }}</td><td></td><td></td><td></td><td></td><td></td><td class="g"></td><td></td><td></td><td></td></tr>{% endfor %}</tbody>
     </table>
     {% else %}
-    <table>
-      <tr><th>Дор.</th><th>№</th><th>Фамилия, имя спортсмена</th><th>Принадлежность</th><th>Приход</th><th>Результат</th>{% if b.show_reaction %}<th>Реакция</th>{% endif %}<th>DNS</th><th>DNF</th><th>DQ</th><th>Замечания судей</th></tr>
-      {% for item in heat.entries.all %}
-      <tr><td class="c w">{{ item.position }}</td><td class="c">{{ item.entry_row.bib|default:"" }}</td><td>{{ item.display_name }}</td><td class="c small">{{ item.affiliation }}</td><td style="width:14mm"></td><td style="width:24mm"></td>{% if b.show_reaction %}<td style="width:16mm"></td>{% endif %}<td style="width:9mm"></td><td style="width:9mm"></td><td style="width:9mm"></td><td></td></tr>
-      {% endfor %}
+    <table class="tg"><colgroup><col style="width:9mm"><col style="width:10mm"><col><col style="width:36mm"><col style="width:12mm"><col style="width:22mm">{% if b.show_reaction %}<col style="width:14mm">{% endif %}<col style="width:12mm"><col style="width:14mm"><col style="width:28mm"></colgroup>
+      <thead><tr><th>{% if b.has_lanes %}Дор{% else %}Пор{% endif %}</th><th>№</th><th>Фамилия, имя</th><th>Команда</th><th>Приход</th><th class="g">Результат</th>{% if b.show_reaction %}<th>Реакция</th>{% endif %}<th>Статус</th><th>Карт.</th><th>Замечания судей</th></tr></thead>
+      <tbody>{% for item in s.items %}<tr><td class="c num">{{ item.position }}</td><td class="c num">{{ item.entry_row.bib|default:"" }}</td><td class="nm">{{ item.tech_name }}</td><td class="tm">{{ item.affiliation }}</td><td></td><td class="g"></td>{% if b.show_reaction %}<td></td>{% endif %}<td></td><td></td><td></td></tr>{% endfor %}</tbody>
     </table>
     {% endif %}
+    {% endlocalize %}
   </div>
   {% endfor %}
-  <div class="judges">
-    {% if b.is_field %}<div class="sig2"><div>Ст. судья <span class="line"></span><br>Секретарь <span class="line"></span></div><div>Судьи <span class="line"></span><br><span class="line" style="margin-left:11mm"></span><br><span class="line" style="margin-left:11mm"></span></div></div>
-    {% else %}Старший судья <span class="line"></span> Рефери по бегам <span class="line"></span>{% endif %}
-  </div>
+  <div class="signs">{% for r in b.tech_roles %}<div><div class="lbl">{{ r }}</div><div class="box"></div></div>{% endfor %}</div>
 </section>
 {% empty %}
 <p>Протоколов пока нет. Сформируйте старт.</p>

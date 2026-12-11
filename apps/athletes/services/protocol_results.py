@@ -105,7 +105,30 @@ GROUP_RANK = {"U14": 0.1, "U16": 0.2, "U18": 0.3, "U20": 0.35}
 
 def hurdles_text(code: str, sex: str, group: str) -> str:
     cm = HURDLE_CM.get((code, sex), {}).get(group)
-    return f"барьеры {cm:g} см ({group})".replace(".", ",") if cm else f"барьеры {group}"
+    # Один снаряд — одна пометка: высота и старшая группа с этой высотой («барьеры 76,2 см (U18)»)
+    if not cm:
+        return f"барьеры {group}"
+    tail = max_group(HURDLE_CM.get((code, sex), {}), cm)
+    return f"барьеры {cm:g} см".replace(".", ",") + (f" ({tail})" if tail else "")
+
+
+GROUPS = ("U14", "U16", "U18", "U20")
+
+
+def max_group(norms: dict, value: float) -> str:
+    """Старшая группа, у которой норма снаряда/барьеров равна value («молот 3 кг» у девушек — U18).
+    Нестандартный вес — младшая группа, у которой норма больше (копьё 600 г у юношей — U16)."""
+    same = [g for g in GROUPS if g in norms and abs(norms[g] - value) < 0.001]
+    if same:
+        return same[-1]
+    heavier = [g for g in GROUPS if g in norms and norms[g] > value + 0.001]
+    return heavier[0] if heavier else ""
+
+
+def throw_text(code: str, sex: str, kg: float) -> str:
+    """«молот 4 кг (U16)»: вес и старшая группа, которая по нормам (WA для U18/U20) бросает этот вес."""
+    tail = max_group(AGE_KG.get((code, sex), {}), kg)
+    return f"{THROW_NAMES[code]} {_kg_text(kg)}" + (f" ({tail})" if tail else "")
 
 
 YOUTH_SECTION = re.compile(r"юниор|юнош|девуш|подрост|мальч|девоч|\bU\s?\d\d|\d{4}\s*(-|–|и|,)\s*\d{4}|\d{4}\s*г\.?\s*р|и\s+моложе|младш|старш", re.I)
@@ -199,14 +222,14 @@ def implement_note(code: str, sex: str, birth: date, day: date, weight: str = ""
     if code not in THROW_NAMES or (code, sex) not in ADULT_KG:
         return ""
     adult, name = ADULT_KG[(code, sex)], THROW_NAMES[code]
-    tail = f" ({group})" if group else ""
+    # Пометка — вес и старшая группа этого веса («молот 4 кг (U16)»): один снаряд — одна строка ЛР (Дима, 07.12.2026)
     kg = _parse_kg(weight)
     if kg is not None and kg <= adult + 0.001:
-        return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)}{tail}"
+        return "" if kg >= adult - 0.001 else throw_text(code, sex, kg)
     if not group:                                 # веса в протоколе нет (или он невозможен): по возрасту
         return ""
     kg = AGE_KG[(code, sex)][group]
-    return "" if kg >= adult - 0.001 else f"{name} {_kg_text(kg)} ({group})"
+    return "" if kg >= adult - 0.001 else throw_text(code, sex, kg)
 
 
 def implement_rank(note: str) -> float:

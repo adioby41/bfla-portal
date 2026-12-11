@@ -121,3 +121,35 @@ def test_rank_filled_on_entry(admin_client, comp):
     admin_client.post(reverse("protocols:results", args=[run60.pk]), {f"time-{sprinter.pk}": "6.80"})
     sprinter.refresh_from_db()
     assert sprinter.rank == "МС"  # 60 м: норма МС 6,84
+
+
+def test_implement_category():
+    assert ranks.implement_category("60сб", "M", "91,4 см") == "U18"
+    assert ranks.implement_category("60сб", "M", "91 см") == "U18"
+    assert ranks.implement_category("копье", "M", "600 г") == "U16"
+    assert ranks.implement_category("диск", "M", "1,5 кг") == "U18"
+    assert ranks.implement_category("диск", "F", "1 кг") == "SEN"
+    assert ranks.implement_category("молот", "F", "3 кг") == "U18"
+    assert ranks.implement_category("60сб", "F", "76,2 см") == "U18"
+    assert ranks.implement_category("копье", "M", "") is None
+    assert ranks.implement_category("копье", "M", "91 см") is None   # единица не та
+    assert ranks.implement_category("60", "M", "600 г") is None      # у бега снаряда нет
+
+
+def test_hurdles_u16_boys_91cm_use_u18_norms():
+    """Карбышев 2026: юноши 2012–13, 60 м с/б 91,4 см, 9,22 — 2 разряд (у 84 см было бы 3)."""
+    cat = ranks.implement_category("60сб", "M", "91,4 см")
+    assert ranks.rank_for("60сб", "M", cat, D("9.22"), NEW) == "2"
+    assert ranks.rank_for("60сб", "M", "U16", D("9.22"), NEW) == "3"
+
+
+def test_short_track_before_esk_2026_takes_better_of_stadium_and_short_track():
+    """ЧРБ в помещении 20.02.2026: 200 м 21,66 — МС по шорт-треку (новая ЕСК), хотя по стадиону старой КМС."""
+    from datetime import date
+    from decimal import Decimal
+
+    from apps.scoring.services import ranks
+
+    on = date(2026, 2, 20)
+    assert ranks.rank_for("200", "M", "SEN", Decimal("21.66"), on) == "КМС"
+    assert ranks.rank_for("200шт", "M", "SEN", Decimal("21.66"), on) == "МС"

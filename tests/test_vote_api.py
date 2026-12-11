@@ -29,6 +29,9 @@ def vote(tmp_path, monkeypatch):
     return importlib.import_module("server")
 
 
+D42, D43, D44 = "dev42-aaaaaaaaaaaa", "dev43-bbbbbbbbbbbb", "dev44-cccccccccccc"
+
+
 def signed(data, token="123:TEST"):
     check = "\n".join(f"{k}={data[k]}" for k in sorted(data))
     key = hashlib.sha256(token.encode()).digest()
@@ -52,18 +55,18 @@ def test_session_cookie(vote):
 
 
 def test_one_vote_per_nomination(vote):
-    assert vote.cast_vote(42, "m", "a") == (True, "")
-    ok, msg = vote.cast_vote(42, "m", "b")
+    assert vote.cast_vote(42, "m", "a", device=D42) == (True, "")
+    ok, msg = vote.cast_vote(42, "m", "b", device=D42)
     assert not ok and "уже" in msg
-    assert vote.cast_vote(43, "m", "b") == (True, "")
-    assert vote.cast_vote(44, "m", "zzz")[0] is False
+    assert vote.cast_vote(43, "m", "b", device=D43) == (True, "")
+    assert vote.cast_vote(44, "m", "zzz", device=D44)[0] is False
     r = vote.results()
     assert r["voters"] == 2 and r["nominations"][0]["total"] == 2
 
 
 def test_voting_window(vote, monkeypatch):
     monkeypatch.setattr(vote, "START", "2099-01-01T00:00:00+00:00")
-    ok, msg = vote.cast_vote(42, "m", "a")
+    ok, msg = vote.cast_vote(42, "m", "a", device=D42)
     assert not ok and "не началось" in msg
 
 
@@ -75,3 +78,86 @@ def test_admin_session_cookie(vote, monkeypatch):
     assert not vote.read_admin_session(vote.make_admin_session(now=time.time() - 8 * 86400))
     monkeypatch.setattr(vote, "ADMIN_PASSWORD", "changed")
     assert not vote.read_admin_session(c)
+
+
+def test_keep_alive_after_unread_post(vote):
+    """HTTP/1.1: после POST, тело которого не нужно (выход, чужой сайт), следующий запрос в том же соединении работает."""
+    import http.client
+    import threading
+
+    vote.db()
+    srv = vote.Server(("127.0.0.1", 0), vote.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+        c.request("POST", "/api/logout", body=json.dumps({"x": "y" * 500}), headers={"Content-Type": "application/json"})
+        assert c.getresponse().read()
+        c.request("POST", "/api/vote", body="{}", headers={"Origin": "https://evil.example"})
+        r = c.getresponse()
+        r.read()
+        assert r.status == 403
+        c.request("GET", "/api/state")
+        r = c.getresponse()
+        assert r.status == 200 and json.loads(r.read())["configured"] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_rate_limit_keys_are_cleaned(vote):
+    vote._hits["old"] = [time.time() - 7200]
+    vote._hits_gc[0] = 0
+    assert vote.limited("new", 5, 600) is False
+    assert "old" not in vote._hits and "new" in vote._hits
+
+
+def test_one_account_per_device(vote):
+    noms = json.loads((Path(vote.SITE) / "nominations.json").read_text(encoding="utf-8"))
+    noms["nominations"].append({"id": "w", "title": "Легкоатлетка года", "nominees": [{"id": "c", "name": "В"}]})
+    (Path(vote.SITE) / "nominations.json").write_text(json.dumps(noms), encoding="utf-8")
+    dev = "phone-1234567890ab"
+    assert vote.cast_vote(42, "m", "a", device=dev) == (True, "")
+    assert vote.cast_vote(42, "w", "c", device=dev) == (True, "")  # тот же аккаунт: все номинации
+    ok, msg = vote.cast_vote(43, "m", "b", device=dev)
+    assert not ok and "устройства" in msg
+    assert vote.cast_vote(43, "w", "c", device=dev)[0] is False
+    assert vote.cast_vote(43, "m", "b", device="")[0] is False  # без метки не принимаем
+    assert vote.cast_vote(43, "m", "b", device="other-123456789012") == (True, "")
+    assert vote.results()
+
+
+def test_old_db_gets_device_column(tmp_path, vote, monkeypatch):
+    import sqlite3
+    path = tmp_path / "old.db"
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE votes(tg_id INTEGER NOT NULL, nomination TEXT NOT NULL, nominee TEXT NOT NULL, created_at REAL NOT NULL, ip TEXT, ua TEXT, PRIMARY KEY(tg_id, nomination))")
+    c.execute("INSERT INTO votes VALUES(1,'m','a',1,'','')")
+    c.commit(); c.close()
+    monkeypatch.setattr(vote, "DB_PATH", str(path))
+    monkeypatch.setattr(vote, "_conn", None)
+    assert vote.cast_vote(2, "m", "b", device="dev2-123456789012") == (True, "")
+    assert vote.results()
+
+
+def test_test_window(vote, monkeypatch):
+    monkeypatch.setattr(vote, "START", "2100-01-01T00:00:00+00:00")
+    monkeypatch.setattr(vote, "END", "2100-02-01T00:00:00+00:00")
+    assert vote.window_state()[0] is False
+    monkeypatch.setattr(vote, "TEST_START", "2000-01-01T00:00:00+00:00")
+    monkeypatch.setattr(vote, "TEST_END", "2099-01-01T00:00:00+00:00")
+    assert vote.window_state() == (True, "")
+    st = vote.state(None)
+    assert st["test"] and st["end"] == "2099-01-01T00:00:00+00:00"
+    monkeypatch.setattr(vote, "TEST_END", "2001-01-01T00:00:00+00:00")
+    assert vote.window_state()[0] is False and vote.state(None)["start"] == vote.START
+
+
+def test_purge_before(vote):
+    assert vote.cast_vote(42, "m", "a", device="dev42-aaaaaaaaaaaa") == (True, "")
+    assert vote.cast_vote(43, "m", "b", device="dev43-bbbbbbbbbbbb") == (True, "")
+    vote.db().execute("UPDATE votes SET created_at=1000 WHERE tg_id=42")
+    vote.db().execute("UPDATE devices SET created_at=1000 WHERE tg_id=42")
+    assert vote.purge_before("1970-01-01T00:50:00+00:00") == 1  # 3000 с
+    assert vote.user_votes(42) == {} and vote.user_votes(43) == {"m": "b"}
+    # устройство тестового голоса освобождено
+    assert vote.cast_vote(44, "m", "a", device="dev42-aaaaaaaaaaaa") == (True, "")

@@ -161,7 +161,7 @@ def test_track_heat_entry_is_live_at_once(open_comp, client):
     assert ivanov.result == "10.851" and ivanov.wind == D("1.2") and ivanov.place == 2   # тысячные как ввели
     # зрители видят сразу, «Идёт», с местами
     view = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk])).content.decode()
-    assert "10.851" in view and "10.70" in view
+    assert "10.86" in view and "(.851)" in view and "10.70" in view   # тысячные в скобках (Дима, 10.12)
     statuses = {(i["event"].pk, i["round"]): i["status"] for d in board.schedule(open_comp).values() for i in d}
     assert statuses[(run.pk, Heat.Round.HEATS)] == "live"
     later = timezone.now() + timedelta(minutes=6)
@@ -1274,3 +1274,23 @@ def test_plain_operator_has_no_pin_page(open_comp, client, admin_client):
     assert resp.status_code == 302 and Operator.objects.filter(pk=op.pk).exists()
     assert "PIN операторов" not in client.get(reverse("live:op_home", args=[open_comp.pk])).content.decode()
     assert admin_client.get(pins).status_code == 302                     # секретарь — на свою страницу
+
+
+def test_pin_bruteforce_from_many_addresses_is_stopped(open_comp, client, monkeypatch):
+    """Подбор с разных адресов: общий счётчик на соревнование закрывает вход по PIN и шлёт тревогу."""
+    from django.core.cache import cache
+
+    from apps.analytics import health
+    from apps.live import operator_views
+
+    cache.clear()
+    sent = []
+    monkeypatch.setattr(health, "send", lambda text: sent.append(text) or True)
+    op = _operator(open_comp)
+    login = reverse("live:op_login", args=[open_comp.pk])
+    wrong = "999999" if op.pin != "999999" else "888888"
+    for n in range(operator_views.PIN_TRIES_ALL):
+        client.post(login, {"pin": wrong}, HTTP_X_FORWARDED_FOR=f"10.0.{n // 200}.{n % 200}")
+    page = client.post(login, {"pin": op.pin}, HTTP_X_FORWARDED_FOR="10.9.9.9").content.decode()
+    assert "временно закрыт" in page and len(sent) == 1
+    cache.clear()

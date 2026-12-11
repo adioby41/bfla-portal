@@ -707,6 +707,17 @@ WA_CHAMP = re.compile(r"^Belarus (Indoor )?Championships", re.I)
 WA_NOT_SENIOR = re.compile(r"U\d\d|junior|youth|university|race walking|relay|combined", re.I)
 
 
+def _distinct(rows: list, first) -> list:
+    """Делящие одно место: сначала тот, кто уже стоит в клетке, затем остальные (один человек — один раз)."""
+    out, seen = [], set()
+    for r in ([first] if first else []) + list(rows):
+        key = getattr(r, "athlete_id", None) or ("g", getattr(r, "last_name", "").lower(), getattr(r, "first_name", "").lower(), "" if hasattr(r, "last_name") else id(r))
+        if key not in seen:
+            seen.add(key)
+            out.append(r)
+    return out
+
+
 @cached("championships")
 def championships(discipline_id: int, sex: str, indoor: bool) -> dict:
     """Чемпионаты Беларуси по годам: результат 1, 2, 3 и 8 места в финале (или в виде без забегов).
@@ -727,19 +738,44 @@ def championships(discipline_id: int, sex: str, indoor: bool) -> dict:
             continue
         finals[(r.source, r.competition if r.source in ("WA", "EA") else "", r.date.year)].append(r)
     by_year = defaultdict(dict)
+    shared = defaultdict(lambda: defaultdict(list))   # делёж места: год -> место -> все с этим местом
     for rows in finals.values():
         if all(r.place is None for r in rows):  # в протоколе финала мест нет — по результату
             for i, r in enumerate(sorted(rows, key=lambda r: r.value if d.lower_is_better else -r.value), 1):
                 r.place = i
         for r in rows:
+            if r.place is None or not 1 <= r.place <= 8:
+                continue
+            shared[r.date.year][r.place].append(r)
             if r.place not in CHAMP_PLACES:
                 continue
             cell = by_year[r.date.year].get(r.place)
             if cell is None or _better(d.lower_is_better, r.value, cell.value):
                 by_year[r.date.year][r.place] = r
+    # места, которых в базе нет (иностранцы на открытом чемпионате), — из протоколов: ChampionshipGuest
+    from .models import ChampionshipGuest
+
+    for gst in ChampionshipGuest.objects.filter(discipline=d, sex=sex, indoor=indoor, place__lte=8):
+        gst.athlete = None
+        shared[gst.year][gst.place].append(gst)
+        if gst.place in CHAMP_PLACES and gst.place not in by_year[gst.year]:
+            by_year[gst.year][gst.place] = gst
+    # делёж (два вторых — третьего нет): пустое место занимает следующий из делящих, с тем же результатом (Дима, 09.12)
+    for y, places in shared.items():
+        for p in CHAMP_PLACES:
+            if p in by_year[y]:
+                continue
+            for k in range(p - 1, 0, -1):
+                same = _distinct(places.get(k, []), by_year[y].get(k))
+                if len(same) >= p - k + 1:
+                    by_year[y][p] = same[p - k]
+                    break
+                if places.get(k):
+                    break
     years = sorted(by_year)
     rows = [{"year": y, "cells": [by_year[y].get(p) for p in CHAMP_PLACES]} for y in years]
-    series = {p: [float(by_year[y][p].value) if p in by_year[y] else None for y in years] for p in CHAMP_PLACES}
+    series = {p: [float(by_year[y][p].value) if p in by_year[y] and by_year[y][p].value is not None else None
+                  for y in years] for p in CHAMP_PLACES}
     return {"discipline": d, "rows": rows, "years": years, "series": series, "lower": d.lower_is_better}
 
 

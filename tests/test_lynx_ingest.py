@@ -25,7 +25,7 @@ def _feed(router, port, name, chunk=777):
 def _setup(comp):
     """Соревнование в эфире: прыжок в длину получает номер Lynx 15, прыжок в высоту 13, как в записи.
     Эфир действует только в даты соревнования (±1 день), поэтому даты — сегодня."""
-    comp.lynx_live = True
+    comp.lynx_live = comp.lynx_ports = True                 # старые порты: в тестах путь через Router
     comp.start_date = timezone.localdate() - timedelta(days=1)
     comp.end_date = timezone.localdate() + timedelta(days=1)
     comp.save()
@@ -129,7 +129,7 @@ def test_two_competitions_live_at_the_same_time_use_their_own_port_groups(db, co
     today = timezone.localdate()
     other = Competition.objects.create(name="Второе", city="Гомель", start_date=today,
                                        end_date=today, entries_deadline="2027-01-10T00:00:00Z",
-                                       lynx_live=True, lynx_group=1)
+                                       lynx_live=True, lynx_ports=True, lynx_group=1)
     sen = AgeGroup.objects.create(competition=other, category="SEN", birth_year_to=2007)
     CompetitionEvent.objects.create(competition=other, discipline=Discipline.objects.get(code="long-jump"),
                                     age_group=sen, sex="F", lynx_number=15)
@@ -147,7 +147,7 @@ def test_two_competitions_live_at_the_same_time_use_their_own_port_groups(db, co
 def test_competition_form_blocks_second_live_in_same_group(db, admin_client, comp):
     from apps.competitions.models import Competition
 
-    comp.lynx_live = True
+    comp.lynx_live = comp.lynx_ports = True
     comp.save()
     other = Competition.objects.create(name="Другое", city="Минск", start_date=comp.start_date,
                                        end_date=comp.end_date, entries_deadline=comp.entries_deadline)

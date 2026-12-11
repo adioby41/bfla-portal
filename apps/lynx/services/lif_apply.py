@@ -34,10 +34,24 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
     heat = (Heat.objects.filter(event__competition=competition, event__lynx_number=lif.event, round=lif.round,
                                 number=lif.heat).select_related("event__discipline", "event__age_group").first())
     if heat is None:
+        from apps.protocols.services import combined_parts
+
+        found = combined_parts.locate(competition, lif.event)
+        if found is not None:                               # вид многоборья (9401, 9402, …)
+            event, index = found
+            rows = [{"bib": r.bib, "status": STATUS_MAP.get(r.status, r.status), "time": r.time,
+                     "reaction": r.reaction if r.reaction and r.reaction > 0 else None} for r in lif.rows]
+            res = combined_parts.apply_track_rows(event, index, rows, lif.wind, "lif")
+            report.applied = res["applied"]
+            report.errors += [f"№ {b}: нет в многоборье" for b in res["unmatched"]]
+            return report
         report.errors.append(f"нет забега: вид {lif.event}, круг {lif.round}, забег {lif.heat}")
         return report
-    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row", "athlete")
-               if e.entry_row.bib}
+    from apps.protocols.services.start_lists import joint_heats
+
+    together = joint_heats(heat)                # общий старт нескольких видов: один забег в Lynx
+    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat__in=together)
+               .select_related("entry_row", "athlete") if e.entry_row.bib}
     changed = []
     split = split_by_thousandths({row.bib: row.time for row in lif.rows if not row.status and row.time is not None})
     for row in lif.rows:
@@ -62,5 +76,6 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
         changed.append(entry)
         report.applied += 1
     if changed:
-        results_apply.recompute_event(heat.event)
+        for event in {e.heat.event_id: e.heat.event for e in changed}.values():
+            results_apply.recompute_event(event)
     return report

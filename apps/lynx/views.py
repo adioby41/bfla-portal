@@ -19,7 +19,7 @@ from apps.competitions.models import Competition, CompetitionEvent
 from apps.live.services.pagecache import guest_cache, unchanged
 
 from .models import LiveAttempt, LiveRun, LiveState
-from .services import capture, ingest, marks, ports
+from .services import capture, ingest, ingest_test, marks, ports
 
 
 @login_required
@@ -32,8 +32,49 @@ def monitor(request):
     for port, (label, _) in ports.PORTS.items():
         item = status.get(str(port), {})
         rows.append({"port": port, "label": label, "item": item})
-    template = "lynx/_monitor_rows.html" if request.headers.get("HX-Request") else "lynx/monitor.html"
-    return render(request, template, {"rows": rows, "day": day})
+    if request.headers.get("HX-Request"):
+        return render(request, "lynx/_monitor_rows.html", {"rows": rows, "day": day})
+    return render(request, "lynx/monitor.html", {"rows": rows, "day": day, "keys": _key_rows(request.user),
+                                                 "test_key": ingest_test.current(), "feeds": _test_feeds()})
+
+
+def _test_feeds():
+    from .models import IngestTestFeed
+
+    now = timezone.now()
+    feeds = list(IngestTestFeed.objects.order_by("node", "ch", "nb"))
+    for f in feeds:
+        f.live = bool(f.last_seen and now - f.last_seen < timedelta(seconds=60))
+        f.timer_fresh = bool(f.timer_at and now - f.timer_at < timedelta(seconds=5))
+        f.parsed = ingest_test.parsed(f.ch, f.tail)
+    return feeds
+
+
+@login_required
+def test_key(request):
+    """Тестовый ключ Сборщика: выпустить новый, очистить данные теста; без POST — таблица для обновления."""
+    if not is_organizer(request.user):
+        raise PermissionDenied("Тестовый ключ видит организатор и секретарь")
+    if request.method == "POST":
+        from .models import IngestTestFeed
+
+        if request.POST.get("action") == "clear":
+            IngestTestFeed.objects.all().delete()
+            messages.success(request, "Данные теста очищены.")
+        else:
+            ingest_test.issue()
+            messages.success(request, "Выпущен новый тестовый ключ. Старый больше не принимается.")
+        return redirect("lynx:monitor")
+    return render(request, "lynx/_test_rows.html", {"feeds": _test_feeds()})
+
+
+def _key_rows(user):
+    """Соревнования для блока «Ключи для Сборщиков LIMIT»: идут сейчас или начнутся в ближайшие 60 дней."""
+    from apps.accounts.roles import managed_competitions
+
+    today = timezone.localdate()
+    query = Competition.objects.filter(end_date__gte=today - timedelta(days=1), start_date__lte=today + timedelta(days=60))
+    return list(managed_competitions(user, query).order_by("start_date", "name")[:50])
 
 
 SECTOR_FRESH = timedelta(minutes=5)       # 5 минут без вызова и таймера: с сектора убираем
@@ -165,8 +206,17 @@ def _online_version(request, pk, *args, **kwargs):
 def _event_tag(request, pk, event_id, *args, **kwargs):
     from .services import push
 
-    number = CompetitionEvent.objects.filter(pk=event_id, competition_id=pk).values_list("lynx_number", flat=True).first()
-    return push.event_tag(pk, event_id, number)
+    event = (CompetitionEvent.objects.filter(pk=event_id, competition_id=pk)
+             .select_related("discipline", "competition").first())
+    tag = push.event_tag(pk, event_id, event.lynx_number if event else None)
+    if event is not None and event.combined_lynx_from:
+        from apps.protocols.services import combined_parts
+
+        # многоборье: данные идут по номерам видов 9401, 9402, …
+        first = event.combined_lynx_from
+        tag += "|" + "|".join(push.event_tag(pk, event_id, n).rsplit(".", 1)[-1]
+                              for n in range(first, first + len(combined_parts.program(event))))
+    return tag
 
 
 @unchanged(_online_version)
@@ -219,6 +269,10 @@ def online_event(request, pk, event_id):
     pending = 0
     if event.lynx_number is not None and view["is_field"]:
         pending = ingest._live_filter(competition, event.lynx_number).filter(approved_at__isnull=True).count()
+    if event.discipline.group == "combined":
+        from apps.protocols.services import combined_parts
+
+        view["combined"] = combined_parts.live_standings(event)
     context = {**view, "competition": competition, "chosen": chosen, "is_secretary": can_manage(request.user, competition),
                "pending": pending, "now_blocks": [b for b in _now_blocks(competition)
                                                    if b["event"] is not None and b["event"].pk == event.pk]}

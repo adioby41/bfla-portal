@@ -61,13 +61,12 @@ def test_high_jump_results_pdf_height_grid(admin_client, comp, monkeypatch):
 
     page = admin_client.get(reverse("protocols:event_results_pdf", args=[hj.pk])).content.decode()
     for h in ("1.86", "1.91", "1.96"):
-        assert f'<th class="hj-h">{h}</th>' in page      # каждая высота — своя колонка
+        assert f'<td class="gh">{h}</td>' in page        # каждая высота — своя колонка в сетке таблицы мест
     assert "<th>Попытки</th>" not in page                # старой колонки со списком высот нет
-    assert '<td class="hj-c">XO</td>' in page and '<td class="hj-c">O</td>' in page
-    # клетки стоят в колонке своей высоты во второй таблице («По прыжкам»): у второго 1.86 = XO, дальше пусто
+    assert '<td class="gc">XO</td>' in page and '<td class="gc">O</td>' in page
+    # клетки стоят в колонке своей высоты в той же таблице, что места: у второго 1.86 = XO, дальше пусто
     parts = page.split(f">{b.athlete.last_name}")
-    assert len(parts) >= 3 and '<td class="hj-c">XO</td><td class="hj-c"></td>' in parts[2].split("</tr>")[0]
-    assert "По прыжкам" in page and "Порядок" in page
+    assert len(parts) >= 2 and '<td class="gc">XO</td><td class="gc"></td>' in parts[1].split("</tr>")[0]
 
 
 # --- 1. Разряды и ветер --------------------------------------------------------------

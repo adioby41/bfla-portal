@@ -1,3 +1,4 @@
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -94,6 +95,9 @@ def entered_by_event(competition: Competition) -> list[dict]:
 
 
 RESULTS_CACHE_SECONDS = 60
+# Соревнование закончилось больше суток назад: результаты почти не меняются, а ключ всё равно сменится при любой правке.
+# Сутки, а не минута: иначе первый зритель после минуты тишины ждёт полный пересчёт (1,4 с у Карбышева).
+RESULTS_CACHE_SECONDS_DONE = 86400
 
 
 def _results_html(competition) -> str:
@@ -109,10 +113,13 @@ def _results_html(competition) -> str:
     events = competition.events.select_related("discipline", "age_group")
     official = events.filter(results_official_at__isnull=False)
     stamp = official.aggregate(n=Count("pk"), last=Max("results_official_at"))
+    from apps.protocols.models import PublishedProtocol
+
     items = HeatEntry.objects.filter(heat__event__competition=competition).aggregate(n=Count("pk"), last=Max("updated_at"))
-    key = "results-tab:{}:{}:{}:{}:{}".format(
+    pdfs = PublishedProtocol.objects.filter(competition=competition).aggregate(n=Count("pk"), last=Max("created_at"))
+    key = "results-tab:{}:{}:{}:{}:{}:{}:{}".format(
         competition.pk, stamp["n"], stamp["last"] and stamp["last"].timestamp(),
-        items["n"], items["last"] and items["last"].timestamp())
+        items["n"], items["last"] and items["last"].timestamp(), pdfs["n"], pdfs["last"] and pdfs["last"].timestamp())
     html = cache.get(key)
     if html is not None:
         return html
@@ -125,8 +132,10 @@ def _results_html(competition) -> str:
         html = _render_results(competition, official)
     finally:
         cache.delete(lock_key)
-    cache.set(key, html, RESULTS_CACHE_SECONDS)
-    cache.set(last_key, html, RESULTS_CACHE_SECONDS)
+    done = competition.end_date and competition.end_date < timezone.localdate() - timedelta(days=1)
+    ttl = RESULTS_CACHE_SECONDS_DONE if done else RESULTS_CACHE_SECONDS
+    cache.set(key, html, ttl)
+    cache.set(last_key, html, ttl)
     return html
 
 
@@ -136,18 +145,28 @@ def _render_results(competition, official) -> str:
     from apps.scoring.services import standings as team_standings
     from apps.scoring.services import wa_top as wa_top_service
 
+    from apps.protocols.services.published import ready_events
+
+    from apps.protocols.services.result_doc import order_key, status_note_text
+
+    ready = ready_events(competition)
+    heats = team_standings.competition_heats(competition)     # все забеги соревнования за пару запросов
+    overall = {}                                               # итог вида считается один раз: и для блоков, и для зачёта
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
-        rows = [i for i in team_standings.overall_items(event) if i.result]
+        overall[event.pk] = team_standings.overall_items(event, heats.get(event.pk, []))
+        rows = sorted((i for i in overall[event.pk] if i.result), key=order_key)
         for item in rows:
-            if item.entry_row.athlete_id == item.athlete_id:
-                item.entry_row.athlete = item.athlete  # уже загружен с областями: без запроса на каждую строку
             item.aff = item.entry_row.affiliation(competition)
+            item.status_extra = status_note_text(item.status, item.status_note)
         if rows:
-            results_blocks.append({"event": event, "rows": rows,
+            results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
                                    "has_wind": any(i.wind is not None for i in rows)})
+    from apps.protocols.views import _team_matrix
+
     return render_to_string("competitions/_results.html", {
         "results_blocks": results_blocks,
+        "matrix": _team_matrix(competition, overall),
         "wa_top": wa_top_service.top10(competition, official_only=True),
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
     })
@@ -207,12 +226,20 @@ def detail(request, pk):
         program_days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
                         sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
 
-    team_table = []
-    if tab == "team" and competition.team_scoring:
+    team_table, team_matrix, team_groups = [], None, None
+    if tab == "team" and competition.team_scoring and competition.masters:
+        from apps.protocols.views import _team_matrix
+
+        team_matrix = _team_matrix(competition)
+    elif tab == "team" and competition.team_scoring:
         from apps.scoring.services import standings as team_standings
 
         totals, items = team_standings.standings(competition, official_only=True)
         team_table = [{"total": t, "rows": team_standings.scored_rows(t, items, competition)} for t in totals]
+        team_groups = team_standings.team_groups(competition, totals)
+        from apps.protocols.views import _team_matrix
+
+        team_matrix = _team_matrix(competition)
     stats, meet_table = None, []
     if tab == "info":
         from apps.protocols.services import meet_records
@@ -222,6 +249,12 @@ def detail(request, pk):
                        .values_list("athlete_id", "athlete__sex"))  # без order_by distinct считал бы строки заявок
         stats = {"total": len(athletes), "men": sum(1 for _, s in athletes if s == "M"),
                  "women": sum(1 for _, s in athletes if s == "F")}
+    results_protocol = start_protocol = None
+    if tab == "info":
+        from apps.protocols.services import published
+
+        results_protocol = published.collection_tile(competition)
+        start_protocol = published.start_tile(competition)
     results_html = ""
     if tab == "results":
         results_html = mark_safe(_results_html(competition))  # HTML собран своим шаблоном с автоэкранированием
@@ -233,9 +266,13 @@ def detail(request, pk):
     context = {
         "start_days": start_days,
         "team_table": team_table,
+        "team_groups": team_groups,
+        "team_matrix": team_matrix,
         "stats": stats,
         "meet_table": meet_table,
         "results_html": results_html,
+        "results_protocol": results_protocol,
+        "start_protocol": start_protocol,
         "has_adults": any(g.category == "SEN" for g in competition.age_groups.all()),
         "competition": competition,
         "tab": tab,

@@ -119,7 +119,11 @@ if os.environ.get("POSTGRES_HOST"):
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
             # Пул подключений в каждом процессе сайта: не открывать новое подключение к базе на каждый запрос.
             # 3 процесса daphne × до 10 = до 30 подключений из 100 (max_connections Postgres)
-            "OPTIONS": {"pool": {"min_size": 2, "max_size": int(os.environ.get("DB_POOL_MAX", "10")), "timeout": 10}},
+            # jit=off: JIT-компиляция в Postgres 16 включена по умолчанию и срабатывает на запросах с большой оценкой
+            # стоимости (реестр спортсменов, поиск): компиляция занимала 0,5 с при 0,2 с самого запроса.
+            # Для коротких запросов сайта она только мешает.
+            "OPTIONS": {"pool": {"min_size": 2, "max_size": int(os.environ.get("DB_POOL_MAX", "10")), "timeout": 10},
+                        "options": "-c jit=off"},
         }
     }
 else:

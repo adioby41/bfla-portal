@@ -103,6 +103,8 @@ def display_result(group: str, item: HeatEntry, distance_m: int | None = None, i
         return item.status
     if item.result_value is None:
         return ""
+    if group == "combined":
+        return str(int(item.result_value))                   # сумма очков
     if group in ("run", "hurdles", "steeple", "walk", "relay"):
         step = rules.time_step(group, distance_m, item.manual)
         if item.thousandths and step == rules.HUNDREDTH:
@@ -201,12 +203,18 @@ def _assign_ranks(event, items: list[HeatEntry]) -> None:
     key = ranks.event_key(d.code, d.group, d.distance_m, getattr(d, "short_track", False))
     # Результат с попутным ветром больше +2,0 не идёт в разряды (как и в рекорды)
     illegal_wind = rules.wind_affects(d.group, d.distance_m) and not event.competition.is_indoor
+    # Снаряд или барьеры не своей группы (поле «вес снаряда» вида) — нормы группы этого снаряда
+    category = ranks.implement_category(key, event.sex, event.implement) or event.age_group.category
     for item in items:
-        if item.status or not is_belarusian(item.athlete) or (illegal_wind and rules.wind_not_for_records(item.wind)):
+        value = item.result_value
+        if illegal_wind and rules.wind_not_for_records(item.wind):
+            # лучшая попытка с попутным больше +2,0: разряд по лучшей попытке с допустимым ветром
+            legal = [m for m, w in _valid_marks(item) if not rules.wind_not_for_records(w)] if d.group == "jump_h" else []
+            value = max(legal) if legal else None
+        if item.status or not is_belarusian(item.athlete) or value is None:
             item.rank = ""
         else:
-            item.rank = ranks.rank_for(key, event.sex, event.age_group.category, item.result_value,
-                                         event.competition.start_date)
+            item.rank = ranks.rank_for(key, event.sex, category, value, event.competition.start_date)
 
 
 def _rank_group(group: str, items: list[HeatEntry]) -> None:
@@ -216,6 +224,13 @@ def _rank_group(group: str, items: list[HeatEntry]) -> None:
     elif group == "jump_v":
         ranked = rules.rank_vertical([(i.pk, _vertical_record(i)) for i in active],
                                      {i.pk: rules.parse_jump_off(i.jump_off) for i in active if i.jump_off})
+    elif group == "combined":
+        from . import combined_parts
+
+        places = combined_parts.rank(items)
+        for item in items:
+            item.place = places.get(item.pk)
+        return
     else:
         ranked = rules.rank_track([(i.pk, i.result_value) for i in active])
     places = {r.key: r.place for r in ranked}
@@ -234,6 +249,11 @@ def recompute_event(event) -> None:
 
     national = national_records.record_for_event(event)
     meet = meet_records.record_for_event(event)
+    if group == "combined":
+        from . import combined_parts
+
+        # виды многоборья: сумма, статус (снялся) и места после каждого вида
+        combined_parts.apply(event, [i for h in heats for i in h.entries.all()])
     for heat in heats:
         for item in heat.entries.all():
             fill_entry(group, item, event.discipline.distance_m, event.competition.is_indoor)
@@ -273,6 +293,8 @@ def recompute_event(event) -> None:
         from apps.athletes.services import portal_results
 
         portal_results.sync_event_safely(event)
+        from apps.protocols.services import published as _published
+        _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
     # Результаты изменились (ввод секретаря, оператора, приём из Lynx): готовые страницы онлайна устарели,
     # зрители получают сигнал обновиться
     from apps.lynx.services import push
@@ -318,7 +340,7 @@ def _posted_ids(post) -> set[str]:
     ids = set()
     for name in post:
         prefix, _, rest = name.partition("-")
-        if prefix in ("status", "time", "react", "void", "snote", "note", "rec", "m", "w", "h", "seen"):
+        if prefix in ("status", "time", "react", "void", "snote", "note", "rec", "m", "w", "h", "seen", "card", "crule"):
             ids.add(rest.split("-")[0])
     return ids
 
@@ -346,6 +368,11 @@ def read_post(event, post, conflicts: list | None = None, keep_thousandths: bool
             item.status_note = post.get(f"snote-{key}", "").strip()[:60]
         if f"note-{key}" in post:
             item.note = post.get(f"note-{key}", "").strip()[:120]
+        if f"card-{key}" in post:
+            item.card = post.get(f"card-{key}", "")
+            if item.card not in {c for c, _ in HeatEntry.Card.choices}:
+                item.card = ""
+            item.card_rule = post.get(f"crule-{key}", "").strip()[:20] if item.card else ""
         if group == "jump_v":
             cells = {}
             # только высоты из поля: ошибочную высоту секретарь стирает — её клетки и колонка убираются
@@ -375,7 +402,7 @@ def read_post(event, post, conflicts: list | None = None, keep_thousandths: bool
         if f"rec-{key}" in post:
             item.record = item.record_manual = True
         item.void_reason = post.get(f"void-{key}", "").strip()[:120]
-        item.save(update_fields=["status", "status_note", "note", "attempts", "jump_off", "result_value", "reaction",
+        item.save(update_fields=["status", "status_note", "card", "card_rule", "note", "attempts", "jump_off", "result_value", "reaction",
                                  "wind", "record", "record_manual", "void_reason", "manual", "thousandths", "updated_at"])
     return heights
 

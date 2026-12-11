@@ -1,0 +1,276 @@
+{% load l10n %}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Судейские бланки · {{ competition.name }}</title>
+{% include "protocols/_results_css.html" %}
+<style>
+.fbar { background: #111; color: #fff; text-align: center; font-weight: 700; font-style: italic; font-size: 11pt; padding: 1.5mm; margin: 1mm 0 2mm; }
+.rule { border: 0.6pt solid #333; padding: 1.5mm 2.5mm; font-size: 7.6pt; line-height: 1.3; margin-bottom: 2.5mm; }
+.grid4 { display: flex; gap: 3mm; margin-bottom: 2mm; } .grid4 > div { flex: 1; }
+.lbl { font-size: 7.4pt; font-weight: 700; font-style: italic; color: #232357; margin-bottom: 0.6mm; }
+.box { border: 0.6pt solid #333; height: 7.5mm; padding: 1mm 1.5mm; font-size: 9pt; font-weight: 700; display: flex; align-items: center; }
+.box.empty { background: #fff; }
+.sub { font-size: 9.5pt; font-weight: 700; font-style: italic; color: #232357; margin: 2.2mm 0 0.8mm; }
+table.f { border-collapse: collapse; width: 100%; table-layout: fixed; margin-bottom: 1mm; }
+table.f th { background: #111; color: #fff; font-size: 7.4pt; text-transform: none; letter-spacing: 0; text-align: center; padding: 1mm; border: 0.6pt solid #111; white-space: normal; }
+table.f td { border: 0.6pt solid #333; height: 6.6mm; font-size: 8.4pt; padding: 0.5mm 1.5mm; white-space: normal; }
+table.f td.c { text-align: center; }
+table.f.tight td { height: 7mm; }
+.signs { display: flex; gap: 3mm; margin-top: 4mm; } .signs > div { flex: 1; }
+.signs .box { height: 8.5mm; }
+.page { break-before: page; } .page.first { break-before: auto; }
+.chk { margin: 0; padding: 0; list-style: none; }
+.chk li { display: flex; gap: 2.5mm; align-items: flex-start; padding: 1mm 0; border-bottom: 0.3pt solid #D5D5DC; font-size: 9pt; }
+.chk li:before { content: ""; flex: none; width: 3.6mm; height: 3.6mm; border: 0.8pt solid #232357; margin-top: 0.2mm; }
+.chk li span.note { flex: none; margin-left: auto; width: 45mm; border-bottom: 0.4pt dotted #888; }
+h2.sec { margin-top: 4mm; }
+.small { font-size: 7.4pt; color: #555; }
+.fl2 { display: flex; gap: 4mm; } .fl2 > * { flex: 1; }
+.ln { display: flex; align-items: flex-end; gap: 2mm; margin: 2.2mm 0; font-size: 8.6pt; }
+.ln b { flex: none; font-weight: 700; color: #232357; font-size: 8pt; }
+.ln span { flex: 1; border-bottom: 0.6pt solid #333; min-height: 5mm; font-weight: 700; padding: 0 1mm; }
+.wr { border-bottom: 0.6pt solid #333; height: 7mm; }
+.cb { font-style: normal; display: inline-flex !important; align-items: center; gap: 1.5mm; margin-right: 6mm; font-size: 8.6pt; }
+.cb:before { content: ""; width: 3.6mm; height: 3.6mm; border: 0.8pt solid #232357; }
+.office { border: 0.8pt solid #232357; padding: 1.5mm 3mm 2mm; margin-top: 3mm; }
+.office .t { font-size: 7.6pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #232357; }
+.half { height: 116mm; overflow: hidden; } .half + .half { border-top: 0.6pt dashed #888; padding-top: 4mm; }
+.ban { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin-top: 4mm; }
+.ban div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 4mm 3mm; min-height: 24mm; font-size: 11pt; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; }
+.ev.cr { display: block; } .ev.cr .when { text-align: left; margin-top: 1mm; }
+ol.banl { margin: 5mm 0 0; padding: 0; list-style: none; counter-reset: b; }
+ol.banl li { counter-increment: b; display: flex; align-items: center; gap: 4mm; padding: 3.2mm 0; border-bottom: 0.6pt solid #C9C9D6; font-size: 15pt; font-weight: 700; line-height: 1.2; }
+ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-radius: 50%; background: #D32F2F; color: #fff; font-size: 13pt; display: flex; align-items: center; justify-content: center; }
+.banp { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin-top: 4mm; }
+.banp div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 3mm 2.5mm 3.5mm; min-height: 62mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.banp svg.ic { width: 32mm; height: 32mm; flex: none; margin-bottom: 2.5mm; }
+.banp span { font-size: 10.5pt; font-weight: 700; line-height: 1.2; }
+.tie { border: 0.6pt solid #333; padding: 1mm 2mm; margin-bottom: 2mm; }
+</style>
+</head>
+<body>
+{% include "protocols/_results_runhead.html" %}
+
+{% for f in forms %}
+<section class="page{% if forloop.first %} first{% endif %}">
+<div class="runfoot"><div class="fl"><span>{{ code }}_{{ f.doc }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
+{% if f.kind == "edm" %}
+  <div class="kicker">Форма соответствия</div>
+  <div class="ev"><h1><span class="evt">Электронные измерения · {{ f.title }}</span></h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
+  <div class="fbar">Пожалуйста, заполняйте ПРОПИСНЫМИ БУКВАМИ</div>
+  <div class="rule">{{ edm_rule }}</div>
+  <div class="grid4">
+    <div style="flex:2"><div class="lbl">Соревнования</div><div class="box">{{ competition.name }}</div></div>
+    <div style="flex:1.3"><div class="lbl">Место проведения</div><div class="box">{% if competition.venue %}{{ competition.venue }}, {% endif %}г.{{ competition.city }}</div></div>
+  </div>
+  <div class="grid4">
+    <div style="flex:2"><div class="lbl">Вид</div><div class="box">{{ f.title }}{% if f.badge %} · {{ f.badge }}{% endif %}</div></div>
+    <div><div class="lbl">Пол</div><div class="box">{{ f.sex }}</div></div>
+    <div><div class="lbl">Дата</div><div class="box">{% if f.start %}{{ f.start|date:"d.m.Y" }}{% endif %}</div></div>
+    <div><div class="lbl">Начало</div><div class="box">{% if f.start %}{{ f.start|time:"H:i" }}{% endif %}</div></div>
+    <div><div class="lbl">Окончание</div><div class="box empty"></div></div>
+  </div>
+  <div class="sub">Измерительный прибор</div>
+  <div class="grid4">
+    <div><div class="lbl">Тип (EDM / VDM)</div><div class="box empty"></div></div>
+    <div><div class="lbl">Производитель</div><div class="box empty"></div></div>
+    <div><div class="lbl">Модель</div><div class="box empty"></div></div>
+    <div><div class="lbl">Серийный №</div><div class="box empty"></div></div>
+  </div>
+  <div class="grid4"><div style="flex:2"><div class="lbl">Служба измерений (кто обслуживает прибор)</div><div class="box empty"></div></div><div><div class="lbl">Стальная рулетка, №</div><div class="box empty"></div></div></div>
+  {% for when, base, points in edm_when %}
+  <div class="sub">Контрольные измерения {{ when|lower }}</div>
+  <table class="f"><colgroup><col style="width:30mm"><col style="width:44mm"><col><col></colgroup>
+    <thead><tr><th>Измерение</th><th>Процент {{ base }}</th><th>Рулетка</th><th>Прибор</th></tr></thead>
+    <tbody>{% for name, pct in points %}<tr><td>{{ name }}</td><td>{{ pct }}</td><td></td><td></td></tr>{% endfor %}
+    <tr><td colspan="2">Температура °C / влажность %</td><td></td><td style="font-size:7.4pt;color:#555;vertical-align:top">Время:</td></tr></tbody>
+  </table>
+  {% endfor %}
+  <div class="signs">{% for r in edm_roles %}<div><div class="lbl">{{ r }}</div><div class="box empty"></div><div class="lbl" style="margin-top:1.5mm">Подпись</div><div class="box empty"></div></div>{% endfor %}</div>
+
+{% elif f.kind == "implements" %}
+  <div class="kicker">Лист проверки снарядов</div>
+  <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}{% if f.kg %}<span class="cnt" style="display:block">снаряд {{ f.kg }}</span>{% endif %}</div></div>
+  <div class="rule">Каждый снаряд, официальный или личный, пишется отдельной строкой со всеми замерами. Снаряд не по правилам на сектор не идёт. Личные снаряды после проверки до конца вида остаются у судей.</div>
+  <div class="grid4">
+    <div><div class="lbl">Весы: модель, №</div><div class="box empty"></div></div>
+    <div><div class="lbl">Измерительный инструмент: модель, №</div><div class="box empty"></div></div>
+    <div><div class="lbl">Дата и время проверки</div><div class="box empty"></div></div>
+  </div>
+  {% localize off %}<table class="f tight"><colgroup><col style="width:7mm"><col style="width:26mm"><col style="width:30mm"><col style="width:13mm">{% for c in f.columns %}<col>{% endfor %}<col style="width:14mm"></colgroup>{% endlocalize %}
+    <thead><tr><th>№</th><th>Производитель, маркировка</th><th>Владелец (спортсмен, команда)</th><th>Личный / офиц.</th>{% for c in f.columns %}<th>{{ c }}</th>{% endfor %}<th>Допущен да / нет</th></tr></thead>
+    <tbody>{% for n in f.rows %}<tr><td class="c">{{ n }}</td><td></td><td></td><td></td>{% for c in f.columns %}<td></td>{% endfor %}<td></td></tr>{% endfor %}</tbody>
+  </table>
+  <div class="signs">{% for r in implement_roles %}<div><div class="lbl">{{ r }}</div><div class="box empty"></div><div class="lbl" style="margin-top:1.5mm">Подпись</div><div class="box empty"></div></div>{% endfor %}</div>
+
+{% elif f.kind == "personal" %}
+  <div class="kicker">Личные {% if f.pole %}шесты{% else %}снаряды{% endif %}</div>
+  <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}{% if f.kg %}<span class="cnt" style="display:block">снаряд {{ f.kg }}</span>{% endif %}</div></div>
+  <div class="rule">{% if f.pole %}Шесты сдаются до начала вида. Каждый шест пишется отдельной строкой: марка, длина, жёсткость (вес прыгуна, кг). После вида шесты отдают прыгуну под роспись.{% else %}Свой снаряд сдаётся на техконтроль до срока, который объявили организаторы. Принятый снаряд маркируют и выносят на сектор вместе с остальными: метать им может любой участник. После вида снаряд отдают хозяину под роспись. Не прошёл проверку — пишем причину.{% endif %}</div>
+  {% localize off %}<table class="f tight"><colgroup><col style="width:7mm"><col style="width:12mm"><col style="width:38mm"><col style="width:24mm"><col>{% if f.pole %}<col style="width:16mm"><col style="width:16mm">{% else %}<col style="width:16mm"><col style="width:20mm">{% endif %}<col style="width:20mm"><col style="width:22mm"><col style="width:20mm"></colgroup>{% endlocalize %}
+    <thead><tr><th>№</th><th>Нагр. №</th><th>Спортсмен</th><th>Команда</th><th>{% if f.pole %}Шест: марка, цвет{% else %}Снаряд: марка, цвет{% endif %}</th>{% if f.pole %}<th>Длина</th><th>Рейтинг, кг</th>{% else %}<th>Масса</th><th>Сертификат WA №</th>{% endif %}<th>Принят (время, подпись)</th><th>Не принят: причина</th><th>Выдан обратно (подпись)</th></tr></thead>
+    <tbody>{% for n in f.rows %}<tr><td class="c">{{ n }}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}</tbody>
+  </table>
+  <div class="signs">{% for r in implement_roles %}<div><div class="lbl">{{ r }}</div><div class="box empty"></div><div class="lbl" style="margin-top:1.5mm">Подпись</div><div class="box empty"></div></div>{% endfor %}</div>
+
+{% elif f.kind == "relay" %}
+  {% for team in f.teams %}
+  <div class="half">
+  <div class="kicker">Заявка на порядок этапов</div>
+  <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
+  <div class="ln"><b>Команда</b><span>{{ team.name }}</span><b>Нагр. №</b><span style="flex:0 0 22mm">{{ team.bib }}</span></div>
+  <div class="ln"><b>Круг</b><span><em class="cb">Забеги</em><em class="cb">Финал</em></span></div>
+  <div class="small" style="margin:2mm 0 1mm">Фамилия и имя ПРОПИСНЫМИ БУКВАМИ, нагрудный номер. Состав и порядок этапов заявляются не позже первого вызова в call room на этот круг (TR24.13).</div>
+  <table class="f"><colgroup><col style="width:14mm"><col><col style="width:26mm"></colgroup>
+    <thead><tr><th>Этап</th><th>Фамилия, имя</th><th>Нагр. №</th></tr></thead>
+    <tbody>{% for n in f.legs %}<tr><td class="c">{{ n }}</td><td></td><td></td></tr>{% endfor %}</tbody></table>
+  <div class="fl2" style="margin-top:4mm"><div class="ln"><b>Представитель команды</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  <div class="office"><div class="t">Отметка секретариата</div><div class="fl2"><div class="ln"><b>Принято: дата, время</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div></div>
+  </div>
+  {% endfor %}
+
+{% elif f.kind == "protest" %}
+  <div class="kicker">Бланк</div>
+  <div class="ev"><h1><span class="evt">Протест / запрос</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="rule">Протест на результат или ход вида подаётся рефери устно, в течение 30 минут после объявления результатов (TR8). Письменный протест и запрос на просмотр видео или фотофиниша сдаются в секретариат.</div>
+  <div class="fl2"><div class="ln"><b>Дата</b><span></span></div><div class="ln"><b>Время</b><span></span></div></div>
+  <div class="ln"><b>Команда</b><span></span></div>
+  <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
+  <div class="ln"><b>Вид, пол, круг</b><span></span></div>
+  <h2 class="sec">Запрос</h2>
+  <div><em class="cb">Видеозапись</em><em class="cb">Фотофиниш</em><em class="cb">Другое</em></div>
+  <div class="ln"><b>Что проверить / что просим</b><span></span></div><div class="wr"></div><div class="wr"></div>
+  <div class="fl2"><div class="ln"><b>Подал: фамилия, должность</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  <h2 class="sec">Протест</h2>
+  <div class="ln"><b>Причина протеста</b><span></span></div><div class="wr"></div><div class="wr"></div><div class="wr"></div>
+  <div class="fl2"><div class="ln"><b>Подал: фамилия, должность</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  <div class="office"><div class="t">Решение рефери</div>
+    <div style="margin-top:2mm"><em class="cb">Протест удовлетворён</em><em class="cb">Протест отклонён</em></div>
+    <div class="ln"><b>Обоснование</b><span></span></div><div class="wr"></div>
+    <div class="fl2"><div class="ln"><b>Рефери</b><span></span></div><div class="ln"><b>Время решения</b><span></span></div></div>
+    <div class="fl2"><div class="ln"><b>Принял в секретариате</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div></div>
+
+{% elif f.kind == "appeal" %}
+  <div class="kicker">Бланк</div>
+  <div class="ev"><h1><span class="evt">Апелляция в жюри</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="rule">Решение рефери обжалуется в апелляционном жюри в течение 30 минут после объявления изменённого результата или после того, как сообщили решение рефери. Апелляция подаётся с залогом. Удовлетворят, залог вернут (TR8).</div>
+  <div class="ln"><b>Подаётся от имени команды</b><span></span></div>
+  <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
+  <div class="ln"><b>Вид</b><span></span><b>Подал</b><span></span></div>
+  <div class="ln"><b>Причина апелляции</b><span></span></div><div class="wr"></div><div class="wr"></div><div class="wr"></div>
+  <div class="ln"><b>Что просим</b><span></span></div><div class="wr"></div><div class="wr"></div>
+  <div class="ln" style="margin-top:3mm"><b>Подпись</b><span style="flex:0 0 60mm"></span></div>
+  <div class="office"><div class="t">Отметка секретариата</div>
+    <div class="fl2"><div class="ln"><b>Апелляция подана: время</b><span></span></div><div class="ln"><b>Дата</b><span></span></div></div>
+    <div class="fl2"><div class="ln"><b>Результаты объявлены в</b><span></span></div><div class="ln"><b>Решение рефери в</b><span></span></div></div>
+    <div class="fl2"><div class="ln"><b>Залог получен, сумма</b><span></span></div><div class="ln"><b>Принял</b><span></span></div></div></div>
+  <div class="office"><div class="t">Решение апелляционного жюри</div>
+    <div class="wr"></div><div class="wr"></div><div class="wr"></div>
+    <div style="margin-top:2.5mm"><em class="cb">Залог возвращается</em><em class="cb">Залог не возвращается</em></div>
+    <div class="fl2"><div class="ln"><b>Дата и время</b><span></span></div><div class="ln"><b>Председатель жюри</b><span></span></div></div></div>
+
+{% elif f.kind == "withdrawal" %}
+  <div class="kicker">Бланк</div>
+  <div class="ev"><h1><span class="evt">Снятие / замена спортсмена</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="ln"><b>Команда</b><span></span></div>
+  <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
+  <div class="ln"><b>Вид</b><span></span></div>
+  <div class="ln"><b>Причина снятия</b><span></span></div><div class="wr"></div>
+  <div class="ln"><b>Прошу заменить в этом же виде на</b><span></span></div>
+  <div class="fl2"><div class="ln"><b>Дата и время заявления</b><span></span></div><div class="ln"><b>Подал</b><span></span></div></div>
+  <div class="ln"><b>Подпись</b><span style="flex:0 0 60mm"></span></div>
+  <div class="office"><div class="t">Отметка секретариата или call room</div>
+    <div class="fl2"><div class="ln"><b>Принял</b><span></span></div><div class="ln"><b>Дата и время</b><span></span></div></div></div>
+  <div class="office"><div class="t">Решение</div>
+    <div style="margin-top:2mm"><em class="cb">Разрешено</em><em class="cb">Отказано</em></div>
+    <div class="ln"><b>Основание (пункт положения / правил)</b><span></span></div>
+    <div class="fl2"><div class="ln"><b>Решение принял</b><span></span></div><div class="ln"><b>Дата и время</b><span></span></div></div></div>
+
+{% elif f.kind == "pf_tie" %}
+  <div class="kicker">Фотофиниш</div>
+  <div class="ev"><h1><span class="evt">Разрешение равенства</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="rule">Для случая, когда на последнее место по времени претендуют спортсмены с одинаковым временем до 0,01 с. Фотофиниш читает время до 0,001 с (TR21). Если и так равенство, проходят все, когда есть свободные дорожки, иначе жребий.</div>
+  <div class="ln"><b>Вид</b><span></span><em class="cb">Муж</em><em class="cb">Жен</em></div>
+  <div class="fl2"><div class="ln"><b>Круг</b><span></span></div><div class="ln"><b>Дата</b><span></span></div></div>
+  {% for n in "1234" %}
+  <div class="tie"><div class="fl2"><div class="ln"><b>Спортсмен, команда</b><span></span></div><div class="ln"><b>Забег / дорожка</b><span></span></div></div>
+    <div class="fl2"><div class="ln"><b>Нагр. №</b><span></span></div><div class="ln"><b>Место в забеге</b><span></span></div></div>
+    <div class="fl2"><div class="ln"><b>Время, 0,01 с</b><span></span></div><div class="ln"><b>Время, 0,001 с</b><span></span></div></div></div>
+  {% endfor %}
+  <div class="ln"><b>В следующий круг / финал выходит</b><span></span></div>
+  <div class="fl2"><div class="ln"><b>Старший судья фотофиниша</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+
+{% elif f.kind == "confiscated" %}
+  {% for n in "12" %}
+  <div class="half">
+  <div class="kicker">Call room</div>
+  <div class="ev"><h1><span class="evt">Изъятые предметы</span></h1><div class="when">{{ competition.name }}{% if forloop.last %}<span class="cnt" style="display:block">копия спортсмену</span>{% endif %}</div></div>
+  <div class="ln"><b>Команда</b><span></span></div>
+  <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
+  <div class="ln"><b>Предмет</b><span></span><b>Кол-во</b><span style="flex:0 0 18mm"></span></div>
+  <div class="ln"><b>Приметы (цвет, марка)</b><span></span></div>
+  <div class="fl2"><div class="ln"><b>Принял в call room</b><span></span></div><div class="ln"><b>Дата и время</b><span></span></div></div>
+  <div class="ln"><b>Предметы будут возвращены в</b><span></span></div>
+  <div class="fl2" style="margin-top:5mm"><div class="ln"><b>Подпись спортсмена</b><span></span></div><div class="ln"><b>Дата и время</b><span></span></div></div>
+  </div>
+  {% endfor %}
+
+{% elif f.kind == "callroom" %}
+  <div class="kicker">Call room</div>
+  <div class="ev cr"><h1><span class="evt">Не берите на место соревнований</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="fbar">Эти предметы остаются в call room</div>
+  <ol class="banl">{% for b in banned %}<li>{{ b }}</li>{% endfor %}</ol>
+  <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
+
+{% elif f.kind == "callroom_pic" %}
+  <div class="kicker">Call room</div>
+  <div class="ev cr"><h1><span class="evt">Не берите на место соревнований</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="fbar">Эти предметы остаются в call room</div>
+  <div class="banp">{% for t, icon in banned_pics %}<div><svg viewBox="0 0 64 64" class="ic"><g fill="none" stroke="#232357" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{{ icon }}</g><circle cx="32" cy="32" r="29" fill="none" stroke="#D32F2F" stroke-width="4"/><line x1="11.5" y1="11.5" x2="52.5" y2="52.5" stroke="#D32F2F" stroke-width="4"/></svg><span>{{ t }}</span></div>{% endfor %}</div>
+  <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
+
+{% elif f.kind == "shoe" %}
+  <div class="kicker">Проверка обуви</div>
+  <div class="ev"><h1><span class="evt">Контроль обуви</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="rule">TR5 и Регламент WA по обуви. Проверяемую обувь фотографируют по списку ниже.</div>
+  {% for n in "12" %}
+  <div class="tie" style="padding:2mm 3mm">
+  <div class="ln"><b>Спортсмен</b><span></span><b>Нагр. №</b><span style="flex:0 0 22mm"></span></div>
+  <div class="fl2"><div class="ln"><b>Вид, пол</b><span></span></div><div class="ln"><b>Дата</b><span></span></div></div>
+  <div class="fl2"><div class="ln"><b>Марка</b><span></span></div><div class="ln"><b>Модель</b><span></span></div><div class="ln"><b>Артикул</b><span></span></div></div>
+  <ul class="chk" style="margin-top:1mm">{% for p in shoe_photos %}<li>{{ p }}</li>{% endfor %}</ul>
+  <div class="ln"><b>Замечания</b><span></span></div>
+  <div class="fl2" style="margin-top:3mm"><div class="ln"><b>Судья по контролю обуви</b><span></span></div><div class="ln"><b>Спортсмен</b><span></span></div></div>
+  </div>
+  {% endfor %}
+
+{% elif f.kind == "sector" %}
+  <div class="kicker">Проверка сектора на готовность</div>
+  <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b> · {% endif %}{% if competition.is_indoor %}манеж{% else %}стадион{% endif %}</div></div>
+  <div class="grid4"><div style="flex:2"><div class="lbl">Старший судья в секторе</div><div class="box empty"></div></div><div><div class="lbl">Время проверки</div><div class="box empty"></div></div></div>
+  <div class="rule">Проверяется перед каждым стартом вида, до выхода спортсменов на разминку. Что не готово, отметить в графе справа и сразу доложить рефери.</div>
+  {% for title, items in f.sections %}
+  <h2 class="sec">{{ title }}</h2>
+  <ul class="chk">{% for t in items %}<li>{{ t }}<span class="note"></span></li>{% endfor %}</ul>
+  {% endfor %}
+  <h2 class="sec">Замечания</h2>
+  <table class="f"><tbody>{% for n in "12" %}<tr><td></td></tr>{% endfor %}</tbody></table>
+  <div class="signs"><div><div class="lbl">Старший судья</div><div class="box empty"></div></div><div><div class="lbl">Рефери</div><div class="box empty"></div></div></div>
+
+{% else %}
+  <div class="kicker">Чек-лист</div>
+  <div class="ev"><h1><span class="evt">{{ f.title }}</span></h1><div class="when">{{ dates }}</div></div>
+  <div class="grid4"><div style="flex:2"><div class="lbl">Фамилия, имя</div><div class="box empty"></div></div><div><div class="lbl">{% if f.kind == "referee" %}Вид / виды{% else %}Дата{% endif %}</div><div class="box empty"></div></div></div>
+  {% for title, items in f.sections %}
+  <h2 class="sec">{{ title }}</h2>
+  <ul class="chk">{% for t in items %}<li>{{ t }}<span class="note"></span></li>{% endfor %}</ul>
+  {% endfor %}
+  <h2 class="sec">Замечания</h2>
+  <table class="f"><tbody>{% for n in "123" %}<tr><td></td></tr>{% endfor %}</tbody></table>
+  <div class="signs"><div><div class="lbl">Подпись</div><div class="box empty"></div></div><div><div class="lbl">Дата и время</div><div class="box empty"></div></div></div>
+{% endif %}
+</section>
+{% endfor %}
+</body>
+</html>

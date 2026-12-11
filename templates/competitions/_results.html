@@ -1,11 +1,13 @@
+{% load protocol_tags %}{% if matrix %}{% include "competitions/_team_matrix.html" %}{% endif %}
 <section class="card stack">
   {% for b in results_blocks %}
   <details class="entered-event" data-key="{{ b.event.pk }}">
     <summary><span>{{ b.event.short_label }}</span><span class="mono">{{ b.rows|length }}</span></summary>
+    <div class="official-bar"><span class="ok">✓ Официальные результаты</span><span class="when">утверждены {{ b.event.results_official_at|date:"d.m.Y" }} в {{ b.event.results_official_at|time:"H:i" }}</span>{% if b.pdf_ready %}<a class="btn official-pdf" href="{% url 'protocols:public_event_protocol' b.event.competition_id b.event.pk %}" download>Официальный протокол <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M2.5 13.5h11"/></svg></a>{% endif %}</div>
     <div class="table-scroll"><table class="list results-fixed">
       <colgroup><col class="c-place"><col class="c-name"><col class="c-aff"><col class="c-res"><col class="c-wind"></colgroup>
       <tr><th>Место</th><th class="sticky-col">Спортсмен</th><th>Принадлежность</th><th>Результат</th><th>{% if b.has_wind %}Ветер{% endif %}</th></tr>
-      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="sticky-col">{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.aff }}</td><td class="mono">{{ r.result }}{% if r.record %} <span class="mark-tag nr" title="Рекорд Беларуси">NR</span>{% endif %}{% if r.meet_record %} <span class="mark-tag mr" title="Рекорд турнира">MR</span>{% endif %}</td><td class="mono">{% if b.has_wind %}{{ r.wind|default_if_none:"" }}{% endif %}</td></tr>{% endfor %}
+      {% for r in b.rows %}<tr><td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="sticky-col">{% if r.athlete.is_guest %}{{ r.athlete.full_name }}{% else %}<a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a>{% endif %}</td><td>{{ r.aff }}</td><td class="mono">{{ r.result|hundredths }}{% if r.status_extra %} <span class="muted">{{ r.status_extra }}</span>{% endif %}{% if r.record %} <span class="mark-tag nr" title="Рекорд Беларуси">NR</span>{% endif %}{% if r.meet_record %} <span class="mark-tag mr" title="Рекорд турнира">MR</span>{% endif %}</td><td class="mono">{% if b.has_wind %}{{ r.wind|default_if_none:"" }}{% endif %}</td></tr>{% endfor %}
     </table></div>
   </details>
   {% empty %}<div>Результаты появятся во время соревнования.</div>{% endfor %}

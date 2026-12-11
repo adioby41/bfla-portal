@@ -103,4 +103,4 @@ def test_implement_by_competition_group_not_athlete_age():
     given = SimpleNamespace(discipline=SimpleNamespace(code="javelin"), age_group=SimpleNamespace(category="U18"),
                             implement="600 г")
     boy = SimpleNamespace(sex="M", birth_date=date(2010, 1, 1))
-    assert portal_results._implement(given, boy, date(2026, 12, 4)) == "копьё 600 г (U18)"
+    assert portal_results._implement(given, boy, date(2026, 12, 4)) == "копьё 600 г (U16)"

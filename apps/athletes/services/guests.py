@@ -136,10 +136,32 @@ def link(guest: Athlete, athlete: Athlete) -> int:
         raise GuestError(f"{athlete.full_name} уже стоит в виде «{clash.event.short_label}» этого же соревнования: "
                          "сначала уберите лишнего участника на странице «Участники».")
     EntryRow.objects.filter(athlete=guest).update(athlete=athlete)
-    HeatEntry.objects.filter(athlete=guest).update(athlete=athlete)
+    HeatEntry.objects.filter(athlete=guest).update(athlete=athlete, updated_at=timezone.now())  # новая версия кеша результатов
     moved = len(rows)
     guest.delete()
+    _sync_results({r.event_id for r in rows}, athlete)
     return moved
+
+
+def _sync_results(event_ids, athlete: Athlete) -> None:
+    """После переноса в базу: разряды спортсмена в этих видах заново (принадлежность могла смениться
+    с «Без принадлежности» на область) и утверждённые результаты → в карточку (ЛР/СБ).
+    Пока он был без карточки, перенос его пропускал."""
+    from apps.competitions.models import CompetitionEvent
+    from apps.protocols.models import HeatEntry
+    from apps.protocols.services.results_apply import _assign_ranks
+
+    from .portal_results import sync_event_safely
+
+    events = CompetitionEvent.objects.filter(pk__in=event_ids).select_related("discipline", "age_group", "competition")
+    for event in events:
+        items = list(HeatEntry.objects.filter(heat__event=event, athlete=athlete).select_related("athlete__region"))
+        before = {i.pk: i.rank for i in items}
+        _assign_ranks(event, items)
+        for i in items:
+            if i.rank != before[i.pk]:
+                i.save(update_fields=["rank"])
+        transaction.on_commit(lambda e=event: sync_event_safely(e))
 
 
 @transaction.atomic
@@ -158,12 +180,12 @@ def promote(guest: Athlete, *, birth_date: date | None, region: Region | None, m
                          "Проверьте: если ошибка в протоколе, исправьте год у участника на странице «Участники».")
     if region is None:
         raise GuestError("Выберите принадлежность: область, г.Минск или страну.")
-    matches = find_matches(guest.last_name, guest.first_name, birth_date)
+    matches = [m for m in find_matches(guest.last_name, guest.first_name, birth_date) if m.athlete.pk != guest.pk]
     exact = next((m for m in matches if m.kind == "exact"), None)
     if exact is not None:
         raise GuestError(f"В базе уже есть {exact.athlete.full_name}, {exact.athlete.birth_date:%d.%m.%Y}: "
                          "не создавайте второго, нажмите «Это он» у найденного.")
-    if [m for m in matches if m.kind == "similar" and m.athlete.pk != guest.pk] and not confirm_different:
+    if [m for m in matches if m.kind == "similar"] and not confirm_different:
         raise GuestError("В базе есть похожий спортсмен (см. список). Если это точно другой человек, отметьте "
                          "«Проверил: это другой человек» и добавьте снова.")
     guest.status = Athlete.Status.ACTIVE
@@ -176,6 +198,7 @@ def promote(guest: Athlete, *, birth_date: date | None, region: Region | None, m
     guest.save()
     if guest.coaches_text:
         link_coaches(guest)
+    _sync_results(set(guest.entry_rows.values_list("event_id", flat=True)), guest)
     return guest
 
 

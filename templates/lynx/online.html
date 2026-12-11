@@ -19,6 +19,7 @@
 <details class="card">
   <summary><b>Секретарю: фотофиниш и заступы</b></summary>
   <div class="stack" style="margin-top:12px">
+  <div><a class="btn small" href="{% url 'lynx:ingest' competition.pk %}">Приём Lynx: ключ для Сборщика и ноутбуки</a></div>
   <form method="post" action="{% url 'lynx:upload_photos' competition.pk %}" enctype="multipart/form-data" class="row-gap">{% csrf_token %}
     <b>Фотофиниш</b>
     <input type="file" name="photos" accept="image/*" multiple required>

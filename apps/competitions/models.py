@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -52,6 +53,13 @@ class Discipline(models.Model):
 
     def __str__(self):
         return self.name
+
+    # Эстафеты не из четырёх этапов: шведская 600+400+200 м в манеже (спартакиада ДЮСШ) — три человека
+    RELAY_LEGS = {"relay-600-400-200-sh": 3}
+
+    @property
+    def relay_size(self) -> int:
+        return self.RELAY_LEGS.get(self.code, 4)
 
     @property
     def lower_is_better(self) -> bool:
@@ -119,6 +127,10 @@ class Competition(models.Model):
     level = models.CharField("тип", max_length=20, choices=Level.choices, default=Level.CHAMPIONSHIP)
     season = models.CharField("формат", max_length=10, choices=Season.choices, default=Season.INDOOR)
     city = models.CharField("город", max_length=100)
+    file_code = models.CharField(
+        "код для файлов протоколов", max_length=12, blank=True,
+        validators=[RegexValidator(r"^[A-Z0-9]{2,12}$", "Только латинские заглавные буквы и цифры, 2–12 знаков")],
+        help_text="Короткий код в начале имени PDF, например KARB26 или CHRB26. Пусто: C и номер соревнования")
     venue = models.CharField("место проведения", max_length=200, blank=True)
     arena = models.ForeignKey("Venue", verbose_name="спортивный объект", on_delete=models.SET_NULL, null=True,
                               blank=True, related_name="competitions",
@@ -168,9 +180,22 @@ class Competition(models.Model):
     scoring_best_n = models.PositiveSmallIntegerField("в зачёт идут лучших результатов", null=True, blank=True,
                                                       help_text="Пусто: идут все результаты")
     scoring_relays = models.PositiveSmallIntegerField("эстафет в зачёт сверх лучших", default=0)
+    scoring_relays_in_best = models.BooleanField(
+        "эстафеты входят в N лучших", default=False,
+        help_text="Спартакиада ДЮСШ: 12 лучших результатов вместе с эстафетами. Выключено: эстафеты идут сверх N")
     scoring_min_rank = models.CharField("минимальный разряд для очков", max_length=4, blank=True,
                                         choices=[("", "без условия"), ("3", "не ниже 3-го"), ("2", "не ниже 2-го"),
                                                  ("1", "не ниже 1-го"), ("КМС", "не ниже КМС")])
+    # Чемпионат ветеранов (WMA): группы по 5 лет по возрасту на день старта, коэффициенты WMA, абсолютный
+    # результат, свой командный зачёт (очки WA за абсолютный результат, N лучших мужчин и M лучших женщин)
+    masters = models.BooleanField(
+        "чемпионат ветеранов (WMA)", default=False,
+        help_text="Группы М35-39, Ж40-44 … по возрасту на день старта, коэффициенты WMA 2023, абсолютный результат "
+                  "и место в абсолюте, снаряды по группам, командный зачёт ветеранов")
+    masters_min_age = models.PositiveSmallIntegerField(
+        "ветераны: с какого возраста в зачёте", default=35, help_text="Моложе — вне конкурса (группа М30-34 и младше)")
+    masters_best_men = models.PositiveSmallIntegerField("ветераны: в зачёт лучших результатов мужчин", default=5)
+    masters_best_women = models.PositiveSmallIntegerField("ветераны: в зачёт лучших результатов женщин", default=3)
     # Числа из положения, проверки заявки берут их отсюда
     team_limit = models.PositiveSmallIntegerField("спортсменов от команды в виде", default=3)
     max_team_disciplines = models.PositiveSmallIntegerField("видов на спортсмена", default=2)
@@ -183,6 +208,13 @@ class Competition(models.Model):
         choices=[("region", "Область или страна"), ("school", "Спортивная школа")], default="region",
         help_text="Одна графа «Принадлежность» в стартовых, Lynx и выгрузке Excel",
     )
+
+    # Спартакиада ДЮСШ: команды — спортивные школы из списка соревнования (CompetitionTeam). Список ведут
+    # представители областей, школы получают приглашение на почту и подают заявку сами. «к» только у этих школ
+    school_teams = models.BooleanField(
+        "команды — спортивные школы из списка (спартакиада ДЮСШ)", default=False,
+        help_text="Представитель области выбирает отобравшиеся школы и приглашает их по почте; в командный зачёт "
+                  "идут только эти школы, остальные заявляются лично. Принадлежность в протоколах — школа")
 
     image = models.ImageField("картинка", upload_to="competitions/images/", blank=True,
                               help_text="Обложка в календаре и в шапке соревнования, лучше 16:9, от 1200×675")
@@ -198,6 +230,13 @@ class Competition(models.Model):
     lynx_group = models.PositiveSmallIntegerField("группа портов Lynx", default=0, choices=[
         (0, "1: порты 2001–2031"), (1, "2: порты 2101–2131"), (2, "3: порты 2201–2231")],
         help_text="Нужна, только если одновременно идут два соревнования: ноутбуки каждого шлют на порты своей группы. Если соревнование одно, оставьте «1».")
+    lynx_ports = models.BooleanField("старые порты Lynx 2001–2231", default=False,
+                                     help_text="На время перехода на Сборщики LIMIT: пока галочка стоит, данные с портов "
+                                               "2001–2231 тоже принимаются в это соревнование. Снимите, когда все "
+                                               "ноутбуки шлют через Сборщик.")
+    # Ключ для Сборщика LIMIT (приём /ws/lynx-ingest/): в базе только SHA-256, сам ключ показывается один раз
+    lynx_key_hash = models.CharField("хеш ключа Сборщика", max_length=64, blank=True, editable=False)
+    lynx_key_at = models.DateTimeField("ключ Сборщика выпущен", null=True, blank=True, editable=False)
     rules_file = models.FileField("регламент", upload_to="competitions/", blank=True,
                                   validators=[document_extensions, document_content])
     schedule_file = models.FileField("расписание", upload_to="competitions/", blank=True,
@@ -230,6 +269,19 @@ class Competition(models.Model):
     def is_indoor(self) -> bool:
         """Манеж: ветра нет ни в беге, ни в прыжках."""
         return self.season == self.Season.INDOOR or bool(self.arena_id and self.arena.kind == "indoor")
+
+    def school_teams_by_school(self) -> dict:
+        """Команды спартакиады по школе (один запрос на объект соревнования)."""
+        cached = getattr(self, "_school_teams", None)
+        if cached is None:
+            cached = {t.school_id: t for t in self.school_team_list.select_related("school", "school__region")}
+            self._school_teams = cached
+        return cached
+
+    def team_label(self, school) -> str:
+        """Принадлежность в протоколах: «9_ГОЦОР Гомель» у команды из списка, иначе название школы."""
+        team = self.school_teams_by_school().get(school.pk) if self.school_teams else None
+        return team.label if team else school.name
 
     def status(self, now: datetime | None = None) -> str:
         now = now or timezone.now()
@@ -329,6 +381,7 @@ class AgeGroup(models.Model):
         U20 = "U20", "U20"
         U23 = "U23", "U23"
         SEN = "SEN", "Взрослые"
+        MAS = "MAS", "Ветераны"
 
     competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="age_groups")
     category = models.CharField("категория", max_length=3, choices=Category.choices)
@@ -381,6 +434,16 @@ class CompetitionEvent(models.Model):
     advance_place = models.PositiveSmallIntegerField("выходят по месту из каждого забега", null=True, blank=True)
     advance_time = models.PositiveSmallIntegerField("выходят по времени", null=True, blank=True)
     advance_rules = models.JSONField("правила выхода в следующий круг", default=list, blank=True)
+    combined_program = models.CharField(
+        "виды многоборья", max_length=120, blank=True,
+        help_text="по порядку, через запятую: 100, LJ, SP, HJ, 400. Пусто — стандартная программа дисциплины")
+    combined_lynx_from = models.PositiveIntegerField(
+        "номер 1-го вида многоборья в Lynx", null=True, blank=True,
+        help_text="виды многоборья идут в Lynx подряд: 9401, 9402, …")
+    # Общий старт: вид бежит/идёт одним забегом с другим видом (ходьба 21 км м + ж, марафон). В Lynx один вид
+    # с номером основного, результаты раскладываются по своим видам по нагрудному номеру.
+    joint_with = models.ForeignKey("self", verbose_name="общий старт с видом", on_delete=models.SET_NULL, null=True,
+                                   blank=True, related_name="joint_events")
     multi_round = models.BooleanField("несколько кругов (забеги, полуфинал, финал; квалификация и финал)", default=False)
     schedule_durations = models.JSONField(
         "длительность в техническом расписании, минут", default=dict, blank=True,
@@ -422,6 +485,40 @@ class CompetitionEvent(models.Model):
 
         group = sex_group(self.sex, self.age_group.category)
         return f"{self.discipline.name} · {group.lower()}" if group else self.discipline.name
+
+
+class CompetitionTeam(models.Model):
+    """Команда спартакиады ДЮСШ: спортивная школа, отобравшаяся от области. Номер печатается в протоколах
+    («9_ГОЦОР_Гомель»), зачёт идёт отдельно среди городских и районных школ."""
+
+    class Category(models.TextChoices):
+        CITY = "city", "Городская"
+        DISTRICT = "district", "Районная"
+
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="school_team_list")
+    school = models.ForeignKey("athletes.SportsSchool", verbose_name="спортивная школа", on_delete=models.PROTECT,
+                               related_name="competition_teams")
+    number = models.PositiveSmallIntegerField("номер", null=True, blank=True)
+    category = models.CharField("зачёт", max_length=10, choices=Category.choices, default=Category.CITY)
+    email = models.EmailField("почта представителя школы", blank=True)
+    invited_at = models.DateTimeField("приглашение отправлено", null=True, blank=True)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="добавил", on_delete=models.SET_NULL,
+                                 null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["competition", "number", "id"]
+        unique_together = [("competition", "school")]
+        verbose_name = "команда спортивной школы"
+        verbose_name_plural = "команды спортивных школ"
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self) -> str:
+        """Название в протоколах: «9_ГОЦОР Гомель»."""
+        return f"{self.number}_{self.school.name}" if self.number else self.school.name
 
 
 class Venue(models.Model):

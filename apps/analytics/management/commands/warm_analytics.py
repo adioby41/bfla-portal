@@ -44,6 +44,25 @@ def warm(log=print) -> dict:
                              {"hand": False, "implement": ""}))
         if season - 1 in seasons:
             jobs.append((f"dropout {season}", s.dropout, (season,)))
+    # подраздел «Прогресс и отбор»
+    from apps.analytics import progress as pg
+
+    jobs += [("progress data", pg.data_readiness, ()), ("progress signals", pg.signals, (last,)),
+             ("progress rae", pg.relative_age, (last,))]
+    for by in ("region", "school", "coach"):
+        jobs.append((f"progress orgs {by}", pg.organizations, (last, by, "top")))
+    from apps.analytics import forecast as fc
+
+    jobs.append(("forecast", fc.forecast, (fc.default_target(),)))
+    from apps.analytics import olympics as ol
+    from apps.analytics import qualify as qu
+
+    jobs.append(("olympics", ol.olympics, ()))
+    for target in qu.TARGETS:
+        jobs.append((f"qualify {target}", qu.qualify, (target,)))
+    from apps.analytics import champ_forecast as cf
+
+    jobs.append(("champ forecast accuracy", lambda: cf.accuracy(cf.target_year(cf.champ_years(), timezone.localdate())), ()))
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

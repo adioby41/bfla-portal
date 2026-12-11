@@ -3,6 +3,7 @@
 # Возраст пишется у всех групп, кроме взрослых: «Юноши U18», «Юниорки U20»
 SEX_GROUP = {
     ("M", "SEN"): "Мужчины", ("F", "SEN"): "Женщины", ("X", "SEN"): "Смешанная",
+    ("M", "MAS"): "Мужчины", ("F", "MAS"): "Женщины", ("X", "MAS"): "Смешанная",   # ветераны: группы внутри вида
     ("M", "U23"): "Мужчины U23", ("F", "U23"): "Женщины U23",
     ("M", "U20"): "Юниоры U20", ("F", "U20"): "Юниорки U20",
     ("M", "U18"): "Юноши U18", ("F", "U18"): "Девушки U18",
@@ -13,7 +14,7 @@ SEX_GROUP = {
 
 def sex_group(sex: str, category: str) -> str:
     if sex == "X":
-        return "Смешанная" if category == "SEN" else f"Смешанная {category}"
+        return "Смешанная" if category in ("SEN", "MAS") else f"Смешанная {category}"
     return SEX_GROUP.get((sex, category), "")
 
 

@@ -46,13 +46,66 @@ class CompetitionForm(forms.ModelForm):
                                             max_value=12, initial=8)
     new_arena_oval = forms.IntegerField(label="Дорожек по кругу", required=False, min_value=1, max_value=12, initial=6)
 
+    LABELS = {
+        "level": ("Тип соревнования", None),
+        "season": ("Формат", "Шорт-трек: без ветра, свои нормы разрядов"),
+        "published": ("Опубликовано в календаре", None),
+        "entries_mode": ("Как набираются участники", "Без заявок: команды не подают заявки, участников вносит секретарь "
+                         "(Excel, вручную или из Lynx), ручной ввод сразу виден в онлайне как «Неофициально»"),
+        "entries_open_at": ("Приём заявок с", "Пусто: сразу после публикации"),
+        "entries_public": ("Список заявленных виден всем до дедлайна", None),
+        "foreign_entries": ("Иностранцы подают заявку сами на сайте", None),
+        "license_blocks": ("Нет действующей лицензии БФЛА", None),
+        "antidoping_blocks": ("Нет антидопингового сертификата", None),
+        "school_required": ("Не указано учреждение (СУСУ)", None),
+        "team_scoring": ("Есть командный зачёт", "Выключите для личных соревнований: нет командного зачёта, "
+                         "лимитов и участия «к»"),
+        "school_teams": ("Команды — спортивные школы из списка (спартакиада ДЮСШ)",
+                         "Представитель области выбирает отобравшиеся школы и приглашает их по почте. «к» только у "
+                         "этих школ, остальные заявляются лично. В протоколах — школа, итог отдельно у городских и "
+                         "районных"),
+        "team_limit": ("«к» от команды в виде", "Свой лимит для вида можно задать в программе"),
+        "max_team_disciplines": ("Видов на спортсмена «к»", None),
+        "max_team_relays": ("Эстафет на спортсмена «к»", None),
+        "scoring_system": ("Очки за места", None),
+        "scoring_custom": ("Своя таблица очков", "Через запятую за 1, 2, 3… место, например 8,7,6,5,4,3,2,1"),
+        "scoring_min_rank": ("Минимальный разряд для очков", "Ниже этого разряда место есть, очков нет"),
+        "scoring_best_n": ("Сколько лучших результатов в зачёт (N)", "Пусто: идут все результаты"),
+        "scoring_relays": ("Эстафет сверх N", "Например, 30 + 2: N = 30, эстафет 2"),
+        "scoring_relays_in_best": ("Эстафеты считаются внутри N", "Спартакиада ДЮСШ: 12 лучших вместе с "
+                                   "эстафетами. Выключено: эстафеты идут сверх N"),
+        "affiliation_mode": ("Графа «Принадлежность»", "В стартовых, итоговых, Lynx и Excel. У спартакиады "
+                             "ДЮСШ всегда школа"),
+        "bib_from": ("Нагрудные номера с", None),
+        "bib_to": ("Нагрудные номера по", "Выдаются по порядку при окончательной заявке"),
+        "file_code": ("Код в имени файлов протоколов", None),
+        "meet_records": ("Рекорды турнира", None),
+        "records_file": ("Рекорды турнира (файл для скачивания)", None),
+        "image": ("Обложка", None),
+        "contacts": ("Описание и контакты", None),
+        "photo_report_url": ("Фотоотчёт (ссылка)", None),
+        "masters": ("Чемпионат ветеранов (WMA)", "Группы по 5 лет на день старта, коэффициенты WMA 2023, абсолютный "
+                    "результат. Командный зачёт ветеранов — очки WA, настройки ниже"),
+        "masters_min_age": ("С какого возраста в зачёте", "Моложе — вне конкурса"),
+        "masters_best_men": ("Лучших результатов мужчин", None),
+        "masters_best_women": ("Лучших результатов женщин", None),
+    }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Поля командного зачёта отключаются на странице, когда зачёта нет: в запрос они не приходят
         for name in ("bib_from", "bib_to", "scoring_system", "scoring_relays", "team_limit", "max_team_disciplines",
-                     "max_team_relays", "scoring_min_rank", "lynx_group", "entries_mode"):
+                     "max_team_relays", "scoring_min_rank", "lynx_group", "entries_mode", "masters_min_age",
+                     "masters_best_men", "masters_best_women"):
             if name in self.fields:
                 self.fields[name].required = False
+        # Подписи и подсказки на странице настроек (в модели и миграциях не меняются)
+        for name, (label, help_text) in self.LABELS.items():
+            if name in self.fields:
+                if label:
+                    self.fields[name].label = label
+                if help_text is not None:
+                    self.fields[name].help_text = help_text
         if "secretaries" in self.fields:
             field = self.fields["secretaries"]
             field.widget = forms.CheckboxSelectMultiple()
@@ -62,9 +115,9 @@ class CompetitionForm(forms.ModelForm):
 
     class Meta:
         model = Competition
-        fields = ["name", "level", "season", "city", "venue", "arena", "start_date", "end_date", "entries_open_at",
-                  "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
-                  "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "contacts",
+        fields = ["name", "level", "season", "city", "file_code", "venue", "arena", "start_date", "end_date", "entries_open_at",
+                  "entries_deadline", "published", "is_test", "entries_mode", "entries_public", "foreign_entries", "masters", "masters_min_age", "masters_best_men", "masters_best_women", "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays", "scoring_relays_in_best", "scoring_min_rank", "bib_from", "bib_to", "team_limit", "max_team_disciplines",
+                  "max_team_relays", "license_blocks", "antidoping_blocks", "school_required", "affiliation_mode", "school_teams", "contacts",
                   "image", "protocol_logo", "partners_image", "regulations", "rules_file", "schedule_file", "records_file", "meet_records", "photo_report_url", "lynx_live", "lynx_group", "secretaries"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -83,7 +136,7 @@ class CompetitionForm(forms.ModelForm):
         if data.get("lynx_group") in (None, ""):
             data["lynx_group"] = self.instance.lynx_group if self.instance and self.instance.pk else 0
         if data.get("lynx_live"):
-            busy = Competition.objects.filter(lynx_live=True, lynx_group=data.get("lynx_group") or 0)
+            busy = Competition.objects.filter(lynx_live=True, lynx_ports=True, lynx_group=data.get("lynx_group") or 0)
             if self.instance.pk:
                 busy = busy.exclude(pk=self.instance.pk)
             if busy.exists():
@@ -121,6 +174,11 @@ class CompetitionForm(forms.ModelForm):
             else:
                 data["scoring_custom"] = ",".join(str(v) for v in values)
         data["scoring_relays"] = data.get("scoring_relays") or 0
+        for name, default in (("masters_min_age", 35), ("masters_best_men", 5), ("masters_best_women", 3)):
+            if data.get(name) in (None, ""):
+                data[name] = getattr(keep, name, default) if keep else default
+        if data.get("school_teams"):
+            data["affiliation_mode"] = "school"  # спартакиада: в протоколах команда-школа
         data["bib_from"] = data.get("bib_from") or 1
         data["bib_to"] = data.get("bib_to") or 999
         if data["bib_from"] > data["bib_to"]:
@@ -136,9 +194,10 @@ class RegulationForm(CompetitionForm):
     """Часть настроек «по положению», которую правит секретарь: командный зачёт, лимиты, номера, принадлежность."""
 
     class Meta(CompetitionForm.Meta):
-        fields = ["team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays",
-                  "scoring_min_rank", "team_limit", "max_team_disciplines", "max_team_relays", "bib_from", "bib_to",
-                  "affiliation_mode"]
+        fields = ["masters", "masters_min_age", "masters_best_men", "masters_best_women",
+                  "team_scoring", "scoring_system", "scoring_custom", "scoring_best_n", "scoring_relays",
+                  "scoring_relays_in_best", "scoring_min_rank", "team_limit", "max_team_disciplines", "max_team_relays",
+                  "bib_from", "bib_to", "affiliation_mode", "school_teams"]
         widgets = {}
 
 
@@ -202,6 +261,12 @@ def competitions_template(request):
     return response
 
 
+# Разделы страницы настроек по порядку работы над соревнованием (оглавление сверху страницы)
+SETTINGS_SECTIONS = [("set-main", "Основное"), ("set-entries", "Участники и заявки"),
+                     ("set-team", "Команды и зачёт"), ("set-protocol", "Протоколы и номера"),
+                     ("set-live", "Онлайн и Lynx"), ("set-page", "Страница соревнования")]
+
+
 @login_required
 def regulation(request, pk):
     """Настройки соревнования «по положению» для секретаря: командный зачёт, лимиты, нагрудные номера, принадлежность."""
@@ -227,7 +292,7 @@ def edit(request, pk=None):
             return redirect("competitions:manage_program", pk=competition.pk)
         return redirect("competitions:manage_edit", pk=competition.pk)
     return render(request, "competitions/manage/edit.html", {
-        "form": form, "competition": competition,
+        "form": form, "competition": competition, "sections": SETTINGS_SECTIONS,
         "cover_specs": ["Обложка в календаре и в шапке соревнования", "Размер 1200 × 675 px (16 : 9), JPG или PNG",
                         "Если не загружать, ставится заглушка с логотипом БФЛА"],
         "logo_specs": ["Печатается сверху стартовых, итоговых и технических протоколов и окончательной заявки",

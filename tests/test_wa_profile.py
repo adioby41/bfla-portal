@@ -222,3 +222,17 @@ def test_achievements_tab_and_season_results(db, client):
     assert data[0]["code"] == "pole-vault" and [r[0] for r in data[0]["res"]] == ["2025-06-01", "2026-02-01", "2026-07-22"]
     assert 'id="ss-chart"' in page.content.decode()
     assert data[0]["res"][0][7:] == ["", 0]          # ветра и места нет — пустые поля для подсказки
+
+
+def test_national_title_category_belarus_name():
+    """Зал 2019, 2020, 2023 назывался «Открытый чемпионат Беларуси … в помещении» — это тоже чемпионат РБ."""
+    import datetime
+
+    from apps.athletes.services.national_titles import category
+
+    day = datetime.date(2023, 2, 18)
+    name = 'Открытый Чемпионат Беларуси по легкой атлетике в помещении на призы газеты "Спортивная панорама"'
+    assert category(name, day, None) == "Чемпионат Беларуси в помещении"
+    assert category("Открытый чемпионат Республики Беларусь по легкой атлетике", day, None) == "Чемпионат Беларуси"
+    assert category("Первенство Беларуси", day, None) is None
+    assert category("Чемпионат Беларуси среди ветеранов", day, None) is None

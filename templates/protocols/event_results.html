@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · результаты{% endblock %}
-{% block content %}
+{% block content %}{% load protocol_tags %}
 <section class="card comp">
   <div class="comp-info">
     <div class="muted"><a href="{% url 'protocols:start' competition.pk %}">← Протоколы</a> · <a href="{% url 'protocols:event' event.pk %}">старт</a></div>
@@ -8,10 +8,12 @@
     <div class="comp-meta">Ввод результатов.
       {% if group == "jump_v" %}Попытки на высоте: O удачно, X неудачно, - пропуск, r отказ.
       {% elif group == "jump_h" or group == "throw" %}Попытки: 6.58, X — неудачная, - пропуск.
+      {% elif group == "combined" %}В графе «Время» — сумма очков. Если внесены результаты по видам, сумма и места считаются по ним.
       {% else %}Время: 10.39 или 1:02.45.{% if group == "run" or group == "hurdles" or group == "relay" %} Реакция меньше 0,100 — фальстарт.{% endif %}{% endif %}
       {% if not event.competition.is_indoor and group == "run" or not event.competition.is_indoor and group == "hurdles" or not event.competition.is_indoor and group == "jump_h" %}Ветер больше +2,0 помечается «*».{% endif %}</div>
   </div>
   <div class="comp-side">
+    {% if group == "combined" %}<a class="btn primary small" href="{% url 'protocols:combined' event.pk %}">Результаты по видам</a>{% endif %}
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
   </div>
 </section>
@@ -146,11 +148,11 @@
       {% if not is_field and not event.competition.is_indoor %}<span class="muted">ветер <input class="field mono" name="wind-h{{ heat.pk }}" value="{{ heat.wind_value|default_if_none:'' }}" style="width:70px" aria-label="Ветер"></span>{% endif %}</h2>
     <div class="table-scroll"><table class="list">
       {% if group == "jump_v" %}
-      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}{% if jump_off %}<th title="Перепрыжка за первое место: высота и O или X, по одной попытке на высоте">Перепрыжка</th>{% endif %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for h in heights %}<th class="mono">{{ h }}</th>{% endfor %}{% if jump_off %}<th title="Перепрыжка за первое место: высота и O или X, по одной попытке на высоте">Перепрыжка</th>{% endif %}<th>Снять очки</th><th>Статус</th><th title="Карточка TR7.1 и пункт правил">Карточка</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% elif is_field %}
-      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Снять очки</th><th>Статус</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>Порядок</th><th>№</th><th>Спортсмен</th>{% for n in attempt_cols %}<th>{{ n }}</th>{% endfor %}<th>Снять очки</th><th>Статус</th><th title="Карточка TR7.1 и пункт правил">Карточка</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% else %}
-      <tr><th>{% if has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Время</th><th>Реакция</th><th>Снять очки</th><th>Статус</th><th>Пункт правил</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
+      <tr><th>{% if has_lanes %}Дор.{% else %}Пор.{% endif %}</th><th>№</th><th>Спортсмен</th><th>Время</th><th>Реакция</th><th>Снять очки</th><th>Статус</th><th>Примечание</th><th title="Карточка TR7.1 и пункт правил">Карточка</th><th>Результат</th><th>Разряд</th><th>Место</th></tr>
       {% endif %}
       {% for item in heat.entries.all %}
       <tr>
@@ -169,13 +171,14 @@
         {% endif %}
         <td><input class="field" name="void-{{ item.pk }}" value="{{ item.void_reason }}" style="width:130px" placeholder="причина" aria-label="Снять очки"></td>
         <td><select class="field" name="status-{{ item.pk }}" aria-label="Статус"><option value="">—</option>{% for code, label in statuses %}<option value="{{ code }}"{% if item.status == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></td>
-        {% if not is_field %}<td><input class="field" name="snote-{{ item.pk }}" value="{{ item.status_note }}" style="width:90px" placeholder="TR 16.8" aria-label="Пункт правил"></td>{% endif %}
+        {% if not is_field %}<td><input class="field" name="snote-{{ item.pk }}" value="{{ item.status_note }}" style="width:90px" list="dq-reasons" placeholder="TR16.8 / спр" aria-label="Пункт правил или «спр»" title="DQ — пункт правил (TR 16.8); DNF/DNS по справке врача — «спр»"></td>{% endif %}
+        <td style="white-space:nowrap"><select class="field" name="card-{{ item.pk }}" aria-label="Карточка"><option value="">—</option>{% for code, label in cards %}<option value="{{ code }}"{% if item.card == code %} selected{% endif %} title="{{ label }}">{{ code }}</option>{% endfor %}</select> <input class="field" name="crule-{{ item.pk }}" value="{{ item.card_rule }}" style="width:76px" list="dq-reasons" placeholder="TR16.5" aria-label="Пункт правил карточки"></td>
         <td class="mono"><b>{{ item.result }}</b></td>
         <td class="mono">{{ item.rank }}</td>
         <td class="mono"><b>{{ item.place|default_if_none:"" }}</b></td>
       </tr>
       {% endfor %}
-    </table></div>
+    </table></div>{% dq_datalist %}
   </section>
   {% endfor %}
   {% include "protocols/_legend.html" %}

@@ -34,11 +34,11 @@ def current(event: CompetitionEvent) -> RoundDraft | None:
 
 
 def lanes_of(event: CompetitionEvent) -> int | None:
-    from .start_lists import default_lanes
+    from .start_lists import event_lanes
 
     if event.discipline.group in advance.TECH:
         return None
-    return event.lanes or default_lanes(event)
+    return event_lanes(event)
 
 
 def _serialize(plan: list[dict]) -> list[dict]:

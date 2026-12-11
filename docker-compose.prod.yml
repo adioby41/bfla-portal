@@ -50,6 +50,8 @@ services:
     command: python manage.py run_scheduler
     environment:
       REDIS_URL: redis://redis:6379/0
+    volumes:
+      - media:/app/media             # итоговые протоколы PDF собираются в фоне и лежат в media
     depends_on:
       db:
         condition: service_healthy
@@ -79,19 +81,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    ports:
-      - "2001-2006:2001-2006"
-      - "2011-2012:2011-2012"
-      - "2021-2026:2021-2026"
-      - "2031:2031"
-      - "2101-2106:2101-2106"
-      - "2111-2112:2111-2112"
-      - "2121-2126:2121-2126"
-      - "2131:2131"
-      - "2201-2206:2201-2206"
-      - "2211-2212:2211-2212"
-      - "2221-2226:2221-2226"
-      - "2231:2231"
+    # Порты Lynx 2001–2231 закрыты 08.12.2026: данные идут только через Сборщик LIMIT (/ws/lynx-ingest/ по ключу).
+    # Сервис оставлен без ports, чтобы при выкладке контейнер пересоздался без опубликованных портов.
     volumes:
       - lynx_logs:/app/lynx_logs
 
@@ -106,8 +97,12 @@ services:
       VOTE_BOT_NAME: ${VOTE_BOT_NAME:-vote_bfla_bot}
       VOTE_SECRET: ${VOTE_SECRET:-}
       VOTE_ADMIN_PASSWORD: ${VOTE_ADMIN_PASSWORD:-}
-      VOTE_START: ${VOTE_START:-}
-      VOTE_END: ${VOTE_END:-}
+      # Сроки закреплены здесь, а не в .env. Решение Димы 10.12.2026: приём открывается 13.12 в 23:45,
+      # на сайте официальный старт 14.12 00:00; всё, что проголосовали раньше 23:45 (тест), стирается при запуске.
+      VOTE_START: "2026-12-13T23:45:00+03:00"
+      VOTE_SHOW_START: "2026-12-14T00:00:00+03:00"
+      VOTE_END: "2026-12-22T23:59:59+03:00"
+      VOTE_PURGE_BEFORE: "2026-12-13T23:45:00+03:00"
     volumes:
       - ./deploy/vote-api:/app:ro
       - ./deploy/reports/vote:/site:ro

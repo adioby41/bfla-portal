@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Отбор на {{ data.name }}</title>
+<style>
+@page { size: A4 landscape; margin: 12mm; }
+body { font-family: "Golos Text", "DejaVu Sans", sans-serif; font-size: 9px; color: #232357; }
+h1 { font-size: 16px; margin: 0 0 4px; } h2 { font-size: 12px; margin: 12px 0 4px; }
+table { width: 100%; border-collapse: collapse; } th, td { border-bottom: 1px solid #ddd; padding: 2px 4px; text-align: left; }
+td.n, th.n { text-align: right; } .muted { color: #777; }
+</style></head><body>
+<h1>Отбор на {{ data.name }} — теневой расчёт</h1>
+<p class="muted">Портал БФЛА, расчёт на {{ data.today }}, {{ data.sims }} розыгрышей. World Athletics не допускает спортсменов Беларуси (подтверждено 02.12.2026): здесь — каким был бы отбор при допуске. Ожидаемо участников: {{ data.expected }}; при открытом календаре (F→C): {{ data.expected_open }}.</p>
+<h2>По видам</h2>
+<table><tr><th>Вид</th><th>Пол</th><th class="n">Норматив</th><th class="n">Мест</th><th class="n">Порог рейтинга</th><th class="n">K</th><th>Окно</th><th>Лучший белорус</th><th class="n">Ожидаемо</th></tr>
+{% for e in data.events %}<tr><td>{{ e.name }}</td><td>{% if e.sex == "F" %}ж{% else %}м{% endif %}</td><td class="n">{{ e.std }}</td><td class="n">{{ e.quota }}</td><td class="n">{{ e.cut_mu|floatformat:0 }} ± {{ e.cut_sigma|floatformat:0 }}</td><td class="n">{{ e.k }}</td><td>{{ e.window }}</td><td>{{ e.leader_name }}</td><td class="n">{{ e.expected|floatformat:1 }} ({{ e.expected_open|floatformat:1 }})</td></tr>{% endfor %}
+</table>
+<h2>Кандидаты</h2>
+<table><tr><th>Вид</th><th>Спортсмен</th><th>Регион</th><th class="n">Отбор</th><th>Зона</th><th class="n">Норматив</th><th class="n">Рейтинг</th><th class="n">Открытый календарь</th><th class="n">Очки сейчас / порог</th><th class="n">Форма (пик)</th><th class="n">Лучший</th></tr>
+{% for r in rows %}<tr><td>{{ r.ev_name }} {% if r.sex == "F" %}ж{% else %}м{% endif %}</td><td>{{ r.name }} ({{ r.birth }})</td><td>{{ r.region }}</td><td class="n">{% widthratio r.p_sel 1 100 %}%</td><td>{{ r.zone_label }}</td><td class="n">{% widthratio r.p_std 1 100 %}%</td><td class="n">{% widthratio r.p_rank 1 100 %}%</td><td class="n">{% widthratio r.p_sel_open 1 100 %}%</td><td class="n">{{ r.score_now|default:"—" }} / {{ r.cut|floatformat:0 }}</td><td class="n">{{ r.mu_result }} ({{ r.peak_result }})</td><td class="n">{{ r.best }}</td></tr>{% endfor %}
+</table>
+</body></html>

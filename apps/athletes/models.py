@@ -30,6 +30,8 @@ class SportsSchool(models.Model):
     """Спортивное учреждение: ДЮСШ, СДЮШОР, ЦОР, клуб."""
 
     name = models.CharField("название", max_length=200)
+    full_name = models.CharField("полное название", max_length=255, blank=True,
+                                 help_text="Как в уставе: У «Брестская ОЦСДЮШОР профсоюзов по лёгкой атлетике»")
     kind = models.CharField("тип", max_length=30, blank=True, help_text="ДЮСШ, СДЮШОР, ЦОР, УОР, клуб")
     region = models.ForeignKey(Region, verbose_name="регион", on_delete=models.PROTECT)
     # Организация, которая подаёт заявки за это учреждение (клуб, школа)
@@ -289,7 +291,7 @@ class BestResult(models.Model):
     date = models.DateField("дата")
     competition = models.CharField("соревнование", max_length=200, blank=True)
     source = models.URLField("источник", blank=True)
-    # Невзрослый снаряд в метаниях: «ядро 3 кг», «ядро 5 кг (U18)», «ядро 4 кг (U16)»; пусто — взрослый
+    # Невзрослый снаряд в метаниях: «ядро 3 кг», «ядро 5 кг», «барьеры U16»; пусто — взрослый
     implement = models.CharField("снаряд", max_length=60, blank=True)
 
     class Meta:
