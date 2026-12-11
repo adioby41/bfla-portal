@@ -2,6 +2,8 @@
 и горизонтальных прыжков, лист проверки снарядов, чек-листы технического делегата и рефери."""
 
 from io import BytesIO
+
+from pypdf import PdfReader
 from types import SimpleNamespace
 
 from django.urls import reverse
@@ -40,7 +42,7 @@ def test_forms_pdf_has_headers_filled(admin_client, comp):
     from pypdf import PdfReader
 
     response = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]))
-    assert response["Content-Disposition"].endswith(f"C{comp.pk}_AT-FORMS.pdf")
+    assert response["Content-Disposition"].endswith(f"C{comp.pk}_AT-ALL.FORMS.pdf")
     import os
     if os.environ.get("FORMS_OUT"):
         open(os.environ["FORMS_OUT"], "wb").write(response.content)
@@ -59,3 +61,57 @@ def test_forms_pdf_has_headers_filled(admin_client, comp):
     protest = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]), {"kind": "protest"})
     p_text = "".join(p.extract_text() for p in PdfReader(BytesIO(protest.content)).pages).replace(" ", "").lower()
     assert "протест/запрос" in p_text and "формасоответствия" not in p_text
+    assert protest["Content-Disposition"].endswith(f"C{comp.pk}_AT-ALL.PRT.pdf")
+    # у каждого бланка своё имя, как у стартовых: вид, пол, круг, код бланка
+    edm = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]), {"event": lj.pk, "kind": "edm"})
+    assert edm["Content-Disposition"].endswith(f"C{comp.pk}_{jf.form_doc(lj, 'edm')}.pdf")
+    assert jf.form_doc(lj, "edm").startswith("AT-LJ-") and jf.form_doc(lj, "edm").endswith(".EDM")
+    assert one["Content-Disposition"].endswith(".FORMS.pdf") and "проверкасектора" in one_text
+    sp = comp.events.filter(discipline__code="shot-put").first()
+    if sp:
+        many = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]), {"event": sp.pk})
+        assert many["Content-Disposition"].endswith(".FORMS.pdf")
+    assert [k for k, _ in jf.event_forms(lj)] == ["sector", "edm"]
+    edm_text = "".join(p.extract_text() for p in PdfReader(BytesIO(edm.content)).pages)
+    assert jf.form_doc(lj, "edm") in edm_text
+
+
+def test_sector_readiness_checklist_summer_and_indoor(db):
+    """Проверка сектора на готовность (Дима, 11.12.2026): длина летом — ветромер и флюгер, в манеже их нет."""
+    from types import SimpleNamespace as NS
+
+    from apps.protocols.services import judge_forms as jf
+
+    def ev(code):
+        return NS(discipline=NS(code=code))
+
+    def text(code, indoor):
+        return " ".join(t for _, items in jf.sector_checklist(ev(code), indoor) for t in items)
+
+    summer, indoor = text("long-jump", False), text("long-jump", True)
+    assert "Ветромер стоит в 20 м" in summer and "Флюгер" in summer
+    assert "Ветромер стоит" not in indoor and "не нужны" in indoor
+    assert "Флюгер" in text("high-jump", False) and "Флюгер" not in text("high-jump", True)
+    assert "Ветромер стоит" not in text("high-jump", False)
+    assert "Флюгер" in text("javelin", False) and "Флюгер" not in text("shot-put", False)
+    assert "сеткой" in text("shot-put", True) and "створки" in text("hammer", False)
+    assert "Бруски на заявленных" in text("triple-jump", False) and "Ящик для упора" in text("pole-vault", False)
+    assert [e.discipline.code for e in jf.sector_events([ev("run-100"), ev("long-jump")])] == ["long-jump"]
+
+
+def test_print_center_by_day_and_event(db, admin_client, comp):
+    """Печать: одна кнопка на странице стартовых, за ней стартовые, технические и бланки на весь день и по видам."""
+    from django.utils import timezone
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    start = admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()
+    assert reverse("protocols:print", args=[comp.pk]) in start and "Бланки судей" not in start
+    page = admin_client.get(reverse("protocols:print", args=[comp.pk])).content.decode()
+    assert "Стартовые за день" in page and "Технические за день" in page and "Бланки за день" in page
+    assert "Проверка сектора" in page and "Call room: что нельзя брать (с картинками)" in page
+    lj = comp.events.get(discipline__code="long-jump")
+    day = timezone.localtime(lj.start_at).date().isoformat()
+    r = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]), {"day": day})
+    assert r.status_code == 200 and r["Content-Disposition"].endswith(f"AT-ALL.FORMS-{day}.pdf")
+    text = "".join(p.extract_text() for p in PdfReader(BytesIO(r.content)).pages).replace(" ", "").lower()
+    assert "проверкасектора" in text and "чек-лист" not in text

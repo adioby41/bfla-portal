@@ -81,6 +81,8 @@ def _event_block(event: CompetitionEvent) -> dict:
 
 @login_required
 def start_overview(request, competition_id):
+    from .services import judge_forms
+
     competition = get_object_or_404(Competition, pk=competition_id)
     _organizer(request, competition)
     events = (
@@ -97,6 +99,7 @@ def start_overview(request, competition_id):
         event.n_entered = rows_count.get(event.id, 0)
         event.n_started = sum(h.entries.count() for h in event.heats.all())
         event.problems = advance.setup_problems(event)
+        event.forms = judge_forms.event_forms(event)
         items = round_service.rows(event) if event.multi_round else []
         if not items:
             items = [{"start": event.start_at, "label": "", "key": None}]
@@ -120,6 +123,27 @@ def start_overview(request, competition_id):
         "competition": competition, "days": days, "start_formed": formed,
         "can_rebuild": is_federation_admin(request.user),
         "unformed": len(start_lists.unformed_events(competition)) if formed else 0})
+
+
+@login_required
+def print_center(request, competition_id):
+    """Печать (Дима, 11.12.2026): стартовые, технические и бланки судей на весь день, по видам и общие бланки."""
+    from .services import judge_forms
+
+    competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
+    events = (competition.events.select_related("discipline", "age_group")
+              .filter(heats__isnull=False).distinct().order_by("start_at", "lynx_number", "discipline__sort_order"))
+    days: dict = {}
+    for event in events:
+        event.title = event_titles(event)[0]
+        event.forms = judge_forms.event_forms(event)
+        day = timezone.localtime(event.start_at).date() if event.start_at else None
+        days.setdefault(day, []).append(event)
+    days = dict(sorted(days.items(), key=lambda kv: (kv[0] is None, kv[0])))
+    return render(request, "protocols/print_center.html", {
+        "competition": competition, "days": days,
+        "generic": judge_forms.GENERIC_FORMS + [("td", "Чек-лист ТД"), ("referee", "Чек-лист рефери")]})
 
 
 @login_required
@@ -884,6 +908,9 @@ def _pdf_context(blocks, competition, kind, user):
     elif kind == ProtocolIssue.Kind.START:
         for b in blocks:
             _start_sections(b)
+    elif kind == ProtocolIssue.Kind.TECH:
+        for b in blocks:
+            _tech_sections(b)
 
 
 def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kind.START, collection=False):
@@ -900,11 +927,12 @@ def _pdf_response(request, blocks, competition, filename, kind=ProtocolIssue.Kin
         elif kind == ProtocolIssue.Kind.START:
             content = render_start(competition, blocks, request.build_absolute_uri("/"), collection=collection)
         else:
+            context.update(_results_page_context(competition, blocks, start=True))
             content = _render_blocks(template, context, request.build_absolute_uri("/"))
     except PdfUnavailable:
         # Без WeasyPrint (локально на Windows) отдаём ту же страницу для печати из браузера
         context["pdf"] = False
-        if kind == ProtocolIssue.Kind.START:
+        if kind in (ProtocolIssue.Kind.START, ProtocolIssue.Kind.TECH):
             context.update(_results_page_context(competition, blocks, start=True))
         elif kind == ProtocolIssue.Kind.RESULTS:
             context.update(_results_page_context(competition, blocks))
@@ -932,6 +960,8 @@ def _results_page_context(competition, blocks, start: bool = False) -> dict:
     legend += [(m, result_doc.record_legend(m)) for m in marks]
     if competition.meet_records_id:
         legend.append(("MR", result_doc.meet_record_label(competition).lower()))
+    if HeatEntry.objects.filter(heat__event__competition=competition).exclude(card="").exists():
+        legend += result_doc.CARD_LEGEND
     if competition.team_scoring:
         legend.append(("к / л / в/к", "командный зачёт / лично / вне конкурса"))
     return {"fonts": _fonts_css(), "legend": legend, "dates": dates, "code": result_doc.file_code(competition), "logo_uri": first.get("logo_uri", ""),
@@ -1001,6 +1031,27 @@ def render_results(competition, blocks, base_url, collection=False) -> bytes:
     return out.getvalue()
 
 
+def _prior_cards(event, heats) -> dict:
+    """Карточки, полученные спортсменом раньше на этих соревнованиях (TR7.1): в предыдущих кругах этого вида
+    и в видах, которые начались раньше. В стартовом рядом с фамилией пишется «YC»."""
+    rounds = {h.round for h in heats}
+    first_round = min(rounds) if rounds else 0
+    start = min((h.start_at for h in heats if h.start_at), default=None)
+    out = {}
+    cards = (HeatEntry.objects.filter(heat__event__competition_id=event.competition_id).exclude(card="")
+             .select_related("heat__event").order_by("heat__start_at", "pk"))
+    for c in cards:
+        if c.heat.event_id == event.pk:
+            if c.heat.round >= first_round:
+                continue
+        else:
+            when = c.heat.start_at or c.heat.event.start_at
+            if start is None or when is None or when >= start:
+                continue
+        out[c.athlete_id] = c.card
+    return out
+
+
 def _start_sections(b) -> None:
     """Стартовый протокол нового образца: на каждый забег (группу) таблица одной сетки колонок."""
     import re
@@ -1012,9 +1063,12 @@ def _start_sections(b) -> None:
     relay = event.discipline.group == "relay"
     heats = b["heats"]
     single = len(heats) == 1
+    prior = _prior_cards(event, heats)
     sections = []
     for heat in heats:
         items = sorted(heat.entries.all(), key=lambda i: (i.position is None, i.position or 0))
+        for item in items:
+            item.prior_card = prior.get(item.athlete_id, "")
         table = rd.relay_start_table(b, items, team=team) if relay else rd.start_table(b, items, team=team)
         title = "" if single else (heat.label or f"Забег {heat.number}")
         sections.append({"title": title, "heat": heat, "table": table, "count": len(items)})
@@ -1029,6 +1083,42 @@ def _start_sections(b) -> None:
     if b.get("doc") and heats:                       # круг в имени документа: h — забеги, f — финал
         letter = "f" if all(h.round == Heat.Round.FINAL for h in heats) else "h"
         b["doc"] = {**b["doc"], "name": re.sub(r"^(AT-.+?-[MWX]-)[a-z](-)", rf"\g<1>{letter}\2", b["doc"]["name"])}
+
+
+def _tech_sections(b) -> None:
+    """Технический протокол нового образца: шапка как у стартового, на каждый забег (группу) бланк судей
+    для записи от руки. Техника и высота — альбомный лист."""
+    from django.utils.html import format_html
+
+    from .services import result_doc as rd
+
+    _start_sections(b)
+    event = b["event"]
+    prior = _prior_cards(event, b["heats"])
+    tech = []
+    for s in b["sections"]:
+        items = sorted(s["heat"].entries.all(), key=lambda i: (i.position is None, i.position or 0))
+        for item in items:
+            name = rd.relay_team_name(item) if b["group"] == "relay" else item.athlete.full_name
+            card = prior.get(item.athlete_id, "")
+            item.tech_name = rd.name_with_card(name, card) if card else format_html("{}", name)
+        tech.append({"title": s["title"], "heat": s["heat"], "items": items})
+    b["tech"] = tech
+    if b["group"] == "jump_v":
+        fixed = 8 + 9 + (11 if b["is_pole"] else 0) + 13 + 10 + 10 + 9 + 10
+        n = max(len(b["height_cols"]), 1)
+        name, team = 38, 28
+        free = 277 - fixed - name - team
+        cell = min(5.5, free / (3 * n))
+        b["tw"] = {"name": round(name + free - 3 * n * cell, 1), "team": team, "cell": round(cell, 2)}
+    elif b["is_field"]:
+        wind = 10 if b["wind_field"] else 0
+        name, team = 40, 28
+        free = 277 - (8 + 9 + 16 + 9 + 16 + 10 + 10) - name - team
+        att = min(20, free / 6 - wind)
+        b["tw"] = {"name": round(name + free - 6 * (att + wind), 1), "team": team, "att": round(att, 1)}
+    b["tech_roles"] = (["Старший судья", "Секретарь", "Судья", "Судья"] if b["is_field"] else
+                       ["Рефери по бегу", "Старший судья", "Старший судья фотофиниша", "Секретарь"])
 
 
 def render_start(competition, blocks, base_url, collection=False) -> bytes:
@@ -1309,6 +1399,7 @@ def _render_blocks(template, context, base_url) -> bytes:
     for block in blocks:
         part = render_pdf(template, {**context, "blocks": [block]}, base_url=base_url)
         writer.append(BytesIO(part))
+    _share_images(writer)
     _compress(writer)
     out = BytesIO()
     writer.write(out)
@@ -1481,7 +1572,7 @@ def event_results(request, event_id):
         # колонка перепрыжки нужна, когда первое место делят или перепрыжка уже введена
         block["jump_off"] = (sum(1 for i in everyone if i.place == 1) > 1 or any(i.jump_off for i in everyone))
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
-                  "statuses": HeatEntry.Status.choices[1:]})
+                  "statuses": HeatEntry.Status.choices[1:], "cards": HeatEntry.Card.choices[1:]})
     return render(request, "protocols/event_results.html", block)
 
 
@@ -1702,8 +1793,10 @@ def combined_results(request, event_id):
 @login_required
 def judge_forms_pdf(request, competition_id):
     """Судейские бланки: формы соответствия электронных измерений, листы проверки снарядов, чек-листы ТД и рефери.
-    ?event=<id> — бланки одного вида."""
+    ?event=<id> — бланки одного вида, ?kind=edm — один бланк. У каждого бланка своё имя (AT-LJ-M-f---.EDM)."""
     from apps.athletes.services.records import event_kg
+
+    from django.utils.safestring import mark_safe
 
     from .services import judge_forms as jf
     from .services import result_doc as rd
@@ -1715,10 +1808,13 @@ def judge_forms_pdf(request, competition_id):
     one = request.GET.get("event", "")
     if one.isdecimal():
         events = [e for e in events if e.pk == int(one)]
+    day = request.GET.get("day", "")
+    if day:
+        events = [e for e in events if e.start_at and timezone.localtime(e.start_at).date().isoformat() == day]
 
     def head(event, kind):
         kg = event_kg(event)
-        return {"kind": kind, "event": event, "title": event_titles(event)[0], "badge": rd.implement_badge(event),
+        return {"kind": kind, "event": event, "doc": jf.form_doc(event, kind), "title": event_titles(event)[0], "badge": rd.implement_badge(event),
                 "start": timezone.localtime(event.start_at) if event.start_at else None,
                 "sex": {"M": "Муж", "F": "Жен"}.get(event.sex, "Смешанный"),
                 "kg": rd._kg_text(kg) if kg else ""}
@@ -1727,7 +1823,11 @@ def judge_forms_pdf(request, competition_id):
     implements = {e.pk for e in jf.implement_events(events)}
     personal = {e.pk for e in jf.personal_events(events)}
     edm = {e.pk for e in jf.edm_events(events)}
+    sector = {e.pk for e in jf.sector_events(events)}
+    indoor = competition.is_indoor
     for event in events:
+        if event.pk in sector:
+            forms.append({**head(event, "sector"), "sections": jf.sector_checklist(event, indoor)})
         if event.pk in personal:
             forms.append({**head(event, "personal"), "rows": range(1, jf.PERSONAL_ROWS + 1),
                           "pole": event.discipline.code in jf.VERTICAL})
@@ -1741,24 +1841,32 @@ def judge_forms_pdf(request, competition_id):
             for i in range(0, len(teams), 2):
                 forms.append({**head(event, "relay"), "teams": teams[i:i + 2],
                               "legs": range(1, event.discipline.relay_size + 1)})
-    if not one:
-        extra = [{"kind": k, "title": title} for k, title in jf.GENERIC_FORMS
-                 if k != "pf_tie" or jf.running_events(events)]
-        extra += [{"kind": "td", "title": "Технический делегат", "sections": jf.TD_CHECKLIST},
-                  {"kind": "referee", "title": "Рефери", "sections": jf.REFEREE_CHECKLIST}]
-        kind = request.GET.get("kind", "")
-        forms = [f for f in extra if f["kind"] == kind] if kind else forms + extra
+    if not one and not day:
+        forms += [{"kind": k, "title": title, "doc": jf.form_doc(None, k)} for k, title in jf.GENERIC_FORMS
+                  if k != "pf_tie" or jf.running_events(events)]
+        forms += [{"kind": "td", "title": "Технический делегат", "sections": jf.TD_CHECKLIST, "doc": jf.form_doc(None, "td")},
+                  {"kind": "referee", "title": "Рефери", "sections": jf.REFEREE_CHECKLIST,
+                   "doc": jf.form_doc(None, "referee")}]
+    kind = request.GET.get("kind", "")
+    if kind:
+        forms = [f for f in forms if f["kind"] == kind]
+    if not forms:
+        raise Http404("Таких бланков у соревнования нет")
     context = {"competition": competition, "forms": forms, "pdf": True, "edm_rule": jf.EDM_RULE,
                "edm_when": [("До начала вида", "от ожидаемого среднего результата", jf.EDM_POINTS),
                             ("После вида", "от лучшего результата вида", jf.EDM_POINTS_AFTER)],
-               "edm_roles": jf.EDM_ROLES, "banned": jf.CALL_ROOM_BANNED, "shoe_photos": jf.SHOE_PHOTOS,
+               "edm_roles": jf.EDM_ROLES, "banned": jf.CALL_ROOM_BANNED,
+               "banned_pics": [(t, mark_safe(i)) for t, i in zip(jf.CALL_ROOM_BANNED, jf.CALL_ROOM_ICONS)], "shoe_photos": jf.SHOE_PHOTOS,
                "implement_roles": ["Судья по снарядам", "Судья по снарядам", "Рефери"],
                **_results_page_context(competition, [], start=True)}
     now = timezone.localtime()
     context["issued"] = f"{now:%d.%m.%Y} в {now:%H:%M}"
     from .services.result_doc import file_code
 
-    name = f"{file_code(competition)}_AT-FORMS.pdf"
+    doc = jf.file_doc(forms, events[0] if one and events else None)
+    if day and not one and doc == "AT-ALL.FORMS":
+        doc = f"AT-ALL.FORMS-{day}"
+    name = f"{file_code(competition)}_{doc}.pdf"
     template = "protocols/judge_forms_pdf.html"
     try:
         content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))

@@ -38,15 +38,23 @@ h2.sec { margin-top: 4mm; }
 .half { height: 116mm; overflow: hidden; } .half + .half { border-top: 0.6pt dashed #888; padding-top: 4mm; }
 .ban { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin-top: 4mm; }
 .ban div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 4mm 3mm; min-height: 24mm; font-size: 11pt; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; }
+.ev.cr { display: block; } .ev.cr .when { text-align: left; margin-top: 1mm; }
+ol.banl { margin: 5mm 0 0; padding: 0; list-style: none; counter-reset: b; }
+ol.banl li { counter-increment: b; display: flex; align-items: center; gap: 4mm; padding: 3.2mm 0; border-bottom: 0.6pt solid #C9C9D6; font-size: 15pt; font-weight: 700; line-height: 1.2; }
+ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-radius: 50%; background: #D32F2F; color: #fff; font-size: 13pt; display: flex; align-items: center; justify-content: center; }
+.banp { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin-top: 4mm; }
+.banp div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 3mm 2.5mm 3.5mm; min-height: 62mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.banp svg.ic { width: 32mm; height: 32mm; flex: none; margin-bottom: 2.5mm; }
+.banp span { font-size: 10.5pt; font-weight: 700; line-height: 1.2; }
 .tie { border: 0.6pt solid #333; padding: 1mm 2mm; margin-bottom: 2mm; }
 </style>
 </head>
 <body>
 {% include "protocols/_results_runhead.html" %}
-<div class="runfoot"><div class="fl"><span>{{ code }}_AT-FORMS</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
 
 {% for f in forms %}
 <section class="page{% if forloop.first %} first{% endif %}">
+<div class="runfoot"><div class="fl"><span>{{ code }}_{{ f.doc }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
 {% if f.kind == "edm" %}
   <div class="kicker">Форма соответствия</div>
   <div class="ev"><h1><span class="evt">Электронные измерения · {{ f.title }}</span></h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
@@ -210,9 +218,16 @@ h2.sec { margin-top: 4mm; }
 
 {% elif f.kind == "callroom" %}
   <div class="kicker">Call room</div>
-  <div class="ev"><h1><span class="evt">Не берите на место соревнований</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="ev cr"><h1><span class="evt">Не берите на место соревнований</span></h1><div class="when">{{ competition.name }}</div></div>
   <div class="fbar">Эти предметы остаются в call room</div>
-  <div class="ban">{% for b in banned %}<div>{{ b }}</div>{% endfor %}</div>
+  <ol class="banl">{% for b in banned %}<li>{{ b }}</li>{% endfor %}</ol>
+  <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
+
+{% elif f.kind == "callroom_pic" %}
+  <div class="kicker">Call room</div>
+  <div class="ev cr"><h1><span class="evt">Не берите на место соревнований</span></h1><div class="when">{{ competition.name }}</div></div>
+  <div class="fbar">Эти предметы остаются в call room</div>
+  <div class="banp">{% for t, icon in banned_pics %}<div><svg viewBox="0 0 64 64" class="ic"><g fill="none" stroke="#232357" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{{ icon }}</g><circle cx="32" cy="32" r="29" fill="none" stroke="#D32F2F" stroke-width="4"/><line x1="11.5" y1="11.5" x2="52.5" y2="52.5" stroke="#D32F2F" stroke-width="4"/></svg><span>{{ t }}</span></div>{% endfor %}</div>
   <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
 
 {% elif f.kind == "shoe" %}
@@ -229,6 +244,19 @@ h2.sec { margin-top: 4mm; }
   <div class="fl2" style="margin-top:3mm"><div class="ln"><b>Судья по контролю обуви</b><span></span></div><div class="ln"><b>Спортсмен</b><span></span></div></div>
   </div>
   {% endfor %}
+
+{% elif f.kind == "sector" %}
+  <div class="kicker">Проверка сектора на готовность</div>
+  <div class="ev"><h1><span class="evt">{{ f.title }}</span>{% if f.badge %} <span class="spec">{{ f.badge }}</span>{% endif %}</h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b> · {% endif %}{% if competition.is_indoor %}манеж{% else %}стадион{% endif %}</div></div>
+  <div class="grid4"><div style="flex:2"><div class="lbl">Старший судья в секторе</div><div class="box empty"></div></div><div><div class="lbl">Время проверки</div><div class="box empty"></div></div></div>
+  <div class="rule">Проверяется перед каждым стартом вида, до выхода спортсменов на разминку. Что не готово, отметить в графе справа и сразу доложить рефери.</div>
+  {% for title, items in f.sections %}
+  <h2 class="sec">{{ title }}</h2>
+  <ul class="chk">{% for t in items %}<li>{{ t }}<span class="note"></span></li>{% endfor %}</ul>
+  {% endfor %}
+  <h2 class="sec">Замечания</h2>
+  <table class="f"><tbody>{% for n in "12" %}<tr><td></td></tr>{% endfor %}</tbody></table>
+  <div class="signs"><div><div class="lbl">Старший судья</div><div class="box empty"></div></div><div><div class="lbl">Рефери</div><div class="box empty"></div></div></div>
 
 {% else %}
   <div class="kicker">Чек-лист</div>

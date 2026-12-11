@@ -261,7 +261,28 @@ def result_cell(item, mark: str = "", nr: str = "NR") -> str:
         tail += format_html('<span class="mark">{}</span>', nr)
     if getattr(item, "meet_record", False):
         tail += mark_safe('<span class="mark">MR</span>')
-    return main + tail
+    return main + tail + card_mark(item)
+
+
+CARD_LEGEND = [("YC", "жёлтая карточка (предупреждение)"), ("YRC", "вторая жёлтая и красная карточка"),
+               ("RC", "красная карточка (отстранение)")]
+
+
+def card_mark(item):
+    """Карточка после результата: «YC TR16.5» (TR7.1). В эстафете карточки участников идут команде."""
+    card = getattr(item, "card", "")
+    if not card:
+        return mark_safe("")
+    rule = getattr(item, "card_rule", "")
+    return format_html('<span class="crd {}">{}</span>{}', card.lower(), card,
+                       format_html('<span class="dqn"> {}</span>', rule) if rule else "")
+
+
+def name_with_card(name, card: str):
+    """Фамилия в стартовом следующих видов с отметкой полученной жёлтой карточки."""
+    if not card:
+        return name
+    return format_html('{}<span class="crd {}">{}</span>', name, card.lower(), card)
 
 
 def wind_text(value) -> str:
@@ -876,7 +897,7 @@ def start_table(b, items, *, team: bool) -> Table:
     for item in items:
         name = item.athlete.full_name
         cells = [_cell(item.position, "num c"), _cell(item.entry_row.bib or "", "num c bib"),
-                 _cell(name, name_cls(name)), _cell(dob(item.athlete), "num sm"),
+                 _cell(name_with_card(name, getattr(item, "prior_card", "")), name_cls(name)), _cell(dob(item.athlete), "num sm"),
                  team_cell(getattr(item, "affiliation", "")),
                  _cell(hundredths_text(getattr(item, "pb", "") or "").split(" (")[0], "num r"),
                  _cell(hundredths_text(getattr(item, "sb", "") or "").split(" (")[0], "num r")]
