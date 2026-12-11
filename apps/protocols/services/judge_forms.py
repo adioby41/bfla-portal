@@ -38,6 +38,7 @@ GENERIC_FORMS = [
     ("callroom", "Call room: что нельзя брать на место соревнований"),
     ("callroom_pic", "Call room: что нельзя брать (с картинками)"),
     ("shoe", "Проверка обуви"),
+    ("record", "Заявка на рекорд РБ"),
 ]
 VERTICAL = ("pole-vault",)
 
@@ -181,6 +182,7 @@ FORM_CODES = {
     "confiscated": "CNF", "callroom": "CRM", "callroom_pic": "CRMP", "shoe": "SHC",
     "td": "TDC", "referee": "RFC",
     "sector": "SEC",       # проверка сектора на готовность
+    "record": "NR",        # заявка на национальный рекорд
 }
 
 
@@ -324,6 +326,18 @@ def sector_checklist(event, indoor: bool) -> list[tuple[str, list[str]]]:
         "Рефери сектора доложено: сектор готов",
     ]))
     return out
+
+
+def record_kind(event) -> str:
+    """Какие разделы нужны в заявке на рекорд: track (бег, ходьба, эстафеты), field (техника), "" — оба (пустой бланк)."""
+    if event is None:
+        return ""
+    group = event.discipline.group
+    if group in ("jump_h", "jump_v", "throw"):
+        return "field"
+    if group == "combined":
+        return ""
+    return "track"
 
 
 def sector_events(events) -> list:
