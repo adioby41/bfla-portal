@@ -1865,6 +1865,14 @@ def combined_results(request, event_id):
     })
 
 
+def _wind_event(event) -> bool:
+    """Ветер меряют: бег до 200 м и барьеры до 110 м, длина, тройной."""
+    d = event.discipline
+    if d.code.removesuffix("-sh") in ("long-jump", "triple-jump"):
+        return True
+    return d.group in ("run", "hurdles") and bool(d.distance_m) and d.distance_m <= 200
+
+
 @login_required
 def judge_forms_pdf(request, competition_id):
     """Судейские бланки: формы соответствия электронных измерений, листы проверки снарядов, чек-листы ТД и рефери.
@@ -1911,13 +1919,19 @@ def judge_forms_pdf(request, competition_id):
                           "rows": range(1, jf.IMPLEMENT_ROWS + 1)})
         if event.pk in edm:
             forms.append(head(event, "edm"))
+        if request.GET.get("kind") == "record" and one:
+            forms.append({**head(event, "record"), "rk": jf.record_kind(event),
+                          "throw": event.discipline.group == "throw",
+                          "wind": not competition.is_indoor and _wind_event(event),
+                          "comp": competition})
         if event.discipline.is_relay:
             teams = jf.relay_teams(event)
             for i in range(0, len(teams), 2):
                 forms.append({**head(event, "relay"), "teams": teams[i:i + 2],
                               "legs": range(1, event.discipline.relay_size + 1)})
     if not one and not day:
-        forms += [{"kind": k, "title": title, "doc": jf.form_doc(None, k)} for k, title in jf.GENERIC_FORMS
+        forms += [{"kind": k, "title": title, "doc": jf.form_doc(None, k), "rk": "", "wind": True, "comp": competition}
+                  for k, title in jf.GENERIC_FORMS
                   if k != "pf_tie" or jf.running_events(events)]
         forms += [{"kind": "td", "title": "Технический делегат", "sections": jf.TD_CHECKLIST, "doc": jf.form_doc(None, "td")},
                   {"kind": "referee", "title": "Рефери", "sections": jf.REFEREE_CHECKLIST,

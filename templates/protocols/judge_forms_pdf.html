@@ -46,6 +46,8 @@ ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-
 .banp div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 3mm 2.5mm 3.5mm; min-height: 62mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .banp svg.ic { width: 32mm; height: 32mm; flex: none; margin-bottom: 2.5mm; }
 .banp span { font-size: 10.5pt; font-weight: 700; line-height: 1.2; }
+.ln span.cbs { display: flex; flex-wrap: nowrap; gap: 5mm; align-items: center; border-bottom: none; font-weight: 400; }
+.ln span.cbs em.cb { margin-right: 0; white-space: nowrap; }
 .tie { border: 0.6pt solid #333; padding: 1mm 2mm; margin-bottom: 2mm; }
 </style>
 </head>
@@ -229,6 +231,86 @@ ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-
   <div class="fbar">Эти предметы остаются в call room</div>
   <div class="banp">{% for t, icon in banned_pics %}<div><svg viewBox="0 0 64 64" class="ic"><g fill="none" stroke="#232357" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{{ icon }}</g><circle cx="32" cy="32" r="29" fill="none" stroke="#D32F2F" stroke-width="4"/><line x1="11.5" y1="11.5" x2="52.5" y2="52.5" stroke="#D32F2F" stroke-width="4"/></svg><span>{{ t }}</span></div>{% endfor %}</div>
   <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
+
+{% elif f.kind == "record" %}
+  <div class="kicker">Заявка на рекорд</div>
+  <div class="ev"><h1><span class="evt">{% if f.event %}{{ f.title }}{% else %}Заявка на рекорд Республики Беларусь{% endif %}</span></h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
+  <div class="fbar">Заполнять ПРОПИСНЫМИ БУКВАМИ, нужное отметить</div>
+  <div class="rule">Заявка подаётся в Белорусскую федерацию лёгкой атлетики. Рекорд утверждает федерация после проверки документов, приложенных к заявке.</div>
+  <div class="ln"><b>Рекорд</b><span class="cbs"><em class="cb">Республики Беларусь</em><em class="cb">U20</em><em class="cb">U18</em><em class="cb">в помещении</em></span></div>
+  <h2 class="sec">Данные заявки</h2>
+  <div class="fl2"><div class="ln"><b>Вид</b><span>{% if f.event %}{{ f.title }}{% endif %}</span></div><div class="ln" style="flex:0 0 52mm"><b>Пол</b><span>{% if f.event %}{{ f.sex }}{% endif %}</span></div></div>
+  <div class="fl2"><div class="ln"><b>Результат</b><span></span></div><div class="ln"><b>Прежний рекорд</b><span></span></div></div>
+  <div class="ln"><b>Фамилия, имя спортсмена</b><span></span></div>
+  <div class="fl2"><div class="ln"><b>Дата рождения</b><span></span></div><div class="ln"><b>Команда (область, клуб)</b><span></span></div></div>
+  <div class="ln"><b>Личный тренер</b><span></span></div>
+  <div class="ln"><b>Соревнование</b><span>{% if f.event %}{{ f.comp.name }}{% endif %}</span></div>
+  <div class="fl2"><div class="ln"><b>Дата</b><span>{% if f.start %}{{ f.start|date:"d.m.Y" }}{% endif %}</span></div><div class="ln"><b>Время</b><span></span></div><div class="ln"><b>Город</b><span>{% if f.event %}{{ f.comp.city }}{% endif %}</span></div></div>
+  <div class="ln"><b>Стадион (манеж)</b><span></span></div>
+  {% if f.rk != "field" %}<div class="ln"><b>Эстафета: состав по этапам</b><span></span></div>{% endif %}
+
+  <h2 class="sec">Первые три места в виде</h2>
+  <table class="f"><colgroup><col style="width:12mm"><col><col style="width:50mm"><col style="width:28mm"></colgroup>
+    <thead><tr><th>Место</th><th>Фамилия, имя</th><th>Команда</th><th>Результат</th></tr></thead>
+    <tbody>{% for n in "123" %}<tr><td class="c">{{ n }}</td><td></td><td></td><td></td></tr>{% endfor %}</tbody>
+  </table>
+
+  {% if f.rk != "field" %}
+  <h2 class="sec">Хронометраж{% if not f.rk %} (беговые виды){% endif %}</h2>
+  <div class="ln"><b>Фотофиниш: система, модель</b><span></span></div>
+  <div class="ln"><b>Нулевой тест проведён</b><span class="cbs"><em class="cb">да</em><em class="cb">нет</em></span><b>Реакция спортсмена</b><span style="flex:0 0 26mm"></span></div>
+  <div class="ln"><b>Система контроля фальстарта</b><span></span></div>
+  <div class="fl2"><div class="ln"><b>Старший судья фотофиниша</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  <div class="fl2"><div class="ln"><b>Стартёр</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  {% endif %}
+
+  {% if not f.rk or f.throw %}
+  <h2 class="sec">Снаряд{% if not f.rk %} (метания){% endif %}</h2>
+  <div class="small">Снаряд проверен после попытки и соответствует правилам WA (TR32, TR33–TR38).</div>
+  <div class="fl2"><div class="ln"><b>Производитель, модель</b><span></span></div><div class="ln"><b>Масса при проверке</b><span></span></div></div>
+  <div class="fl2"><div class="ln"><b>Судья по снарядам</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  {% endif %}
+  {% if f.rk != "track" %}
+
+  <h2 class="sec">Измерение{% if not f.rk %} (технические виды){% endif %}</h2>
+  <div class="ln"><b>Измеритель (EDM, VDM): тип, модель</b><span></span><b>Форма соответствия приложена</b><span class="cbs"><em class="cb">да</em></span></div>
+  <div class="fl2"><div class="ln"><b>Судья по измерениям</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  <div class="small" style="margin-top:2mm">Мы, судьи на виде, подтверждаем, что результат измерен по правилам WA:</div>
+  <table class="f"><colgroup><col style="width:34mm"><col><col style="width:40mm"></colgroup>
+    <thead><tr><th>Длина или высота</th><th>Фамилия, имя судьи</th><th>Подпись</th></tr></thead>
+    <tbody>{% for n in "123" %}<tr><td></td><td></td><td></td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if f.wind %}
+  <h2 class="sec">Ветер{% if not f.rk %} (бег до 200 м, длина, тройной){% endif %}</h2>
+  <div class="fl2"><div class="ln"><b>Ветромер: тип, модель</b><span></span></div><div class="ln" style="flex:0 0 52mm"><b>Ветер, м/с</b><span></span></div></div>
+  <div class="fl2"><div class="ln"><b>Судья у ветромера</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+  {% endif %}
+
+  <h2 class="sec">Допинг-контроль</h2>
+  <div class="ln"><b>Проба взята</b><span class="cbs"><em class="cb">да</em><em class="cb">нет</em></span><b>Дата и время</b><span></span></div>
+  <div class="fl2"><div class="ln"><b>Инспектор допинг-контроля</b><span></span></div><div class="ln"><b>Подпись</b><span></span></div></div>
+
+  <h2 class="sec">Место соревнований</h2>
+  <div class="ln"><b>Сертификат стадиона (манежа)</b><span class="cbs"><em class="cb">WA класс 1</em><em class="cb">WA класс 2</em><em class="cb">национальный</em><em class="cb">нет</em></span></div>
+  <div class="fl2"><div class="ln"><b>Номер, срок действия</b><span></span></div><div class="ln"><b>Погода, температура</b><span></span></div></div>
+
+  <h2 class="sec">Подтверждение</h2>
+  <div class="small">Все данные в заявке верны, судьи на виде имели нужную квалификацию, соревнование прошло по правилам WA.</div>
+  <div class="signs"><div><div class="lbl">Рефери</div><div class="box empty"></div><div class="lbl" style="margin-top:1.5mm">Подпись</div><div class="box empty"></div></div><div><div class="lbl">Главный судья</div><div class="box empty"></div><div class="lbl" style="margin-top:1.5mm">Подпись</div><div class="box empty"></div></div><div><div class="lbl">Технический делегат</div><div class="box empty"></div><div class="lbl" style="margin-top:1.5mm">Подпись</div><div class="box empty"></div></div></div>
+
+  <h2 class="sec">К заявке прилагаются</h2>
+  <ul class="chk">
+    <li>Итоговый протокол вида с подписями</li>
+    <li>Технический протокол судей (копия)</li>
+    {% if f.rk != "field" %}<li>Снимок фотофиниша{% if not f.rk %} (беговые виды){% endif %}</li>{% endif %}
+    {% if f.rk != "track" %}<li>Форма соответствия электронных измерений{% if not f.rk %} (технические виды){% endif %}</li>{% endif %}
+    <li>Протокол допинг-контроля (если проба взята)</li>
+    <li>Копия паспорта или свидетельства о рождении (рекорды U20, U18)</li>
+    <li>Программа соревнований или положение</li>
+  </ul>
+  <div class="office"><div class="t">Отметка федерации</div><div class="fl2"><div class="ln"><b>Рекорд утверждён</b><span class="cbs"><em class="cb">да</em><em class="cb">нет</em></span></div><div class="ln"><b>Дата, № решения</b><span></span></div></div></div>
 
 {% elif f.kind == "shoe" %}
   <div class="kicker">Проверка обуви</div>

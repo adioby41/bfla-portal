@@ -115,3 +115,17 @@ def test_print_center_by_day_and_event(db, admin_client, comp):
     assert r.status_code == 200 and r["Content-Disposition"].endswith(f"AT-ALL.FORMS-{day}.pdf")
     text = "".join(p.extract_text() for p in PdfReader(BytesIO(r.content)).pages).replace(" ", "").lower()
     assert "проверкасектора" in text and "чек-лист" not in text
+
+
+def test_national_record_application(db, admin_client, comp):
+    """Заявка на рекорд РБ (Дима, 11.12.2026): пустой бланк и бланк вида с разделами по виду."""
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    blank = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]), {"kind": "record"})
+    assert blank["Content-Disposition"].endswith("_AT-ALL.NR.pdf")
+    text = "".join(p.extract_text() for p in PdfReader(BytesIO(blank.content)).pages).replace(" ", "").lower()
+    assert "заявканарекорд" in text and "фотофиниш" in text and "судьяпоснарядам" in text
+    lj = comp.events.get(discipline__code="long-jump")
+    one = admin_client.get(reverse("protocols:judge_forms_pdf", args=[comp.pk]), {"event": lj.pk, "kind": "record"})
+    assert one["Content-Disposition"].endswith(".NR.pdf")
+    t = "".join(p.extract_text() for p in PdfReader(BytesIO(one.content)).pages).replace(" ", "").lower()
+    assert "судьяпоизмерениям" in t and "фотофиниш" not in t and "судьяпоснарядам" not in t
