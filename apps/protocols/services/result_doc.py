@@ -154,6 +154,7 @@ class Table:
     cols: list[Col]
     rows: list[dict] = field(default_factory=list)
     kind: str = ""
+    boxed: bool = False           # серия попыток в рамке (box_attempts)
 
     def _free(self) -> float:
         fixed = sum(c.width for c in self.cols if c.width)
@@ -290,6 +291,27 @@ def wind_text(value) -> str:
         return ""
     value = Decimal(value)
     return f"{value:+.1f}" if value else "0.0"
+
+
+def box_attempts(t) -> None:
+    """Попытки в рамке, как в протоколах EA (Дима, 11.12.2026): клетки попыток (сетки высот, видов многоборья)
+    одной строки обводятся общей рамкой, чтобы серия не путалась с соседними колонками."""
+    if t is None:
+        return
+    boxed = False
+    for row in t.rows:
+        cells = row.get("cells") or []
+        idx = [n for n, c in enumerate(cells)
+               if any(k in (c.get("cls") or "").split() for k in ("att", "grid")) or
+               ("mb" in (c.get("cls") or "").split() and "lbl" not in (c.get("cls") or "").split())]
+        if not idx:
+            continue
+        for n in idx:
+            cells[n]["cls"] = (cells[n].get("cls") or "") + " bx"
+        cells[idx[0]]["cls"] += " a1"
+        cells[idx[-1]]["cls"] += " aN"
+        boxed = True
+    t.boxed = boxed
 
 
 def _cell(value, cls: str = "") -> dict:
@@ -507,7 +529,7 @@ def attempt_cells(item, n: int = 6, wind: bool = True) -> list[dict]:
         w = (a.get("w") or "").strip() if wind else ""
         cls = "att"
         if m.upper() in ("X", "Х"):
-            m, w, cls = "X", "", "att x"           # у неудачной попытки ветер не пишем
+            m, cls = "X", "att x"                 # ветер при заступе тоже пишем (Дима 11.12.2026)
         elif m in ("-", "–"):
             m = "–"
         elif m and not best_done and item.result and item.result.rstrip("*") == m:

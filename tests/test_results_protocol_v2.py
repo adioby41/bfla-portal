@@ -146,11 +146,12 @@ def test_participants_dual_region_listed_in_both(db, comp):
     assert teams["г.Минск"][0]["tag"] == "2-я область, основная Минская"
 
 
-def test_attempts_best_bold_and_no_wind_on_fouls():
+def test_attempts_best_bold_and_wind_on_fouls():
+    """Дима 11.12.2026: ветер при заступе тоже пишется."""
     item = SimpleNamespace(attempts=[{"m": "X", "w": "+0.3"}, {"m": "7.10", "w": "+1.1"}, {"m": "-", "w": ""}],
                            result="7.10")
     cells = result_doc.attempt_cells(item)
-    assert cells[0] == {"m": "X", "w": "", "cls": "att x"}
+    assert cells[0] == {"m": "X", "w": "+0.3", "cls": "att x"}
     assert cells[1]["cls"] == "att best" and cells[2]["m"] == "–" and cells[5]["m"] == ""
 
 

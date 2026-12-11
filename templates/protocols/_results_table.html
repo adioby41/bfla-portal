@@ -1,5 +1,5 @@
 {% load l10n %}{% localize off %}
-<table class="rt {{ t.kind }}">
+<table class="rt {{ t.kind }}{% if t.boxed %} boxed{% endif %}">
   <colgroup>{% for c, w in t.colgroup %}<col style="width:{{ w }}mm">{% endfor %}{% if t.filler %}<col style="width:{{ t.filler }}mm">{% endif %}</colgroup>
   <thead><tr>{% for c, w in t.colgroup %}<th class="{{ c.cls }}" style="width:{{ w }}mm">{{ c.head }}</th>{% endfor %}{% if t.filler %}<th></th>{% endif %}</tr></thead>
   <tbody>{% for row in t.rows %}

@@ -46,6 +46,14 @@ ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-
 .banp div { border: 0.8pt solid #232357; border-radius: 3mm; padding: 3mm 2.5mm 3.5mm; min-height: 62mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .banp svg.ic { width: 32mm; height: 32mm; flex: none; margin-bottom: 2.5mm; }
 .banp span { font-size: 10.5pt; font-weight: 700; line-height: 1.2; }
+/* заявка на рекорд плотнее: пустой бланк на 2 листа (Дима 11.12.2026) */
+.rec h2.sec { margin-top: 2.6mm; margin-bottom: 0.8mm; }
+.rec .ln { margin: 1.3mm 0; }
+.rec .ln span { min-height: 4.4mm; }
+.rec table.f td { height: 5.6mm; }
+.rec .signs { margin-top: 2mm; } .rec .signs .box { height: 7mm; }
+.rec .rule, .rec .fbar { margin-bottom: 1.5mm; }
+.rec ul.chk { margin: 1mm 0; }
 .ln span.cbs { display: flex; flex-wrap: nowrap; gap: 5mm; align-items: center; border-bottom: none; font-weight: 400; }
 .ln span.cbs em.cb { margin-right: 0; white-space: nowrap; }
 .tie { border: 0.6pt solid #333; padding: 1mm 2mm; margin-bottom: 2mm; }
@@ -232,7 +240,7 @@ ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-
   <div class="banp">{% for t, icon in banned_pics %}<div><svg viewBox="0 0 64 64" class="ic"><g fill="none" stroke="#232357" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{{ icon }}</g><circle cx="32" cy="32" r="29" fill="none" stroke="#D32F2F" stroke-width="4"/><line x1="11.5" y1="11.5" x2="52.5" y2="52.5" stroke="#D32F2F" stroke-width="4"/></svg><span>{{ t }}</span></div>{% endfor %}</div>
   <div class="rule" style="margin-top:5mm">TR6.3.2: телефон, плеер, рация, камера и похожие устройства на месте соревнований считаются недопустимой помощью. За это предупреждают, при повторе снимают с вида.</div>
 
-{% elif f.kind == "record" %}
+{% elif f.kind == "record" %}<div class="rec">
   <div class="kicker">Заявка на рекорд</div>
   <div class="ev"><h1><span class="evt">{% if f.event %}{{ f.title }}{% else %}Заявка на рекорд Республики Беларусь{% endif %}</span></h1><div class="when">{% if f.start %}{{ f.start|date:"d.m.Y" }} · начало <b>{{ f.start|time:"H:i" }}</b>{% endif %}</div></div>
   <div class="fbar">Заполнять ПРОПИСНЫМИ БУКВАМИ, нужное отметить</div>
@@ -311,7 +319,7 @@ ol.banl li:before { content: "✕"; flex: none; width: 9mm; height: 9mm; border-
     <li>Программа соревнований или положение</li>
   </ul>
   <div class="office"><div class="t">Отметка федерации</div><div class="fl2"><div class="ln"><b>Рекорд утверждён</b><span class="cbs"><em class="cb">да</em><em class="cb">нет</em></span></div><div class="ln"><b>Дата, № решения</b><span></span></div></div></div>
-
+</div>
 {% elif f.kind == "shoe" %}
   <div class="kicker">Проверка обуви</div>
   <div class="ev"><h1><span class="evt">Контроль обуви</span></h1><div class="when">{{ competition.name }}</div></div>
