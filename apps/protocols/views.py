@@ -851,6 +851,8 @@ def _results_sections(b, points) -> None:
             sections.append({"title": title, "heat": heat, "table": table,
                              "wind": rd.wind_text(heat.wind_value) if wind and heat.wind_value is not None else ""})
     b["sections"] = sections
+    for s in sections:
+        rd.box_attempts(s.get("table"))
     b["badge"] = rd.implement_badge(event)
     if competition.masters and group not in ("relay", "combined"):
         _masters_sections(b, overall)
@@ -907,12 +909,10 @@ def _combined_sections(b, overall, grid) -> bool:
     sections = [{"title": "", "heat": None, "wind": "",
                  "table": rd.combined_table(b, overall, codes, names, parts, grid=grid, indoor=indoor,
                                             wind_codes=wind_codes)}]
-    # Протокол каждого вида (Вера Епимашко, 11.12.2026): дата и время начала вида; колонка «Ветер» только в длине
-    # (ветер лучшей попытки); в беге с ветром — по забегам, ветер над забегом справа, как в обычных видах.
+    # Протокол каждого вида (Вера Епимашко, 11.12.2026): дата и время начала вида; в длине ветер только у попыток; в беге с ветром — по забегам, ветер над забегом справа, как в обычных видах.
     from types import SimpleNamespace
 
     any_reaction = any(p.reaction is not None for by in parts.values() for p in by.values())
-    lj_wind = "LJ" in wind_codes
     for i, code in enumerate(codes, 1):
         if not any(i in by for by in parts.values()):
             continue
@@ -929,16 +929,18 @@ def _combined_sections(b, overall, grid) -> bool:
                 winds = {p.wind for p in rows_here if p.wind is not None and not p.status}
                 one = rd.wind_text(next(iter(winds))) if len(winds) == 1 else ""
                 sections.append({"title": f"{title} · забег {h}" if h else title, "heat": head, "wind": one,
-                                 "table": rd.combined_part_table(b, overall, i, code, parts, wind=lj_wind or len(winds) > 1,
+                                 "table": rd.combined_part_table(b, overall, i, code, parts, wind=len(winds) > 1,
                                                                  wind_head=len(winds) > 1, wind_here=len(winds) > 1,
                                                                  reaction=any_reaction, reaction_head=reaction,
                                                                  only_heat=h)})
             continue
         sections.append({"title": title, "heat": head, "wind": "",
-                         "table": rd.combined_part_table(b, overall, i, code, parts, wind=lj_wind,
-                                                         wind_head=code == "LJ", wind_here=code in wind_codes,
+                         "table": rd.combined_part_table(b, overall, i, code, parts, wind=False,   # Дима 11.12.2026: в длине ветер только у попыток
+                                                         wind_head=False, wind_here=code in wind_codes,
                                                          reaction=any_reaction, reaction_head=reaction)})
     b["sections"] = sections
+    for s in sections:
+        rd.box_attempts(s.get("table"))
     b["badge"] = rd.implement_badge(event)
     b["recs"] = rd.records_strip(event, b["records_box"])
     b["days"] = sorted({timezone.localtime(h.start_at).date() for h in b["heats"] if h.start_at})
@@ -1169,7 +1171,13 @@ def _tech_sections(b) -> None:
             name = rd.relay_team_name(item) if b["group"] == "relay" else item.athlete.full_name
             card = prior.get(item.athlete_id, "")
             item.tech_name = rd.name_with_card(name, card) if card else format_html("{}", name)
-        tech.append({"title": s["title"], "heat": s["heat"], "items": items})
+            # вне конкурса — отметка у фамилии, чтобы судьи не дали место (Дима 11.12.2026)
+            row = item.entry_row
+            item.tech_vk = bool(row and row.scoring_part() == row.Participation.OUT_OF_COMPETITION)
+            if item.tech_vk:
+                item.tech_name = format_html('{}<span class="vk">в/к</span>', item.tech_name)
+        tech.append({"title": s["title"], "heat": s["heat"], "items": items,
+                     "has_vk": any(getattr(i, "tech_vk", False) for i in items)})
     b["tech"] = tech
     if b["group"] == "jump_v":
         fixed = 8 + 9 + (11 if b["is_pole"] else 0) + 13 + 10 + 10 + 9 + 10
