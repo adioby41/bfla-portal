@@ -42,6 +42,41 @@ GROUPS = [
         "ea-abbreviations",
     ]),
     ("wma", "Ветераны (World Masters Athletics)", ["wma-rules-2026"]),
+    ("wa-org", "World Athletics: устав и управление (книги A и B)", [
+        "wa-a1-constitution", "wa-a2-congress", "wa-b11-member-federations", "wa-b21-area-associations",
+        "wa-b31-governance", "wa-b32-vetting", "wa-b33-conflicts", "wa-b34-candidacy", "wa-b35-honorary",
+        "wa-b36-gifts", "wa-definitions", "wa-interpretation",
+    ]),
+    ("wa-comp", "World Athletics: соревнования, допуск, туры, реклама (книга C)", [
+        "wa-c13-diamond-league", "wa-c14-continental-tour", "wa-c15-indoor-tour", "wa-c16-label-road",
+        "wa-c17-race-walking-tour", "wa-c18-combined-tour", "wa-c19-cross-country-tour", "wa-was-app2-travel",
+        "wa-was-app4-subsidies", "wa-c31-ultimate", "wa-c33a-eligibility", "wa-c34-allegiance",
+        "wa-c35a-female-category", "wa-c51-representatives", "wa-c61-bidding", "wa-c71-marketing",
+        "wa-c72-clothing-was", "wa-c73-branding-was", "wa-c74-clothing-meetings", "wa-c75-branding-dl",
+        "wa-kit-national", "wa-kit-personal", "wa-la28-qualification", "wa-ma-terms", "wa-ma-bl", "wa-ma-fj",
+        "wa-ma-oh",
+    ]),
+    ("wa-integrity", "World Athletics: честность, антидопинг, дисциплина (книга D)", [
+        "wa-d11-integrity-code", "wa-d12-safeguarding-rules", "wa-d21-aiu", "wa-d31-anti-doping",
+        "wa-d31-app1-definitions", "wa-d31-app2-protocols", "wa-d41-non-doping", "wa-d42-manipulation",
+        "wa-manipulation-watch", "wa-d51-tribunal", "wa-d52-disputes", "wa-data-protection",
+    ]),
+    ("wa-safeguarding", "World Athletics: защита от насилия и домогательств (safeguarding)", [
+        "wa-sg-policy", "wa-sg-human-rights", "wa-sg-intro", "wa-sg-guide", "wa-sg-starter-pack",
+        "wa-sg-app1-mf-policy", "wa-sg-app2-code", "wa-sg-app4-mf-rules", "wa-sg-app5-club-policy",
+        "wa-sg-app7-report-form", "wa-sg-reporting-guidance",
+    ]),
+    ("wa-facilities", "World Athletics: сооружения и сертификация", [
+        "wa-facilities-ch1-3", "wa-facilities-ch4-8", "wa-cert-procedures", "wa-cert-surface-specs",
+        "wa-cert-brand",
+    ]),
+    ("ea-regs", "European Athletics: регламенты чемпионатов и турниров", [
+        "ea-ch-regs", "ea-indoor-regs", "ea-team-regs", "ea-u23-regs", "ea-u20-regs", "ea-u18-regs",
+        "ea-throwing-cup-regs", "ea-10000-cup-regs", "ea-race-walking-regs", "ea-cross-regs", "ea-eccc-regs",
+        "ea-running-regs", "ea-trail-regs", "ea-principles-outdoor", "ea-principles-indoor",
+        "ea-principles-combined", "ea-principles-cross", "ea-principles-walking", "ea-biomechanics",
+        "ea-club-guidelines", "ea-cross-guidelines", "ea-cross-tech-partner",
+    ]),
 ]
 
 _INLINE = re.compile(r"\*\*(.+?)\*\*|~~(.+?)~~|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])|`(.+?)`|\[\^(\w+)\]|<br\s*/?>")
