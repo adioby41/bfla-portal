@@ -16,7 +16,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Golos Text', sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--text); font-family: 'Golos Text', sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
 a { color: var(--link); }
 @media (hover: hover) and (pointer: fine) { a:hover { color: var(--navy); } }
 h1, h2, h3, .brand { font-family: 'Unbounded', sans-serif; text-transform: uppercase; letter-spacing: 0.01em; }
