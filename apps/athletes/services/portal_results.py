@@ -160,6 +160,9 @@ def sync_event(event, *, dry_run: bool = False) -> Counter:
     touched |= ids
     if touched:
         stats.update(pr.rebuild_bests(touched))
+        from .veterans import forget
+
+        forget()                                    # раздел «Ветераны» строится по карточкам
     return stats
 
 
