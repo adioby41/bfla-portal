@@ -63,6 +63,9 @@ def warm(log=print) -> dict:
     from apps.analytics import champ_forecast as cf
 
     jobs.append(("champ forecast accuracy", lambda: cf.accuracy(cf.target_year(cf.champ_years(), timezone.localdate())), ()))
+    from apps.athletes.services import veterans as vet
+
+    jobs.append(("veterans", vet.warm, ()))         # раздел «Спортсмены → Ветераны»
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

@@ -291,3 +291,30 @@ def test_veterans_section(db, client):
     # 13.00 × 0,8254 (М63) = 10.73 лучше, чем 11.50 × 0,9537 (М42) = 10.97
     assert page.index("Старый") < page.index("Средний") and "10.73" in page and "10.97" in page
     assert client.get(url + "?t=events").status_code == 200
+
+
+def test_veterans_rows_cache_and_forget(db, django_assert_max_num_queries):
+    """Раздел «Ветераны»: один проход считает и зал, и стадион; новые результаты (forget) видны сразу."""
+    from django.core.cache import cache
+
+    from apps.athletes.models import Athlete, ProtocolResult, Region
+    from apps.athletes.services import veterans as V
+    from apps.competitions.models import Discipline
+
+    cache.clear()
+    a = Athlete.objects.create(last_name="Ветеран", first_name="Иван", sex="M", birth_date=date(1970, 1, 1),
+                               region=Region.objects.first())
+    run60, run100 = Discipline.objects.get(code="run-60"), Discipline.objects.get(code="run-100")
+    ProtocolResult.objects.create(athlete=a, discipline=run60, result="7.90", value=Decimal("7.90"),
+                                  date=date(2026, 2, 1), competition="Зал")
+    ProtocolResult.objects.create(athlete=a, discipline=run100, result="12.50", value=Decimal("12.50"),
+                                  date=date(2026, 6, 1), competition="Стадион", wind=Decimal("2.0"))
+    assert [r.result for r in V.rows("M", True)] == ["7.90"]
+    with django_assert_max_num_queries(0):
+        assert [r.result for r in V.rows("M", False)] == ["12.50"]      # уже в кэше после первого прохода
+    ProtocolResult.objects.create(athlete=a, discipline=run100, result="12.40", value=Decimal("12.40"),
+                                  date=date(2026, 7, 1), competition="Стадион 2")
+    assert len(V.rows("M", False)) == 1
+    V.forget()
+    assert sorted(r.result for r in V.rows("M", False)) == ["12.40", "12.50"]
+    assert V.rows("M", False)[0].region == a.region.name

@@ -21,7 +21,7 @@ from ..models import ProtocolResult
 from .portal_results import PREFIX, masters_note
 
 MIN_AGE = 35
-CACHE_SECONDS = 600
+CACHE_SECONDS = 6 * 3600
 # В зале всегда, даже если соревнование не размечено
 INDOOR_CODES = {"run-60", "hurdles-60"}
 
@@ -56,24 +56,33 @@ def _portal_indoor_ids() -> set[int]:
     return {c.pk for c in Competition.objects.only("pk", "season", "arena").select_related("arena") if c.is_indoor}
 
 
-def _is_indoor(r: ProtocolResult, portal_indoor: set[int]) -> bool:
-    code = r.discipline.code
+def _is_indoor(code: str, archive_indoor: bool | None, source: str, portal_indoor: set[int]) -> bool:
     if code.endswith("-sh") or code in INDOOR_CODES:
         return True
-    if r.archive_competition_id:
-        return r.archive_competition.indoor
-    if r.source.startswith(PREFIX):
-        comp = r.source[len(PREFIX):].split(":")[0]
+    if archive_indoor is not None:
+        return archive_indoor
+    if source.startswith(PREFIX):
+        comp = source[len(PREFIX):].split(":")[0]
         return comp.isdigit() and int(comp) in portal_indoor
     return False
 
 
-def rows(sex: str, indoor: bool) -> list[VetRow]:
-    """Все результаты ветеранов (35+ на дату старта) со своим снарядом. Кэш на 10 минут."""
-    key = f"veterans:rows:{sex}:{int(indoor)}"
-    cached = cache.get(key)
-    if cached is not None:
-        return cached
+def _key(sex: str, indoor: bool) -> str:
+    """Ключ кэша зависит от версии данных аналитики: она меняется ночью и после загрузки протоколов."""
+    from apps.analytics.services import _version
+
+    return f"veterans:rows:v2:{_version()}:{sex}:{int(indoor)}"
+
+
+def forget() -> None:
+    """Сбросить кэш раздела (новые результаты в карточках, например утверждён чемпионат ветеранов)."""
+    cache.delete_many([_key(sex, indoor) for sex in ("M", "F") for indoor in (True, False)])
+
+
+def _compute(sex: str) -> dict[bool, list[VetRow]]:
+    """Один проход по результатам пола: и зал, и стадион. Строки берутся кортежами (values_list), без объектов
+    моделей: на 400 тыс. результатов объекты ORM занимали больше половины времени страницы."""
+    from apps.competitions.models import Discipline
     from apps.protocols.services.masters_doc import graded_text
 
     portal_indoor = _portal_indoor_ids()
@@ -81,30 +90,57 @@ def rows(sex: str, indoor: bool) -> list[VetRow]:
           .annotate(by=ExtractYear("athlete__birth_date"), ry=ExtractYear("date"))
           .filter(by__lte=F("ry") - MIN_AGE)
           .exclude(discipline__group__in=("relay", "combined"))
-          .select_related("athlete", "athlete__region", "discipline", "archive_competition"))
-    out = []
-    for r in qs.iterator(chunk_size=2000):
-        if r.wind_assisted or _is_indoor(r, portal_indoor) != indoor:
-            continue
-        a = r.athlete
-        age = M.age_on(a.birth_date, r.date)
+          .exclude(wind__gt=2)
+          .values_list("discipline_id", "discipline__name", "discipline__sort_order", "discipline__code",
+                       "discipline__unit", "athlete_id", "athlete__last_name", "athlete__first_name",
+                       "athlete__birth_date", "athlete__region__name", "result", "value", "date", "competition",
+                       "implement", "source", "archive_competition__indoor")
+          .order_by())
+    out: dict[bool, list[VetRow]] = {True: [], False: []}
+    notes: dict[tuple, str] = {}
+    for (d_id, d_name, d_sort, code, unit, a_id, last, first, birth, region, result, value, day, competition,
+         implement, source, archive_indoor) in qs.iterator(chunk_size=5000):
+        age = M.age_on(birth, day)
         if age is None or age < MIN_AGE:
             continue
-        code = r.discipline.code
-        if (r.implement or "") != masters_note(code, sex, a.birth_date, r.date, indoor):
+        lower = unit == Discipline.Unit.TIME
+        indoor = _is_indoor(code, archive_indoor, source, portal_indoor)
+        nk = (code, age, indoor)                  # снаряд группы зависит только от вида, возраста и зала
+        note = notes.get(nk)
+        if note is None:
+            note = notes[nk] = masters_note(code, sex, birth, day, indoor)
+        if (implement or "") != note:
             continue
         coef = M.factor(sex, code, age)
-        lower = r.discipline.lower_is_better
-        graded = M.age_graded(r.value, coef, lower, Decimal("0.01"))
+        graded = M.age_graded(value, coef, lower, Decimal("0.01"))
         group = M.age_group(sex, age, MIN_AGE)
-        out.append(VetRow(
-            discipline_id=r.discipline_id, discipline=r.discipline.name, sort=r.discipline.sort_order, code=code,
-            lower=lower, athlete_id=a.pk, name=f"{a.last_name} {a.first_name}", birth=a.birth_date,
-            region=str(a.region or ""), result=r.result, value=r.value, date=r.date, competition=r.competition,
-            age=age, group=group.label, group_low=group.low, coef=coef, graded=graded,
+        out[indoor].append(VetRow(
+            discipline_id=d_id, discipline=d_name, sort=d_sort, code=code, lower=lower, athlete_id=a_id,
+            name=f"{last} {first}", birth=birth, region=region or "", result=result, value=value, date=day,
+            competition=competition, age=age, group=group.label, group_low=group.low, coef=coef, graded=graded,
             graded_text=graded_text(graded, lower)))
-    cache.set(key, out, CACHE_SECONDS)
     return out
+
+
+def rows(sex: str, indoor: bool) -> list[VetRow]:
+    """Все результаты ветеранов (35+ на дату старта) со своим снарядом. Кэш общий (Redis) до новых данных
+    (версия аналитики, утверждение результатов) и не дольше CACHE_SECONDS; ночью считается заранее (warm)."""
+    cached = cache.get(_key(sex, indoor))
+    if cached is None:
+        both = _store(sex)
+        cached = both[indoor]
+    return cached
+
+
+def _store(sex: str) -> dict[bool, list[VetRow]]:
+    both = _compute(sex)
+    cache.set_many({_key(sex, indoor): items for indoor, items in both.items()}, CACHE_SECONDS)
+    return both
+
+
+def warm() -> None:
+    for sex in ("M", "F"):
+        _store(sex)
 
 
 def _better(a: Decimal, b: Decimal, lower: bool) -> bool:
