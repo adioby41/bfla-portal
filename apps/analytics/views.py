@@ -82,6 +82,10 @@ def analytics(request):
         ctx.update(hand=hand, impl=implement,
                    data=s.leaders(season, discipline_id, sex, group, region_id, hand=hand, implement=implement),
                    discipline=Discipline.objects.get(pk=discipline_id))
+    elif tab == "top_wa":
+        per_athlete = g.get("per") != "all"
+        ctx.update(per_athlete=per_athlete,
+                   tops=[(label, s.top_wa(season, code, per_athlete)) for code, label in SEXES])
     elif tab == "athlete":
         q = g.get("q", "").strip()
         a, b = _int(g.get("a")), _int(g.get("b"))
