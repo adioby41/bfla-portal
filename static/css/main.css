@@ -949,7 +949,7 @@ h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
 }
 /* Онлайн техники на телефоне и планшете: результат до попыток/высот (на планшете после команды), выделен подложкой (Дима 14.12.2026) */
 .ol-table .res-first { display: none; }
-.ol-table .res-first, .ol-table .res-end, .ol-table .res-hl { background: #EDEDFA; color: var(--navy); white-space: nowrap; }
+.ol-table .res-first, .ol-table .res-end, .ol-table .res-hl { background: #EDEDFA; color: var(--navy); white-space: nowrap; text-align: center; }
 .ol-table th.res-first, .ol-table th.res-end, .ol-table th.res-hl { background: #E2E2F6; }
 .ol-table tr.live-row-now .res-first, .ol-table tr.live-row-now .res-end { background: #E2E2F6; }
 @media (max-width: 1100px) {
