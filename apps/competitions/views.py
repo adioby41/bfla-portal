@@ -158,7 +158,16 @@ def _render_results(competition, official) -> str:
 
     from apps.protocols.services.result_doc import order_key, status_note_text
 
+    from apps.protocols.views import public_start_days
+
     ready = ready_events(competition)
+    # Стартовый список под результатами вида, как у WA (Дима 14.12.2026): вкладка «Стартовые» после утверждения
+    # всех видов скрыта, а состав забегов остаётся виден здесь.
+    starts: dict = {}
+    if competition.start_published_at:
+        for blocks in public_start_days(competition).values():
+            for block in blocks:
+                starts.setdefault(block["event"].pk, []).append(block)
     heats = team_standings.competition_heats(competition)     # все забеги соревнования за пару запросов
     overall = {}                                               # итог вида считается один раз: и для блоков, и для зачёта
     results_blocks = []
@@ -170,7 +179,8 @@ def _render_results(competition, official) -> str:
             item.status_extra = status_note_text(item.status, item.status_note)
         if rows:
             results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
-                                   "has_wind": any(i.wind is not None for i in rows)})
+                                   "has_wind": any(i.wind is not None for i in rows),
+                                   "start_blocks": starts.get(event.pk, [])})
     from apps.protocols.views import _team_matrix
 
     return render_to_string("competitions/_results.html", {

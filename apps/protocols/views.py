@@ -1726,11 +1726,14 @@ def upload_lif(request, competition_id):
 
 # ─── итоговые протоколы для публики ──────────────────────────────────────────────────────────────────────
 
-def _published_file_response(row):
-    """Файл с диска потоком: базу почти не трогает (одна строка), память не забивает."""
+def _published_file_response(row, request=None):
+    """Файл с диска потоком: базу почти не трогает (одна строка), память не забивает.
+    ?view=1 — открыть в браузере (значок «глаз» на вкладке «Результаты»), иначе скачать."""
     from django.http import FileResponse
 
-    return FileResponse(row.file.open("rb"), as_attachment=True, filename=row.name, content_type="application/pdf")
+    inline = request is not None and request.GET.get("view") == "1"
+    return FileResponse(row.file.open("rb"), as_attachment=not inline, filename=row.name,
+                        content_type="application/pdf")
 
 
 def public_event_protocol(request, competition_id, event_id):
@@ -1741,7 +1744,7 @@ def public_event_protocol(request, competition_id, event_id):
                             competition__published=True, event__results_official_at__isnull=False)
     if not row.file:
         raise Http404("Протокол ещё готовится")
-    return _published_file_response(row)
+    return _published_file_response(row, request)
 
 
 def public_collection(request, competition_id):
@@ -1751,7 +1754,7 @@ def public_collection(request, competition_id):
                             competition__published=True)
     if not row.file:
         raise Http404("Протокол ещё готовится")
-    return _published_file_response(row)
+    return _published_file_response(row, request)
 
 
 def public_event_start(request, competition_id, event_id):
@@ -1769,7 +1772,7 @@ def public_event_start(request, competition_id, event_id):
         row = published.start_protocol(event)
     except PdfUnavailable:
         raise Http404("PDF недоступен")
-    return _published_file_response(row)
+    return _published_file_response(row, request)
 
 
 def public_start_collection(request, competition_id):
@@ -1788,7 +1791,7 @@ def public_start_collection(request, competition_id):
         raise Http404("Протокол ещё готовится")
     if cache.add(f"sl-check:{competition_id}", 1, 60):
         published.schedule(competition_id)
-    return _published_file_response(row)
+    return _published_file_response(row, request)
 
 
 @login_required
