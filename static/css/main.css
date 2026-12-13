@@ -930,11 +930,9 @@ details.ev-sec { scroll-margin-top: 80px; }
 .prog-disc td:nth-child(3) { width: 70px; }
 .pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; margin-left: 8px;
   border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; box-sizing: border-box; }
-.pbtn::before { content: ""; flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; }
 .pbtn-start { width: 96px; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; }
 .pbtn-start:hover { background: #EEEEFB; }
 .pbtn-res { width: 128px; border: 1.5px solid #EDC168; background: #EDC168; color: #232357; }
-.pbtn-res::before { background: #1E8E4E; opacity: 1; }
 .pbtn-none { visibility: hidden; width: 96px; }
 .pbtn-none:last-child { width: 128px; }
 .pbtn-res:hover { background: #E4B24E; border-color: #E4B24E; }
