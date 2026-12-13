@@ -50,7 +50,7 @@ def test_only_federation_admin(client, django_user_model, data):
 
 @pytest.mark.parametrize("tab", ["overview", "leaders", "athlete", "regions", "ranks", "depth",
                                  "standards", "calendar", "stability", "quality", "competitions",
-                                 "rank_audit", "records", "alltime", "juniors", "champs", "pulse",
+                                 "rank_audit", "records", "alltime", "juniors", "champs", "pulse", "top_wa",
                                  "reserve", "control"])
 def test_all_tabs_render(admin_client, data, tab):
     response = admin_client.get(reverse("analytics:index"), {"tab": tab, "season": 2026, "a": data[0].pk, "b": data[2].pk})
@@ -300,3 +300,27 @@ def test_menu_sections(admin_client, data):
     for label in ("Сезон", "Спортсмены", "Резерв", "Сборная", "Тренеры и регионы", "Данные", "Лидеры сезона"):
         assert label in body
     assert "Кто лучший в виде" in body                      # строка «на что отвечает»
+
+
+def test_top_wa_all_events_all_ages(admin_client, data):
+    """Топ по очкам WA: все виды и возрасты вместе, одна строка на спортсмена; без очков (детский снаряд,
+    молот «длиннее нормы») в список не попадают."""
+    young = data[1]                                        # 2009 г.р., в 2026 — U18
+    recs = [{"file": "x.pdf", "comp": "Кубок", "date": "2026-07-10", "code": "long-jump", "sex": "M", "round": "",
+             "header": "Длина", "last": young.last_name, "first": "Иван", "dob": young.birth_date.isoformat(),
+             "result": "7.90", "value": 7.90, "wind": "+1.0", "place": 1},
+            {"file": "x.pdf", "comp": "Кубок", "date": "2026-07-10", "code": "long-jump", "sex": "M", "round": "",
+             "header": "Длина", "last": data[0].last_name, "first": "Иван", "dob": data[0].birth_date.isoformat(),
+             "result": "8.40", "value": 8.40, "wind": "+2.5", "place": 1}]     # попутный ветер: не в счёт
+    load(recs)
+    s.bump_version()
+    top = s.top_wa(2026, "M")
+    assert top[0]["athlete"].pk == young.pk and top[0]["group"] == "U18" and top[0]["discipline"] == "Прыжок в длину"
+    assert len({r["athlete"].pk for r in top}) == len(top)
+    assert [r["wa"] for r in top] == sorted((r["wa"] for r in top), reverse=True)
+    assert all(r["result"] != "8.40" for r in top)
+    every = s.top_wa(2026, "M", per_athlete=False)
+    assert len([r for r in every if r["athlete"].pk == young.pk]) == 2          # длина и 100 м
+    assert s.top_wa(2026, "F") == []
+    page = admin_client.get(reverse("analytics:index"), {"tab": "top_wa", "season": 2026}).content.decode()
+    assert "Топ-10 по очкам WA" in page and young.full_name in page and "женщины" in page

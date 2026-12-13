@@ -39,6 +39,7 @@ def warm(log=print) -> dict:
             jobs.append((f"ranks {by} {season}", s.ranks_summary, (season, by)))
         for sex in ("M", "F"):
             jobs.append((f"depth {sex} {season}", s.depth, (season, sex, "SEN")))
+            jobs.append((f"top_wa {sex} {season}", s.top_wa, (season, sex, True)))
             if run100:
                 jobs.append((f"leaders 100м {sex} {season}", s.leaders, (season, run100, sex, "", None),
                              {"hand": False, "implement": ""}))
