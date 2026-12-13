@@ -1,0 +1,61 @@
+name: Уборка диска сервера
+
+# Смотрит, что занимает диск, и (с флажком apply) удаляет старое:
+#  - бэкапы перед разовыми скриптами /var/backups/bfla/before-*.sql.gz старше 14 дней (3 последних остаются всегда);
+#  - образы Docker, которые не использует ни один контейнер;
+#  - кеш сборки Docker старше 7 дней;
+#  - системный журнал сверх 300 МБ.
+# Ежедневные бэкапы bfla-*.sql.gz не трогает (их чистит backup.sh, хранятся 7 дней). Контейнеры и тома не трогает.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Удалить (без флажка только показать)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+run-name: "${{ inputs.apply && 'Уборка' || 'Осмотр' }} диска сервера"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: SSH-ключ
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash .github/scripts/ssh-setup.sh
+      - name: Что занимает диск
+        run: |
+          ssh prod 'df -h /; echo; du -xh --max-depth=1 / 2>/dev/null | sort -h | tail -12; echo
+            echo "== /var/backups/bfla"; du -sh /var/backups/bfla; ls -la --time-style=+%F /var/backups/bfla | tail -60; echo
+            echo "== /var/lib/docker"; du -xh --max-depth=1 /var/lib/docker 2>/dev/null | sort -h; echo
+            docker system df; echo; docker images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}} {{.CreatedSince}}"; echo
+            echo "== журнал"; journalctl --disk-usage 2>/dev/null; du -sh /var/log; ls -laS /var/log | head -8; echo
+            echo "== логи контейнеров"; find /var/lib/docker/containers -name "*-json.log" -size +50M -exec ls -lh {} \; 2>/dev/null
+            echo "== будет удалено из бэкапов"
+            ls -1t /var/backups/bfla/before-*.sql.gz 2>/dev/null | tail -n +4 | xargs -r -I{} find {} -mtime +14 -printf "%TF %s %p\n"'
+      - name: Удалить старое
+        if: inputs.apply
+        run: |
+          ssh prod 'set -e
+            ls -1t /var/backups/bfla/before-*.sql.gz 2>/dev/null | tail -n +4 | xargs -r -I{} find {} -mtime +14 -print -delete
+            docker image prune -a -f
+            docker builder prune -f --filter until=168h
+            journalctl --vacuum-size=300M 2>/dev/null || true
+            echo; df -h /; docker system df'
