@@ -924,19 +924,39 @@ details.ev-sec { scroll-margin-top: 80px; }
 .seg-toggle { display: inline-flex; align-self: flex-end; background: #EEEEFB; border-radius: 999px; padding: 4px; gap: 4px; }
 .seg-toggle a { padding: 6px 16px; border-radius: 999px; color: #3A3BA8; font-weight: 600; text-decoration: none; }
 .seg-toggle a.on { background: var(--navy); color: #fff; }
-.prog-links { white-space: nowrap; text-align: right; }
-.prog-links a { display: inline-block; margin-left: 12px; font-weight: 600; }
+.program-table td.prog-links { white-space: nowrap; text-align: right; width: 264px; }
+.prog-disc td:nth-child(1) { width: auto; }
+.prog-disc td:nth-child(2) { width: 170px; }
+.prog-disc td:nth-child(3) { width: 70px; }
+.pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; margin-left: 8px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; box-sizing: border-box; }
+.pbtn::before { content: ""; flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; }
+.pbtn-start { width: 96px; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; }
+.pbtn-start:hover { background: #EEEEFB; }
+.pbtn-res { width: 128px; border: 1.5px solid #EDC168; background: #EDC168; color: #232357; }
+.pbtn-res::before { background: #1E8E4E; opacity: 1; }
+.pbtn-none { visibility: hidden; width: 96px; }
+.pbtn-none:last-child { width: 128px; }
+.pbtn-res:hover { background: #E4B24E; border-color: #E4B24E; }
 h2.prog-ev { margin-top: 8px; }
 h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
 @media (max-width: 640px) {
-  .program-table td.prog-links { white-space: normal; }
-  .prog-links a { margin: 0 0 0 8px; }
+  .program-table td:nth-child(1) { width: 58px; }
+  .prog-disc td:nth-child(1) { width: auto; }
+  .program-table td.prog-name { width: auto; }
+  .program-table td.prog-links { width: 116px; white-space: normal; padding-left: 0; }
+  .prog-links .pbtn { display: flex; width: 112px; padding: 0 10px; margin: 0 0 6px auto; }
+  .prog-links .pbtn:last-child { margin-bottom: 0; }
+  .prog-links .pbtn-none { display: none; }
 }
-/* Онлайн техники на телефоне и планшете: результат сразу после фамилии, попытки/высоты дальше (Дима 14.12.2026) */
+/* Онлайн техники на телефоне и планшете: результат до попыток/высот (на планшете после команды), выделен подложкой (Дима 14.12.2026) */
 .ol-table .res-first { display: none; }
+.ol-table .res-first, .ol-table .res-end, .ol-table .res-hl { background: #EDEDFA; color: var(--navy); white-space: nowrap; }
+.ol-table th.res-first, .ol-table th.res-end, .ol-table th.res-hl { background: #E2E2F6; }
+.ol-table tr.live-row-now .res-first, .ol-table tr.live-row-now .res-end { background: #E2E2F6; }
 @media (max-width: 1100px) {
-  .ol-table .res-first { display: table-cell; white-space: nowrap; }
-  .ol-table .res-end { display: none; }
+  .ol-table:not(.ol-track) .res-first { display: table-cell; }
+  .ol-table:not(.ol-track) .res-end { display: none; }
 }
 .ol-combined td.ol-live-cell { background: #FFF4DC; }
 .ol-combined td.c, .ol-combined th.c { text-align: center; }
