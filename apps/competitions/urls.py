@@ -7,6 +7,7 @@ app_name = "competitions"
 urlpatterns = [
     path("", views.home, name="home"),
     path("competitions/<int:pk>/", views.detail, name="detail"),
+    path("competitions/<int:pk>/events/<int:event_id>/", views.event_page, name="event"),
     path("competitions/<int:pk>/teams/", team_views.teams, name="teams"),
     path("competitions/<int:pk>/timetable/", views.timetable, name="timetable"),
     # Кабинет организатора

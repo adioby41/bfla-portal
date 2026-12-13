@@ -28,20 +28,21 @@
   {% if vertical and b.heights %}<div class="muted small ol-bar">Подъём планки: {% for h in b.heights %}<span class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% if b.bar_now %} — сейчас <b class="mono">{{ b.bar_now }}</b>{% endif %}</div>{% endif %}
   <div class="table-scroll"><table class="list ol-table{% if not is_field %} ol-track{% if show_reaction %} with-react{% endif %}{% endif %}">
   {% if is_field %}
-    <tr><th>Место</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="hide-sm">Команда</th>
+    <tr><th>Место</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th><th class="res-first">Рез.</th><th class="hide-sm">Команда</th>
       {% if vertical %}{% for h in b.heights %}<th class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</th>{% endfor %}{% else %}{% for n in b.cols %}<th class="att-col">{{ n }}</th>{% endfor %}{% endif %}
-      <th>Результат</th><th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
+      <th class="res-end">Результат</th><th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
     {% for r in b.rows %}
     <tr class="{% if r.state == 'now' %}live-row-now{% elif r.state == 'next' %}live-row-next{% endif %}">
       <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}{% if r.jump_off %}<div class="muted small mono">перепрыжка: {{ r.jump_off }}</div>{% endif %}</td>
+      <td class="mono res-first">{% include "lynx/_ol_field_result.html" %}</td>
       <td class="hide-sm">{{ r.team }}</td>
       {% if vertical %}
         {% for h in b.heights %}<td class="mono">{% for hh, cell in r.cells.items %}{% if hh == h %}{{ cell }}{% endif %}{% endfor %}</td>{% endfor %}
       {% else %}
         {% for n in b.cols %}<td class="mono att-col">{% for a in r.attempts %}{% if forloop.counter == n %}{% if a.missing %}<span class="badge warn" title="Попытка не пришла из Lynx">нет</span>{% else %}{{ a.m }}{% if a.w %}<span class="att-wind">{{ a.w }}</span>{% endif %}{% if a.photo %} <a href="{{ a.photo }}" target="_blank" title="Фото заступа">фото</a>{% endif %}{% endif %}{% endif %}{% endfor %}</td>{% endfor %}
       {% endif %}
-      <td class="mono"><b>{{ r.result|hundredths }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}{% if r.abs %}<div class="muted small">{{ r.abs }}</div>{% endif %}</td>
+      <td class="mono res-end">{% include "lynx/_ol_field_result.html" %}</td>
       <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>
       <td>{% if r.athlete_id %}<button type="button" class="fav" data-fav="{{ r.athlete_id }}" title="Мои спортсмены" aria-pressed="false">☆</button>{% endif %}</td>
     </tr>
@@ -56,7 +57,7 @@
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
       <td class="hide-sm">{{ r.team }}</td>
       {% if cols_res %}
-      <td class="mono"><b>{{ r.result|hundredths }}</b>{% if r.qual %} <span class="qual-tag">{{ r.qual }}</span>{% endif %}{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}{% if r.abs %}<div class="muted small">{{ r.abs }}</div>{% endif %}</td>
+      <td class="mono res-end">{% include "lynx/_ol_field_result.html" %}</td>
       {% if show_reaction %}<td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td>{% endif %}
       {% endif %}
       <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>

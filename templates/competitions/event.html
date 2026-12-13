@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ competition.name }} · Портал БФЛА{% endblock %}
+{% block og_title %}{{ title }} · {{ competition.name }}{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<div class="ev-back"><a href="{% url 'competitions:detail' competition.pk %}?tab=program">← {{ competition.name }}</a></div>
+<section class="card stack ev-page">
+  <div class="ev-head">
+    <div class="ev-plate">
+      <h1>{{ title }}</h1>
+      {% if event.start_at %}<span class="mono">{{ event.start_at|date:"j E" }} · {{ event.start_at|time:"H:i" }}</span>{% endif %}
+    </div>
+    {% include "competitions/_event_docs.html" %}
+  </div>
+  {% if rounds|length > 1 %}<nav class="ev-rounds">{% for sb in rounds %}<a href="#r{{ forloop.counter }}">{{ sb.round_name }}</a>{% endfor %}</nav>{% endif %}
+  {% if b.rows %}
+  <details class="ev-sec" id="result" open>
+    <summary>Результат{% if event.results_official_at %} <span class="ok">✓ официальный</span>{% endif %}</summary>
+    {% include "competitions/_event_result_table.html" %}
+  </details>
+  {% elif b.start_blocks %}
+  <div class="muted">Результаты появятся здесь после утверждения вида. Следить за ходом вида можно в «Онлайне».</div>
+  {% endif %}
+  {% if b.start_blocks %}
+  <details class="ev-sec" id="start"{% if not b.rows %} open{% endif %}>
+    <summary>Стартовый список</summary>
+    {% include "competitions/_event_start_list.html" %}
+  </details>
+  {% elif not b.rows %}
+  <div class="muted">Стартовый список ещё не опубликован.</div>
+  {% endif %}
+</section>
+{% endblock %}

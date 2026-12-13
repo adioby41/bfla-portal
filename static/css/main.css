@@ -901,6 +901,43 @@ details.entered-event details.sub-start[open] > summary::after { content: "▴";
   .results-fixed .aff-m, .pub-start .aff-m { display: block; font-size: 13px; color: #6B6B7B; margin-top: 2px; }
   .results-fixed td.sticky-col, .pub-start td.sticky-col { white-space: normal; }
 }
+/* Страница вида (как у WA): плашка, протоколы, «Результат» и «Стартовый список» */
+.ev-back { margin: 0 0 10px; }
+.ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.ev-head .doc-links { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.ev-plate { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex: 1 1 420px;
+  background: linear-gradient(115deg, var(--navy) 0 58%, var(--navy-stripe) 58% 76%, var(--navy) 76%); color: #fff; border-radius: 16px; padding: 14px 20px; }
+.ev-plate h1 { margin: 0; font-size: 22px; color: #fff; }
+.ev-plate .mono { color: var(--gold); font-size: 16px; }
+.ev-rounds { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-rounds a { padding: 6px 14px; border-radius: 999px; background: #EEEEFB; color: #3A3BA8; font-weight: 600; text-decoration: none; }
+details.ev-sec > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px;
+  background: #F3F4FB; border-radius: 12px; font-weight: 700; color: var(--navy); cursor: pointer; list-style: none; }
+details.ev-sec > summary::-webkit-details-marker { display: none; }
+details.ev-sec > summary::after { content: "▾"; color: #3A3BA8; }
+details.ev-sec[open] > summary::after { content: "▴"; }
+details.ev-sec > summary .ok { color: #1F8A4C; font-weight: 600; font-size: 14px; margin-right: auto; }
+details.ev-sec { scroll-margin-top: 80px; }
+.start-heat[id] { scroll-margin-top: 80px; }
+.ev-link { font-weight: 600; white-space: nowrap; }
+/* «Программа»: По дням / По видам и ссылки Старт / Результат (как у WA) */
+.seg-toggle { display: inline-flex; align-self: flex-end; background: #EEEEFB; border-radius: 999px; padding: 4px; gap: 4px; }
+.seg-toggle a { padding: 6px 16px; border-radius: 999px; color: #3A3BA8; font-weight: 600; text-decoration: none; }
+.seg-toggle a.on { background: var(--navy); color: #fff; }
+.prog-links { white-space: nowrap; text-align: right; }
+.prog-links a { display: inline-block; margin-left: 12px; font-weight: 600; }
+h2.prog-ev { margin-top: 8px; }
+h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
+@media (max-width: 640px) {
+  .program-table td.prog-links { white-space: normal; }
+  .prog-links a { margin: 0 0 0 8px; }
+}
+/* Онлайн техники на телефоне и планшете: результат сразу после фамилии, попытки/высоты дальше (Дима 14.12.2026) */
+.ol-table .res-first { display: none; }
+@media (max-width: 1100px) {
+  .ol-table .res-first { display: table-cell; white-space: nowrap; }
+  .ol-table .res-end { display: none; }
+}
 .ol-combined td.ol-live-cell { background: #FFF4DC; }
 .ol-combined td.c, .ol-combined th.c { text-align: center; }
 /* Командные результаты (команды × виды) */
