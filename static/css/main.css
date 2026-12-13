@@ -69,7 +69,8 @@ main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: f
 @media (max-width: 900px) {
   .site-footer .wrap { flex-wrap: nowrap; padding-top: 16px; padding-bottom: 16px; }
   .site-footer .footer-left { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .site-footer .footer-right { flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .site-footer .footer-right { flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 1; min-width: 0; }
+  .site-footer .site-version { text-align: right; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 640px) {
@@ -963,8 +964,8 @@ h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
   .program-table td:nth-child(1) { width: 58px; }
   .prog-disc td:nth-child(1) { width: auto; }
   .program-table td.prog-name { width: auto; }
-  .program-table td.prog-links { width: 130px; white-space: normal; padding-left: 0; }
-  .prog-links .pbtn { display: flex; width: 124px; padding: 0 8px; margin: 0 0 6px auto; }
+  .program-table td.prog-links { width: 108px; white-space: normal; padding-left: 0; }
+  .prog-links .pbtn { display: flex; width: 104px; min-height: 28px; padding: 0 6px; margin: 0 0 6px auto; font-size: 10.5px; letter-spacing: .02em; }
   .prog-links .pbtn:last-child { margin-bottom: 0; }
   .prog-links .pbtn-none { display: none; }
 }
