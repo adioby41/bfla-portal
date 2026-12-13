@@ -253,7 +253,7 @@ def detail(request, pk):
         "medals": medals(athlete.achievements.all(), female=athlete.sex == "F"),
         "sb_chart": _sb_chart(athlete, sbs, results),
         "pb_hand": any(p.hand_timed for p in pbs), "sb_hand": any(s.hand_timed for s in sbs), "starts": starts, "result_seasons": list(seasons.items()),
-        "sb_years": sorted({s.season for s in sbs}, reverse=True), "top": top, "top_mode": top_mode,
+        "sb_years": sorted({s.season for s in sbs}, reverse=True), "top": top, "top_mode": top_mode, "top_has_wind": any(r.wind is not None for r in top),
         "analytics": _analytics(results),
     })
 

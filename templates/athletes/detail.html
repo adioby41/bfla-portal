@@ -133,9 +133,9 @@
 <section class="card stack">
   <h2>Топ-10 результатов</h2>
   <p class="muted small">{% if top_mode == "points" %}Лучшие результаты по очкам World Athletics.{% else %}Очков WA пока нет, поэтому 10 лучших результатов в основном виде: {{ top.0.discipline }}.{% endif %}</p>
-  <div class="table-scroll"><table class="list results-table">
-    <tr><th>#</th>{% if top_mode == "points" %}<th>Очки WA</th>{% endif %}<th>Вид</th><th>Результат</th><th>Ветер</th><th>Дата</th><th class="comp-name">Соревнование</th></tr>
-    {% for r in top %}<tr><td class="mono">{{ forloop.counter }}</td>{% if top_mode == "points" %}<td class="mono"><b>{{ r.wa_points }}</b></td>{% endif %}<td>{{ r.discipline }}</td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td><td class="mono">{{ r.wind|default:"" }}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name">{{ r.competition }}</td></tr>{% endfor %}
+  <div class="table-scroll"><table class="list results-table top-table">
+    <tr><th>#</th>{% if top_mode == "points" %}<th>Очки WA</th>{% endif %}<th class="top-ev">Вид</th><th>Результат</th>{% if top_has_wind %}<th>Ветер</th>{% endif %}<th class="top-wide">Дата</th><th class="comp-name top-wide">Соревнование</th></tr>
+    {% for r in top %}<tr><td class="mono">{{ forloop.counter }}</td>{% if top_mode == "points" %}<td class="mono"><b>{{ r.wa_points }}</b></td>{% endif %}<td class="top-ev">{{ r.discipline }}<div class="top-sub muted small"><span class="mono">{{ r.date|date:"d.m.Y" }}</span> · {{ r.competition }}</div></td><td class="mono">{{ r.result }}{% if r.hand_timed %}h{% endif %}{% if r.wind_assisted %}*{% endif %}{% if r.implement %} <span class="muted small">{{ r.implement }}</span>{% endif %}</td>{% if top_has_wind %}<td class="mono">{{ r.wind|default:"" }}</td>{% endif %}<td class="mono top-wide">{{ r.date|date:"d.m.Y" }}</td><td class="comp-name top-wide">{{ r.competition }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}
@@ -203,6 +203,16 @@ tr.combined-part td:nth-child(3) { padding-left: 24px; }
 .rec-tag { display: inline-block; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px;
   border-radius: 999px; background: var(--navy, #232357); color: #fff; vertical-align: middle; }
 .results-table td.comp-name, .results-table th.comp-name { white-space: normal; width: 100%; min-width: 220px; }
+/* Топ-10 на телефоне: дата и соревнование под видом, таблица помещается в экран без прокрутки вбок */
+.top-table .top-sub { display: none; }
+@media (max-width: 640px) {
+  .top-table .top-wide { display: none; }
+  .top-table .top-sub { display: block; margin-top: 2px; }
+  .top-table td.top-ev, .top-table th.top-ev { white-space: normal; width: 100%; }
+}
+/* дата в «Результатах по уровням»: на iPhone поле даты шире своей ширины и распирало страницу */
+.limits-bar label { min-width: 0; max-width: 100%; }
+.limits-bar input[type=date] { min-width: 0; max-width: 100%; box-sizing: border-box; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
