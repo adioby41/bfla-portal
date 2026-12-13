@@ -162,17 +162,30 @@
   <nav class="seg-toggle" aria-label="Вид программы"><a href="?tab=program" class="{% if program_view == 'day' %}on{% endif %}">По дням</a><a href="?tab=program&amp;view=disc" class="{% if program_view == 'disc' %}on{% endif %}">По видам</a></nav>
   {% endif %}
   {% if program_view == 'disc' %}
-  {% for g in program_events %}
-    <h2 class="prog-ev"><a href="{{ g.page }}">{{ g.event.discipline.name }}</a> <span class="muted">{{ g.event.get_sex_display }} · {{ g.event.age_group }}</span></h2>
-    <table class="list program-table prog-disc">
-      {% for r in g.rows %}<tr><td class="prog-name">{{ r.label|default:"" }}<div class="muted small show-sm">{% if r.day %}{{ r.day|date:"j E, D" }}{% endif %}{% if r.start %} · {{ r.start|time:"H:i" }}{% endif %}</div></td><td class="hide-sm">{% if r.day %}{{ r.day|date:"j E, D" }}{% endif %}</td><td class="mono hide-sm">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td class="prog-links">{% include "competitions/_program_links.html" %}</td></tr>{% endfor %}
-    </table>
+  {% regroup program_events by event.get_sex_display as by_sex %}
+  {% for sx in by_sex %}
+    <h2 class="pd-sex">{{ sx.grouper }}</h2>
+    <div class="pd-list">
+    {% for g in sx.list %}
+      <div class="pd-row">
+        <div class="pd-ev"><a href="{{ g.page }}">{{ g.event.discipline.name }}</a><div class="muted small">{{ g.event.age_group }}</div></div>
+        <div class="pd-rounds">
+        {% for r in g.rows %}
+          <div class="pd-round">
+            <div class="pd-r-head"><b>{% if r.label %}{{ r.label|capfirst }}{% else %}Финал{% endif %}</b><span class="mono">{% if r.day %}{{ r.day|date:"j E" }}{% endif %}{% if r.start %} · {{ r.start|time:"H:i" }}{% endif %}</span></div>
+            {% if r.start_url or r.result_url %}<div class="pd-r-btns">{% if r.start_url %}<a class="pbtn pbtn-start" href="{{ r.start_url }}">Стартовые</a>{% endif %}{% if r.result_url %}<a class="pbtn pbtn-res" href="{{ r.result_url }}">Результаты</a>{% endif %}</div>{% endif %}
+          </div>
+        {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
   {% endfor %}
   {% else %}
   {% for day, rows in program_days.items %}
     <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
     <table class="list program-table">
-      {% for r in rows %}<tr><td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td class="prog-name">{{ r.event.discipline.name }}{% if r.event.age_group.category != "SEN" %} <b class="age-tag">{{ r.event.age_group.category }}</b>{% endif %}{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}<div class="muted small show-sm">{{ r.event.get_sex_display }} · {{ r.event.age_group }}{% if r.event.standard %} · норматив {{ r.event.standard }}{% endif %}</div></td><td class="hide-sm">{{ r.event.get_sex_display }}</td><td class="hide-sm">{{ r.event.age_group }}</td><td class="muted hide-sm">{% if r.event.standard %}норматив {{ r.event.standard }}{% endif %}</td><td class="prog-links">{% include "competitions/_program_links.html" %}</td></tr>{% endfor %}
+      {% for r in rows %}<tr><td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td class="prog-name">{{ r.event.discipline.name }}{% if r.event.age_group.category != "SEN" %} <b class="age-tag">{{ r.event.age_group.category }}</b>{% endif %}{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}<div class="muted small prog-meta">{{ r.event.get_sex_display }} · {{ r.event.age_group }}{% if r.event.standard %} · норматив {{ r.event.standard }}{% endif %}</div></td><td class="prog-col">{{ r.event.get_sex_display }}</td><td class="prog-col">{{ r.event.age_group }}</td><td class="muted prog-col">{% if r.event.standard %}норматив {{ r.event.standard }}{% endif %}</td><td class="prog-links">{% include "competitions/_program_links.html" %}</td></tr>{% endfor %}
     </table>
   {% empty %}
     <div>Программа пока не опубликована.</div>

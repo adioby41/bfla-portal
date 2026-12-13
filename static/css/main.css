@@ -936,6 +936,27 @@ details.ev-sec { scroll-margin-top: 80px; }
 .pbtn-none { visibility: hidden; width: 124px; }
 .pbtn-none:last-child { width: 136px; }
 .pbtn-res:hover { background: #E4B24E; border-color: #E4B24E; }
+.prog-meta { display: none; }
+.program-table td.prog-name { overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .program-table td.prog-col { display: none; }
+  .prog-meta { display: block; }
+}
+/* «По видам» как у WA: мужчины/женщины, вид одной строкой, круги карточками */
+h2.pd-sex { margin: 18px 0 8px; }
+.pd-list { border-top: 1px solid #E6E6EE; }
+.pd-row { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 10px 20px; padding: 14px 0; border-bottom: 1px solid #E6E6EE; align-items: start; }
+.pd-ev a { font-weight: 700; font-size: 17px; }
+.pd-rounds { display: flex; flex-wrap: wrap; gap: 10px; }
+.pd-round { background: #F6F6FB; border-radius: 14px; padding: 10px 12px; min-width: 210px; display: flex; flex-direction: column; gap: 8px; }
+.pd-r-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.pd-r-head .mono { color: #555; font-size: 13px; white-space: nowrap; }
+.pd-r-btns { display: flex; gap: 6px; }
+.pd-r-btns .pbtn { margin: 0; width: auto; min-height: 28px; padding: 0 10px; font-size: 11px; }
+@media (max-width: 640px) {
+  .pd-row { grid-template-columns: 1fr; }
+  .pd-round { flex: 1 1 100%; min-width: 0; }
+}
 h2.prog-ev { margin-top: 8px; }
 h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
 @media (max-width: 640px) {

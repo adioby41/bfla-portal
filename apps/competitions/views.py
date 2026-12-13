@@ -294,7 +294,7 @@ def detail(request, pk):
         program_days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
                         sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
         program_events = sorted(program_events.values(), key=lambda g: (
-            g["event"].sex, g["event"].discipline.sort_order, g["event"].age_group_id or 0))
+            g["event"].sex != "M", g["event"].discipline.sort_order, g["event"].age_group_id or 0))
         for g in program_events:
             g["rows"].sort(key=lambda x: (x["start"] is None, x["start"]))
 
