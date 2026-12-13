@@ -198,7 +198,8 @@ def _current(recent):
     return ExpressionWrapper(Q(Exists(recent)) & Q(left_on__isnull=True), output_field=BooleanField())
 
 
-@guest_cache(window=120)
+# 10 минут (Дима 14.12.2026): карточки обходят роботы, 45 тыс. открытий в неделю = 64% времени сервера
+@guest_cache(window=600, keep=600)
 def detail(request, pk):
     athlete = get_object_or_404(
         Athlete.objects.select_related("region", "region2", "school", "school2").prefetch_related(

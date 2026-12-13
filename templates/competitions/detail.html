@@ -41,8 +41,8 @@
   {% if competition.online_active %}<a href="{% url 'lynx:online' competition.pk %}" class="tab-live"><span class="tab-live-dot"></span>Онлайн</a>{% endif %}
   <a href="?tab=info" class="{% if tab == 'info' %}on{% endif %}">Информация</a>
   <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
-  <a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">{% if competition.is_open_mode %}Участники{% else %}Заявленные участники{% endif %}</a>
-  {% if competition.start_published_at %}<a href="?tab=start" class="{% if tab == 'start' %}on{% endif %}">Стартовые</a>{% endif %}
+  {% if entered_tab or tab == 'entered' %}<a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">{% if competition.is_open_mode %}Участники{% else %}Заявленные участники{% endif %}</a>{% endif %}
+  {% if start_tab or tab == 'start' and competition.start_published_at %}<a href="?tab=start" class="{% if tab == 'start' %}on{% endif %}">Стартовые</a>{% endif %}
   {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
   <a href="?tab=results" class="{% if tab == 'results' %}on{% endif %}">Результаты</a>
 </nav>

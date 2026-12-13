@@ -31,12 +31,19 @@ def _results_protocols() -> str:
     return warm_recent()
 
 
+def _judges_docs() -> str:
+    """Техпротокол и бланки судей PDF: заготовить заранее, через неделю после старта удалить (Дима 14.12.2026)."""
+    from apps.protocols.services.pdf_store import warm
+    return warm()
+
+
 # Задачи: имя → функция без аргументов, возвращает короткую строку для журнала.
 JOBS = {
     "email_retry": outbox.retry_due,
     "judging_reply_due": _judging_reply_due,
     "judging_unconfirmed": _judging_unconfirmed,
     "results_protocols": _results_protocols,
+    "judges_docs": _judges_docs,
 }
 
 

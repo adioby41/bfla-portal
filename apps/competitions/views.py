@@ -71,11 +71,20 @@ def home(request):
 
 def entered_by_event(competition: Competition) -> list[dict]:
     """Заявленные по видам: вид, сколько человек и список с годом рождения, принадлежностью, PB и SB."""
+    from django.db.models import Prefetch
+
+    from apps.athletes.models import PersonalBest, SeasonBest
+
+    # PB и SB только по видам соревнования и его сезону: все рекорды всех лет у сотен людей — секунда на вкладку
+    disciplines = competition.events.values("discipline_id")
     rows = (
         EntryRow.entered(competition)
-        .select_related("athlete__region", "athlete__region2", "athlete__school", "event__discipline",
-                        "event__age_group")
-        .prefetch_related("athlete__personalbests", "athlete__seasonbests")
+        .select_related("region", "region2", "athlete__region", "athlete__region2", "athlete__school",
+                        "event__discipline", "event__age_group")
+        .prefetch_related(
+            Prefetch("athlete__personalbests", queryset=PersonalBest.objects.filter(discipline_id__in=disciplines)),
+            Prefetch("athlete__seasonbests", queryset=SeasonBest.objects.filter(
+                discipline_id__in=disciplines, season=competition.start_date.year)))
         .order_by("event__start_at", "event__discipline__sort_order", "event_id", "athlete__last_name")
     )
     groups: dict[int, dict] = {}
@@ -185,6 +194,11 @@ def detail(request, pk):
     events = competition.events.select_related("discipline", "age_group")
 
     show_entered = competition.entries_public or competition.status() != "open" or is_organizer(request.user)
+    # Вкладки по ходу соревнования (Дима 14.12.2026): «Участники» до публикации стартовых, потом «Стартовые»;
+    # когда утверждены все виды, остаётся только PDF стартовых на «Информации». Старые ссылки ?tab= работают.
+    entered_tab = not competition.start_published_at
+    start_tab = bool(competition.start_published_at) and competition.events.filter(
+        heats__isnull=False, results_official_at__isnull=True).exists()
     entered = []
     if tab == "entered" and show_entered:
         entered = entered_by_event(competition)
@@ -280,6 +294,8 @@ def detail(request, pk):
         "program_days": program_days,
         "entered": entered,
         "show_entered": show_entered,
+        "entered_tab": entered_tab,
+        "start_tab": start_tab,
         "organization": organization,
         "my_entry": my_entry,
         "teams": teams,

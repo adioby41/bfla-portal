@@ -1460,25 +1460,37 @@ def _team_totals(competition) -> list[dict]:
 
 
 def _render_blocks(template, context, base_url) -> bytes:
-    """Каждый протокол рендерится отдельно, чтобы «Лист N из M» считался по протоколу; затем файлы склеиваются."""
+    """Каждый протокол рендерится отдельно, чтобы «Лист N из M» считался по протоколу; затем файлы склеиваются.
+    Части и склейка берутся с диска, если такой же HTML уже собирали (services/pdf_store): WeasyPrint только
+    для изменившихся видов."""
+    from .services import pdf_store
+
+    competition = context["competition"]
     blocks = context["blocks"]
     if len(blocks) <= 1:
-        return render_pdf(template, context, base_url=base_url)
+        return pdf_store.cached(competition, template, context, base_url, render_pdf)[1]
     try:
         from io import BytesIO
 
         from pypdf import PdfWriter
     except ImportError:                                  # без pypdf один файл: нумерация сквозная
-        return render_pdf(template, context, base_url=base_url)
+        return pdf_store.cached(competition, template, context, base_url, render_pdf)[1]
+    parts = [pdf_store.cached(competition, template, {**context, "blocks": [block]}, base_url, render_pdf)
+             for block in blocks]
+    key = pdf_store.key_of("merged", *(k for k, _ in parts))
+    cached = pdf_store.get(competition, key)
+    if cached is not None:
+        return cached
     writer = PdfWriter()
-    for block in blocks:
-        part = render_pdf(template, {**context, "blocks": [block]}, base_url=base_url)
+    for _, part in parts:
         writer.append(BytesIO(part))
     _share_images(writer)
     _compress(writer)
     out = BytesIO()
     writer.write(out)
-    return out.getvalue()
+    content = out.getvalue()
+    pdf_store.put(competition, key, content)
+    return content
 
 
 def _bfla_logo_uri() -> str:
@@ -1892,6 +1904,29 @@ def _wind_event(event) -> bool:
 def judge_forms_pdf(request, competition_id):
     """Судейские бланки: формы соответствия электронных измерений, листы проверки снарядов, чек-листы ТД и рефери.
     ?event=<id> — бланки одного вида, ?kind=edm — один бланк. У каждого бланка своё имя (AT-LJ-M-f---.EDM)."""
+    from .services import judge_forms as jf
+
+    competition = get_object_or_404(Competition, pk=competition_id)
+    _organizer(request, competition)
+    one, day, kind = request.GET.get("event", ""), request.GET.get("day", ""), request.GET.get("kind", "")
+    events, context = _judge_forms_context(competition, one, day, kind)
+    from .services.result_doc import file_code
+
+    doc = jf.file_doc(context["forms"], events[0] if one and events else None)
+    if day and not one and doc == "AT-ALL.FORMS":
+        doc = f"AT-ALL.FORMS-{day}"
+    name = f"{file_code(competition)}_{doc}.pdf"
+    template = "protocols/judge_forms_pdf.html"
+    try:
+        content = _judge_forms_file(competition, template, context, request.build_absolute_uri("/"))
+    except PdfUnavailable:
+        context["pdf"] = False
+        return render(request, template, context)
+    return pdf_file_response(content, name)
+
+
+def _judge_forms_context(competition, one: str = "", day: str = "", kind: str = ""):
+    """Состав бланков и контекст шаблона: для запроса и для заготовки в фоне. one — id вида, day — дата."""
     from apps.athletes.services.records import event_kg
 
     from django.utils.safestring import mark_safe
@@ -1899,14 +1934,10 @@ def judge_forms_pdf(request, competition_id):
     from .services import judge_forms as jf
     from .services import result_doc as rd
 
-    competition = get_object_or_404(Competition, pk=competition_id)
-    _organizer(request, competition)
     events = list(competition.events.select_related("discipline", "age_group", "competition")
                   .order_by("start_at", "lynx_number", "pk"))
-    one = request.GET.get("event", "")
     if one.isdecimal():
         events = [e for e in events if e.pk == int(one)]
-    day = request.GET.get("day", "")
     if day:
         events = [e for e in events if e.start_at and timezone.localtime(e.start_at).date().isoformat() == day]
 
@@ -1934,7 +1965,7 @@ def judge_forms_pdf(request, competition_id):
                           "rows": range(1, jf.IMPLEMENT_ROWS + 1)})
         if event.pk in edm:
             forms.append(head(event, "edm"))
-        if request.GET.get("kind") == "record" and one:
+        if kind == "record" and one:
             forms.append({**head(event, "record"), "rk": jf.record_kind(event),
                           "throw": event.discipline.group == "throw",
                           "wind": not competition.is_indoor and _wind_event(event),
@@ -1953,7 +1984,6 @@ def judge_forms_pdf(request, competition_id):
         forms += [{"kind": "td", "title": "Технический делегат", "sections": jf.TD_CHECKLIST, "doc": jf.form_doc(None, "td")},
                   {"kind": "referee", "title": "Рефери", "sections": jf.REFEREE_CHECKLIST,
                    "doc": jf.form_doc(None, "referee")}]
-    kind = request.GET.get("kind", "")
     if kind:
         forms = [f for f in forms if f["kind"] == kind]
     if not forms:
@@ -1967,19 +1997,41 @@ def judge_forms_pdf(request, competition_id):
                **_results_page_context(competition, [], start=True)}
     now = timezone.localtime()
     context["issued"] = f"{now:%d.%m.%Y} в {now:%H:%M}"
+    return events, context
+
+
+def judge_forms_content(competition, day: str = "", base_url: str | None = None) -> tuple[str, bytes]:
+    """Бланки соревнования (или дня) для заготовки в фоне: (имя файла, PDF)."""
+    from .services import judge_forms as jf
+    from .services.published import BASE_URL
     from .services.result_doc import file_code
 
-    doc = jf.file_doc(forms, events[0] if one and events else None)
-    if day and not one and doc == "AT-ALL.FORMS":
+    events, context = _judge_forms_context(competition, "", day, "")
+    doc = jf.file_doc(context["forms"], None)
+    if day and doc == "AT-ALL.FORMS":
         doc = f"AT-ALL.FORMS-{day}"
-    name = f"{file_code(competition)}_{doc}.pdf"
-    template = "protocols/judge_forms_pdf.html"
-    try:
-        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
-    except PdfUnavailable:
-        context["pdf"] = False
-        return render(request, template, context)
-    return pdf_file_response(content, name)
+    return f"{file_code(competition)}_{doc}.pdf", _judge_forms_file(
+        competition, "protocols/judge_forms_pdf.html", context, base_url or BASE_URL)
+
+
+def tech_content(competition, day: str = "", base_url: str | None = None) -> bytes:
+    """Технический протокол соревнования (или дня) для заготовки в фоне."""
+    from .services.published import BASE_URL
+
+    blocks = _events_for_pdf(competition, day or None, ProtocolIssue.Kind.TECH)
+    if not blocks:
+        return b""
+    _pdf_context(blocks, competition, ProtocolIssue.Kind.TECH, None)
+    context = {"competition": competition, "blocks": blocks, "pdf": True,
+               **_results_page_context(competition, blocks, start=True)}
+    return _render_blocks(TEMPLATES[ProtocolIssue.Kind.TECH], context, base_url or BASE_URL)
+
+
+def _judge_forms_file(competition, template, context, base_url) -> bytes:
+    """Бланки с диска, если состав бланков не менялся; время «сформировано» ключ не меняет."""
+    from .services import pdf_store
+
+    return pdf_store.cached(competition, template, context, base_url, render_pdf, volatile=(context["issued"],))[1]
 
 
 def _touches_start(view):

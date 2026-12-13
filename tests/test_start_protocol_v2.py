@@ -116,3 +116,22 @@ def test_start_collection_download_checks_freshness_in_background_once_a_minute(
         response = client.get(url)
         assert response.status_code == 200 and b"".join(response.streaming_content) == b"%PDF-start"
     assert scheduled == [comp.pk]
+
+
+def test_tabs_follow_competition_stage_participants_then_start_then_only_pdf(admin_client, client, comp):
+    """«Участники» до публикации стартовых, потом «Стартовые», после утверждения всех видов вкладки нет."""
+    from django.utils import timezone
+
+    comp.published = True
+    comp.save()
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    page = reverse("competitions:detail", args=[comp.pk])
+    html = client.get(page).content.decode()
+    assert "?tab=entered" in html and "?tab=start" not in html
+    admin_client.post(reverse("protocols:publish_start", args=[comp.pk]))
+    html = client.get(page).content.decode()
+    assert "?tab=entered" not in html and "?tab=start" in html
+    comp.events.filter(heats__isnull=False).update(results_official_at=timezone.now())
+    html = client.get(page).content.decode()
+    assert "?tab=entered" not in html and "?tab=start" not in html
+    assert client.get(page, {"tab": "start"}).status_code == 200                 # старые ссылки работают
