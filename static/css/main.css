@@ -924,17 +924,17 @@ details.ev-sec { scroll-margin-top: 80px; }
 .seg-toggle { display: inline-flex; align-self: flex-end; background: #EEEEFB; border-radius: 999px; padding: 4px; gap: 4px; }
 .seg-toggle a { padding: 6px 16px; border-radius: 999px; color: #3A3BA8; font-weight: 600; text-decoration: none; }
 .seg-toggle a.on { background: var(--navy); color: #fff; }
-.program-table td.prog-links { white-space: nowrap; text-align: right; width: 264px; }
+.program-table td.prog-links { white-space: nowrap; text-align: right; width: 300px; }
 .prog-disc td:nth-child(1) { width: auto; }
 .prog-disc td:nth-child(2) { width: 170px; }
 .prog-disc td:nth-child(3) { width: 70px; }
 .pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; margin-left: 8px;
   border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; box-sizing: border-box; }
-.pbtn-start { width: 96px; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; }
+.pbtn-start { width: 124px; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; }
 .pbtn-start:hover { background: #EEEEFB; }
-.pbtn-res { width: 128px; border: 1.5px solid #EDC168; background: #EDC168; color: #232357; }
-.pbtn-none { visibility: hidden; width: 96px; }
-.pbtn-none:last-child { width: 128px; }
+.pbtn-res { width: 136px; border: 1.5px solid #EDC168; background: #EDC168; color: #232357; }
+.pbtn-none { visibility: hidden; width: 124px; }
+.pbtn-none:last-child { width: 136px; }
 .pbtn-res:hover { background: #E4B24E; border-color: #E4B24E; }
 h2.prog-ev { margin-top: 8px; }
 h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
@@ -942,8 +942,8 @@ h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
   .program-table td:nth-child(1) { width: 58px; }
   .prog-disc td:nth-child(1) { width: auto; }
   .program-table td.prog-name { width: auto; }
-  .program-table td.prog-links { width: 116px; white-space: normal; padding-left: 0; }
-  .prog-links .pbtn { display: flex; width: 112px; padding: 0 10px; margin: 0 0 6px auto; }
+  .program-table td.prog-links { width: 130px; white-space: normal; padding-left: 0; }
+  .prog-links .pbtn { display: flex; width: 124px; padding: 0 8px; margin: 0 0 6px auto; }
   .prog-links .pbtn:last-child { margin-bottom: 0; }
   .prog-links .pbtn-none { display: none; }
 }
