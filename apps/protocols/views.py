@@ -1746,10 +1746,12 @@ def public_event_start(request, competition_id, event_id):
     """Стартовый вида для публики: если состав поменялся после сборки, файл пересобирается тут же (один вид — секунды)."""
     from .services import published
 
-    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group"),
+    # prefetch: сверка свежести (start_hash) читает все забеги и участников вида; без него запрос на каждого
+    event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline", "age_group")
+                              .prefetch_related("heats__entries__entry_row"),
                               pk=event_id, competition_id=competition_id, competition__published=True,
                               competition__start_published_at__isnull=False)
-    if not event.heats.exists():
+    if not event.heats.all():
         raise Http404("Старт вида ещё не сформирован")
     try:
         row = published.start_protocol(event)
@@ -1759,7 +1761,12 @@ def public_event_start(request, competition_id, event_id):
 
 
 def public_start_collection(request, competition_id):
-    """Сборник стартовых: отдаётся готовый файл, устаревший пересобирается в фоне."""
+    """Сборник стартовых: отдаётся готовый файл, устаревший пересобирается в фоне.
+
+    Свежесть проверяет фоновый сборщик (сверка по всем видам, забегам и участникам стоила 2,5–3,5 с на каждое
+    скачивание), и не чаще раза в минуту на соревнование. Планировщик и так пересобирает раз в 10 минут."""
+    from django.core.cache import cache
+
     from .models import PublishedProtocol
     from .services import published
 
@@ -1767,7 +1774,7 @@ def public_start_collection(request, competition_id):
                             competition__published=True, competition__start_published_at__isnull=False)
     if not row.file:
         raise Http404("Протокол ещё готовится")
-    if row.source_hash != published.start_collection_hash(row.competition):
+    if cache.add(f"sl-check:{competition_id}", 1, 60):
         published.schedule(competition_id)
     return _published_file_response(row)
 

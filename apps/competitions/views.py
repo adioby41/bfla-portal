@@ -330,15 +330,24 @@ def callroom_pdf(request, pk):
     organizer = is_organizer(request.user)
     if competition.callroom_published_at is None and not organizer:
         raise Http404("Расписание call room ещё не опубликовано")
-    events = competition.events.select_related("discipline", "age_group").prefetch_related("heats")
-    context = {"competition": competition, "days": callroom.by_day(competition, events), "pdf": True,
-               "draft": competition.callroom_published_at is None}
-    template = "competitions/callroom_pdf.html"
-    try:
-        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
-    except PdfUnavailable:
-        context["pdf"] = False
-        return render(request, template, context)
+    # Публике готовый PDF из кеша на 5 минут: WeasyPrint на каждое скачивание — секунды процессора.
+    # Организатор видит предпросмотр всегда свежим.
+    from django.core.cache import cache
+
+    key = f"callroom-pdf:{competition.pk}:{competition.callroom_published_at and competition.callroom_published_at.timestamp()}"
+    content = None if organizer else cache.get(key)
+    if content is None:
+        events = competition.events.select_related("discipline", "age_group").prefetch_related("heats")
+        context = {"competition": competition, "days": callroom.by_day(competition, events), "pdf": True,
+                   "draft": competition.callroom_published_at is None}
+        template = "competitions/callroom_pdf.html"
+        try:
+            content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
+        except PdfUnavailable:
+            context["pdf"] = False
+            return render(request, template, context)
+        if not organizer:
+            cache.set(key, content, 300)
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = "inline; filename*=UTF-8''callroom.pdf"
     return response
