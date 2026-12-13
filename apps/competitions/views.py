@@ -148,6 +148,17 @@ def _results_html(competition) -> str:
     return html
 
 
+def _result_rows(competition, items) -> list:
+    """Строки итоговой таблицы вида: только с результатом, по местам, с принадлежностью и пояснением статуса."""
+    from apps.protocols.services.result_doc import order_key, status_note_text
+
+    rows = sorted((i for i in items if i.result), key=order_key)
+    for item in rows:
+        item.aff = item.entry_row.affiliation(competition)
+        item.status_extra = status_note_text(item.status, item.status_note)
+    return rows
+
+
 def _render_results(competition, official) -> str:
     from django.template.loader import render_to_string
 
@@ -155,8 +166,6 @@ def _render_results(competition, official) -> str:
     from apps.scoring.services import wa_top as wa_top_service
 
     from apps.protocols.services.published import ready_events
-
-    from apps.protocols.services.result_doc import order_key, status_note_text
 
     from apps.protocols.views import public_start_days
 
@@ -173,10 +182,7 @@ def _render_results(competition, official) -> str:
     results_blocks = []
     for event in official.order_by("start_at", "pk"):
         overall[event.pk] = team_standings.overall_items(event, heats.get(event.pk, []))
-        rows = sorted((i for i in overall[event.pk] if i.result), key=order_key)
-        for item in rows:
-            item.aff = item.entry_row.affiliation(competition)
-            item.status_extra = status_note_text(item.status, item.status_note)
+        rows = _result_rows(competition, overall[event.pk])
         if rows:
             results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
                                    "has_wind": any(i.wind is not None for i in rows),
@@ -195,6 +201,34 @@ def _competition_version(request, pk, *args, **kwargs):
     from apps.lynx.services import push
 
     return str(push.version(pk))
+
+
+@guest_cache(version=_competition_version, window=30)
+def event_page(request, pk, event_id):
+    """Страница вида как у WA (Дима 14.12.2026): плашка с временем, стартовый и итоговый протокол (открыть/скачать),
+    результат и стартовый список по кругам. Сюда ведут ссылки «Старт» и «Результат» из «Программы»."""
+    from apps.protocols.models import PublishedProtocol
+    from apps.protocols.services.naming import event_titles
+    from apps.protocols.views import public_start_days
+    from apps.scoring.services import standings as team_standings
+
+    competition = get_object_or_404(Competition, pk=pk, published=True)
+    event = get_object_or_404(competition.events.select_related("discipline", "age_group"), pk=event_id)
+    start_blocks = []
+    if competition.start_published_at:
+        for blocks in public_start_days(competition, event).values():
+            start_blocks += blocks
+    rows = []
+    if event.results_official_at:
+        rows = _result_rows(competition, team_standings.overall_items(event))
+    pdf_ready = bool(event.results_official_at) and PublishedProtocol.objects.filter(
+        event=event, kind="RS").exclude(file="").exists()
+    b = {"event": event, "rows": rows, "pdf_ready": pdf_ready, "start_blocks": start_blocks,
+         "has_wind": any(i.wind is not None for i in rows)}
+    return render(request, "competitions/event.html", {
+        "competition": competition, "event": event, "b": b, "title": event_titles(event)[0],
+        "rounds": [sb for sb in start_blocks if sb["round_name"]],
+    })
 
 
 @guest_cache(version=_competition_version, window=30)
@@ -239,16 +273,30 @@ def detail(request, pk):
         key = timezone.localtime(event.start_at).date() if event.start_at else None
         days.setdefault(key, []).append(event)
     program_days: dict = {}
+    program_events: dict | list = {}
+    program_view = "disc" if request.GET.get("view") == "disc" else "day"
     if tab == "program":
         from apps.competitions.services import rounds as round_rows
 
+        # Ссылки как у WA (Дима 14.12.2026): «Старт», когда старт опубликован и сформирован, «Результат» после
+        # утверждения вида. Обе ведут на страницу вида.
         for event in events.prefetch_related("heats"):
             items = round_rows.rows(event) or [{"start": event.start_at, "label": ""}]
+            page = reverse("competitions:event", args=[competition.pk, event.pk])
+            has_start = bool(competition.start_published_at) and bool(event.heats.all())
             for item in items:
                 day = timezone.localtime(item["start"]).date() if item["start"] else None
-                program_days.setdefault(day, []).append({"event": event, "start": item["start"], "label": item["label"]})
+                row = {"event": event, "start": item["start"], "label": item["label"], "day": day,
+                       "start_url": f"{page}#start" if has_start else "",
+                       "result_url": f"{page}#result" if event.results_official_at else ""}
+                program_days.setdefault(day, []).append(row)
+                program_events.setdefault(event.pk, {"event": event, "page": page, "rows": []})["rows"].append(row)
         program_days = {d: sorted(r, key=lambda x: (x["start"] is None, x["start"])) for d, r in
                         sorted(program_days.items(), key=lambda kv: (kv[0] is None, kv[0]))}
+        program_events = sorted(program_events.values(), key=lambda g: (
+            g["event"].sex, g["event"].discipline.sort_order, g["event"].age_group_id or 0))
+        for g in program_events:
+            g["rows"].sort(key=lambda x: (x["start"] is None, x["start"]))
 
     team_table, team_matrix, team_groups = [], None, None
     if tab == "team" and competition.team_scoring and competition.masters:
@@ -302,6 +350,8 @@ def detail(request, pk):
         "tab": tab,
         "days": days,
         "program_days": program_days,
+        "program_events": program_events,
+        "program_view": program_view,
         "entered": entered,
         "show_entered": show_entered,
         "entered_tab": entered_tab,

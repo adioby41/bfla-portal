@@ -901,6 +901,61 @@ details.entered-event details.sub-start[open] > summary::after { content: "▴";
   .results-fixed .aff-m, .pub-start .aff-m { display: block; font-size: 13px; color: #6B6B7B; margin-top: 2px; }
   .results-fixed td.sticky-col, .pub-start td.sticky-col { white-space: normal; }
 }
+/* Страница вида (как у WA): плашка, протоколы, «Результат» и «Стартовый список» */
+.ev-back { margin: 0 0 10px; }
+.ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.ev-head .doc-links { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.ev-plate { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex: 1 1 420px;
+  background: linear-gradient(115deg, var(--navy) 0 58%, var(--navy-stripe) 58% 76%, var(--navy) 76%); color: #fff; border-radius: 16px; padding: 14px 20px; }
+.ev-plate h1 { margin: 0; font-size: 22px; color: #fff; }
+.ev-plate .mono { color: var(--gold); font-size: 16px; }
+.ev-rounds { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-rounds a { padding: 6px 14px; border-radius: 999px; background: #EEEEFB; color: #3A3BA8; font-weight: 600; text-decoration: none; }
+details.ev-sec > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px;
+  background: #F3F4FB; border-radius: 12px; font-weight: 700; color: var(--navy); cursor: pointer; list-style: none; }
+details.ev-sec > summary::-webkit-details-marker { display: none; }
+details.ev-sec > summary::after { content: "▾"; color: #3A3BA8; }
+details.ev-sec[open] > summary::after { content: "▴"; }
+details.ev-sec > summary .ok { color: #1F8A4C; font-weight: 600; font-size: 14px; margin-right: auto; }
+details.ev-sec { scroll-margin-top: 80px; }
+.start-heat[id] { scroll-margin-top: 80px; }
+.ev-link { font-weight: 600; white-space: nowrap; }
+/* «Программа»: По дням / По видам и ссылки Старт / Результат (как у WA) */
+.seg-toggle { display: inline-flex; align-self: flex-end; background: #EEEEFB; border-radius: 999px; padding: 4px; gap: 4px; }
+.seg-toggle a { padding: 6px 16px; border-radius: 999px; color: #3A3BA8; font-weight: 600; text-decoration: none; }
+.seg-toggle a.on { background: var(--navy); color: #fff; }
+.program-table td.prog-links { white-space: nowrap; text-align: right; width: 300px; }
+.prog-disc td:nth-child(1) { width: auto; }
+.prog-disc td:nth-child(2) { width: 170px; }
+.prog-disc td:nth-child(3) { width: 70px; }
+.pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; margin-left: 8px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; box-sizing: border-box; }
+.pbtn-start { width: 124px; border: 1.5px solid var(--navy); color: var(--navy); background: #fff; }
+.pbtn-start:hover { background: #EEEEFB; }
+.pbtn-res { width: 136px; border: 1.5px solid #EDC168; background: #EDC168; color: #232357; }
+.pbtn-none { visibility: hidden; width: 124px; }
+.pbtn-none:last-child { width: 136px; }
+.pbtn-res:hover { background: #E4B24E; border-color: #E4B24E; }
+h2.prog-ev { margin-top: 8px; }
+h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
+@media (max-width: 640px) {
+  .program-table td:nth-child(1) { width: 58px; }
+  .prog-disc td:nth-child(1) { width: auto; }
+  .program-table td.prog-name { width: auto; }
+  .program-table td.prog-links { width: 130px; white-space: normal; padding-left: 0; }
+  .prog-links .pbtn { display: flex; width: 124px; padding: 0 8px; margin: 0 0 6px auto; }
+  .prog-links .pbtn:last-child { margin-bottom: 0; }
+  .prog-links .pbtn-none { display: none; }
+}
+/* Онлайн техники на телефоне и планшете: результат до попыток/высот (на планшете после команды), выделен подложкой (Дима 14.12.2026) */
+.ol-table .res-first { display: none; }
+.ol-table .res-first, .ol-table .res-end, .ol-table .res-hl { background: #EDEDFA; color: var(--navy); white-space: nowrap; text-align: center; }
+.ol-table th.res-first, .ol-table th.res-end, .ol-table th.res-hl { background: #E2E2F6; }
+.ol-table tr.live-row-now .res-first, .ol-table tr.live-row-now .res-end { background: #E2E2F6; }
+@media (max-width: 1100px) {
+  .ol-table:not(.ol-track) .res-first { display: table-cell; }
+  .ol-table:not(.ol-track) .res-end { display: none; }
+}
 .ol-combined td.ol-live-cell { background: #FFF4DC; }
 .ol-combined td.c, .ol-combined th.c { text-align: center; }
 /* Командные результаты (команды × виды) */

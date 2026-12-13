@@ -158,14 +158,26 @@
 {% endfor %}
 {% elif tab == 'program' %}
 <section class="card stack">
+  {% if program_days %}
+  <nav class="seg-toggle" aria-label="Вид программы"><a href="?tab=program" class="{% if program_view == 'day' %}on{% endif %}">По дням</a><a href="?tab=program&amp;view=disc" class="{% if program_view == 'disc' %}on{% endif %}">По видам</a></nav>
+  {% endif %}
+  {% if program_view == 'disc' %}
+  {% for g in program_events %}
+    <h2 class="prog-ev"><a href="{{ g.page }}">{{ g.event.discipline.name }}</a> <span class="muted">{{ g.event.get_sex_display }} · {{ g.event.age_group }}</span></h2>
+    <table class="list program-table prog-disc">
+      {% for r in g.rows %}<tr><td class="prog-name">{{ r.label|default:"" }}<div class="muted small show-sm">{% if r.day %}{{ r.day|date:"j E, D" }}{% endif %}{% if r.start %} · {{ r.start|time:"H:i" }}{% endif %}</div></td><td class="hide-sm">{% if r.day %}{{ r.day|date:"j E, D" }}{% endif %}</td><td class="mono hide-sm">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td class="prog-links">{% include "competitions/_program_links.html" %}</td></tr>{% endfor %}
+    </table>
+  {% endfor %}
+  {% else %}
   {% for day, rows in program_days.items %}
     <h2>{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
     <table class="list program-table">
-      {% for r in rows %}<tr><td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td>{{ r.event.discipline.name }}{% if r.event.age_group.category != "SEN" %} <b class="age-tag">{{ r.event.age_group.category }}</b>{% endif %}{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}</td><td>{{ r.event.get_sex_display }}</td><td>{{ r.event.age_group }}</td><td class="muted">{% if r.event.standard %}норматив {{ r.event.standard }}{% endif %}</td></tr>{% endfor %}
+      {% for r in rows %}<tr><td class="mono">{% if r.start %}{{ r.start|time:"H:i" }}{% endif %}</td><td class="prog-name">{{ r.event.discipline.name }}{% if r.event.age_group.category != "SEN" %} <b class="age-tag">{{ r.event.age_group.category }}</b>{% endif %}{% if r.label %} <i class="muted">· {{ r.label }}</i>{% endif %}<div class="muted small show-sm">{{ r.event.get_sex_display }} · {{ r.event.age_group }}{% if r.event.standard %} · норматив {{ r.event.standard }}{% endif %}</div></td><td class="hide-sm">{{ r.event.get_sex_display }}</td><td class="hide-sm">{{ r.event.age_group }}</td><td class="muted hide-sm">{% if r.event.standard %}норматив {{ r.event.standard }}{% endif %}</td><td class="prog-links">{% include "competitions/_program_links.html" %}</td></tr>{% endfor %}
     </table>
   {% empty %}
     <div>Программа пока не опубликована.</div>
   {% endfor %}
+  {% endif %}
 </section>
 {% else %}
 <section class="card">

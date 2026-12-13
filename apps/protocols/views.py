@@ -303,9 +303,13 @@ def publish_start(request, competition_id):
     return redirect("protocols:start", competition_id=competition.pk)
 
 
-def public_start_days(competition) -> dict:
-    """Опубликованный старт по дням: вид, забеги, дорожка или порядок, номер, спортсмен, принадлежность."""
-    heats = (Heat.objects.filter(event__competition=competition)
+def public_start_days(competition, event=None) -> dict:
+    """Опубликованный старт по дням: вид, забеги, дорожка или порядок, номер, спортсмен, принадлежность.
+    event — только один вид (страница вида)."""
+    heats = Heat.objects.filter(event__competition=competition)
+    if event is not None:
+        heats = heats.filter(event=event)
+    heats = (heats
              .select_related("event__discipline", "event__age_group", "event__competition")
              .prefetch_related("entries__athlete__region", "entries__athlete__region2", "entries__athlete__school",
                                "entries__entry_row")
