@@ -90,3 +90,48 @@ def test_start_shows_national_meet_record_and_season_leader_always(admin_client,
     labels = [r["label"] for r in block["recs"]]
     assert labels[0].startswith("Рекорд РБ") and labels[-1] == "Лидер сезона"
     assert result_doc.meet_record_label(comp) in labels and len(labels) == 3
+
+
+def test_start_collection_download_checks_freshness_in_background_once_a_minute(admin_client, client, comp,
+                                                                                  monkeypatch):
+    """Скачивание сборника стартовых не сверяет все забеги (2,5–3,5 с на сервере): сверка в фоне, раз в минуту."""
+    from django.core.cache import cache
+
+    from apps.protocols import views
+
+    monkeypatch.setattr(views, "render_start", lambda *a, **k: b"%PDF-start")
+    comp.published = True
+    comp.save()
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    admin_client.post(reverse("protocols:publish_start", args=[comp.pk]))
+    comp.refresh_from_db()
+    published.build_start(comp)
+    cache.delete(f"sl-check:{comp.pk}")
+    monkeypatch.setattr(published, "start_collection_hash",
+                        lambda c: (_ for _ in ()).throw(AssertionError("сверка в запросе")))
+    scheduled = []
+    monkeypatch.setattr(published, "schedule", scheduled.append)
+    url = reverse("protocols:public_start_collection", args=[comp.pk])
+    for _ in range(3):
+        response = client.get(url)
+        assert response.status_code == 200 and b"".join(response.streaming_content) == b"%PDF-start"
+    assert scheduled == [comp.pk]
+
+
+def test_tabs_follow_competition_stage_participants_then_start_then_only_pdf(admin_client, client, comp):
+    """«Участники» до публикации стартовых, потом «Стартовые», после утверждения всех видов вкладки нет."""
+    from django.utils import timezone
+
+    comp.published = True
+    comp.save()
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    page = reverse("competitions:detail", args=[comp.pk])
+    html = client.get(page).content.decode()
+    assert "?tab=entered" in html and "?tab=start" not in html
+    admin_client.post(reverse("protocols:publish_start", args=[comp.pk]))
+    html = client.get(page).content.decode()
+    assert "?tab=entered" not in html and "?tab=start" in html
+    comp.events.filter(heats__isnull=False).update(results_official_at=timezone.now())
+    html = client.get(page).content.decode()
+    assert "?tab=entered" not in html and "?tab=start" not in html
+    assert client.get(page, {"tab": "start"}).status_code == 200                 # старые ссылки работают

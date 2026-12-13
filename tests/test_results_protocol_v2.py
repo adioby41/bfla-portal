@@ -78,7 +78,7 @@ def test_public_protocol_only_for_confirmed_events(db, admin_client, client, com
     assert client.get(url).status_code == 404
     info = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
     assert reverse("protocols:public_collection", args=[comp.pk]) not in info
-    assert "Официальный протокол" not in client.get(reverse("competitions:detail", args=[comp.pk]),
+    assert "Итоговый протокол" not in client.get(reverse("competitions:detail", args=[comp.pk]),
                                                     {"tab": "results"}).content.decode()
     assert published.build_competition(comp) == 2           # вид и сборник
     assert published.build_competition(comp) == 0           # ничего не поменялось: не пересобирает
@@ -97,7 +97,7 @@ def test_public_protocol_only_for_confirmed_events(db, admin_client, client, com
     assert "Итоговые протоколы" in info and " KB<" in info and url not in info     # одна общая плитка
     assert reverse("protocols:public_collection", args=[comp.pk]) in info
     results = client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "results"}).content.decode()
-    assert "Официальные результаты" in results and "Официальный протокол" in results and url in results
+    assert "Официальные результаты" in results and "Итоговый протокол" in results and url in results and f"{url}?view=1" in results
     assert client.get(reverse("protocols:public_collection", args=[comp.pk])).status_code == 200
     # утверждение снято: файл вида убирается
     admin_client.post(reverse("protocols:confirm", args=[run.pk]), {"action": "withdraw"})
@@ -269,3 +269,17 @@ def test_status_notes_dq_rule_and_medical_withdrawal():
     assert status_note_text("", "спр") == ""
     item = SimpleNamespace(result="DNF", status="DNF", status_note="спр", record=False)
     assert "DNF" in result_cell(item) and "(спр)" in result_cell(item)
+
+
+def test_view_param_opens_protocol_in_browser(client, monkeypatch):
+    """?view=1 — открыть PDF в браузере (значок «глаз»), без него — скачать."""
+    from types import SimpleNamespace
+
+    from django.test import RequestFactory
+
+    from apps.protocols import views
+
+    row = SimpleNamespace(name="X.pdf", file=SimpleNamespace(open=lambda mode: __import__("io").BytesIO(b"%PDF")))
+    rf = RequestFactory()
+    assert views._published_file_response(row, rf.get("/x", {"view": "1"}))["Content-Disposition"].startswith("inline")
+    assert views._published_file_response(row, rf.get("/x"))["Content-Disposition"].startswith("attachment")

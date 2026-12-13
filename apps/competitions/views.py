@@ -71,11 +71,20 @@ def home(request):
 
 def entered_by_event(competition: Competition) -> list[dict]:
     """Заявленные по видам: вид, сколько человек и список с годом рождения, принадлежностью, PB и SB."""
+    from django.db.models import Prefetch
+
+    from apps.athletes.models import PersonalBest, SeasonBest
+
+    # PB и SB только по видам соревнования и его сезону: все рекорды всех лет у сотен людей — секунда на вкладку
+    disciplines = competition.events.values("discipline_id")
     rows = (
         EntryRow.entered(competition)
-        .select_related("athlete__region", "athlete__region2", "athlete__school", "event__discipline",
-                        "event__age_group")
-        .prefetch_related("athlete__personalbests", "athlete__seasonbests")
+        .select_related("region", "region2", "athlete__region", "athlete__region2", "athlete__school",
+                        "event__discipline", "event__age_group")
+        .prefetch_related(
+            Prefetch("athlete__personalbests", queryset=PersonalBest.objects.filter(discipline_id__in=disciplines)),
+            Prefetch("athlete__seasonbests", queryset=SeasonBest.objects.filter(
+                discipline_id__in=disciplines, season=competition.start_date.year)))
         .order_by("event__start_at", "event__discipline__sort_order", "event_id", "athlete__last_name")
     )
     groups: dict[int, dict] = {}
@@ -149,7 +158,16 @@ def _render_results(competition, official) -> str:
 
     from apps.protocols.services.result_doc import order_key, status_note_text
 
+    from apps.protocols.views import public_start_days
+
     ready = ready_events(competition)
+    # Стартовый список под результатами вида, как у WA (Дима 14.12.2026): вкладка «Стартовые» после утверждения
+    # всех видов скрыта, а состав забегов остаётся виден здесь.
+    starts: dict = {}
+    if competition.start_published_at:
+        for blocks in public_start_days(competition).values():
+            for block in blocks:
+                starts.setdefault(block["event"].pk, []).append(block)
     heats = team_standings.competition_heats(competition)     # все забеги соревнования за пару запросов
     overall = {}                                               # итог вида считается один раз: и для блоков, и для зачёта
     results_blocks = []
@@ -161,7 +179,8 @@ def _render_results(competition, official) -> str:
             item.status_extra = status_note_text(item.status, item.status_note)
         if rows:
             results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
-                                   "has_wind": any(i.wind is not None for i in rows)})
+                                   "has_wind": any(i.wind is not None for i in rows),
+                                   "start_blocks": starts.get(event.pk, [])})
     from apps.protocols.views import _team_matrix
 
     return render_to_string("competitions/_results.html", {
@@ -185,6 +204,11 @@ def detail(request, pk):
     events = competition.events.select_related("discipline", "age_group")
 
     show_entered = competition.entries_public or competition.status() != "open" or is_organizer(request.user)
+    # Вкладки по ходу соревнования (Дима 14.12.2026): «Участники» до публикации стартовых, потом «Стартовые»;
+    # когда утверждены все виды, остаётся только PDF стартовых на «Информации». Старые ссылки ?tab= работают.
+    entered_tab = not competition.start_published_at
+    start_tab = bool(competition.start_published_at) and competition.events.filter(
+        heats__isnull=False, results_official_at__isnull=True).exists()
     entered = []
     if tab == "entered" and show_entered:
         entered = entered_by_event(competition)
@@ -280,6 +304,8 @@ def detail(request, pk):
         "program_days": program_days,
         "entered": entered,
         "show_entered": show_entered,
+        "entered_tab": entered_tab,
+        "start_tab": start_tab,
         "organization": organization,
         "my_entry": my_entry,
         "teams": teams,
@@ -330,15 +356,24 @@ def callroom_pdf(request, pk):
     organizer = is_organizer(request.user)
     if competition.callroom_published_at is None and not organizer:
         raise Http404("Расписание call room ещё не опубликовано")
-    events = competition.events.select_related("discipline", "age_group").prefetch_related("heats")
-    context = {"competition": competition, "days": callroom.by_day(competition, events), "pdf": True,
-               "draft": competition.callroom_published_at is None}
-    template = "competitions/callroom_pdf.html"
-    try:
-        content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
-    except PdfUnavailable:
-        context["pdf"] = False
-        return render(request, template, context)
+    # Публике готовый PDF из кеша на 5 минут: WeasyPrint на каждое скачивание — секунды процессора.
+    # Организатор видит предпросмотр всегда свежим.
+    from django.core.cache import cache
+
+    key = f"callroom-pdf:{competition.pk}:{competition.callroom_published_at and competition.callroom_published_at.timestamp()}"
+    content = None if organizer else cache.get(key)
+    if content is None:
+        events = competition.events.select_related("discipline", "age_group").prefetch_related("heats")
+        context = {"competition": competition, "days": callroom.by_day(competition, events), "pdf": True,
+                   "draft": competition.callroom_published_at is None}
+        template = "competitions/callroom_pdf.html"
+        try:
+            content = render_pdf(template, context, base_url=request.build_absolute_uri("/"))
+        except PdfUnavailable:
+            context["pdf"] = False
+            return render(request, template, context)
+        if not organizer:
+            cache.set(key, content, 300)
     response = HttpResponse(content, content_type="application/pdf")
     response["Content-Disposition"] = "inline; filename*=UTF-8''callroom.pdf"
     return response

@@ -51,3 +51,24 @@ def test_secretary_edits_publishes_and_public_tile_appears(db, admin_client, cli
     admin_client.post(url, {"action": "unpublish"})
     assert client.get(reverse("competitions:callroom_pdf", args=[comp.pk])).status_code == 404
     assert client.post(url, {"action": "publish"}).status_code in (302, 403)
+
+
+def test_public_callroom_pdf_rendered_once_then_from_cache(db, admin_client, client, comp, monkeypatch):
+    """Публика получает PDF call room из кеша: WeasyPrint не запускается на каждое скачивание."""
+    from django.core.cache import cache
+
+    from apps.protocols.services import pdf
+
+    _timed(comp)
+    comp.published = True
+    comp.save()
+    admin_client.post(reverse("competitions:callroom_edit", args=[comp.pk]), {"action": "publish"})
+    cache.clear()
+    calls = []
+    monkeypatch.setattr(pdf, "render_pdf", lambda *a, **k: calls.append(1) or b"%PDF-callroom")
+    url = reverse("competitions:callroom_pdf", args=[comp.pk])
+    for _ in range(3):
+        assert client.get(url).content == b"%PDF-callroom"
+    assert len(calls) == 1
+    admin_client.get(url)                                                          # организатор: всегда свежий
+    assert len(calls) == 2

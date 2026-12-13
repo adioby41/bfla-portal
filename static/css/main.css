@@ -877,6 +877,30 @@ a.jg-stat:hover { background: #2C2D6B; }
 .official-bar .ok { color: #1F8A4C; font-weight: 600; }
 .official-bar .when { color: #6B6B7B; font-size: 14px; flex: 1; }
 .official-bar .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 38px; padding: 0 16px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; }
+/* Ссылки на протоколы вида как у WA: название, «открыть» (глаз) и «скачать» (стрелка) */
+.official-bar .doc-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.doc-link { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--navy); }
+.doc-link > span { margin-right: 4px; }
+.doc-link a { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--gold); color: var(--navy); }
+.doc-link a:hover { background: #E2B24F; }
+/* Стартовый список под результатами вида */
+details.sub-start { margin: 12px 0 4px; }
+details.entered-event details.sub-start > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 14px; background: #F3F4FB; border-radius: 12px; color: var(--navy); font-weight: 600; }
+details.entered-event details.sub-start > summary::before { content: none; }
+details.entered-event details.sub-start > summary::after { content: "▾"; color: #3A3BA8; }
+details.entered-event details.sub-start[open] > summary::after { content: "▴"; }
+/* Телефон: принадлежность под фамилией, отдельная колонка не уезжает за край (Дима 14.12.2026) */
+.aff-m { display: none; }
+@media (max-width: 640px) {
+  table.list.results-fixed { min-width: 0; table-layout: auto; width: 100%; }
+  table.list.results-fixed col { width: auto !important; }
+  table.list.results-fixed td.mono { white-space: nowrap; overflow-wrap: normal; }
+  table.list.results-fixed td.sticky-col { width: 100%; }
+  .results-fixed .col-aff, .pub-start .col-aff { display: none; }
+  .results-fixed .aff-m, .pub-start .aff-m { display: block; font-size: 13px; color: #6B6B7B; margin-top: 2px; }
+  .results-fixed td.sticky-col, .pub-start td.sticky-col { white-space: normal; }
+}
 .ol-combined td.ol-live-cell { background: #FFF4DC; }
 .ol-combined td.c, .ol-combined th.c { text-align: center; }
 /* Командные результаты (команды × виды) */

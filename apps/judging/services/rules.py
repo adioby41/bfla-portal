@@ -358,7 +358,9 @@ def path_for(slug: str) -> Path | None:
     return p if p.is_file() else None
 
 
-@lru_cache(maxsize=64)
+# Документов 132: при maxsize=64 каждый проход по каталогу вытеснял сам себя и разбирал все файлы заново
+# (страница «Правила» 0,6–3,9 с). Держим все, с запасом.
+@lru_cache(maxsize=512)
 def _load(slug: str, mtime: float) -> Doc:
     meta, body = parse((RULES_DIR / f"{slug}.md").read_text(encoding="utf-8"))
     r = _Renderer(slug)

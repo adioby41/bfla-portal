@@ -102,6 +102,7 @@ def start_events(competition) -> list:
     if not competition.start_published_at:
         return []
     return list(competition.events.select_related("discipline", "age_group", "competition")
+                .prefetch_related("heats__entries__entry_row")  # start_hash: без этого запрос на каждый забег и участника
                 .filter(heats__isnull=False).distinct().order_by("start_at", "lynx_number", "pk"))
 
 
