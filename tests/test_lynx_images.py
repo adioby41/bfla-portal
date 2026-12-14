@@ -71,3 +71,15 @@ def test_finish_image_to_run_and_refusals(db, client, comp):
     comp.save()
     r = _post(client, key, "finish", "003-1-02.jpg")
     assert r.status_code == 403 and r.json()["retry"] is True
+
+
+def test_vertical_jump_frame_is_skipped_not_retried(db, client, comp):
+    """Высота/шест: попытки по высотам, номер попытки из имени не однозначен. Портал отвечает skipped,
+    чтобы Сборщик не повторял кадр до конца дня."""
+    _setup(comp)
+    _feed(ingest.Router(), 2001, "fieldlynx_stream_field_events.bin")
+    hj = LiveAttempt.objects.filter(event_no=13, height__gt=0).first()
+    assert hj is not None
+    key = ingest_key.issue(comp)
+    r = _post(client, key, "field", f"013-{hj.round}-01_{hj.bib}_2.jpg")
+    assert r.status_code == 200 and r.json()["status"] == "skipped"

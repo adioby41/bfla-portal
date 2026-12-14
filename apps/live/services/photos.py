@@ -10,15 +10,6 @@ from apps.protocols.models import Heat
 from apps.protocols.services.naming import event_titles
 
 
-def top3(run, bibs=None) -> list[dict]:
-    """Первые трое забега для наложения на фотофиниш: место, имя, команда, время как в протоколе, реакция."""
-    from .board import _time_text
-
-    shown = ingest.run_display(run, bibs)
-    return [{"place": r["place"], "name": r["name"], "team": r["team"], "time": _time_text(r["time"], run.event),
-             "reaction": r.get("reaction") or ""} for r in shown["top3"]]
-
-
 def _heat_labels(events) -> dict:
     """(вид, круг, номер забега) → подпись «Финал, забег 2» / «Забег 2»."""
     out = {}
@@ -56,8 +47,7 @@ def competition_photos(competition, events=None) -> dict:
             rnd = rounds[(event.pk, run.heat)][0]          # у вида один круг: номер круга из Lynx не важен
         label = labels.get((event.pk, rnd, run.heat)) or f"Забег {run.heat}"
         out.setdefault(event.pk, {"finish": [], "fouls": []})["finish"].append(
-            {"label": label, "url": run.photo.url, "title": f"{titles[event.pk]}, {label.lower()}",
-             "top": top3(run, bibs)})
+            {"label": label, "url": run.photo.url, "title": f"{titles[event.pk]}, {label.lower()}"})
     from apps.athletes.models import Athlete
 
     people = Athlete.objects.in_bulk([bibs[a.bib] for a in fouls if a.bib in bibs])

@@ -463,17 +463,6 @@ def _attempt_cells(item: HeatEntry) -> list[dict]:
     return out
 
 
-def _photo_overlay(run, event, label: str, bibs: dict) -> dict:
-    """Подпись и топ-3 для наложения на фотофиниш забега."""
-    if run is None or not run.photo:
-        return {}
-    from apps.protocols.services.naming import event_titles
-
-    from .photos import top3
-
-    return {"photo_title": f"{event_titles(event)[0]}, {(label or 'забег').lower()}", "photo_top": top3(run, bibs)}
-
-
 def _attach_fouls(rows: list[dict], index, event, round_no: int) -> None:
     """Официальные попытки берутся из протокола, а кадры заступов лежат у онлайн-попыток Lynx: подставляем по номеру."""
     if not index.fouls or not event.lynx_number:
@@ -781,7 +770,7 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                 run = runs[number]
                 blocks.append({"heat": None, "label": f"Забег {number}", "rows": _live_run_rows(run, [], bibs),
                                "run": run, "wind": run.wind, "live": True, "start": None,
-                               "photo": run.photo.url if run.photo else "", **_photo_overlay(run, event, f"Забег {number}", bibs)})
+                               "photo": run.photo.url if run.photo else ""})
             for heat in in_round:
                 run = runs.get(heat.number)
                 if official:
@@ -803,8 +792,7 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                 blocks.append({"heat": heat, "label": heat.label, "rows": rows, "run": run, "wind": wind_text,
                                "live": (run is not None or heat.pk in manual_heats) and not official,
                                "start": heat.start_at,
-                               "photo": run.photo.url if run is not None and run.photo else "",
-                               **_photo_overlay(run, event, heat.label, bibs)})
+                               "photo": run.photo.url if run is not None and run.photo else ""})
         for b in blocks:
             b["has_results"] = any(r["result"] or r["reaction"] for r in b["rows"])
             # ветер только числом: «ВЕТЕР НЕ ИЗМЕРЯЛСЯ» и пустое не показываем

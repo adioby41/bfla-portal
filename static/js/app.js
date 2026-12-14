@@ -59,9 +59,9 @@ document.addEventListener("DOMContentLoaded", function () {
     dlg = document.createElement("dialog");
     dlg.className = "photo-view";
     dlg.innerHTML = '<div class="pv-bar"><span class="pv-cap"></span><span class="pv-n mono"></span>' +
-      '<button type="button" class="pv-ovt" aria-pressed="true">Подписи</button><button type="button" class="pv-zoom">1:1</button><a class="pv-orig" target="_blank" rel="noopener">Оригинал</a>' +
+      '<button type="button" class="pv-zoom">1:1</button><a class="pv-orig" target="_blank" rel="noopener">Оригинал</a>' +
       '<button type="button" class="pv-x" aria-label="Закрыть">✕</button></div>' +
-      '<div class="pv-body"><button type="button" class="pv-prev" aria-label="Предыдущий">‹</button><div class="pv-scroll"><div class="pv-frame"><img alt=""><div class="pv-ovh"></div></div></div>' +
+      '<div class="pv-body"><button type="button" class="pv-prev" aria-label="Предыдущий">‹</button><div class="pv-scroll"><div class="pv-frame"><img alt=""></div></div>' +
       '<button type="button" class="pv-next" aria-label="Следующий">›</button></div>';
     document.body.appendChild(dlg);
     img = dlg.querySelector("img");
@@ -72,10 +72,6 @@ document.addEventListener("DOMContentLoaded", function () {
       this.textContent = full ? "По размеру" : "1:1";
       fit();
     };
-    dlg.querySelector(".pv-ovt").onclick = function () {
-      var off = dlg.classList.toggle("pv-noov");
-      this.setAttribute("aria-pressed", off ? "false" : "true");
-    };
     dlg.querySelector(".pv-prev").onclick = function () { show(pos - 1); };
     dlg.querySelector(".pv-next").onclick = function () { show(pos + 1); };
     dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.classList.contains("pv-body")) dlg.close(); });
@@ -84,7 +80,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (e.key === "ArrowRight") show(pos + 1);
     });
   }
-  // Рамка снимка задаётся явно: наложение меряется от её ширины (cqw), а у такой рамки ширина не берётся от картинки
+  // Рамка снимка задаётся явно: «По размеру» вписывает снимок в экран, «1:1» — настоящий размер
   function fit() {
     var frame = dlg.querySelector(".pv-frame"), w = img.naturalWidth, h = img.naturalHeight;
     if (!w || !h) return;
@@ -102,9 +98,6 @@ document.addEventListener("DOMContentLoaded", function () {
     img.alt = a.dataset.caption || "Фото";
     cap.textContent = a.dataset.caption || "";
     dlg.querySelector(".pv-orig").href = a.getAttribute("href");
-    var holder = dlg.querySelector(".pv-ovh"), tpl = a.querySelector("template.pv-ov");
-    holder.innerHTML = "";
-    if (tpl) holder.appendChild(tpl.content.cloneNode(true));
     dlg.querySelector(".pv-n").textContent = list.length > 1 ? (i + 1) + " / " + list.length : "";
     dlg.querySelector(".pv-prev").hidden = i === 0;
     dlg.querySelector(".pv-next").hidden = i === list.length - 1;
