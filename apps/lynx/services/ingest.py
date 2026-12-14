@@ -382,8 +382,26 @@ def approve_run(run: LiveRun) -> dict:
     heat = Heat.objects.filter(event__competition=run.competition, event__lynx_number=run.event_no, round=run.round,
                                number=run.heat).select_related("event__discipline").first()
     if heat is None:
-        return {"applied": 0, "unmatched": [r["bib"] for r in run.rows], "no_heat": True}
-    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat=heat).select_related("entry_row") if e.entry_row.bib}
+        from apps.protocols.services import combined_parts
+
+        found = combined_parts.locate(run.competition, run.event_no)
+        if found is None:
+            return {"applied": 0, "unmatched": [r["bib"] for r in run.rows], "no_heat": True}
+        event, index = found                                 # вид многоборья (9401, 9402, …)
+        rows = [{"bib": r["bib"], "status": r["status"],
+                 "time": finish.FinishRow(None, "", None, None, "", "", r["time"], "").seconds if r.get("time") else None,
+                 "reaction": rif_service._decimal(r["reaction"]) if r.get("reaction") else None} for r in run.rows]
+        wind = None if run.competition.is_indoor else finish.FinishRun(False, "", run.wind, None, None, None).wind
+        res = combined_parts.apply_track_rows(event, index, rows, wind, "lynx", heat=run.heat)
+        if res["applied"]:
+            run.approved_at = timezone.now()
+            run.save(update_fields=["approved_at"])
+        return {**res, "no_heat": False}
+    from apps.protocols.services.start_lists import joint_heats
+
+    together = joint_heats(heat)                # общий старт нескольких видов: один забег в Lynx
+    entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat__in=together).select_related("entry_row")
+               if e.entry_row.bib}
     wind = None if run.competition.is_indoor else finish.FinishRun(
         False, "", run.wind, None, None, None).wind
     applied, unmatched = 0, []
@@ -414,7 +432,8 @@ def approve_run(run: LiveRun) -> dict:
         entry.save(update_fields=["status", "status_note", "result_value", "reaction", "wind", "thousandths"])
         applied += 1
     if applied:
-        results_apply.recompute_event(heat.event)
+        for h in together:
+            results_apply.recompute_event(h.event)
         run.approved_at = timezone.now()
         run.save(update_fields=["approved_at"])
     return {"applied": applied, "unmatched": unmatched, "no_heat": False}

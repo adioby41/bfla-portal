@@ -141,3 +141,15 @@ def test_hurdles_u16_boys_91cm_use_u18_norms():
     cat = ranks.implement_category("60сб", "M", "91,4 см")
     assert ranks.rank_for("60сб", "M", cat, D("9.22"), NEW) == "2"
     assert ranks.rank_for("60сб", "M", "U16", D("9.22"), NEW) == "3"
+
+
+def test_short_track_before_esk_2026_takes_better_of_stadium_and_short_track():
+    """ЧРБ в помещении 20.02.2026: 200 м 21,66 — МС по шорт-треку (новая ЕСК), хотя по стадиону старой КМС."""
+    from datetime import date
+    from decimal import Decimal
+
+    from apps.scoring.services import ranks
+
+    on = date(2026, 2, 20)
+    assert ranks.rank_for("200", "M", "SEN", Decimal("21.66"), on) == "КМС"
+    assert ranks.rank_for("200шт", "M", "SEN", Decimal("21.66"), on) == "МС"

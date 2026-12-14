@@ -206,8 +206,17 @@ def _online_version(request, pk, *args, **kwargs):
 def _event_tag(request, pk, event_id, *args, **kwargs):
     from .services import push
 
-    number = CompetitionEvent.objects.filter(pk=event_id, competition_id=pk).values_list("lynx_number", flat=True).first()
-    return push.event_tag(pk, event_id, number)
+    event = (CompetitionEvent.objects.filter(pk=event_id, competition_id=pk)
+             .select_related("discipline", "competition").first())
+    tag = push.event_tag(pk, event_id, event.lynx_number if event else None)
+    if event is not None and event.combined_lynx_from:
+        from apps.protocols.services import combined_parts
+
+        # многоборье: данные идут по номерам видов 9401, 9402, …
+        first = event.combined_lynx_from
+        tag += "|" + "|".join(push.event_tag(pk, event_id, n).rsplit(".", 1)[-1]
+                              for n in range(first, first + len(combined_parts.program(event))))
+    return tag
 
 
 @unchanged(_online_version)
@@ -260,6 +269,10 @@ def online_event(request, pk, event_id):
     pending = 0
     if event.lynx_number is not None and view["is_field"]:
         pending = ingest._live_filter(competition, event.lynx_number).filter(approved_at__isnull=True).count()
+    if event.discipline.group == "combined":
+        from apps.protocols.services import combined_parts
+
+        view["combined"] = combined_parts.live_standings(event)
     context = {**view, "competition": competition, "chosen": chosen, "is_secretary": can_manage(request.user, competition),
                "pending": pending, "now_blocks": [b for b in _now_blocks(competition)
                                                    if b["event"] is not None and b["event"].pk == event.pk]}

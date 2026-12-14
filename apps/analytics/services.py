@@ -274,6 +274,33 @@ def leaders(season: int, discipline_id: int, sex: str, group: str = "", region_i
             "implements": [(i, n) for i, n in implements]}
 
 
+TOP_WA_N = 10
+
+
+@cached("top_wa")
+def top_wa(season: int, sex: str, per_athlete: bool = True, n: int = TOP_WA_N) -> list[dict]:
+    """Топ-N результатов года по очкам WA, все виды вместе и все возрасты в одном списке (Дима, 14.12.2026).
+    Очки — только там, где таблица WA подходит: взрослый снаряд и барьеры, без ручного времени и попутного ветра > +2,0
+    (молот «длиннее нормы» и детские снаряды очков не получают). per_athlete — одна строка на спортсмена (лучший вид),
+    иначе спортсмен может стоять в топе несколькими видами."""
+    rows = [b for b in _all_bests(season, sex) if b.wa]
+    rows.sort(key=lambda b: (-b.wa, b.date))
+    out, seen = [], set()
+    for b in rows:
+        if per_athlete and b.athlete.pk in seen:
+            continue
+        seen.add(b.athlete.pk)
+        out.append({"wa": b.wa, "athlete": b.athlete, "group": GROUP_LABELS.get(b.group, b.group),
+                    "discipline": b.discipline.name, "result": b.result, "wind": b.wind, "date": b.date,
+                    "competition": b.competition, "rank": b.rank})
+        if len(out) >= n:
+            break
+    # общее место при равных очках
+    for i, r in enumerate(out):
+        r["place"] = out[i - 1]["place"] if i and out[i - 1]["wa"] == r["wa"] else i + 1
+    return out
+
+
 # --- 3. Спортсмен: прогрессия, очки по видам, место среди ровесников, сравнение -----------------------------------
 
 def progression(athlete: Athlete, discipline_id: int) -> dict:

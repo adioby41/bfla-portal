@@ -64,6 +64,9 @@ table.hunt .hunt-gap.better, table.hunt .hunt-gap.record { color: #2E9E6B; font-
     <label class="lbl">Другие виды <select class="field" name="d" onchange="this.form.submit()"><option value="">—</option>{% for x in disciplines %}<option value="{{ x.pk }}"{% if x.pk == d and discipline %} selected{% endif %}>{{ x.name }}</option>{% endfor %}</select></label>
   </form>
   {% endif %}
+  {% if tab == "top_wa" %}
+  <div class="row-gap"><a class="btn small{% if per_athlete %} dark{% endif %}" href="{% querystring per=None %}">Один лучший вид спортсмена</a><a class="btn small{% if not per_athlete %} dark{% endif %}" href="{% querystring per='all' %}">Все виды спортсмена</a></div>
+  {% endif %}
   {% if tab == "competitions" %}
   <div class="row-gap"><a class="btn small{% if not level %} dark{% endif %}" href="{% querystring level=None %}">Все уровни</a>{% for code, label in data.levels %}<a class="btn small{% if code == level %} dark{% endif %}" href="{% querystring level=code %}">{{ label }}</a>{% endfor %}</div>
   <div class="row-gap"><a class="btn small{% if not indoor %} dark{% endif %}" href="{% querystring indoor=None %}">Зал и стадион</a><a class="btn small{% if indoor == '1' %} dark{% endif %}" href="{% querystring indoor='1' %}">Зал</a><a class="btn small{% if indoor == '0' %} dark{% endif %}" href="{% querystring indoor='0' %}">Стадион</a></div>
@@ -133,6 +136,19 @@ document.addEventListener("DOMContentLoaded", function () {
   bar("ch-months", m.labels, [{label: "Стартов", data: m.counts}]);
 });
 </script>
+{% endif %}
+
+{% if tab == "top_wa" %}
+{% for label, rows in tops %}
+<section class="card stack">
+  <h2>Топ-10 по очкам WA · {{ season }} · {{ label|lower }}</h2>
+  {% if forloop.first %}<p class="muted small">Все виды и все возрасты в одном списке: юноши и юниоры попадают, если набрали очки. Очки World Athletics даются только за взрослый снаряд и взрослые барьеры, поэтому детские снаряды и молот «длиннее нормы» сюда не идут; ручное время и попутный ветер больше +2,0 тоже. {% if per_athlete %}У каждого спортсмена — его лучший вид.{% else %}Спортсмен может быть в списке несколькими видами.{% endif %}</p>{% endif %}
+  {% if rows %}
+  <div class="table-scroll"><table class="list results-table"><tr><th>#</th><th>Очки WA</th><th>Спортсмен</th><th>Группа</th><th>Регион</th><th>Вид</th><th>Результат</th><th>Дата</th><th class="wrap">Соревнование</th></tr>
+    {% for r in rows %}<tr><td class="mono">{{ r.place }}</td><td class="mono"><b>{{ r.wa }}</b></td><td><a href="{% url 'athletes:detail' r.athlete.pk %}">{{ r.athlete.full_name }}</a> <span class="muted small">{{ r.athlete.birth_date.year }}</span></td><td>{{ r.group }}</td><td>{{ r.athlete.region|default:"" }}</td><td>{{ r.discipline }}</td><td class="mono">{{ r.result }}{% if r.wind is not None %} <span class="muted small">({{ r.wind|stringformat:"+.1f" }})</span>{% endif %}</td><td class="mono">{{ r.date|date:"d.m.Y" }}</td><td class="wrap">{{ r.competition }}</td></tr>{% endfor %}</table></div>
+  {% else %}<p class="muted">За {{ season }} год результатов с очками WA нет.</p>{% endif %}
+</section>
+{% endfor %}
 {% endif %}
 
 {% if tab == "leaders" %}

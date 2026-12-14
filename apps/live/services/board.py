@@ -406,7 +406,38 @@ def _official_flags(bench, item: HeatEntry) -> list[str]:
     return flags
 
 
+def _masters_info(item: HeatEntry, competition) -> tuple[str, str]:
+    """Чемпионат ветеранов: группа участника («М60-64», вне конкурса «М30-34 в/к») и абсолютный результат."""
+    from apps.scoring.services import masters as M
+
+    event = item.heat.event
+    day = item.heat.start_at.date() if item.heat.start_at else competition.start_date
+    age = M.age_on(item.athlete.birth_date, day)
+    group = M.age_group(item.athlete.sex, age, competition.masters_min_age)
+    if group is None:
+        return "", ""
+    label = group.label + (" в/к" if group.out_of_competition else "")
+    graded = ""
+    if item.result_value is not None and not item.status:
+        from apps.protocols.services.masters_doc import STEP, graded_text
+
+        value = M.age_graded(item.result_value, M.factor(item.athlete.sex, event.discipline.code, age),
+                             event.discipline.lower_is_better, STEP)
+        graded = f"абс. {graded_text(value, event.discipline.lower_is_better)}" if value is not None else ""
+    return label, graded
+
+
 def _base_row(item: HeatEntry, competition, pbs, sbs) -> dict:
+    if competition.masters:
+        label, graded = _masters_info(item, competition)
+        row = _plain_row(item, competition, pbs, sbs)
+        row["team"] = " · ".join(p for p in (row["team"], label) if p)
+        row["abs"] = graded
+        return row
+    return _plain_row(item, competition, pbs, sbs)
+
+
+def _plain_row(item: HeatEntry, competition, pbs, sbs) -> dict:
     return {
         "position": item.position, "bib": item.entry_row.bib, "name": item.display_name, "item_id": item.pk,
         # участник без карточки: без ссылки на карточку и без звёздочки «Мои»

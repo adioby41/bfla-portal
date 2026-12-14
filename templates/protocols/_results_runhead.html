@@ -1,0 +1,6 @@
+<div class="runhead">
+  {% if bfla_uri %}<img class="l" src="{{ bfla_uri }}" alt="">{% endif %}
+  <div class="t"><b>{{ competition.name }}</b><span>{% if competition.venue %}{{ competition.venue }} · {% endif %}г.{{ competition.city }} · {{ dates }}</span></div>
+  <div class="evc"></div>
+  {% if logo_uri %}<img class="r" src="{{ logo_uri }}" alt="">{% endif %}
+</div>

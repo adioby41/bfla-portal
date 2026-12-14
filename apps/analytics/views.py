@@ -82,6 +82,10 @@ def analytics(request):
         ctx.update(hand=hand, impl=implement,
                    data=s.leaders(season, discipline_id, sex, group, region_id, hand=hand, implement=implement),
                    discipline=Discipline.objects.get(pk=discipline_id))
+    elif tab == "top_wa":
+        per_athlete = g.get("per") != "all"
+        ctx.update(per_athlete=per_athlete,
+                   tops=[(label, s.top_wa(season, code, per_athlete)) for code, label in SEXES])
     elif tab == "athlete":
         q = g.get("q", "").strip()
         a, b = _int(g.get("a")), _int(g.get("b"))
@@ -90,7 +94,9 @@ def analytics(request):
             qs = Athlete.objects.exclude(status=Athlete.Status.GUEST)
             for w in words:
                 qs = qs.filter(Q(last_name__icontains=w) | Q(first_name__icontains=w) | Q(last_name__icontains=w.capitalize()))
-            ctx["found"] = qs.select_related("region").order_by("last_name", "first_name")[:30]
+            from apps.athletes.services.visibility import public
+
+            ctx["found"] = public(qs, request.user).select_related("region").order_by("last_name", "first_name")[:30]
         ctx["q"] = q
         if a:
             athlete = Athlete.objects.select_related("region").filter(pk=a).first()

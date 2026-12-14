@@ -1,0 +1,27 @@
+{% extends "judging/layout.html" %}
+{% block title %}{{ doc.title }} · Правила · Портал БФЛА{% endblock %}
+{% block jg_rules %}on{% endblock %}
+{% block content %}
+<p class="jg-back"><a href="{% url 'judging:rules' %}">← Все правила и руководства</a>{% if group %} · {{ group }}{% endif %}</p>
+<div class="rb">
+  {% if doc.toc %}
+  <nav class="rb-toc" aria-label="Содержание">
+    <details open><summary>Содержание</summary>
+      <ol>{% for level, anchor, text in doc.toc %}<li class="l{{ level }}"><a href="#{{ anchor }}">{{ text }}</a></li>{% endfor %}</ol>
+    </details>
+  </nav>
+  {% endif %}
+  <article class="rb-page">
+    <header class="rb-cover">
+      <span class="org">{{ doc.org }}</span>
+      <h1>{{ doc.title }}</h1>
+      <span class="orig">{{ doc.original }}</span>
+      {% if doc.date and doc.date != "не указана" and doc.date != "без даты" %}<span class="date">{{ doc.date }}</span>{% endif %}
+      <i class="lines" aria-hidden="true"></i>
+    </header>
+    <p class="rb-disclaimer">Перевод неофициальный. При расхождении действует английский оригинал.</p>
+    <div class="rb-run" aria-hidden="true">{{ doc.org|upper }} · {{ doc.title|upper }}</div>
+    <div class="rb-body">{{ doc.html|safe }}</div>
+  </article>
+</div>
+{% endblock %}

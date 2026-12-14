@@ -1,0 +1,17 @@
+{# Раздел «Протоколы и номера» #}
+<section class="card stack set-sec" id="set-protocol">
+  <h2>Протоколы и номера</h2>
+  <div class="form-grid cols-3">
+    {% include "competitions/manage/_field.html" with field=form.affiliation_mode %}
+    {% include "competitions/manage/_field.html" with field=form.bib_from %}
+    {% include "competitions/manage/_field.html" with field=form.bib_to %}
+    {% if full %}{% include "competitions/manage/_field.html" with field=form.file_code %}{% endif %}
+    {% if full %}{% include "competitions/manage/_field.html" with field=form.meet_records %}{% endif %}
+  </div>
+  {% if full %}
+  <div class="imgfields">
+    {% include "competitions/manage/_image_field.html" with field=form.protocol_logo current=competition.protocol_logo specs=logo_specs %}
+    {% include "competitions/manage/_image_field.html" with field=form.partners_image current=competition.partners_image specs=partners_specs %}
+  </div>
+  {% endif %}
+</section>

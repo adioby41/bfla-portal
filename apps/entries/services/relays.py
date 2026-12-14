@@ -53,7 +53,7 @@ def eligible(entry: Entry, event: CompetitionEvent) -> list[Athlete]:
 
 def squad(entry: Entry, event: CompetitionEvent) -> list[EntryRow | None]:
     rows = list(entry.active_rows().filter(event=event, relay_leg__isnull=False).select_related("athlete"))
-    return [next((r for r in rows if r.relay_leg == n), None) for n in range(1, SIZE + 1)]
+    return [next((r for r in rows if r.relay_leg == n), None) for n in range(1, event.discipline.relay_size + 1)]
 
 
 def status(entry: Entry, event: CompetitionEvent) -> str:
@@ -65,9 +65,10 @@ def status(entry: Entry, event: CompetitionEvent) -> str:
 
 
 def squad_error(event: CompetitionEvent, athletes: list[Athlete]) -> str:
-    """Что не так с составом: ровно 4 разных человека, у смешанной 2 мужчины и 2 женщины."""
-    if len({a.pk for a in athletes}) != SIZE:
-        return f"В эстафете 4 человека, сейчас {len(athletes)}"
+    """Что не так с составом: ровно 4 разных человека (в шведской 600+400+200 — 3), у смешанной 2 мужчины и 2 женщины."""
+    size = event.discipline.relay_size
+    if len({a.pk for a in athletes}) != size:
+        return f"В эстафете {size} человека, сейчас {len(athletes)}"
     if event.sex == "X" and sum(a.sex == "M" for a in athletes) != 2:
         return "Смешанная эстафета: 2 мужчины и 2 женщины"
     return ""
@@ -80,7 +81,7 @@ def save(entry: Entry, event: CompetitionEvent, athletes: list[Athlete]) -> None
         for n, athlete in enumerate(athletes, 1):
             EntryRow.objects.create(
                 entry=entry, athlete=athlete, event=event, relay_team=1, relay_leg=n,
-                participation=EntryRow.Participation.TEAM if entry.competition.team_scoring
+                participation=EntryRow.Participation.TEAM if checks.entry_can_team(entry)
                 else EntryRow.Participation.PERSONAL,
                 status=EntryRow.Status.DRAFT)
 

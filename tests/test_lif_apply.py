@@ -67,3 +67,47 @@ def test_upload_lif_view_and_access(admin_client, client, comp):
     assert item.result == "6.70" and item.place == 1
     assert "Результаты и реакции из Lynx" not in admin_client.get(reverse("protocols:start", args=[comp.pk])).content.decode()   # блок убран со страницы старта
     assert client.post(url, {}).status_code in (302, 403)  # без входа и без прав нельзя
+
+
+def test_joint_start_one_lynx_heat_results_split_by_event(admin_client, comp):
+    """Общий старт (ходьба мужчины и женщины): в Lynx один забег основного вида, результаты по видам."""
+    from datetime import date
+
+    from apps.accounts.models import Region
+    from apps.athletes.models import Athlete
+    from apps.competitions.models import CompetitionEvent, Discipline
+    from apps.entries.models import Entry, EntryRow
+    from apps.protocols.services.start_lists import competition_evt
+
+    run60 = comp.events.get(discipline__code="run-60")
+    women = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="run-60"),
+                                            age_group=run60.age_group, sex="F", start_at=run60.start_at)
+    entry = Entry.objects.filter(competition=comp, status=Entry.Status.SUBMITTED).first()
+    for i in range(2):
+        a = Athlete.objects.create(last_name=f"Ходок{i}", first_name="Анна", sex="F", birth_date=date(2001, 1, 1 + i),
+                                   region=Region.objects.get(name=entry.organization.region.name))
+        EntryRow.objects.create(status="pending", entry=entry, athlete=a, event=women)
+    page = admin_client.get(reverse("protocols:event", args=[women.pk])).content.decode()
+    assert "Общий старт с" in page
+    admin_client.post(reverse("protocols:set_joint", args=[women.pk]), {"joint_with": run60.pk})
+    women.refresh_from_db()
+    assert women.joint_with == run60
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    women.refresh_from_db()
+    run60.refresh_from_db()
+    evt = competition_evt(comp)
+    starts = [line.split(",")[0] for line in evt.splitlines() if line and not line.startswith(",")]
+    assert str(women.lynx_number) not in starts and "Ходок0" in evt     # женщины в забеге мужчин, отдельно нет
+
+    heat = run60.heats.order_by("number").first()
+    man = HeatEntry.objects.filter(heat=heat).select_related("entry_row").first()
+    w = list(HeatEntry.objects.filter(heat__event=women).select_related("entry_row").order_by("pk"))
+    assert w[0].heat.number == heat.number
+    rows = [f"1,{man.entry_row.bib},1,X,Y,Br,6.912,,,0.152,,,M",
+            f"2,{w[1].entry_row.bib},2,X,Y,Br,7.300,,,0.150,,,F",
+            f"3,{w[0].entry_row.bib},3,X,Y,Br,7.400,,,0.150,,,F"]
+    report = apply_lif(comp, "001-1-01.lif", _lif(rows, ev=run60.lynx_number, rd=heat.round, ht=heat.number))
+    assert report.applied == 3
+    for x in w:
+        x.refresh_from_db()
+    assert (w[1].place, w[0].place) == (1, 2) and w[1].result_value == D("7.30")

@@ -28,6 +28,12 @@ def discipline_code(discipline) -> str:
     if code in _FIELD:
         return _FIELD[code]
     dist = discipline.distance_m
+    if discipline.group == "relay":                       # как у WA: 4X100, 4X400, 4X400MX
+        import re
+
+        m = re.search(r"(\d+)x(\d+)", code)
+        if m:
+            return f"{m[1]}X{m[2]}{'MX' if 'mix' in code else ''}{sh}"
     if dist:
         if discipline.group == "hurdles":
             return f"{dist}H"
@@ -44,6 +50,8 @@ def document_name(event, kind: str, number: int, version: int, heat_letter: str 
     sex = {"F": "W", "X": "X"}.get(event.sex, "M")
     heats = event.heats.all()
     rnd = "f" if all(h.round == Heat.Round.FINAL for h in heats) else "h"
+    if kind == ProtocolIssue.Kind.RESULTS and any(h.round == Heat.Round.FINAL for h in heats):
+        rnd = "f"                       # итоговый протокол вида с финалом: все круги в одном документе
     age = event.age_group.category if event.age_group.category != "SEN" else ""
     return f"AT-{discipline_code(d)}-{sex}-{rnd}-{age}-{heat_letter}--.{kind}{number}..v{version}"
 
@@ -52,8 +60,21 @@ def _hash(data) -> str:
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def content_key(event) -> str:
-    return _hash([[h.round, h.number, h.start_at, [[i.position, i.athlete_id, i.entry_row.bib]
+def content_key(event, kind: str = "") -> str:
+    """Состав забегов; у итогового протокола ещё и результаты: правка результата поднимает номер документа."""
+    results = kind == ProtocolIssue.Kind.RESULTS
+    parts = []
+    if results and event.discipline.group == "combined":
+        from ..models import CombinedPart
+
+        parts = list(CombinedPart.objects.filter(heat_entry__heat__event=event).order_by("heat_entry_id", "index")
+                     .values_list("heat_entry_id", "index", "code", "result", "status", "status_note", "wind",
+                                  "reaction", "points"))
+        parts = [[str(x) for x in p] for p in parts]
+    return _hash(parts + [[h.round, h.number, h.start_at, [[i.position, i.athlete_id, i.entry_row.bib]
+                                                  + ([i.result, i.place, i.status, i.status_note, str(i.wind),
+                                                      str(i.reaction), i.attempts, i.rank, i.record, i.meet_record,
+                                                      i.jump_off] if results else [])
                                                   for i in h.entries.all()]] for h in event.heats.all()])
 
 
@@ -64,7 +85,7 @@ def layout_key(competition) -> str:
 
 def issue(event, kind: str, user) -> dict:
     """Запись о выпуске: тот же состав и шапка дают тот же номер и время, изменения поднимают номер или версию."""
-    content, layout = content_key(event), layout_key(event.competition)
+    content, layout = content_key(event, kind), layout_key(event.competition)
     last = ProtocolIssue.objects.filter(event=event, kind=kind).order_by("-issued_at", "-pk").first()
     if last and last.content_hash == content and last.layout_hash == layout:
         record = last

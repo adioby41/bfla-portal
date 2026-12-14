@@ -42,9 +42,11 @@ class Heat(models.Model):
             return self.name
         if not event.multi_round:
             if self.is_field:
-                return f"Поток {self.number}" if event.heats.count() > 1 else ""
+                n = getattr(self, "event_heats", None)
+                return f"Поток {self.number}" if (event.heats.count() if n is None else n) > 1 else ""
             return f"Забег {self.number}"
-        many = event.heats.filter(round=self.round).count() > 1
+        n = getattr(self, "round_heats", None)
+        many = (event.heats.filter(round=self.round).count() if n is None else n) > 1
         if self.is_field:
             name = "Квалификация" if self.round != self.Round.FINAL else "Финал"
             return f"{name}, группа {self.number}" if many else name
@@ -71,6 +73,17 @@ class HeatEntry(models.Model):
 
     status = models.CharField("статус", max_length=3, choices=Status.choices, blank=True, default="")
     status_note = models.CharField("пункт правил", max_length=60, blank=True)
+
+    # Карточки (TR7.1, Дима 11.12.2026): жёлтая, вторая жёлтая с красной, красная. Пишутся в итоговом протоколе;
+    # жёлтая показывается в стартовых следующих видов соревнования
+    class Card(models.TextChoices):
+        NONE = "", "—"
+        YC = "YC", "жёлтая"
+        YRC = "YRC", "вторая жёлтая и красная"
+        RC = "RC", "красная"
+
+    card = models.CharField("карточка", max_length=3, choices=Card.choices, blank=True, default="")
+    card_rule = models.CharField("карточка: пункт правил", max_length=20, blank=True)
     result_value = models.DecimalField("результат", max_digits=10, decimal_places=3, null=True, blank=True)
     result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
     wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
@@ -108,7 +121,7 @@ class HeatEntry(models.Model):
         if not self.is_relay:
             return []
         rows = EntryRow.objects.filter(entry_id=self.entry_row.entry_id, event_id=self.entry_row.event_id,
-                                       relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
+                                       relay_team=self.entry_row.relay_team, relay_leg__isnull=False).select_related("athlete").order_by("relay_leg")
         return [r.athlete for r in rows]
 
     @property
@@ -126,6 +139,40 @@ class HeatEntry(models.Model):
 
     def __str__(self):
         return f"{self.position}: {self.athlete}"
+
+
+class CombinedPart(models.Model):
+    """Результат одного вида многоборья. Запись многоборья (HeatEntry вида-суммы) хранит сумму и итоговое место,
+    здесь — результат вида, ветер, очки по таблицам WA, сумма и место по сумме после этого вида."""
+
+    heat_entry = models.ForeignKey(HeatEntry, on_delete=models.CASCADE, related_name="combined_parts")
+    index = models.PositiveSmallIntegerField("номер вида в программе (с 1)")
+    code = models.CharField("вид", max_length=5)
+    status = models.CharField("статус", max_length=3, choices=HeatEntry.Status.choices, blank=True, default="")
+    status_note = models.CharField("пункт правил", max_length=60, blank=True)
+    result_value = models.DecimalField("результат", max_digits=10, decimal_places=3, null=True, blank=True)
+    result = models.CharField("результат (как в протоколе)", max_length=16, blank=True)
+    wind = models.DecimalField("ветер", max_digits=3, decimal_places=1, null=True, blank=True)
+    manual = models.BooleanField("ручной хронометраж", default=False)
+    reaction = models.DecimalField("реакция", max_digits=4, decimal_places=3, null=True, blank=True)
+    attempts = models.JSONField("серия попыток", default=list, blank=True,
+                                help_text="длина, метания: [{m, w}]; высота, шест: {высота: «XO»}")
+    points = models.PositiveSmallIntegerField("очки", null=True, blank=True)
+    total = models.PositiveIntegerField("сумма после вида", null=True, blank=True)
+    place = models.PositiveSmallIntegerField("место по сумме после вида", null=True, blank=True)
+    part_place = models.PositiveSmallIntegerField("место в виде", null=True, blank=True)
+    heat = models.PositiveSmallIntegerField("забег (беговые виды)", null=True, blank=True)
+    source = models.CharField("откуда", max_length=10, blank=True, help_text="lynx, lif или пусто (ввод)")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["heat_entry", "index"]
+        constraints = [models.UniqueConstraint(fields=["heat_entry", "index"], name="combined_part_unique")]
+        verbose_name = "вид многоборья"
+        verbose_name_plural = "виды многоборья"
+
+    def __str__(self):
+        return f"{self.heat_entry} · {self.index}. {self.code} {self.result}"
 
 
 class ProtocolIssue(models.Model):
@@ -215,3 +262,30 @@ class RoundDraft(models.Model):
 
     def __str__(self):
         return f"{self.event} · черновик {self.get_round_display()}"
+
+
+class PublishedProtocol(models.Model):
+    """Готовый PDF для публики, итоговый (RS) или стартовый (SL): вид (event) или весь сборник (event пусто).
+    Файл пересобирается, когда меняются результаты вида или шапка (source_hash)."""
+
+    competition = models.ForeignKey("competitions.Competition", on_delete=models.CASCADE,
+                                    related_name="published_protocols")
+    event = models.ForeignKey(CompetitionEvent, on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="published_protocols")
+    kind = models.CharField("вид документа", max_length=2, default="RS")    # RS итоговый, SL стартовый
+    name = models.CharField("имя файла", max_length=120)
+    file = models.FileField("PDF", upload_to="protocols/published/")
+    size = models.PositiveIntegerField("размер, байт", default=0)
+    source_hash = models.CharField(max_length=40)
+    created_at = models.DateTimeField("сформирован", auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["competition", "event", "kind"],
+                                               name="published_protocol_kind_unique"),
+                       models.UniqueConstraint(fields=["competition", "kind"], condition=models.Q(event__isnull=True),
+                                               name="published_collection_kind_unique")]
+        verbose_name = "опубликованный протокол"
+        verbose_name_plural = "опубликованные протоколы"
+
+    def __str__(self):
+        return self.name

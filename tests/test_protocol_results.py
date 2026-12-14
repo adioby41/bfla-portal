@@ -300,6 +300,7 @@ def test_active_dot_on_profile(db, client):
     from apps.athletes.models import ProtocolResult
     from apps.competitions.models import Discipline
     a = mk(dob=date(2000, 1, 1))
+    Athlete.objects.filter(pk=a.pk).update(wa_url="https://worldathletics.org/athletes/belarus/x-1")   # без результатов карточка публично скрыта
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert 'class="act-dot"' in page and "act-dot on" not in page                  # не выступал — серый
     ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="11.00",
@@ -310,6 +311,7 @@ def test_active_dot_on_profile(db, client):
 def test_current_coach_on_profile(db, client):
     from apps.athletes.models import Coach
     a = mk(dob=date(1997, 1, 9))
+    Athlete.objects.filter(pk=a.pk).update(wa_url="https://worldathletics.org/athletes/belarus/x-1")   # без результатов карточка публично скрыта
     old, new = Coach.objects.create(last_name="Мясников", first_name="Виктор"), Coach.objects.create(last_name="Веренич", first_name="Елена")
     a.coaches.add(old, new)
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
@@ -335,6 +337,7 @@ def test_registry_active_filter_and_dots(db, client):
     from django.utils import timezone
     from apps.competitions.models import Discipline
     a, b = mk(last="Действующий", dob=date(2000, 1, 1)), mk(last="Бывший", dob=date(1990, 1, 1))
+    Athlete.objects.filter(pk=b.pk).update(wa_url="https://worldathletics.org/athletes/belarus/x-1")   # без результатов карточка публично скрыта
     ProtocolResult.objects.create(athlete=a, discipline=Discipline.objects.get(code="run-100"), result="11.00",
                                   value=11, date=timezone.localdate() - timedelta(days=30), competition="Кубок")
     page = client.get(reverse("athletes:registry"), {"active": "1"}).content.decode()
@@ -362,6 +365,7 @@ def test_school_page_now_and_past(db, client):
     ProtocolResult.objects.create(athlete=now, discipline=Discipline.objects.get(code="run-100"), result="12.00",
                                   value=12, date=timezone.localdate() - timedelta(days=10), competition="Кубок")
     left = mk(last="Ушедшая", dob=date(1999, 1, 1))
+    Athlete.objects.filter(pk=left.pk).update(wa_url="https://worldathletics.org/athletes/belarus/x-1")   # без результатов карточка публично скрыта
     AthleteSchool.objects.create(athlete=left, school=sch, kind="early", last_year=2023)
     page = client.get(reverse("athletes:school", args=[sch.pk])).content.decode()
     assert page.index("Действующая") < page.index("Ранее в учреждении") < page.index("Ушедшая")

@@ -35,6 +35,25 @@ def default_lanes(event: CompetitionEvent) -> int | None:
     return 8 if d.distance_m <= 800 else None
 
 
+def event_lanes(event: CompetitionEvent) -> int | None:
+    """Дорожек в виде с учётом настройки секретаря (Дима, 11.12.2026: 500–800 м по дорожкам или общим стартом).
+    event.lanes: пусто — по умолчанию для дисциплины и объекта, 0 — общий старт, число — по дорожкам."""
+    if event.lanes is not None:
+        return event.lanes or None
+    return default_lanes(event)
+
+
+def lane_choice(event: CompetitionEvent) -> int | None:
+    """Сколько дорожек дать при выборе «по дорожкам», если по умолчанию вид бежит общим стартом."""
+    lanes = default_lanes(event)
+    if lanes:
+        return lanes
+    arena = event.competition.arena
+    if arena is not None:
+        return (arena.oval_lanes if arena.kind == "indoor" else arena.lanes) or None
+    return 6 if event.competition.is_indoor else 8
+
+
 def default_per_heat(event: CompetitionEvent) -> int | None:
     d = event.discipline
     if d.group in ("run", "steeple") and d.distance_m and d.distance_m <= 1500:
@@ -48,6 +67,33 @@ def start_rows(competition: Competition):
         EntryRow.entered(competition)
         .select_related("athlete__region", "event__discipline")
     )
+
+
+def event_regions(competition: Competition, rows: list[EntryRow]) -> EntryRow:
+    """Строки одного спортсмена в одном виде (заявки разных организаций) → строка для старта с принадлежностью вида.
+
+    Спортсмена с двумя областями могут заявить обе области или одна; одна может заявить лично, другая в команду.
+    В протоколе всегда обе области, не заявившая — «л»; очки только за «к». Ручную правку секретаря не трогаем."""
+    if rows[0].event.discipline.group == Discipline.Group.RELAY:
+        return rows[0]
+    athlete = rows[0].athlete
+    order = [athlete.region_id, athlete.region2_id]
+    by_region = {}
+    for r in rows:
+        org = r.entry.organization
+        if org.kind == "region_team" and org.region_id in order and org.region_id not in by_region:
+            by_region[org.region_id] = r
+    kept = by_region.get(order[0]) or by_region.get(order[1]) or rows[0]
+    if (competition.affiliation_mode == "school" or kept.region_manual or not athlete.region2_id
+            or not athlete.second_region_active(competition.start_date) or not by_region):
+        return kept
+    # в протоколе всегда обе области; не заявившая — «л», очки только за «к» (вторая всегда ×0,5)
+    parts = [by_region[pk].participation if pk in by_region else EntryRow.Participation.PERSONAL for pk in order]
+    new = (order[0], order[1], parts[0], parts[1])
+    if (kept.region_id, kept.region2_id, kept.region_part, kept.region2_part) != new:
+        kept.region_id, kept.region2_id, kept.region_part, kept.region2_part = new
+        kept.save(update_fields=["region", "region2", "region_part", "region2_part"])
+    return kept
 
 
 def number_events(competition: Competition):
@@ -85,7 +131,7 @@ def build_event(event: CompetitionEvent, rows: list[EntryRow], rng: random.Rando
     if not rows:
         return []
     discipline = event.discipline
-    lanes = event.lanes or default_lanes(event)
+    lanes = event_lanes(event)
     per_heat = event.per_heat or default_per_heat(event)
     by_key = {r.id: r for r in rows}
     plans = plan_event([Starter(key=r.id, seed=r.seed_value, athlete_id=r.athlete_id) for r in rows],
@@ -181,13 +227,13 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
     number_events(competition)
     give_bibs(competition)
     rows_by_event: dict[int, list[EntryRow]] = {}
-    seen: set[tuple[int, int]] = set()
-    for row in start_rows(competition).order_by("entry__submitted_at", "id"):
-        # Спортсмен в виде один раз, даже если его по ошибке заявили две организации
-        if (row.athlete_id, row.event_id) in seen:
-            continue
-        seen.add((row.athlete_id, row.event_id))
-        rows_by_event.setdefault(row.event_id, []).append(row)
+    groups: dict[tuple[int, int], list[EntryRow]] = {}
+    for row in start_rows(competition).select_related("entry__organization", "athlete__region2") \
+            .order_by("entry__submitted_at", "id"):
+        groups.setdefault((row.athlete_id, row.event_id), []).append(row)
+    for (_, event_id), rows in groups.items():
+        # Спортсмен в виде один раз; если его заявили обе его области — принадлежность вида по обеим заявкам
+        rows_by_event.setdefault(event_id, []).append(event_regions(competition, rows))
     total = 0
     blocked = {e.pk for e, _ in blocked_events(competition)} if enforce else set()
     blocked |= {e.pk for e in protected_events(competition)}     # результаты и следующие круги не трогаем
@@ -203,6 +249,18 @@ def build_start(competition: Competition, seed: int | None = None, enforce: bool
     return total
 
 
+def joint_heats(heat: Heat) -> list[Heat]:
+    """Забег и забеги видов с общим стартом (тот же номер забега, первый круг присоединённого вида): в Lynx это
+    один забег основного вида."""
+    out, seen = [heat], set()
+    for other in (Heat.objects.filter(event__joint_with=heat.event_id, number=heat.number)
+                  .select_related("event__discipline").order_by("event_id", "round")):
+        if other.event_id not in seen:
+            seen.add(other.event_id)
+            out.append(other)
+    return out
+
+
 def evt_heats(competition: Competition) -> list[EvtHeat]:
     heats = (
         Heat.objects.filter(event__competition=competition)
@@ -212,15 +270,28 @@ def evt_heats(competition: Competition) -> list[EvtHeat]:
         .order_by("start_at", "event__lynx_number", "round", "number")
     )
     result = []
+    heats = list(heats)
+    joined: dict[tuple, list[Heat]] = {}       # общий старт: забеги присоединённых видов уходят в забег основного
+    first_round: dict[int, int] = {}
+    for heat in heats:
+        first_round[heat.event_id] = min(first_round.get(heat.event_id, heat.round), heat.round)
+    for heat in heats:
+        if heat.event.joint_with_id and heat.round == first_round[heat.event_id]:
+            joined.setdefault((heat.event.joint_with_id, heat.number), []).append(heat)
     for heat in heats:
         event = heat.event
+        if event.joint_with_id:
+            continue
         _, name = event_titles(event)
+        extra = joined.get((event.pk, heat.number), []) if heat.round == first_round[event.pk] else []
+        if extra:
+            name = " + ".join([name] + [event_titles(h.event)[1] for h in extra])
         prefix = FIELD_PREFIX.get(event.discipline.group, "")
         code = event.discipline.lynx_code.rstrip("0123456789")
         evt = EvtHeat(event_number=event.lynx_number or event.id, round=heat.round, heat=heat.number, name=name,
                       start=timezone.localtime(heat.start_at) if heat.start_at else None,
                       competition_id=competition.id, field_prefix=prefix, field_code=code)
-        for item in heat.entries.all():
+        for item in [i for h in [heat] + extra for i in h.entries.all()]:
             a = item.athlete
             if item.is_relay:
                 evt.athletes.append(EvtRelayTeam(bib=item.entry_row.bib, lane=item.position,
@@ -245,6 +316,8 @@ def planned_heats(competition: Competition, have: set) -> list[EvtHeat]:
     tz = timezone.get_current_timezone()
     out = []
     for event in competition.events.select_related("discipline", "age_group"):
+        if event.joint_with_id:
+            continue                  # общий старт: идёт забегом основного вида
         _, name = event_titles(event)
         prefix = FIELD_PREFIX.get(event.discipline.group, "")
         code = event.discipline.lynx_code.rstrip("0123456789")

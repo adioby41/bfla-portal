@@ -12,6 +12,8 @@
     <a class="btn primary small" href="{% url 'protocols:event_pdf' event.pk %}" target="_blank">Стартовый протокол</a>
     <form method="post" action="{% url 'protocols:toggle_rounds' event.pk %}">{% csrf_token %}<button class="btn accent small" title="Вид идёт в несколько кругов: забеги, полуфинал, финал или квалификация и финал. Откроются правила выхода в следующий круг">{% if event.multi_round %}Убрать правила выхода{% else %}Правила выхода{% endif %}</button></form>
     <a class="btn small" href="{% url 'protocols:results' event.pk %}">Результаты</a>
+    {% if start_mode_choice %}<form method="post" action="{% url 'protocols:set_start_mode' event.pk %}" class="row-gap" title="От этого зависят жеребьёвка, «Дор» или «Пор» в протоколах и дорожки в Lynx. Если результатов ещё нет, вид сразу жеребьётся заново">{% csrf_token %}<span class="small">Старт</span><select class="field small" name="mode" onchange="if(confirm('Сменить вид старта? Забеги будут сформированы заново.'))this.form.submit()"><option value="" {% if not start_mode %}selected{% endif %}>по умолчанию ({% if default_has_lanes %}по дорожкам{% else %}общий{% endif %})</option><option value="lanes" {% if start_mode == "lanes" %}selected{% endif %}>по дорожкам</option><option value="common" {% if start_mode == "common" %}selected{% endif %}>общий старт</option></select></form>{% endif %}
+    {% if joint_choices or event.joint_with %}<form method="post" action="{% url 'protocols:set_joint' event.pk %}" class="row-gap" title="Вид идёт одним забегом с другим видом (ходьба мужчины и женщины, марафон): в Lynx один забег основного вида, результаты раскладываются по видам по нагрудному номеру">{% csrf_token %}<span class="small">Общий старт с</span><select class="field small" name="joint_with" onchange="this.form.submit()"><option value="">— отдельно —</option>{% for e in joint_choices %}<option value="{{ e.pk }}" {% if event.joint_with_id == e.pk %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></form>{% endif %}
     {% if round_draft %}<a class="btn small" href="{% url 'live:op_final' competition.pk event.pk %}" title="Подготовил {{ round_draft.updated_by }}, на сайте его пока нет">Черновик: {{ round_draft.get_round_display|lower }}</a>{% endif %}
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый бланк</a>
     <a class="btn small" href="{% url 'protocols:event_tech_pdf' event.pk %}" target="_blank">Технический для судей</a>
@@ -127,9 +129,9 @@
         <td class="mono">{{ item.entry_row.bib|default:"" }}</td>
         <td>{{ item.display_name }}</td>
         <td class="mono">{% if item.athlete.is_guest %}{{ item.athlete.birth_year|default_if_none:"" }}{% else %}{{ item.athlete.birth_date|date:"d.m.Y" }}{% endif %}</td>
-        <td>{{ item.affiliation }}</td>
+        <td>{% if item.entry_row.team or competition.affiliation_mode == "school" %}{{ item.affiliation }}{% else %}<input class="field" name="aff-{{ item.pk }}" value="{{ item.affiliation }}" style="width:190px" aria-label="Принадлежность в виде" title="Принадлежность в этом виде: «Брестская» или «Брестская-Гродненская». Пусто — как в карточке спортсмена">{% endif %}</td>
         <td class="mono">{{ item.entry_row.seed_result }}</td>
-        <td>{{ item.entry_row.get_participation_display }}</td>
+        <td>{% if competition.team_scoring %}<input class="field mono" name="part-{{ item.pk }}" value="{{ item.entry_row.part_label }}" style="width:54px" aria-label="Участие" title="к, л, в/к; для двух областей через косую: л/к — первая лично, вторая в команду">{% else %}{{ item.entry_row.get_participation_display }}{% endif %}</td>
         <td class="row-gap">
           <input class="field mono" name="heat-{{ item.pk }}" value="{{ heat.number }}" style="width:64px" aria-label="Забег">
           <input class="field mono" name="pos-{{ item.pk }}" value="{{ item.position }}" style="width:64px" aria-label="Дорожка или порядок">

@@ -5,6 +5,10 @@ Python без зависимостей, голоса в SQLite (/data/votes.db, 
 сервер читает /site/nominations.json, чтобы проверять, за кого голосуют.
 
 Один человек = один аккаунт Telegram = один голос в каждой номинации.
+Одно устройство = один аккаунт: браузер получает метку устройства (cookie bfla_dev и копия
+в localStorage, приходит заголовком X-Device). Первый аккаунт, проголосовавший с устройства,
+закрепляется за ним; другие аккаунты с этого устройства голосовать не могут.
+Режим инкогнито или другой браузер дают новую метку, это ограничение защищает от простой накрутки.
 Вход через Telegram Login Widget: подпись данных проверяется токеном бота.
 
 Переменные окружения (.env):
@@ -13,11 +17,11 @@ Python без зависимостей, голоса в SQLite (/data/votes.db, 
   VOTE_SECRET          ключ подписи cookie; если пусто, выводится из токена
   VOTE_ADMIN_PASSWORD  пароль страницы итогов /api/admin (логин admin)
   VOTE_START, VOTE_END начало и конец приёма голосов, ISO 8601 с поясом
-                       (по умолчанию 2026-12-12T13:00:00+03:00 и 2026-12-21T23:59:59+03:00)
+                       (по умолчанию 2026-12-14T00:00:00+03:00 и 2026-12-22T23:59:59+03:00)
 
 Команды обслуживания (внутри контейнера):
   python /app/server.py stats   сводка голосов в консоль
-  python /app/server.py reset   удалить все голоса и пользователей (после тестов, перед стартом)
+  python /app/server.py reset   удалить все голоса, пользователей и привязки устройств (после тестов, перед стартом)
 """
 import base64
 import csv
@@ -39,11 +43,21 @@ BOT_TOKEN = os.environ.get("VOTE_BOT_TOKEN", "").strip()
 BOT_NAME = os.environ.get("VOTE_BOT_NAME", "vote_bfla_bot").strip().lstrip("@")
 SECRET = (os.environ.get("VOTE_SECRET", "").strip() or hashlib.sha256(("vote:" + BOT_TOKEN).encode()).hexdigest()).encode()
 ADMIN_PASSWORD = os.environ.get("VOTE_ADMIN_PASSWORD", "")
-START = os.environ.get("VOTE_START", "") or "2026-12-12T13:00:00+03:00"
-END = os.environ.get("VOTE_END", "") or "2026-12-21T23:59:59+03:00"
+START = os.environ.get("VOTE_START", "") or "2026-12-14T00:00:00+03:00"
+END = os.environ.get("VOTE_END", "") or "2026-12-22T23:59:59+03:00"
+# Тестовое окно (по желанию): голосование открыто и в эти даты; тестовые голоса потом сбрасывают командой reset.
+# Дата старта, которую показывает сайт (официальная), если приём открывается раньше неё.
+SHOW_START = os.environ.get("VOTE_SHOW_START", "")
+# Если задано: при запуске удаляются голоса, привязки устройств и пользователи, созданные до этой даты (тестовые).
+PURGE_BEFORE = os.environ.get("VOTE_PURGE_BEFORE", "")
+TEST_START = os.environ.get("VOTE_TEST_START", "")
+TEST_END = os.environ.get("VOTE_TEST_END", "")
 SITE = os.environ.get("VOTE_SITE", "/site")
 DB_PATH = os.environ.get("VOTE_DB", "/data/votes.db")
 COOKIE = "bfla_vote"
+DEVICE_COOKIE = "bfla_dev"
+DEVICE_DAYS = 400
+DEVICE_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 ADMIN_COOKIE = "bfla_vote_admin"
 ADMIN_DAYS = 7
 SESSION_DAYS = 30
@@ -74,8 +88,13 @@ def db():
               tg_id INTEGER NOT NULL, nomination TEXT NOT NULL, nominee TEXT NOT NULL,
               created_at REAL NOT NULL, ip TEXT, ua TEXT,
               PRIMARY KEY(tg_id, nomination));
+            CREATE TABLE IF NOT EXISTS devices(
+              device TEXT PRIMARY KEY, tg_id INTEGER NOT NULL, created_at REAL NOT NULL);
             """
         )
+        cols = [r[1] for r in _conn.execute("PRAGMA table_info(votes)")]
+        if "device" not in cols:  # база, созданная до появления метки устройства
+            _conn.execute("ALTER TABLE votes ADD COLUMN device TEXT")
     return _conn
 
 
@@ -190,8 +209,17 @@ def limited(key, limit, window):
 
 
 # --- логика голосования ----------------------------------------------------
+def test_active(now=None):
+    if not (TEST_START and TEST_END):
+        return False
+    now = now or time.time()
+    return ts(TEST_START) <= now <= ts(TEST_END)
+
+
 def window_state(now=None):
     now = now or time.time()
+    if test_active(now):
+        return True, ""
     s, e = ts(START), ts(END)
     if now < s:
         return False, "Голосование ещё не началось"
@@ -217,8 +245,10 @@ def state(tg_id):
     return {
         "configured": bool(BOT_TOKEN),
         "bot": BOT_NAME,
-        "start": START,
-        "end": END,
+        "bot_id": BOT_TOKEN.split(":")[0] if BOT_TOKEN else "",
+        "start": TEST_START if test_active() else (SHOW_START or START),
+        "end": TEST_END if test_active() else END,
+        "test": test_active(),
         "open": is_open,
         "message": msg,
         "user": user,
@@ -226,22 +256,42 @@ def state(tg_id):
     }
 
 
-def cast_vote(tg_id, nomination, nominee, ip="", ua="", now=None):
-    """Возвращает (ok, сообщение)."""
+DEVICE_TAKEN = "С этого устройства уже голосовали через другой аккаунт Telegram. Одно устройство, один голос."
+
+
+def cast_vote(tg_id, nomination, nominee, ip="", ua="", now=None, device=""):
+    """Возвращает (ok, сообщение). device: метка устройства; без неё голос не принимается."""
     is_open, msg = window_state(now)
     if not is_open:
         return False, msg
     noms = nominations()
     if nomination not in noms or nominee not in noms[nomination]["nominees"]:
         return False, "Такого номинанта нет"
+    if not DEVICE_RE.fullmatch(device or ""):
+        return False, "Не удалось определить устройство, обновите страницу"
+    t = now or time.time()
     with _db_lock:
+        c = db()
+        c.execute("BEGIN IMMEDIATE")
         try:
-            db().execute(
-                "INSERT INTO votes(tg_id, nomination, nominee, created_at, ip, ua) VALUES(?,?,?,?,?,?)",
-                (tg_id, nomination, nominee, now or time.time(), ip, ua[:200]),
-            )
-        except sqlite3.IntegrityError:
-            return False, "Вы уже проголосовали в этой номинации"
+            c.execute("INSERT OR IGNORE INTO devices(device, tg_id, created_at) VALUES(?,?,?)", (device, tg_id, t))
+            owner = c.execute("SELECT tg_id FROM devices WHERE device=?", (device,)).fetchone()[0]
+            if owner != tg_id:
+                c.execute("ROLLBACK")
+                return False, DEVICE_TAKEN
+            try:
+                c.execute(
+                    "INSERT INTO votes(tg_id, nomination, nominee, created_at, ip, ua, device) VALUES(?,?,?,?,?,?,?)",
+                    (tg_id, nomination, nominee, t, ip, ua[:200], device),
+                )
+            except sqlite3.IntegrityError:
+                c.execute("ROLLBACK")
+                return False, "Вы уже проголосовали в этой номинации"
+            c.execute("COMMIT")
+        except Exception:
+            if c.in_transaction:
+                c.execute("ROLLBACK")
+            raise
     return True, ""
 
 
@@ -389,6 +439,20 @@ class Handler(BaseHTTPRequestHandler):
     def client_ip(self):
         return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
 
+    def device(self):
+        """Метка устройства: cookie, а если её стёрли, копия из localStorage (заголовок X-Device)."""
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == DEVICE_COOKIE and DEVICE_RE.fullmatch(v):
+                return v, False
+        v = (self.headers.get("X-Device") or "").strip()
+        if DEVICE_RE.fullmatch(v):
+            return v, True
+        return base64.urlsafe_b64encode(os.urandom(18)).decode().rstrip("="), True
+
+    def device_cookie(self, dev):
+        return f"{DEVICE_COOKIE}={dev}; Max-Age={DEVICE_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax"
+
     def session(self):
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
@@ -405,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        for k, v in (headers or {}).items():
+        for k, v in (headers.items() if isinstance(headers, dict) else headers or []):
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -466,7 +530,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/tg-callback":
             return self.tg_callback(parse_qs(url.query))
         if url.path == "/api/state":
-            return self.send(200, state(self.session()))
+            dev, new = self.device()
+            st = dict(state(self.session()), device=dev)
+            return self.send(200, st, headers={"Set-Cookie": self.device_cookie(dev)} if new else None)
         if url.path == "/api/admin/voters":
             q = parse_qs(url.query)
             q["view"] = ["voters"]
@@ -499,7 +565,8 @@ class Handler(BaseHTTPRequestHandler):
             tg_id = check_telegram(data)
             if not tg_id:
                 return self.send(403, {"error": "Не удалось подтвердить вход через Telegram"})
-            return self.send(200, state(tg_id), headers={"Set-Cookie": self.login_user(tg_id, data, ip)})
+            cookie = self.login_user(tg_id, data, ip)   # сначала запись пользователя, потом state (иначе user=null)
+            return self.send(200, state(tg_id), headers={"Set-Cookie": cookie})
         if url.path == "/api/logout":
             return self.send(200, state(None), headers={"Set-Cookie": f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"})
         if url.path == "/api/vote":
@@ -509,11 +576,13 @@ class Handler(BaseHTTPRequestHandler):
             if limited("vote:" + ip, 120, 600) or limited("voteu:%d" % tg_id, 20, 600):
                 return self.send(429, {"error": "Слишком много запросов, подождите несколько минут"})
             data = self.body_json() or {}
-            ok, msg = cast_vote(tg_id, str(data.get("nomination", "")), str(data.get("nominee", "")), ip, self.headers.get("User-Agent", ""))
-            st = state(tg_id)
+            dev, new = self.device()
+            hdr = {"Set-Cookie": self.device_cookie(dev)} if new else None
+            ok, msg = cast_vote(tg_id, str(data.get("nomination", "")), str(data.get("nominee", "")), ip, self.headers.get("User-Agent", ""), device=dev)
+            st = dict(state(tg_id), device=dev)
             if not ok:
-                return self.send(409, {"error": msg, "state": st})
-            return self.send(200, {"ok": True, "state": st})
+                return self.send(409, {"error": msg, "state": st}, headers=hdr)
+            return self.send(200, {"ok": True, "state": st}, headers=hdr)
         self.send(404, {"error": "not found"})
 
     def admin(self, q):
@@ -554,16 +623,33 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
+def purge_before(cutoff=None):
+    """Стирает тестовые данные старше даты: голоса, привязки устройств и пользователей без голосов."""
+    cutoff = cutoff or PURGE_BEFORE
+    if not cutoff:
+        return 0
+    t = ts(cutoff)
+    with _db_lock:
+        c = db()
+        n = c.execute("DELETE FROM votes WHERE created_at < ?", (t,)).rowcount
+        c.execute("DELETE FROM devices WHERE created_at < ?", (t,))
+        c.execute("DELETE FROM users WHERE created_at < ? AND tg_id NOT IN (SELECT tg_id FROM votes)", (t,))
+    if n:
+        print(f"удалено тестовых голосов: {n}", file=sys.stderr)
+    return n
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "stats":
         print(json.dumps(results(), ensure_ascii=False, indent=1))
         return
     if len(sys.argv) > 1 and sys.argv[1] == "reset":
         with _db_lock:
-            db().executescript("DELETE FROM votes; DELETE FROM users;")
+            db().executescript("DELETE FROM votes; DELETE FROM users; DELETE FROM devices;")
         print("Голоса и пользователи удалены")
         return
     db()
+    purge_before()
     port = int(os.environ.get("PORT", "8091"))
     if not BOT_TOKEN:
         print("VOTE_BOT_TOKEN не задан: вход через Telegram выключен", file=sys.stderr)

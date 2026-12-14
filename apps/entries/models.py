@@ -97,6 +97,22 @@ class EntryRow(models.Model):
     bib = models.PositiveIntegerField("нагрудный номер", null=True, blank=True)
     # Соревнование без заявок: команда, клуб или город как в стартовом списке; пусто — принадлежность спортсмена
     team = models.CharField("команда (без заявок)", max_length=120, blank=True)
+    # Принадлежность в этом виде (пусто — как у спортсмена). Спортсмена с двумя областями в виде могут заявить обе
+    # области или одна; одна может заявить лично, другая в команду. Ставится при формировании старта по заявкам
+    # обеих областей или секретарём вручную (region_manual).
+    region = models.ForeignKey("accounts.Region", verbose_name="область в виде", on_delete=models.PROTECT,
+                               null=True, blank=True, related_name="+")
+    region2 = models.ForeignKey("accounts.Region", verbose_name="вторая область в виде", on_delete=models.PROTECT,
+                                null=True, blank=True, related_name="+")
+    region_part = models.CharField("участие за первую область", max_length=2, choices=Participation.choices,
+                                   blank=True)
+    region2_part = models.CharField("участие за вторую область", max_length=2, choices=Participation.choices,
+                                    blank=True)
+    # Спортивная школа, за которую спортсмен выступает в этом виде (спартакиада ДЮСШ). Ставится по школе,
+    # подавшей заявку; пусто — школа из карточки спортсмена. От старта к старту школа может меняться
+    school = models.ForeignKey("athletes.SportsSchool", verbose_name="школа в виде", on_delete=models.PROTECT,
+                               null=True, blank=True, related_name="+")
+    region_manual = models.BooleanField("принадлежность в виде задана вручную", default=False)
     # Что поменял секретарь в окончательной заявке: «Было: …»
     final_note = models.CharField("правка в окончательной заявке", max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -109,13 +125,64 @@ class EntryRow(models.Model):
     def __str__(self):
         return f"{self.athlete} — {self.event}"
 
+    def save(self, *args, **kwargs):
+        # Строка заявки спортивной школы: спортсмен выступает за эту школу, а не за школу из своей карточки
+        if self.pk is None and self.school_id is None and self.entry_id:
+            org = self.entry.organization
+            if org.kind == Organization.Kind.SCHOOL:
+                self.school = org.schools.order_by("pk").first()
+        super().save(*args, **kwargs)
+
+    def school_for(self, competition):
+        """Школа старта: из заявки школы, иначе из карточки спортсмена."""
+        if self.school_id:
+            return self.school
+        return self.athlete.school if self.athlete.school_id else None
+
+    def region_text(self, competition) -> str:
+        """Графа «Область» спартакиады: область школы старта, иначе область спортсмена."""
+        school = self.school_for(competition)
+        if school is not None:
+            return school.region.name
+        return self.athlete.region.name if self.athlete.region_id else ""
+
     def affiliation(self, competition) -> str:
         """Графа «Принадлежность»: команда из стартового списка соревнования без заявок, иначе как у спортсмена."""
         if self.team:
             return self.team
+        if competition.school_teams:
+            school = self.school_for(competition)
+            if school:
+                return competition.team_label(school)
+        if self.region_id and competition.affiliation_mode != "school":
+            return self.region.name + (f"-{self.region2.name}" if self.region2_id else "")
         if self.athlete.is_guest:
             return ""
         return self.athlete.affiliation_for(competition.affiliation_mode, competition.start_date)
+
+    @property
+    def first_part(self) -> str:
+        """Участие за первую область вида (строка заявки могла прийти от второй области)."""
+        return (self.region_part or self.participation) if self.region_id else self.participation
+
+    @property
+    def second_part(self) -> str:
+        return (self.region2_part or self.participation) if self.region2_id else ""
+
+    def scoring_part(self) -> str:
+        """Участие для командного зачёта: «к», если в команду его заявила хотя бы одна из областей вида."""
+        if self.Participation.TEAM in (self.first_part, self.second_part):
+            return self.Participation.TEAM
+        return self.first_part
+
+    @property
+    def part_label(self) -> str:
+        """«к», «л», «в/к»; если области заявили по-разному — через косую черту, как «л/к»."""
+        short = {"k": "к", "l": "л", "vk": "в/к"}
+        first, second = self.first_part, self.second_part
+        if second and second != first:
+            return f"{short.get(first, '')}/{short.get(second, '')}"
+        return short.get(first, "")
 
     # Не идут в заявленные, выгрузку и старт: не отправлены, сняты, заменены, отклонены
     NOT_ENTERED = (Status.DRAFT, Status.REPLACED, Status.REMOVED, Status.REJECTED)

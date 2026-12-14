@@ -161,7 +161,7 @@ def test_track_heat_entry_is_live_at_once(open_comp, client):
     assert ivanov.result == "10.851" and ivanov.wind == D("1.2") and ivanov.place == 2   # тысячные как ввели
     # зрители видят сразу, «Идёт», с местами
     view = client.get(reverse("lynx:online_event", args=[open_comp.pk, run.pk])).content.decode()
-    assert "10.851" in view and "10.70" in view
+    assert "10.86" in view and "(.851)" in view and "10.70" in view   # тысячные в скобках (Дима, 10.12)
     statuses = {(i["event"].pk, i["round"]): i["status"] for d in board.schedule(open_comp).values() for i in d}
     assert statuses[(run.pk, Heat.Round.HEATS)] == "live"
     later = timezone.now() + timedelta(minutes=6)

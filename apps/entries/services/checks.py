@@ -26,8 +26,22 @@ def organization_athletes(organization: Organization):
         return qs.filter(Q(region=organization.region) | second)
     if organization.kind == Organization.Kind.FOREIGN and organization.region_id:
         return qs.filter(region=organization.region)  # иностранная команда: спортсмены её страны
+    if organization.kind == Organization.Kind.SCHOOL and organization.region_id:
+        # Спортивная школа на спартакиаде: свои спортсмены и спортсмены области (учащийся УОР или другой школы
+        # может выступать за школу, где начинал); один спортсмен — одна заявка
+        return qs.filter(Q(school__organization=organization) | Q(school2__organization=organization)
+                         | Q(region=organization.region))
     # Клуб или школа: спортсмены их учреждений
     return qs.filter(Q(school__organization=organization) | Q(school2__organization=organization))
+
+
+def entry_can_team(entry: Entry) -> bool:
+    """Может ли заявка заявлять «к». На спартакиаде ДЮСШ — только школы из списка команд соревнования."""
+    competition = entry.competition
+    if not competition.team_scoring:
+        return False
+    org_ids = _team_org_ids(competition)
+    return org_ids is None or entry.organization_id in org_ids
 
 
 def rules_for(competition: Competition) -> v.CompetitionRules:
@@ -41,7 +55,15 @@ def rules_for(competition: Competition) -> v.CompetitionRules:
         antidoping_blocks=competition.antidoping_blocks,
         license_blocks=competition.license_blocks,
         school_required=competition.school_required,
+        team_org_ids=_team_org_ids(competition),
     )
+
+
+def _team_org_ids(competition) -> frozenset | None:
+    if not competition.school_teams:
+        return None
+    from apps.competitions.services.school_teams import team_org_ids
+    return frozenset(team_org_ids(competition))
 
 
 def age_group_info(group) -> v.AgeGroupInfo:
@@ -92,6 +114,7 @@ def event_info(event: CompetitionEvent) -> v.EventInfo:
         standard=_standard(event),
         team_limit=event.team_limit,
         relay=event.discipline.is_relay,
+        relay_size=event.discipline.relay_size,
     )
 
 

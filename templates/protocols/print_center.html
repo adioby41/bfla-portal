@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Печать · {{ competition.name }}<style>
+table.prt th.c, table.prt td.c { text-align: center; white-space: nowrap; }
+table.prt th { font-size: 12px; }
+table.prt td { vertical-align: middle; }
+table.prt .db { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; text-decoration: none; border: 1px solid #D4D4E4; background: #fff; color: var(--link); }
+table.prt .db.main { background: var(--navy); border-color: var(--navy); color: #fff; }
+table.prt .db.tech { background: #2E8B7A; border-color: #2E8B7A; color: #fff; }
+table.prt .db.all { background: #EDC168; border-color: #EDC168; color: #232357; }
+</style>
+{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Секретарь · печать</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">{{ competition.start_date|date:"d.m" }}-{{ competition.end_date|date:"d.m.Y" }} · {{ competition.city }}</div>
+    <div class="row-gap small"><a href="{% url 'protocols:start' competition.pk %}">← Стартовые протоколы</a></div>
+  </div>
+  <div class="comp-side">
+    <div class="small muted" style="margin-bottom:6px">Всё соревнование</div>
+    <div class="docb">
+      <a class="db main" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые</a>
+      <a class="db tech" href="{% url 'protocols:competition_tech_pdf' competition.pk %}" target="_blank">Технические</a>
+      <a class="db all" href="{% url 'protocols:judge_forms_pdf' competition.pk %}" target="_blank">Все бланки</a>
+    </div>
+  </div>
+</section>
+
+<section class="card stack">
+  <h2>Общие бланки</h2>
+  <div class="docb">{% for k, t in generic %}<a class="db" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?kind={{ k }}" target="_blank">{{ t }}</a>{% endfor %}</div>
+</section>
+
+{% for day, events in days.items %}
+<section class="card stack">
+  <div class="row-gap" style="justify-content:space-between;align-items:center;flex-wrap:wrap">
+    <h2 style="margin:0">{% if day %}{{ day|date:"j E, l" }}{% else %}Время не назначено{% endif %}</h2>
+    {% if day %}<div class="docb">
+      <a class="db main" href="{% url 'protocols:competition_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Стартовые за день</a>
+      <a class="db tech" href="{% url 'protocols:competition_tech_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Технические за день</a>
+      <a class="db all" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?day={{ day|date:'Y-m-d' }}" target="_blank">Бланки за день</a>
+    </div>{% endif %}
+  </div>
+  <div class="table-wrap"><table class="table prt">
+    <tr><th>Время</th><th>Вид</th><th class="c">Стартовый</th><th class="c">Технический</th>{% for k, t in columns %}<th class="c">{{ t }}</th>{% endfor %}<th class="c">Все бланки</th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="mono">{% if e.start_at %}{{ e.start_at|time:"H:i" }}{% else %}—{% endif %}</td>
+      <td>{{ e.title }}</td>
+      <td class="c"><a class="db main" href="{% url 'protocols:event_pdf' e.pk %}" target="_blank">PDF</a></td>
+      <td class="c"><a class="db tech" href="{% url 'protocols:event_tech_pdf' e.pk %}" target="_blank">PDF</a></td>
+      {% for k, label in e.cells %}<td class="c">{% if label %}<a class="db" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?event={{ e.pk }}&kind={{ k }}" target="_blank">{% if k == "personal" %}{{ label|cut:"Личные "|capfirst }}{% else %}PDF{% endif %}</a>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+      <td class="c">{% if e.forms|length > 1 %}<a class="db all" href="{% url 'protocols:judge_forms_pdf' competition.pk %}?event={{ e.pk }}" target="_blank">PDF</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% empty %}
+<section class="card"><p class="muted">Старт ещё не сформирован.</p></section>
+{% endfor %}
+<style>
+table.prt th.c, table.prt td.c { text-align: center; white-space: nowrap; }
+table.prt th { font-size: 12px; }
+table.prt td { vertical-align: middle; }
+table.prt .db { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; text-decoration: none; border: 1px solid #D4D4E4; background: #fff; color: var(--link); }
+table.prt .db.main { background: var(--navy); border-color: var(--navy); color: #fff; }
+table.prt .db.tech { background: #2E8B7A; border-color: #2E8B7A; color: #fff; }
+table.prt .db.all { background: #EDC168; border-color: #EDC168; color: #232357; }
+</style>
+{% endblock %}

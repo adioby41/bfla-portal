@@ -1,0 +1,20 @@
+<section class="card stack ol-combined">
+  <div class="row-gap ol-block-head">
+    <h2>Многоборье после {{ combined.done }} из {{ combined.n }} видов</h2>
+    {% if combined.live %}<span class="st live">Идёт</span>{% endif %}
+    <span class="muted small">в каждом виде: результат, очки, сумма после вида и место (в скобках)</span>
+  </div>
+  <div class="table-scroll"><table class="list ol-table">
+    <tr><th>Место</th><th class="hide-sm">№</th><th class="sticky-col">Спортсмен</th>{% for name in combined.names %}<th class="c">{{ name }}</th>{% endfor %}<th>Сумма</th></tr>
+    {% for r in combined.rows %}
+    <tr>
+      <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>
+      <td class="mono hide-sm">{{ r.item.entry_row.bib|default_if_none:"" }}</td>
+      <td class="sticky-col"><a href="{% url 'athletes:detail' r.item.athlete_id %}">{{ r.item.athlete.full_name }}</a>{% if r.item.status == "DNF" %} <span class="muted small">снялся</span>{% endif %}<div class="muted small">{{ r.item.affiliation|default:"" }}</div></td>
+      {% for c in r.cells %}<td class="mono small c{% if c.live %} ol-live-cell{% endif %}">{% if c.part %}<b>{{ c.part.result }}</b>{% if c.wind %} <span class="muted">{{ c.wind }}</span>{% endif %}<br><span class="muted">{{ c.points|default_if_none:"" }}{% if c.total is not None %} · {{ c.total }}{% if c.place %} ({{ c.place }}){% endif %}{% endif %}</span>{% endif %}</td>{% endfor %}
+      <td class="mono"><b>{{ r.total|default_if_none:"" }}</b></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% if combined.live %}<div class="muted small">Выделенные результаты пришли из Lynx и ещё не утверждены секретарём.</div>{% endif %}
+</section>

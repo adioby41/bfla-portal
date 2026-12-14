@@ -42,8 +42,9 @@ def test_guest_without_year_has_no_category(db):
 
 
 def test_card_and_registry_show_category(db, client):
-    young = _athlete(date.today().year - 16, last="Юный")
-    adult = _athlete(1990, last="Взрослый")
+    # карточки без результатов публично скрыты: этим даём ссылку WA, чтобы их было видно
+    young = _athlete(date.today().year - 16, last="Юный", wa_url="https://worldathletics.org/athletes/belarus/x-1")
+    adult = _athlete(1990, last="Взрослый", wa_url="https://worldathletics.org/athletes/belarus/x-1")
     card = client.get(reverse("athletes:detail", args=[young.pk])).content.decode()
     assert '<span class="age-tag" title="Возрастная группа в этом году">U18</span>' in card
     assert "age-tag" not in client.get(reverse("athletes:detail", args=[adult.pk])).content.decode()
@@ -65,9 +66,9 @@ def test_category_birth_years():
 
 def test_registry_filter_by_age_group(db, client):
     year = date.today().year
-    _athlete(year - 16, last="Юноша")      # U18
-    _athlete(year - 14, last="Младший")    # U16
-    _athlete(1990, last="Мастер")          # взрослый
+    _athlete(year - 16, last="Юноша", wa_url="https://worldathletics.org/athletes/belarus/x-1")      # U18
+    _athlete(year - 14, last="Младший", wa_url="https://worldathletics.org/athletes/belarus/x-1")    # U16
+    _athlete(1990, last="Мастер", wa_url="https://worldathletics.org/athletes/belarus/x-1")          # взрослый
     page = lambda age: client.get(reverse("athletes:registry"), {"age": age}).content.decode()  # noqa: E731
     assert "Юноша" in page("U18") and "Младший" not in page("U18") and "Мастер" not in page("U18")
     assert "Младший" in page("U16") and "Юноша" not in page("U16")

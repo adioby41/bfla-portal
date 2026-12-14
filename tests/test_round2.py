@@ -307,7 +307,8 @@ def test_numbered_pager_on_athletes_and_coaches(client, db):
 
     region = Region.objects.get(name="Брестская")
     for i in range(120):
-        Athlete.objects.create(last_name=f"Фамилия{i:03d}", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region)
+        Athlete.objects.create(last_name=f"Фамилия{i:03d}", first_name="Иван", sex="M", birth_date=date(2000, 1, 1), region=region,
+                               wa_url="https://worldathletics.org/athletes/belarus/x-1")   # без результатов карточка публично скрыта
     for i in range(120):
         Coach.objects.create(last_name=f"Тренер{i:03d}", first_name="А", middle_name="Б")
     page = client.get(reverse("athletes:registry")).content.decode()

@@ -31,6 +31,7 @@ class Organization(models.Model):
     class Kind(models.TextChoices):
         REGION_TEAM = "region_team", "Сборная области / г.Минска"
         CLUB = "club", "Клуб"
+        SCHOOL = "school", "Спортивная школа (СУСУ)"
         DEPARTMENT = "department", "Ведомство"
         NATIONAL = "national", "Национальная сборная"
         FOREIGN = "foreign", "Иностранная организация"

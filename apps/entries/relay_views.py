@@ -69,7 +69,7 @@ def relay_save(request, pk, event_id):
     _guard(request, entry, event)
     allowed = {a.pk: a for a in relay_service.eligible(entry, event)}
     legs, error = [], ""
-    for n in range(1, 5):
+    for n in range(1, event.discipline.relay_size + 1):
         raw = request.POST.get(f"leg{n}", "")
         if not raw:
             continue

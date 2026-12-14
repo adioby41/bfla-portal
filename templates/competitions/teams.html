@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Команды · {{ competition.name }}{% endblock %}
+{% block content %}
+<section class="card comp">
+  <div class="comp-info">
+    <div class="muted">Спартакиада ДЮСШ · командный зачёт</div>
+    <h1>{{ competition.name }}</h1>
+    <div class="comp-meta">Команды — спортивные школы, отобравшиеся от областей: {{ count.city }} городских и {{ count.district }} районных. Школа получает на почту ссылку, входит на портал и подаёт свою заявку. Остальные школы и УОР заявляются только лично.</div>
+  </div>
+  <div class="comp-side"><a class="btn small" href="{% url 'competitions:detail' competition.pk %}">К соревнованию</a></div>
+</section>
+
+{% for region, items in by_region %}
+<section class="card stack">
+  <h2>{{ region.name }}</h2>
+  <div class="table-scroll"><table class="list">
+    <thead><tr><th>№</th><th>Команда</th><th>Полное название учреждения</th><th>Зачёт</th>{% if can_edit %}<th>Почта школы</th><th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for t in items %}
+      {% if t.editable %}
+      <tr>
+        <td class="mono">{% if number_editable %}<input class="field mono" form="team-{{ t.pk }}" name="number" value="{{ t.number|default:'' }}" size="2" aria-label="Номер">{% else %}{{ t.number }}{% endif %}</td>
+        <td>{{ t.school.name }}</td>
+        <td><input class="field" form="team-{{ t.pk }}" name="full_name" value="{{ t.school.full_name }}" maxlength="255" aria-label="Полное название"></td>
+        <td><select class="field" form="team-{{ t.pk }}" name="category" aria-label="Зачёт">{% for v, l in categories %}<option value="{{ v }}"{% if t.category == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+        <td><input class="field" form="team-{{ t.pk }}" type="email" name="email" value="{{ t.email }}" aria-label="Почта школы">
+          <div class="muted small">{% if t.has_account %}школа вошла на портал{% elif t.invited_at %}приглашение {{ t.invited_at|date:"d.m H:i" }}{% else %}не приглашена{% endif %}</div></td>
+        <td><form method="post" id="team-{{ t.pk }}" class="row-gap">{% csrf_token %}<input type="hidden" name="team" value="{{ t.pk }}">
+          <button class="btn small primary" name="action" value="save">Сохранить</button>
+          {% if t.email %}<button class="btn small" name="action" value="invite">Отправить ещё раз</button>{% endif %}
+          <button class="btn small" name="action" value="delete" onclick="return confirm('Убрать школу из списка?')">Убрать</button></form></td>
+      </tr>
+      {% else %}
+      <tr><td class="mono">{{ t.number }}</td><td>{{ t.label }}</td><td>{{ t.school.full_name }}</td><td>{{ t.get_category_display }}</td>{% if can_edit %}<td></td><td></td>{% endif %}</tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% empty %}
+<section class="card"><p class="muted">Команды пока не выбраны.</p></section>
+{% endfor %}
+
+{% if can_edit %}
+<section class="card stack">
+  <h2>Добавить школу</h2>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <label>Школа из справочника
+      <select class="field" name="school"><option value="">— новая школа, впишу ниже —</option>
+        {% for s in schools %}<option value="{{ s.pk }}">{{ s.region.name }} · {{ s.name }}</option>{% endfor %}</select></label>
+    <div class="row-gap">
+      <label>Новая школа: короткое название <input class="field" name="new_name" maxlength="200" placeholder="ДЮСШ Жлобин"></label>
+      <label>Область <select class="field" name="region">{% for r in regions %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endfor %}</select></label>
+    </div>
+    <label>Полное название учреждения <input class="field" name="full_name" maxlength="255" placeholder="ГУ «ДЮСШ г.Жлобина»"></label>
+    <div class="row-gap">
+      <label>Зачёт <select class="field" name="category">{% for v, l in categories %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+      <label>Почта представителя школы <input class="field" type="email" name="email" placeholder="dyussh@example.by"></label>
+    </div>
+    <div class="muted small">На почту придёт ссылка: задать пароль и войти. Номера команд ставятся сами: области по порядку, в области сначала городские.</div>
+    <div><button class="btn primary">Добавить и пригласить</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -132,3 +132,20 @@ def test_same_name_different_dates(db):
     merge.merge(a, b, typo=True)
     a.refresh_from_db()
     assert a.birth_date == date(2006, 2, 22) and a.former_names == ""
+
+
+def test_merge_same_school_and_team_year_in_both_profiles(db):
+    """У обоих профилей одно учреждение в биографии и сборная за один год: объединение не падает."""
+    from apps.athletes.models import AthleteSchool, NationalTeamEntry, SportsSchool
+
+    keep, other = mk("Горошко", "Анастасия"), mk("Раровская", "Анастасия")
+    school = SportsSchool.objects.create(name="СДЮШОР 1", region=keep.region)
+    AthleteSchool.objects.create(athlete=keep, school=school, kind="current", first_year=2016, last_year=2019)
+    AthleteSchool.objects.create(athlete=other, school=school, kind="current", first_year=2012, last_year=2016)
+    NationalTeamEntry.objects.create(athlete=keep, year=2016, section="основной")
+    NationalTeamEntry.objects.create(athlete=other, year=2016, section="резерв")
+    NationalTeamEntry.objects.create(athlete=other, year=2015, section="резерв")
+    merge.merge(keep, other)
+    row = AthleteSchool.objects.get(athlete=keep)
+    assert (row.first_year, row.last_year) == (2012, 2019)
+    assert sorted(keep.national_team.values_list("year", "section")) == [(2015, "резерв"), (2016, "основной")]

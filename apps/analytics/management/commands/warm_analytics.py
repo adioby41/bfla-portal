@@ -39,6 +39,7 @@ def warm(log=print) -> dict:
             jobs.append((f"ranks {by} {season}", s.ranks_summary, (season, by)))
         for sex in ("M", "F"):
             jobs.append((f"depth {sex} {season}", s.depth, (season, sex, "SEN")))
+            jobs.append((f"top_wa {sex} {season}", s.top_wa, (season, sex, True)))
             if run100:
                 jobs.append((f"leaders 100м {sex} {season}", s.leaders, (season, run100, sex, "", None),
                              {"hand": False, "implement": ""}))
@@ -63,6 +64,12 @@ def warm(log=print) -> dict:
     from apps.analytics import champ_forecast as cf
 
     jobs.append(("champ forecast accuracy", lambda: cf.accuracy(cf.target_year(cf.champ_years(), timezone.localdate())), ()))
+    from apps.athletes.services import veterans as vet
+
+    jobs.append(("veterans", vet.warm, ()))         # раздел «Спортсмены → Ветераны»
+    from apps.competitions.views import warm_results_tabs
+
+    jobs.append(("results tabs", warm_results_tabs, ()))  # вкладка «Результаты» недавних соревнований
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

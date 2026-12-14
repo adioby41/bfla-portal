@@ -42,6 +42,9 @@ def event_key(code: str, group: str, distance: int | None, short_track: bool = F
     if code.startswith("combined-"):
         n = code.split("-")[1]
         return f"{n}борье{'шт' if code.endswith('-sh') or short_track else ''}"
+    if group == "relay":                # эстафеты 4×100 и 4×400 — нормы есть только в старой ЕСК (судейский xlsm)
+        m = re.match(r"^relay-4x(100|400)(-sh)?$", code)
+        return f"4х{m.group(1)}" if m else None
     if not distance:
         return None
     if group == "run":
@@ -65,6 +68,8 @@ def thresholds(key: str, sex: str, age_category: str, on: date | None = None) ->
                 rows = table.get(sheet or "", {}).get(sex, {}).get(k)
                 if rows:
                     return rows
+    if key.startswith("4х"):            # в ЕСК 2026 норм эстафет нет: старые
+        return _load(DATA).get("general", {}).get(sex, {}).get(key)
     return None
 
 
@@ -111,6 +116,22 @@ def rank_for(key: str | None, sex: str, age_category: str, value: Decimal | None
     if not rows:
         return ""
     field = key in FIELD_KEYS.values() or "борье" in key
+    best = _rank_in(rows, value, field)
+    if key.endswith("шт") and on is not None and on < ESK_2026_FROM:
+        # до ЕСК 2026: шорт-трека в старой таблице нет — лучший из стадиона (старая) и шорт-трека (новая ЕСК)
+        sh = next((t.get(s, {}).get(sex, {}).get(key) for t in [_load(DATA_2026)]
+                   for s in (AGE_SHEET.get(age_category, "adult"), "general") if t.get(s, {}).get(sex, {}).get(key)), None)
+        if sh:
+            other = _rank_in(sh, value, field)
+            if other and (not best or RANKS.index(other) < RANKS.index(best)):
+                best = other
+    return best
+
+
+RANKS = ["МСМК", "МС", "КМС", "1", "2", "3", "1юн", "2юн", "3юн"]
+
+
+def _rank_in(rows, value, field: bool) -> str:
     for rank, threshold in rows:  # от высшего к низшему
         limit = Decimal(str(threshold))
         if (value >= limit) if field else (value <= limit):

@@ -1,0 +1,31 @@
+{% if matrix.masters %}
+{# Чемпионат ветеранов: очки WA за абсолютный результат, N лучших мужчин и M лучших женщин команды #}
+<section class="card stack team-matrix-card">
+  <h2>Командные результаты</h2>
+  <div class="muted">Очки World Athletics за абсолютный результат (с коэффициентом WMA). В зачёт идут {{ matrix.best_men }} лучших результатов мужчин и {{ matrix.best_women }} лучших результатов женщин команды. По утверждённым видам.</div>
+  <div class="table-scroll"><table class="list">
+    <tr><th>Место</th><th>Команда</th><th>Мужчины</th><th>Женщины</th><th>Очки</th></tr>
+    {% for t in matrix.teams %}<tr><td class="mono"><b>{{ t.place }}</b></td><td><b>{{ t.team }}</b></td><td class="mono">{{ t.men }}</td><td class="mono">{{ t.women }}</td><td class="mono"><b>{{ t.total }}</b></td></tr>{% endfor %}
+  </table></div>
+  {% for t in matrix.teams %}
+  <details class="entered-event">
+    <summary><span>{{ t.place }}. {{ t.team }}</span><span class="mono">{{ t.total }}</span></summary>
+    <div class="table-scroll"><table class="list">
+      <tr><th>Вид</th><th>М</th><th>Спортсмен</th><th>Группа</th><th>Результат</th><th>Коэф.</th><th>Абс.</th><th>Очки</th></tr>
+      {% for d in t.details %}<tr><td>{{ d.event }}</td><td class="mono">{{ d.place|default:"" }}</td><td>{{ d.name }}</td><td>{{ d.group }}</td><td class="mono">{{ d.result }}</td><td class="mono">{{ d.coef }}</td><td class="mono">{{ d.graded }}</td><td class="mono"><b>{{ d.points }}</b></td></tr>{% endfor %}
+    </table></div>
+  </details>
+  {% endfor %}
+</section>
+{% else %}
+{# Командные результаты как в судейском Excel ЧРБ: команды × виды (м/ж), очки каждого зачётного результата #}
+<section class="card stack team-matrix-card">
+  <h2>Командные результаты</h2>
+  <div class="muted">По утверждённым видам, пересчитывается после утверждения каждого вида.</div>
+  <div class="table-scroll"><table class="list team-matrix">
+    <tr><th class="sticky-col" rowspan="2">Команда</th>{% for c in matrix.columns %}<th class="tm-ev">{{ c.name }}</th>{% endfor %}<th rowspan="2">Всего</th><th rowspan="2">Кол. зачётов</th><th rowspan="2">Место</th></tr>
+    <tr>{% for c in matrix.columns %}<th class="tm-sex">{{ c.sex }}</th>{% endfor %}</tr>
+    {% for r in matrix.rows %}<tr><td class="sticky-col"><b>{{ r.team }}</b></td>{% for cell in r.cells %}<td class="mono tm-cell">{% for v in cell %}<div>{{ v }}</div>{% endfor %}</td>{% endfor %}<td class="mono"><b>{{ r.total }}</b></td><td class="mono">{{ r.count }}</td><td class="mono"><b>{{ r.place }}</b></td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}

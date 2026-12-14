@@ -50,6 +50,8 @@ services:
     command: python manage.py run_scheduler
     environment:
       REDIS_URL: redis://redis:6379/0
+    volumes:
+      - media:/app/media             # итоговые протоколы PDF собираются в фоне и лежат в media
     depends_on:
       db:
         condition: service_healthy
@@ -95,9 +97,12 @@ services:
       VOTE_BOT_NAME: ${VOTE_BOT_NAME:-vote_bfla_bot}
       VOTE_SECRET: ${VOTE_SECRET:-}
       VOTE_ADMIN_PASSWORD: ${VOTE_ADMIN_PASSWORD:-}
-      # Старт закреплён здесь (07.12.2026): в .env на сервере оставался тестовый VOTE_START с 8 ноября.
-      VOTE_START: "2026-12-12T13:00:00+03:00"
-      VOTE_END: ${VOTE_END:-}
+      # Сроки закреплены здесь, а не в .env. Решение Димы 10.12.2026: приём открывается 13.12 в 23:45,
+      # на сайте официальный старт 14.12 00:00; всё, что проголосовали раньше 23:45 (тест), стирается при запуске.
+      VOTE_START: "2026-12-13T23:45:00+03:00"
+      VOTE_SHOW_START: "2026-12-14T00:00:00+03:00"
+      VOTE_END: "2026-12-22T23:59:59+03:00"
+      VOTE_PURGE_BEFORE: "2026-12-13T23:45:00+03:00"
     volumes:
       - ./deploy/vote-api:/app:ro
       - ./deploy/reports/vote:/site:ro

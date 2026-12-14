@@ -186,7 +186,7 @@ def test_people_screen_decide_and_undo(db, client):
 
 def test_profiles_show_also_on_portal(db, client):
     from django.urls import reverse
-    a, c = athlete(), coach()
+    a, c = athlete(wa_url="https://worldathletics.org/athletes/belarus/x-1"), coach()      # без результатов карточка публично скрыта
     page = client.get(reverse("athletes:detail", args=[a.pk])).content.decode()
     assert "Также на портале" in page and reverse("athletes:coach", args=[c.pk]) in page
     page = client.get(reverse("athletes:coach", args=[c.pk])).content.decode()

@@ -55,7 +55,7 @@
 <section class="card stack">
   <h2>Занятость</h2>
   <div class="muted">Даты, когда вы не можете судить. Председатели увидят это при подборе.</div>
-  <div class="table-scroll"><table class="jg-table">
+  <div class="table-scroll"><table class="jg-table jg-cards">
     {% for b in busy %}<tr><td class="mono">{{ b.date_from|date:"d.m.Y" }}–{{ b.date_to|date:"d.m.Y" }}</td><td>{{ b.reason }}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="busy_delete"><input type="hidden" name="pk" value="{{ b.pk }}"><button class="btn small">Убрать</button></form></td></tr>
     {% empty %}<tr><td class="muted">Не указана.</td></tr>{% endfor %}
   </table></div>
