@@ -40,7 +40,7 @@
       {% if vertical %}
         {% for h in b.heights %}<td class="mono">{% for hh, cell in r.cells.items %}{% if hh == h %}{{ cell }}{% endif %}{% endfor %}</td>{% endfor %}
       {% else %}
-        {% for n in b.cols %}<td class="mono att-col">{% for a in r.attempts %}{% if forloop.counter == n %}{% if a.missing %}<span class="badge warn" title="Попытка не пришла из Lynx">нет</span>{% else %}{{ a.m }}{% if a.w %}<span class="att-wind">{{ a.w }}</span>{% endif %}{% if a.photo %}<a class="att-photo" href="{{ a.photo }}" target="_blank" data-photo data-caption="{{ r.name }} · попытка {{ n }} · заступ" title="Кадр заступа" aria-label="Кадр заступа">{% include "includes/icon_camera.html" %}</a>{% endif %}{% endif %}{% endif %}{% endfor %}</td>{% endfor %}
+        {% for n in b.cols %}<td class="mono att-col">{% for a in r.attempts %}{% if forloop.counter == n %}{% if a.missing %}<span class="badge warn" title="Попытка не пришла из Lynx">нет</span>{% else %}{% if a.photo %}<a class="att-pill{% if a.m == 'X' %} foul{% endif %}" href="{{ a.photo }}" target="_blank" data-photo data-caption="{{ r.name }} · попытка {{ n }}{% if a.m == 'X' %} · заступ{% else %} · {{ a.m }}{% endif %}" title="Кадр попытки">{{ a.m }}{% include "includes/icon_camera.html" %}<template class="pv-ov">{% if a.m == 'X' %}{% include "includes/photo_overlay_attempt.html" with name=r.name team=r.team bib=r.bib event=event_title attempt=n foul=True %}{% else %}{% include "includes/photo_overlay_attempt.html" with name=r.name team=r.team bib=r.bib event=event_title attempt=n mark=a.m %}{% endif %}</template></a>{% elif a.m %}<span class="att-pill{% if a.m == 'X' %} foul{% elif a.m == '-' %} pass{% endif %}">{{ a.m }}</span>{% endif %}{% if a.w %}<span class="att-wind">{{ a.w }}</span>{% endif %}{% endif %}{% endif %}{% endfor %}</td>{% endfor %}
       {% endif %}
       <td class="mono res-end">{% include "lynx/_ol_field_result.html" %}</td>
       <td class="mono muted hide-sm">{{ r.pb }}</td><td class="mono muted hide-sm">{{ r.sb }}</td>
@@ -66,7 +66,7 @@
     {% endfor %}{% endwith %}
   {% endif %}
   </table></div>
-  {% if b.photo %}<a class="pf-card pf-inline" href="{{ b.photo }}" target="_blank" data-photo data-caption="{% if b.label %}{{ b.label }}{% else %}Забег{% endif %} · фотофиниш"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy"><span>{% include "includes/icon_camera.html" %} Фотофиниш</span></a>{% endif %}
+  {% if b.photo %}<a class="pf-full" href="{{ b.photo }}" target="_blank" data-photo data-caption="{% if b.label %}{{ b.label }}{% else %}Забег{% endif %} · фотофиниш"><span class="pv-frame"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy"><span class="pv-ovh">{% include "includes/photo_overlay_finish.html" with title=b.photo_title top=b.photo_top %}</span></span><template class="pv-ov">{% include "includes/photo_overlay_finish.html" with title=b.photo_title top=b.photo_top %}</template></a>{% endif %}
   {% if is_secretary and b.run and b.run.finished and not b.run.approved_at and not chosen.official %}
   <form method="post" action="{% url 'lynx:approve_run' b.run.pk %}" class="row-gap">{% csrf_token %}
     <button class="btn primary small">Принять забег в протокол</button>

@@ -5,7 +5,18 @@
 from __future__ import annotations
 
 from apps.lynx.models import LiveAttempt, LiveRun
+from apps.lynx.services import ingest, marks
 from apps.protocols.models import Heat
+from apps.protocols.services.naming import event_titles
+
+
+def top3(run, bibs=None) -> list[dict]:
+    """Первые трое забега для наложения на фотофиниш: место, имя, команда, время как в протоколе, реакция."""
+    from .board import _time_text
+
+    shown = ingest.run_display(run, bibs)
+    return [{"place": r["place"], "name": r["name"], "team": r["team"], "time": _time_text(r["time"], run.event),
+             "reaction": r.get("reaction") or ""} for r in shown["top3"]]
 
 
 def _heat_labels(events) -> dict:
@@ -24,6 +35,8 @@ def competition_photos(competition, events=None) -> dict:
     if not by_no:
         return {}
     labels = _heat_labels(by_no.values())
+    bibs = marks.bib_athletes(competition)
+    titles = {e.pk: event_titles(e)[0] for e in by_no.values()}
     rounds: dict = {}
     for key in labels:
         rounds.setdefault((key[0], key[2]), []).append(key[1])
@@ -37,10 +50,20 @@ def competition_photos(competition, events=None) -> dict:
         if (event.pk, rnd, run.heat) not in labels and len(rounds.get((event.pk, run.heat), [])) == 1:
             rnd = rounds[(event.pk, run.heat)][0]          # у вида один круг: номер круга из Lynx не важен
         label = labels.get((event.pk, rnd, run.heat)) or f"Забег {run.heat}"
-        out.setdefault(event.pk, {"finish": [], "fouls": []})["finish"].append({"label": label, "url": run.photo.url})
-    for a in (LiveAttempt.objects.filter(competition=competition, event_no__in=by_no).exclude(photo="")
-              .order_by("event_no", "round", "bib", "attempt")):
+        out.setdefault(event.pk, {"finish": [], "fouls": []})["finish"].append(
+            {"label": label, "url": run.photo.url, "title": f"{titles[event.pk]}, {label.lower()}",
+             "top": top3(run, bibs)})
+    fouls = list(LiveAttempt.objects.filter(competition=competition, event_no__in=by_no, kind__iexact="X").exclude(photo="")
+                 .order_by("event_no", "round", "bib", "attempt"))
+    from apps.athletes.models import Athlete
+
+    people = Athlete.objects.in_bulk([bibs[a.bib] for a in fouls if a.bib in bibs])
+    for a in fouls:
         event = by_no[a.event_no]
+        person = people.get(bibs.get(a.bib))
+        if person is not None:                              # в Lynx имя бывает латиницей или «Имя Фамилия»
+            a.name = f"{person.last_name} {person.first_name}"
         out.setdefault(event.pk, {"finish": [], "fouls": []})["fouls"].append(
-            {"name": a.name, "team": a.team, "bib": a.bib, "attempt": a.attempt, "url": a.photo.url})
+            {"name": a.name, "team": a.team, "bib": a.bib, "attempt": a.attempt, "url": a.photo.url,
+             "event": titles[event.pk]})
     return out

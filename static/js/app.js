@@ -59,9 +59,9 @@ document.addEventListener("DOMContentLoaded", function () {
     dlg = document.createElement("dialog");
     dlg.className = "photo-view";
     dlg.innerHTML = '<div class="pv-bar"><span class="pv-cap"></span><span class="pv-n mono"></span>' +
-      '<button type="button" class="pv-zoom">1:1</button><a class="pv-orig" target="_blank" rel="noopener">Оригинал</a>' +
+      '<button type="button" class="pv-ovt" aria-pressed="true">Подписи</button><button type="button" class="pv-zoom">1:1</button><a class="pv-orig" target="_blank" rel="noopener">Оригинал</a>' +
       '<button type="button" class="pv-x" aria-label="Закрыть">✕</button></div>' +
-      '<div class="pv-body"><button type="button" class="pv-prev" aria-label="Предыдущий">‹</button><div class="pv-scroll"><img alt=""></div>' +
+      '<div class="pv-body"><button type="button" class="pv-prev" aria-label="Предыдущий">‹</button><div class="pv-scroll"><div class="pv-frame"><img alt=""><div class="pv-ovh"></div></div></div>' +
       '<button type="button" class="pv-next" aria-label="Следующий">›</button></div>';
     document.body.appendChild(dlg);
     img = dlg.querySelector("img");
@@ -70,6 +70,11 @@ document.addEventListener("DOMContentLoaded", function () {
     dlg.querySelector(".pv-zoom").onclick = function () {
       var full = dlg.classList.toggle("pv-full");
       this.textContent = full ? "По размеру" : "1:1";
+      fit();
+    };
+    dlg.querySelector(".pv-ovt").onclick = function () {
+      var off = dlg.classList.toggle("pv-noov");
+      this.setAttribute("aria-pressed", off ? "false" : "true");
     };
     dlg.querySelector(".pv-prev").onclick = function () { show(pos - 1); };
     dlg.querySelector(".pv-next").onclick = function () { show(pos + 1); };
@@ -79,14 +84,27 @@ document.addEventListener("DOMContentLoaded", function () {
       if (e.key === "ArrowRight") show(pos + 1);
     });
   }
+  // Рамка снимка задаётся явно: наложение меряется от её ширины (cqw), а у такой рамки ширина не берётся от картинки
+  function fit() {
+    var frame = dlg.querySelector(".pv-frame"), w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return;
+    var full = dlg.classList.contains("pv-full");
+    var vw = window.innerWidth, vh = window.innerHeight - 56;
+    frame.style.width = (full ? w : Math.min(vw, w * vh / h, Math.max(w, vw * 0.6))) + "px";
+  }
+  window.addEventListener("resize", function () { if (dlg && dlg.open) fit(); });
   function show(i) {
     if (i < 0 || i >= list.length) return;
     pos = i;
     var a = list[i];
+    img.onload = fit;
     img.src = a.getAttribute("href");
     img.alt = a.dataset.caption || "Фото";
     cap.textContent = a.dataset.caption || "";
     dlg.querySelector(".pv-orig").href = a.getAttribute("href");
+    var holder = dlg.querySelector(".pv-ovh"), tpl = a.querySelector("template.pv-ov");
+    holder.innerHTML = "";
+    if (tpl) holder.appendChild(tpl.content.cloneNode(true));
     dlg.querySelector(".pv-n").textContent = list.length > 1 ? (i + 1) + " / " + list.length : "";
     dlg.querySelector(".pv-prev").hidden = i === 0;
     dlg.querySelector(".pv-next").hidden = i === list.length - 1;

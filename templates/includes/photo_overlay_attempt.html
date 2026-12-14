@@ -1,0 +1,7 @@
+{% load photo_tags static %}<div class="ov ov-att">
+  {% if foul %}<div class="ov-plate"><span class="ov-plate-h">Заступ</span><span class="ov-plate-b">X</span></div>
+  {% elif mark %}<div class="ov-plate ok"><span class="ov-plate-h">Попытка {{ attempt }}</span><span class="ov-plate-b">{{ mark }}</span></div>{% endif %}
+  <div class="ov-card"><span class="ov-card-logo"><img src="{% static 'img/logo-bfla-white.webp' %}" alt="БФЛА"></span>
+    <span class="ov-card-body"><b class="ov-card-name">{{ name|last_name|upper }} <span>{{ name|first_names }}</span></b>{% if team %}<span class="ov-card-team">{{ team }}</span>{% endif %}
+      <span class="ov-card-line">{% if bib %}<span class="ov-bib">№{{ bib }}</span>{% endif %}{{ event }} · <em>попытка {{ attempt }}</em></span></span></div>
+</div>
