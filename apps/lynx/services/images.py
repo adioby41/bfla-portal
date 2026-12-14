@@ -6,8 +6,9 @@
   * VeriLynx: «<вид-круг-поток>_<номер>_<попытка>.jpg» (Auto-Export, справка Lynx «EEE-R-HH*ID*Attempt#»),
     разделитель любой не-цифра.
 
-Ответ attached — снимок у забега/попытки; skipped — попытка не заступ (VeriLynx выгружает каждую попытку, а в онлайне
-нужны только заступы), снимок не хранится; no_target — забег или попытка ещё не пришли из Lynx, Сборщик повторит позже.
+Ответ attached — снимок у забега/попытки (кадр хранится у каждой попытки, удачной и заступа: Дима 14.12, как у eTiming);
+skipped — попытка без результата и без заступа (пропуск «-»), кадр не нужен; no_target — забег или попытка ещё не пришли
+из Lynx, Сборщик повторит позже.
 """
 
 from __future__ import annotations
@@ -96,8 +97,8 @@ def place(competition: Competition, kind: str, name: str, data: bytes) -> Placed
         target = f"вид {event_no}, №{bib}, попытка {attempt_no}"
         if attempt is None:
             raise ImageRefused("no_target", retry=True)
-        if attempt.kind.upper() != "X":
-            return Placed("skipped", target)
+        if attempt.mark is None and attempt.kind.upper() != "X":
+            return Placed("skipped", target)          # пропуск попытки: снимать нечего
         attempt.photo.save(name, f, save=True)
         push.notify(competition.pk, {"t": "tables"}, event_no=event_no)
         return Placed("attached", target)
