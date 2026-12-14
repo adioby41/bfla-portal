@@ -57,7 +57,9 @@ def test_start_pdfs_published_on_start_tab_and_info(admin_client, client, comp, 
     assert response.status_code == 200 and b"".join(response.streaming_content) == b"%PDF-start"
     assert ".SL1..v1.pdf" in response["Content-Disposition"]
     start_tab = client.get(reverse("competitions:detail", args=[comp.pk]), {"tab": "start"}).content.decode()
-    assert url in start_tab and "Стартовый протокол PDF" in start_tab
+    assert url in start_tab and f"{url}?view=1" in start_tab and "Открыть стартовый протокол" in start_tab
+    shown = client.get(url, {"view": "1"})                         # посмотреть в браузере, а не только скачать
+    assert shown.status_code == 200 and shown["Content-Disposition"].startswith("inline")
     info = client.get(reverse("competitions:detail", args=[comp.pk])).content.decode()
     assert "Стартовые протоколы" in info and reverse("protocols:public_start_collection", args=[comp.pk]) in info
     assert "Итоговые протоколы" not in info

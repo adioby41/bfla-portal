@@ -1019,7 +1019,7 @@ h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
 .team-matrix td.tm-cell { font-size: 13px; line-height: 1.25; vertical-align: top; min-width: 30px; }
 .team-matrix tr:nth-child(odd) td.tm-cell { background: #F7F7FB; }
 .doc-tile.start { background: #EEEEFB; }
-.start-pdf { margin: 6px 0 10px; }
+.start-pdf { margin: 10px 0 6px; padding: 10px 14px; background: #F3F4FB; border-radius: 12px; }
 .start-pdf .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 36px; padding: 0 14px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; display: inline-flex; align-items: center; }
 
 /* Страница настроек соревнования: оглавление разделов, быстрая настройка, подсветка изменённых полей */
