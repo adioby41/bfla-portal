@@ -29,6 +29,19 @@
 </header>
 {% endblock %}
 {% block footer %}
+<script>
+/* Своя кнопка «Выбрать файл» вместо кнопки браузера: input остаётся настоящим и прозрачным поверх кнопки */
+document.querySelectorAll("body.jg input[type=file]").forEach(function (inp) {
+  var box = document.createElement("span"); box.className = "jg-file";
+  var btn = document.createElement("span"); btn.className = "jg-file-btn"; btn.textContent = "Выбрать файл";
+  var name = document.createElement("span"); name.className = "jg-file-name"; name.textContent = "Файл не выбран";
+  inp.parentNode.insertBefore(box, inp); box.append(btn, name, inp);
+  inp.addEventListener("change", function () {
+    name.textContent = inp.files.length ? inp.files[0].name : "Файл не выбран";
+    box.classList.toggle("has", inp.files.length > 0);
+  });
+});
+</script>
 <footer class="jg-footer">
   <div class="in">
     <span>Белорусская федерация лёгкой атлетики · Республиканская коллегия судей</span>

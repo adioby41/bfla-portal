@@ -873,6 +873,34 @@ a.jg-stat:hover { background: #2C2D6B; }
   .jg-band { padding: 48px 0; }
 }
 .jg-table .sub, .jg-row .sub { text-transform: none; letter-spacing: 0; }
+/* Кнопки портала внутри раздела судейства: в стиле раздела, без капса */
+body.jg .btn { text-transform: none; letter-spacing: 0; font-size: 14px; border-radius: 12px; border: 1.5px solid #232357; color: #232357; background: #fff; }
+body.jg .btn:hover { background: #F1F1F8; }
+body.jg .btn.primary { background: #EDC168; border-color: #EDC168; }
+body.jg .btn:focus-visible, body.jg summary:focus-visible { outline: 3px solid #EDC168; outline-offset: 2px; }
+/* Выбор файла */
+.jg-file { position: relative; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 100%; }
+.jg-file input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.jg-file-btn { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 12px; border: 1.5px dashed #232357; color: #232357; font-weight: 700; font-size: 14px; background: #fff; }
+.jg-file-name { font-size: 14px; color: #55566B; overflow-wrap: anywhere; }
+.jg-file.has .jg-file-btn { border-style: solid; }
+.jg-file.has .jg-file-name { color: #1D1D35; }
+.jg-file:focus-within .jg-file-btn { outline: 3px solid #EDC168; outline-offset: 2px; }
+/* Меню на сенсорных экранах и телефонах: зона нажатия 44 px */
+@media (max-width: 640px), (pointer: coarse) {
+  .jg-nav { gap: 0 20px; }
+  .jg-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 640px) {
+  /* Таблицы кабинета: каждая строка отдельной карточкой */
+  .jg-cards, .jg-cards tbody, .jg-cards tr, .jg-cards td { display: block; width: auto; }
+  .jg-cards tr:has(th) { display: none; }
+  .jg-cards tr { border-top: 1px solid #E6E6EF; padding: 12px 0; }
+  .jg-cards tr:first-child, .jg-cards tr:has(th) + tr { border-top: 0; }
+  .jg-cards td { border: 0; padding: 3px 0; }
+  .jg-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: #55566B; }
+  .jg-cards td:empty { display: none; }
+}
 /* Вкладка «Результаты»: плашка утверждённого вида с кнопкой официального протокола */
 .official-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 6px; padding: 10px 14px; background: #F3F4FB; border-radius: 12px; }
 .official-bar .ok { color: #1F8A4C; font-weight: 600; }
