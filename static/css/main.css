@@ -787,7 +787,9 @@ body.jg main > .flash { color: #232357; }
 .jg a:focus-visible, .jg button:focus-visible { outline: 3px solid #EDC168; outline-offset: 3px; }
 .jg-header { background: repeating-linear-gradient(-55deg, #232357 0 34px, #2C2D6B 34px 68px); }
 .jg-header .in { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; justify-content: space-between; }
-.jg-brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: #fff; }
+.jg-brand { display: flex; align-items: center; text-decoration: none; color: #fff; }
+.jg-brand img { height: 40px; width: auto; display: block; }
+@media (max-width: 640px) { .jg-brand img { height: 32px; } }
 .jg-brand b { font-family: Unbounded, sans-serif; font-weight: 700; font-size: 18px; }
 .jg-brand span { font-size: 14px; color: #C9CAF5; }
 .jg-nav { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 15px; flex: 1 1 auto; }

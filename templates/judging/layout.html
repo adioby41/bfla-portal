@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% comment %}Раздел «Судейство» в своём виде (макеты холста «Судейство»): тёмный фон, своя шапка и подвал.{% endcomment %}
 {% block body_class %}jg{% endblock %}
 {% block header %}
 <header class="jg-header">
   <div class="in">
-    <a class="jg-brand" href="{% url 'judging:home' %}"><b>БФЛА</b><span>Судейство</span></a>
+    <a class="jg-brand" href="{% url 'judging:home' %}"><img src="{% static 'img/logo-sudi-bfla-white.webp' %}" alt="Судьи БФЛА" width="245" height="40"></a>
     <nav class="jg-nav" aria-label="Разделы судейства">
       <a href="{% url 'judging:home' %}" class="{% block jg_home %}{% endblock %}">Главная</a>
       <a href="{% url 'judging:registry' %}" class="{% block jg_registry %}{% endblock %}">Реестр судей</a>
