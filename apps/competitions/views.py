@@ -250,6 +250,30 @@ def event_page(request, pk, event_id):
     })
 
 
+def no_start_events(competition):
+    """Виды без опубликованного стартового и без результатов: их участники остаются на вкладке «Участники»."""
+    events = competition.events.all()
+    if competition.start_published_at:
+        events = events.filter(heats__isnull=True, results_official_at__isnull=True)
+    return events.values("pk")
+
+
+def stage_tabs(competition) -> dict:
+    """Какие вкладки соревнования показывать (Дима 14.12.2026), решение по видам:
+    - «Участники», пока есть виды без стартовых (в ней только эти виды);
+    - «Стартовые», пока есть вид с опубликованным стартом и без утверждённых результатов;
+    - «Результаты» и «Командный зачёт», как только утверждён хоть один вид."""
+    with_heats = competition.events.filter(heats__isnull=False)
+    has_start = bool(competition.start_published_at) and with_heats.exists()
+    return {
+        # «Участники» остаются, пока есть заявленные в видах без стартовых (Дима 14.12.2026)
+        "entered": not has_start or EntryRow.entered(competition).filter(
+            event_id__in=no_start_events(competition)).exists(),
+        "start": has_start and with_heats.filter(results_official_at__isnull=True).exists(),
+        "results": competition.events.filter(results_official_at__isnull=False).exists(),
+    }
+
+
 @guest_cache(version=_competition_version, window=30)
 def detail(request, pk):
     competition = get_object_or_404(Competition.objects.prefetch_related("age_groups"), pk=pk, published=True)
@@ -257,14 +281,16 @@ def detail(request, pk):
     events = competition.events.select_related("discipline", "age_group")
 
     show_entered = competition.entries_public or competition.status() != "open" or is_organizer(request.user)
-    # Вкладки по ходу соревнования (Дима 14.12.2026): «Участники» до публикации стартовых, потом «Стартовые»;
-    # когда утверждены все виды, остаётся только PDF стартовых на «Информации». Старые ссылки ?tab= работают.
-    entered_tab = not competition.start_published_at
-    start_tab = bool(competition.start_published_at) and competition.events.filter(
-        heats__isnull=False, results_official_at__isnull=True).exists()
+    # Вкладки по этапам (Дима 14.12.2026), одинаково для всех соревнований. Старые ссылки ?tab= работают.
+    tabs = stage_tabs(competition)
+    entered_tab, start_tab, results_tab = tabs["entered"], tabs["start"], tabs["results"]
     entered = []
     if tab == "entered" and show_entered:
         entered = entered_by_event(competition)
+        if competition.start_published_at:
+            # виды со стартовыми уже на «Стартовых», здесь только виды без них
+            left = set(no_start_events(competition).values_list("pk", flat=True))
+            entered = [g for g in entered if g["event"].pk in left]
 
     organization = user_organization(request.user)
     my_entry = Entry.objects.filter(competition=competition, organization=organization).first() if organization else None
@@ -302,7 +328,9 @@ def detail(request, pk):
         for event in events.prefetch_related("heats"):
             items = round_rows.rows(event) or [{"start": event.start_at, "label": ""}]
             page = reverse("competitions:event", args=[competition.pk, event.pk])
-            has_start = bool(competition.start_published_at) and bool(event.heats.all())
+            # вид с результатом уходит из стартовых: только «Результаты»
+            has_start = (bool(competition.start_published_at) and bool(event.heats.all())
+                         and not event.results_official_at)
             for item in items:
                 day = timezone.localtime(item["start"]).date() if item["start"] else None
                 row = {"event": event, "start": item["start"], "label": item["label"], "day": day,
@@ -353,7 +381,11 @@ def detail(request, pk):
     if tab == "start" and competition.start_published_at:
         from apps.protocols.views import public_start_days
 
-        start_days = public_start_days(competition)
+        # вид с утверждёнными результатами сразу уходит из стартовых (его старт виден на странице вида)
+        for day, blocks in public_start_days(competition).items():
+            blocks = [b for b in blocks if not b["event"].results_official_at]
+            if blocks:
+                start_days[day] = blocks
     context = {
         "start_days": start_days,
         "team_table": team_table,
@@ -375,6 +407,7 @@ def detail(request, pk):
         "show_entered": show_entered,
         "entered_tab": entered_tab,
         "start_tab": start_tab,
+        "results_tab": results_tab,
         "organization": organization,
         "my_entry": my_entry,
         "teams": teams,
