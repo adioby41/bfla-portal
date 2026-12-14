@@ -36,7 +36,7 @@ with transaction.atomic():
         name="Пятерной прыжок", short_name="5-ой", group="jump_h", unit="distance", sort_order=triple.sort_order + 1))
     print("дисциплина", five.pk, five.name, "создана" if made else "уже была")
     arena, made = Venue.objects.get_or_create(name="РЦОП по лёгкой атлетике", defaults=dict(
-        city="Минск", kind=Venue.Kind.INDOOR, straight_lanes=8, oval_lanes=6))
+        city="Минск", kind=Venue.Kind.INDOOR, straight_lanes=8, oval_lanes=4))
     print("объект", arena.pk, arena, arena.summary(), "создан" if made else "уже был")
 
     c.start_date, c.end_date = date(2026, 12, 20), date(2026, 12, 21)
