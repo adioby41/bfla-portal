@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.competitions.models import Competition, CompetitionEvent, Discipline
 from apps.entries.models import Entry, EntryRow
-from apps.lynx.services.evt import FIELD_PREFIX, EvtAthlete, EvtHeat, EvtRelayTeam, render_evt
+from apps.lynx.services.evt import FIELD_CODE, FIELD_PREFIX, EvtAthlete, EvtHeat, EvtRelayTeam, render_evt
 
 from ..models import Heat, HeatEntry
 from .naming import event_titles
@@ -369,5 +369,5 @@ def competition_evt(competition: Competition, minimal: bool = False, kind: str =
         if line.startswith(","):
             out.append(line)                      # строки спортсменов как есть
         else:
-            out.append(",".join(line.split(",")[:4]) if not line.split(",")[3].startswith("#") else line)
+            out.append(line if FIELD_CODE.match(line.split(",")[4]) else ",".join(line.split(",")[:4]))
     return "\n".join(out)

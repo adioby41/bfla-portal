@@ -42,11 +42,11 @@ def test_track_heat_line_round_and_key():
 def test_field_event_lines_like_fieldlynx_files():
     heat = EvtHeat(event_number=58, round=3, heat=1, name="Метание молота Девушки",
                    start=datetime(2026, 7, 18, 9, 35), competition_id=66, field_prefix="L", field_code="HT")
-    assert heat_line(heat) == "58,3,1,#L Метание молота Девушки,,1,18.07.2026 09.35,,,,,,"
+    assert heat_line(heat) == "58,3,1,Метание молота Девушки,HT1,1,18.07.2026 09.35,,,,,,"
     assert heat_line(heat, etiming=True) == "58,3,1,#L66 Метание молота Девушки,HT1,1,18.07.2026 09.35,,,,,,"
     vertical = EvtHeat(event_number=82, round=3, heat=1, name="Прыжок с шестом Юниоры",
                        start=datetime(2026, 7, 18, 13, 5), competition_id=66, field_prefix="H", field_code="PV")
-    assert heat_line(vertical).startswith("82,3,1,#H Прыжок с шестом Юниоры,,1,")
+    assert heat_line(vertical).startswith("82,3,1,Прыжок с шестом Юниоры,PV1,1,")
     line = athlete_line(EvtAthlete(120, 1, "Щербенок", "Вероника", "Беларусь", date(2009, 3, 13)))
     assert line == ",120,1,Щербенок,Вероника,Беларусь,,,,,,,13.03.2009,,,,,"
 

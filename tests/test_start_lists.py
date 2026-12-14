@@ -9,6 +9,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.lynx.services.evt import FIELD_CODE
 from apps.accounts.models import Organization, Region
 from apps.athletes.models import Athlete
 from apps.competitions.models import AgeGroup, Competition, CompetitionEvent, Discipline
@@ -85,8 +86,8 @@ def test_competition_evt(comp):
     build_start(comp, seed=1)
     lines = competition_evt(comp).split("\n")
     assert lines[0].startswith(f"1,1,1,Бег 60 Мужчины,14.01.2027 10.00,,,,,{comp.pk},1-1-1,")
-    field_header = next(line for line in lines if "#L" in line)
-    assert field_header.startswith("2,3,1,#L Прыжок в длину Мужчины,,1,14.01.2027 11.00")
+    field_header = next(line for line in lines if ",LJ1," in line)
+    assert field_header.startswith("2,3,1,Прыжок в длину Мужчины,LJ1,1,14.01.2027 11.00")
     old = next(line for line in competition_evt(comp, etiming=True).split("\n") if "#L" in line)
     assert old.startswith(f"2,3,1,#L{comp.pk} Прыжок в длину Мужчины,LJ1,1,14.01.2027 11.00")
     athlete = lines[1].split(",")
@@ -125,8 +126,8 @@ def test_secretary_pages(admin_client, comp):
     field = admin_client.get(url + "?kind=field")
     t_lines = [l for l in track.content.decode("utf-16").splitlines() if not l.startswith(",")]
     f_lines = [l for l in field.content.decode("utf-16").splitlines() if not l.startswith(",")]
-    assert t_lines and f_lines and not any(l.split(",")[3].startswith("#") for l in t_lines)    # в беговом нет технических
-    assert all(l.split(",")[3].startswith("#") for l in f_lines)                                # в техническом только они
+    assert t_lines and f_lines and not any(FIELD_CODE.match(l.split(",")[4]) for l in t_lines)  # в беговом нет технических
+    assert all(FIELD_CODE.match(l.split(",")[4]) for l in f_lines)                              # в техническом только они
     assert len(t_lines) + len(f_lines) == len([l for l in text.splitlines() if not l.startswith(",")])
     assert "lynx-track.evt" in track["Content-Disposition"] and "lynx-field.evt" in field["Content-Disposition"]
     # VeriLynx: те же технические виды, но строкой FinishLynx (без «#L»), с теми же номерами вида, круга и потока
@@ -135,7 +136,7 @@ def test_secretary_pages(admin_client, comp):
     v_lines = [l for l in v_text.splitlines() if not l.startswith(",")]
     assert "lynx-verilynx.evt" in veri["Content-Disposition"]
     assert [l.split(",")[:3] for l in v_lines] == [l.split(",")[:3] for l in f_lines]
-    assert not any(l.split(",")[3].startswith("#") for l in v_lines)
+    assert not any(FIELD_CODE.match(l.split(",")[4]) for l in v_lines)
     assert all(l.split(",")[10] == "-".join(l.split(",")[:3]) for l in v_lines)
     f_people = [l for l in field.content.decode("utf-16").splitlines() if l.startswith(",")]
     assert [l for l in v_text.splitlines() if l.startswith(",")] == f_people          # спортсмены и порядок те же
