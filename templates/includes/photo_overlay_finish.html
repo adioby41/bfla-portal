@@ -1,7 +1,0 @@
-{% load photo_tags static %}<div class="ov ov-finish">
-  <img class="ov-logo" src="{% static 'img/logo-bfla-white.webp' %}" alt="БФЛА">
-  {% if top %}<div class="ov-top">
-    <div class="ov-top-title">{{ title }}</div>
-    {% for t in top %}<div class="ov-top-row"><span class="ov-medal m{{ t.place }}">{{ t.place }}</span><span class="ov-who"><b>{{ t.name|last_name|upper }}</b> {{ t.name|first_names }}<small>{{ t.team }}</small></span><span class="ov-time">{{ t.time }}</span>{% if t.reaction %}<span class="ov-react">{{ t.reaction }}</span>{% endif %}</div>{% endfor %}
-  </div>{% endif %}
-</div>

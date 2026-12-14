@@ -1167,52 +1167,11 @@ dialog.photo-view::backdrop { background: rgba(10, 10, 30, .8); }
 .pv-bar .pv-x { border-color: var(--gold); background: var(--gold); color: var(--navy); font-weight: 700; }
 .pv-body { position: relative; height: calc(100vh - 56px); display: flex; align-items: center; justify-content: center; }
 .pv-scroll { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: auto; }
-.pv-frame { position: relative; display: inline-block; container-type: inline-size; line-height: 0; }
+.pv-frame { position: relative; display: inline-block; line-height: 0; }
 .pv-frame > img { display: block; width: 100%; height: auto; }
 .photo-view.pv-full .pv-scroll { display: block; }
 .photo-view.pv-full .pv-frame { max-width: none; }
 
-.photo-view.pv-noov .pv-ovh { display: none; }
-.pv-bar .pv-ovt[aria-pressed="false"] { opacity: .6; text-decoration: line-through; }
-/* Наложение на фото (как табло): размеры от ширины снимка (cqw), на узком экране — под снимком */
-.pv-ovh { position: absolute; inset: 0; line-height: 1.2; pointer-events: none; font-family: "Golos Text", sans-serif; }
-.ov { position: absolute; inset: 0; color: #fff; }
-.ov-logo { position: absolute; top: 2.2cqw; right: 2.2cqw; width: 9cqw; padding: 1cqw 1.2cqw; border-radius: 1.2cqw; background: #232357; box-sizing: content-box; }
-.ov-top { position: absolute; left: 1.8cqw; bottom: 3cqw; width: 34cqw; background: #fff; color: #0A0A0B; border-radius: 1cqw; overflow: hidden;
-  border-top: .4cqw solid #EDC168; box-shadow: 0 .6cqw 2cqw rgba(0, 0, 0, .25); }
-.ov-top-title { padding: 1cqw 1.2cqw .6cqw; font-weight: 700; font-size: 1.25cqw; color: #232357; }
-.ov-top-row { display: grid; grid-template-columns: 2cqw 1fr auto 4cqw; align-items: center; gap: .9cqw; padding: .7cqw 1.2cqw; border-top: 1px solid #ECECF2; font-size: 1.2cqw; }
-.ov-medal { width: 1.9cqw; height: 1.9cqw; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.05cqw; color: #232357; background: #EDC168; }
-.ov-medal.m2 { background: #D5D7E0; } .ov-medal.m3 { background: #D9A577; }
-.ov-who b { font-weight: 800; }
-.ov-who small { display: block; font-size: .85cqw; color: #6B6B7B; margin-top: .15cqw; }
-.ov-time { font-family: "IBM Plex Mono", monospace; font-weight: 700; font-size: 1.6cqw; color: #232357; }
-.ov-react { font-family: "IBM Plex Mono", monospace; font-size: .9cqw; color: #6B6B7B; text-align: right; }
-.ov-plate { position: absolute; left: 2cqw; top: 2cqw; display: grid; min-width: 12cqw; border-radius: 1cqw; overflow: hidden; box-shadow: 0 .6cqw 2cqw rgba(0, 0, 0, .3); }
-.ov-plate-h { background: #D7263D; padding: .6cqw 1.4cqw; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 1.6cqw; text-transform: uppercase; letter-spacing: .05em; text-align: center; }
-.ov-plate-b { background: rgba(20, 20, 58, .92); padding: .6cqw 1.4cqw 1cqw; font-family: "IBM Plex Mono", monospace; font-weight: 700; font-size: 4.2cqw; text-align: center; }
-.ov-card { position: absolute; left: 2cqw; bottom: 2cqw; display: flex; max-width: 60cqw; border-radius: 1cqw; overflow: hidden; box-shadow: 0 .6cqw 2cqw rgba(0, 0, 0, .3); }
-.ov-card-logo { display: grid; place-items: center; width: 7cqw; background: #232357; padding: 1cqw; box-sizing: content-box; }
-.ov-card-logo img { width: 100%; }
-.ov-card-body { display: grid; gap: .35cqw; padding: 1cqw 1.6cqw 1.1cqw; background: rgba(20, 20, 58, .9); }
-.ov-card-name { font-size: 2cqw; font-weight: 800; }
-.ov-card-name span { font-weight: 600; }
-.ov-card-team { font-size: 1.25cqw; color: #C9C9E3; }
-.ov-card-line { font-size: 1.3cqw; display: flex; align-items: center; gap: .8cqw; flex-wrap: wrap; }
-.ov-card-line em { font-style: normal; color: #EDC168; font-weight: 700; }
-.ov-bib { font-family: "IBM Plex Mono", monospace; background: rgba(255, 255, 255, .14); border-radius: .5cqw; padding: .1cqw .6cqw; }
-@container (max-width: 700px) {
-  .ov-logo { width: 14cqw; }
-  .ov-top, .ov-card { position: static; width: 100%; max-width: none; margin-top: 2px; border-radius: 0; }
-  .ov, .pv-ovh { position: static; }
-  .ov-plate { left: 3cqw; top: 3cqw; }
-  .ov-top-title, .ov-top-row, .ov-card-line, .ov-card-team { font-size: 13px; }
-  .ov-top-row { grid-template-columns: 22px 1fr auto 44px; gap: 8px; padding: 8px 12px; }
-  .ov-medal { width: 22px; height: 22px; font-size: 12px; }
-  .ov-time { font-size: 16px; } .ov-react, .ov-who small { font-size: 11px; }
-  .ov-plate-h { font-size: 12px; } .ov-plate-b { font-size: 26px; }
-  .ov-card-logo { width: 40px; padding: 8px; } .ov-card-body { padding: 8px 12px; gap: 3px; } .ov-card-name { font-size: 16px; }
-}
 .pv-prev, .pv-next { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 64px; border: 0; border-radius: 12px; background: rgba(35, 35, 87, .8); color: #fff; font-size: 34px; cursor: pointer; }
 .pv-prev { left: 8px; } .pv-next { right: 8px; }
 @media (max-width: 600px) { .pv-orig { display: none !important; } .pf-card img { height: 120px; } }
@@ -1227,9 +1186,7 @@ a.att-pill.foul:hover { border-color: #C81E1E; background: #FFE3E3; }
 .att-pill .cam { width: 14px; height: 14px; opacity: .85; }
 .att-col .att-wind { display: block; text-align: center; }
 .pf-full { display: block; max-width: 980px; margin-top: 4px; border-radius: 14px; overflow: hidden; background: #fff; }
-.pf-full .pv-frame { display: block; width: 100%; }
-.pf-full .pv-frame > img { width: 100%; max-height: none; }
-.ov-plate.ok .ov-plate-h { background: #1F8A4C; font-size: 1.3cqw; }
+.pf-full > img { display: block; width: 100%; height: auto; }
 table.ol-table .att-col { width: 100px; min-width: 100px; text-align: center; }
 /* Пилюли попыток в ряду на одной высоте: ветер не сдвигает пилюлю вверх, а стоит под ней */
 table.ol-table td.att-col { position: relative; vertical-align: middle; padding-top: 10px; padding-bottom: 18px; }
