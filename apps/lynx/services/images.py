@@ -96,6 +96,9 @@ def place(competition: Competition, kind: str, name: str, data: bytes) -> Placed
                                              attempt=attempt_no, height=0).first()
         target = f"вид {event_no}, №{bib}, попытка {attempt_no}"
         if attempt is None:
+            if LiveAttempt.objects.filter(competition=competition, event_no=event_no, round=round_no, bib=bib,
+                                          height__gt=0).exists():
+                return Placed("skipped", target)      # высота/шест: попытки по высотам, кадры пока не храним
             raise ImageRefused("no_target", retry=True)
         if attempt.mark is None and attempt.kind.upper() != "X":
             return Placed("skipped", target)          # пропуск попытки: снимать нечего
