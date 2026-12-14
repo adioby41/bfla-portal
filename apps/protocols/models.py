@@ -42,9 +42,11 @@ class Heat(models.Model):
             return self.name
         if not event.multi_round:
             if self.is_field:
-                return f"Поток {self.number}" if event.heats.count() > 1 else ""
+                n = getattr(self, "event_heats", None)
+                return f"Поток {self.number}" if (event.heats.count() if n is None else n) > 1 else ""
             return f"Забег {self.number}"
-        many = event.heats.filter(round=self.round).count() > 1
+        n = getattr(self, "round_heats", None)
+        many = (event.heats.filter(round=self.round).count() if n is None else n) > 1
         if self.is_field:
             name = "Квалификация" if self.round != self.Round.FINAL else "Финал"
             return f"{name}, группа {self.number}" if many else name
