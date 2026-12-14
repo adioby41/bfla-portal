@@ -38,3 +38,11 @@ class Command(BaseCommand):
             self.stdout.write("кеш не Redis: нечего чистить")
             return
         self.stdout.write(f"удалено ключей: {clear()}")
+        # Вкладку «Результаты» недавних соревнований собираем сразу: иначе первый зритель после выкладки или
+        # сброса кеша ждёт пересчёт ~2 с (проверка бота 14.12.2026 22:18 — 1,77 с после FLUSHALL разового скрипта).
+        from apps.competitions.views import warm_results_tabs
+
+        try:
+            self.stdout.write(f"вкладка «Результаты» прогрета: {warm_results_tabs()}")
+        except Exception as exc:  # noqa: BLE001 — прогрев не должен ронять выкладку
+            self.stdout.write(f"прогрев вкладки «Результаты» не удался: {exc}")

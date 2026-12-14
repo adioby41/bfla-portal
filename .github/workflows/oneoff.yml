@@ -107,4 +107,6 @@ jobs:
             $C exec -T redis redis-cli FLUSHALL
             case "$CHAT" in ""|*[!0-9-]*) echo "чат бота в кэше не найден";;
               *) $C exec -T web python manage.py shell -c "from django.core.cache import cache; cache.set(\"health:tg_chat\", \"$CHAT\", None)"
-                 echo "чат бота сохранён";; esac'
+                 echo "чат бота сохранён";; esac
+            # после FLUSHALL сразу собрать вкладку «Результаты», чтобы первый зритель не ждал пересчёт
+            $C exec -T web python manage.py clear_page_cache || true'
