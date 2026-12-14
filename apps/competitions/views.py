@@ -25,7 +25,7 @@ MONTHS = ["январь", "февраль", "март", "апрель", "май"
 
 @guest_cache(window=30)
 def home(request):
-    qs = Competition.objects.filter(published=True).prefetch_related("age_groups")
+    qs = Competition.objects.filter(published=True, is_test=False).prefetch_related("age_groups")
     level = request.GET.get("level", "")
     season = request.GET.get("season", "")
     month = request.GET.get("month", "")
@@ -44,7 +44,7 @@ def home(request):
     year = request.GET.get("year", "")
     upcoming_qs = qs.filter(end_date__gte=today).order_by("start_date", "name")
     past_qs = qs.filter(end_date__lt=today).order_by("-start_date", "name")
-    years = sorted({d.year for d in Competition.objects.filter(published=True, end_date__lt=today)
+    years = sorted({d.year for d in Competition.objects.filter(published=True, is_test=False, end_date__lt=today)
                     .values_list("start_date", flat=True)}, reverse=True)
     if year_param(year):
         past_qs = past_qs.filter(start_date__year=year_param(year))
@@ -54,7 +54,7 @@ def home(request):
     context = {
         "tab": tab,
         "n_upcoming": upcoming_qs.count(),
-        "n_past": Competition.objects.filter(published=True, end_date__lt=today).count(),
+        "n_past": Competition.objects.filter(published=True, is_test=False, end_date__lt=today).count(),
         "competitions": list(upcoming_qs) if tab == "upcoming" else [],
         "page": page,
         "query": params.urlencode(),

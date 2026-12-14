@@ -36,3 +36,24 @@ def test_missing_page_shows_stub_and_redirects(client, settings):
     assert response.status_code == 404
     html = response.content.decode()
     assert "Такой страницы нет" in html and 'http-equiv="refresh"' in html
+
+
+@pytest.mark.django_db
+def test_test_competition_hidden_from_calendar_but_opens_by_link(client):
+    """Тестовое соревнование (прогон Lynx) не видно в календаре и в кнопке «Онлайн», но открывается по ссылке."""
+    from datetime import date, datetime, timezone
+
+    from apps.accounts.context_processors import online_now
+    from apps.competitions.models import Competition
+
+    today = date.today()
+    real = Competition.objects.create(name="Настоящий старт", city="Минск", start_date=today, end_date=today,
+                                      entries_deadline=datetime(2020, 1, 1, tzinfo=timezone.utc), lynx_live=True)
+    test = Competition.objects.create(name="ТЕСТ прогон", city="Минск", start_date=today, end_date=today,
+                                      entries_deadline=datetime(2020, 1, 1, tzinfo=timezone.utc), lynx_live=True,
+                                      is_test=True)
+    html = client.get(reverse("competitions:home")).content.decode()
+    assert "Настоящий старт" in html and "ТЕСТ прогон" not in html
+    assert test not in online_now()
+    assert client.get(reverse("competitions:detail", args=[test.pk])).status_code == 200
+    assert real.pk
