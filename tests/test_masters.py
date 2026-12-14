@@ -318,3 +318,13 @@ def test_veterans_rows_cache_and_forget(db, django_assert_max_num_queries):
     V.forget()
     assert sorted(r.result for r in V.rows("M", False)) == ["12.40", "12.50"]
     assert V.rows("M", False)[0].region == a.region.name
+
+
+def test_veterans_link_not_published(db, client):
+    """Ссылку на раздел «Ветераны» нигде не публикуем (Дима, 14.12.2026); страница работает, но закрыта от поиска."""
+    from django.urls import reverse
+
+    url = reverse("athletes:veterans")
+    for page in ("athletes:records", "competitions:home"):
+        assert f'href="{url}' not in client.get(reverse(page)).content.decode()
+    assert 'name="robots" content="noindex' in client.get(url).content.decode()
