@@ -245,6 +245,7 @@ def state(tg_id):
     return {
         "configured": bool(BOT_TOKEN),
         "bot": BOT_NAME,
+        "bot_id": BOT_TOKEN.split(":")[0] if BOT_TOKEN else "",
         "start": TEST_START if test_active() else (SHOW_START or START),
         "end": TEST_END if test_active() else END,
         "test": test_active(),
@@ -564,7 +565,8 @@ class Handler(BaseHTTPRequestHandler):
             tg_id = check_telegram(data)
             if not tg_id:
                 return self.send(403, {"error": "Не удалось подтвердить вход через Telegram"})
-            return self.send(200, state(tg_id), headers={"Set-Cookie": self.login_user(tg_id, data, ip)})
+            cookie = self.login_user(tg_id, data, ip)   # сначала запись пользователя, потом state (иначе user=null)
+            return self.send(200, state(tg_id), headers={"Set-Cookie": cookie})
         if url.path == "/api/logout":
             return self.send(200, state(None), headers={"Set-Cookie": f"{COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax"})
         if url.path == "/api/vote":
