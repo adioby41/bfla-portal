@@ -1,3 +1,4 @@
+from collections import Counter
 import random
 from decimal import Decimal
 from datetime import timedelta
@@ -312,10 +313,15 @@ def public_start_days(competition, event=None) -> dict:
     heats = (heats
              .select_related("event__discipline", "event__age_group", "event__competition")
              .prefetch_related("entries__athlete__region", "entries__athlete__region2", "entries__athlete__school",
-                               "entries__entry_row")
+                               "entries__entry_row__region", "entries__entry_row__region2")
              .order_by("start_at", "event__lynx_number", "round", "number"))
+    heats = list(heats)
+    # Сколько забегов в круге: Heat.label иначе спрашивает базу на каждый забег
+    per_round = Counter((h.event_id, h.round) for h in heats)
+    per_event = Counter(h.event_id for h in heats)
     blocks: dict = {}
     for heat in heats:
+        heat.round_heats, heat.event_heats = per_round[(heat.event_id, heat.round)], per_event[heat.event_id]
         event = heat.event
         block = blocks.get((event.pk, heat.round))
         if block is None:
@@ -330,6 +336,8 @@ def public_start_days(competition, event=None) -> dict:
             "start_mode": "" if event.lanes is None else ("lanes" if event.lanes else "common")}
         items = sorted(heat.entries.all(), key=lambda i: i.position)
         for item in items:
+            if item.entry_row.athlete_id == item.athlete_id:
+                item.entry_row.athlete = item.athlete          # уже загружен с областями: без запроса на строку
             item.affiliation = item.entry_row.affiliation(competition)
         block["heats"].append({"heat": heat, "items": items})
     days: dict = {}

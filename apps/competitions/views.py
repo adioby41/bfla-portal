@@ -109,7 +109,7 @@ RESULTS_CACHE_SECONDS = 60
 RESULTS_CACHE_SECONDS_DONE = 86400
 
 
-def _results_html(competition) -> str:
+def _results_html(competition, force: bool = False) -> str:
     """Вкладка «Результаты» (страница опрашивает её раз в 10 с). Готовый HTML лежит в кэше: зрители не пересчитывают
     протоколы на каждый запрос. Ключ меняется при любой правке результатов или утверждении вида, поэтому новые данные
     видны сразу; срок жизни нужен на случай массовых правок без updated_at (QuerySet.update).
@@ -129,11 +129,11 @@ def _results_html(competition) -> str:
     key = "results-tab:{}:{}:{}:{}:{}:{}:{}".format(
         competition.pk, stamp["n"], stamp["last"] and stamp["last"].timestamp(),
         items["n"], items["last"] and items["last"].timestamp(), pdfs["n"], pdfs["last"] and pdfs["last"].timestamp())
-    html = cache.get(key)
+    html = None if force else cache.get(key)
     if html is not None:
         return html
     last_key, lock_key = f"results-tab:{competition.pk}:last", f"results-tab:{competition.pk}:lock"
-    if not cache.add(lock_key, 1, 30):
+    if not cache.add(lock_key, 1, 30) and not force:
         html = cache.get(last_key)
         if html is not None:
             return html
@@ -146,6 +146,19 @@ def _results_html(competition) -> str:
     cache.set(key, html, ttl)
     cache.set(last_key, html, ttl)
     return html
+
+
+def warm_results_tabs(days: int = 45) -> int:
+    """Пересобрать вкладку «Результаты» недавних соревнований заранее (ночной пересчёт): иначе первый зритель после
+    суток тишины ждёт полный пересчёт (~2 с у Карбышева, 14.12.2026)."""
+    today = timezone.localdate()
+    comps = Competition.objects.filter(published=True, start_date__lte=today,
+                                       start_date__gte=today - timedelta(days=days))
+    n = 0
+    for competition in comps:
+        _results_html(competition, force=True)
+        n += 1
+    return n
 
 
 def _result_rows(competition, items) -> list:

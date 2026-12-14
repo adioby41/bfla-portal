@@ -67,6 +67,9 @@ def warm(log=print) -> dict:
     from apps.athletes.services import veterans as vet
 
     jobs.append(("veterans", vet.warm, ()))         # раздел «Спортсмены → Ветераны»
+    from apps.competitions.views import warm_results_tabs
+
+    jobs.append(("results tabs", warm_results_tabs, ()))  # вкладка «Результаты» недавних соревнований
     took, failed = {}, []
     for job in jobs:
         name, fn, args = job[:3]

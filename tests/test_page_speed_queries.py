@@ -45,3 +45,35 @@ def test_results_tab_queries_do_not_grow_with_events(admin_client, client, comp)
     assert page.status_code == 200
     # было по 6 запросов на вид и по 2 на каждую строку командного зачёта (около тысячи на Чемпионате)
     assert len(q.captured_queries) < 40, len(q.captured_queries)
+
+
+def test_results_tab_with_start_lists_no_query_per_row(admin_client, client, comp):
+    """14.12.2026: под результатами вида стартовый список; принадлежность и подпись забега не ходят в базу на строку."""
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    items = list(HeatEntry.objects.filter(heat__event__competition=comp))
+    for n, item in enumerate(items):
+        item.result_value = D("10.00") + n
+        item.result = f"{item.result_value:.2f}"
+        item.save()
+    comp.events.update(results_official_at=timezone.now())
+    comp.start_published_at = timezone.now()
+    comp.save(update_fields=["start_published_at"])
+    with CaptureQueriesContext(connection) as q:
+        page = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results")
+    assert page.status_code == 200
+    assert "Стартовый список" in page.content.decode()
+    assert len(q.captured_queries) < 30, len(q.captured_queries)   # было 54: по запросу области на каждую строку
+
+
+def test_warm_results_tabs_puts_fresh_html_in_cache(comp, settings):
+    from django.core.cache import cache
+
+    from apps.competitions import views as cv
+
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    cache.clear()
+    comp.published = True
+    comp.start_date = timezone.localdate()
+    comp.save(update_fields=["published", "start_date"])
+    assert cv.warm_results_tabs() >= 1
+    assert cache.get(f"results-tab:{comp.pk}:last") is not None
