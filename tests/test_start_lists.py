@@ -86,7 +86,9 @@ def test_competition_evt(comp):
     lines = competition_evt(comp).split("\n")
     assert lines[0].startswith(f"1,1,1,Бег 60 Мужчины,14.01.2027 10.00,,,,,{comp.pk},1-1-1,")
     field_header = next(line for line in lines if "#L" in line)
-    assert field_header.startswith(f"2,3,1,#L{comp.pk} Прыжок в длину Мужчины,LJ1,1,14.01.2027 11.00")
+    assert field_header.startswith("2,3,1,#L Прыжок в длину Мужчины,,1,14.01.2027 11.00")
+    old = next(line for line in competition_evt(comp, etiming=True).split("\n") if "#L" in line)
+    assert old.startswith(f"2,3,1,#L{comp.pk} Прыжок в длину Мужчины,LJ1,1,14.01.2027 11.00")
     athlete = lines[1].split(",")
     assert len(athlete) == 18 and athlete[12].endswith(".2000")
 

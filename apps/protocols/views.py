@@ -692,7 +692,8 @@ def lynx_evt(request, competition_id):
     encodings = {"bom": "utf-8-sig", "utf16": "utf-16", "utf8": "utf-8", "cp1251": "cp1251"}
     enc = encodings.get(request.GET.get("enc", "utf16"), "utf-16")
     kind = request.GET.get("kind", "")
-    text = start_lists.competition_evt(competition, minimal=request.GET.get("format") == "minimal", kind=kind)
+    text = start_lists.competition_evt(competition, minimal=request.GET.get("format") == "minimal", kind=kind,
+                                       etiming=request.GET.get("style") == "etiming")
     if request.GET.get("eol", "crlf") == "crlf":
         text = text.replace("\n", "\r\n")  # как в файле производителя Lynx.evt
     content = text.encode(enc, errors="replace")
