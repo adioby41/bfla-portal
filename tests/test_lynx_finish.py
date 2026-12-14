@@ -154,7 +154,7 @@ def test_foul_photo_is_attached_to_attempt(db, admin_client, client, comp, setti
     admin_client.post(url, {"fouls": [SimpleUploadedFile("z15-121-2.png", png), SimpleUploadedFile("z15-121-5.png", png)]})
     attempt = LiveAttempt.objects.get(bib=121)
     assert attempt.photo
-    assert "Фото заступа" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Кадр заступа" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
 
 
 def test_russian_finishlynx_statuses():

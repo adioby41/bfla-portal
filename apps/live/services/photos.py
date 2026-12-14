@@ -34,6 +34,12 @@ def competition_photos(competition, events=None) -> dict:
     by_no = {e.lynx_number: e for e in events if e.lynx_number}
     if not by_no:
         return {}
+    runs = list(LiveRun.objects.filter(competition=competition, event_no__in=by_no).exclude(photo="")
+                .order_by("event_no", "round", "heat"))
+    fouls = list(LiveAttempt.objects.filter(competition=competition, event_no__in=by_no, kind__iexact="X").exclude(photo="")
+                 .order_by("event_no", "round", "bib", "attempt"))
+    if not runs and not fouls:                              # снимков нет: лишних запросов не делаем
+        return {}
     labels = _heat_labels(by_no.values())
     bibs = marks.bib_athletes(competition)
     titles = {e.pk: event_titles(e)[0] for e in by_no.values()}
@@ -41,8 +47,7 @@ def competition_photos(competition, events=None) -> dict:
     for key in labels:
         rounds.setdefault((key[0], key[2]), []).append(key[1])
     out: dict = {}
-    for run in (LiveRun.objects.filter(competition=competition, event_no__in=by_no).exclude(photo="")
-                .order_by("event_no", "round", "heat")):
+    for run in runs:
         event = by_no[run.event_no]
         if event.discipline.group in ("jump_h", "jump_v", "throw"):
             continue
@@ -53,8 +58,6 @@ def competition_photos(competition, events=None) -> dict:
         out.setdefault(event.pk, {"finish": [], "fouls": []})["finish"].append(
             {"label": label, "url": run.photo.url, "title": f"{titles[event.pk]}, {label.lower()}",
              "top": top3(run, bibs)})
-    fouls = list(LiveAttempt.objects.filter(competition=competition, event_no__in=by_no, kind__iexact="X").exclude(photo="")
-                 .order_by("event_no", "round", "bib", "attempt"))
     from apps.athletes.models import Athlete
 
     people = Athlete.objects.in_bulk([bibs[a.bib] for a in fouls if a.bib in bibs])
