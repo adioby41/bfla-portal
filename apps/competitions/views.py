@@ -193,13 +193,16 @@ def _render_results(competition, official) -> str:
     heats = team_standings.competition_heats(competition)     # все забеги соревнования за пару запросов
     overall = {}                                               # итог вида считается один раз: и для блоков, и для зачёта
     results_blocks = []
+    from apps.live.services.photos import competition_photos
+
+    photos = competition_photos(competition)                   # фотофиниш и кадры заступов из Lynx
     for event in official.order_by("start_at", "pk"):
         overall[event.pk] = team_standings.overall_items(event, heats.get(event.pk, []))
         rows = _result_rows(competition, overall[event.pk])
         if rows:
             results_blocks.append({"event": event, "rows": rows, "pdf_ready": event.pk in ready,
                                    "has_wind": any(i.wind is not None for i in rows),
-                                   "start_blocks": starts.get(event.pk, [])})
+                                   "start_blocks": starts.get(event.pk, []), "photos": photos.get(event.pk)})
     from apps.protocols.views import _team_matrix
 
     return render_to_string("competitions/_results.html", {
@@ -236,8 +239,11 @@ def event_page(request, pk, event_id):
         rows = _result_rows(competition, team_standings.overall_items(event))
     pdf_ready = bool(event.results_official_at) and PublishedProtocol.objects.filter(
         event=event, kind="RS").exclude(file="").exists()
+    from apps.live.services.photos import competition_photos
+
     b = {"event": event, "rows": rows, "pdf_ready": pdf_ready, "start_blocks": start_blocks,
-         "has_wind": any(i.wind is not None for i in rows)}
+         "has_wind": any(i.wind is not None for i in rows),
+         "photos": competition_photos(competition, [event]).get(event.pk)}
     return render(request, "competitions/event.html", {
         "competition": competition, "event": event, "b": b, "title": event_titles(event)[0],
         "rounds": [sb for sb in start_blocks if sb["round_name"]],

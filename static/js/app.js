@@ -50,3 +50,57 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
   document.addEventListener("click", function (e) { if (!header.contains(e.target)) setOpen(false); });
 })();
+
+// Просмотр фото (фотофиниш, кадры заступов): ссылка с data-photo открывает снимок поверх страницы.
+// Длинный снимок финиша: «По размеру» вписывает в экран, «1:1» — настоящий размер с прокруткой. Стрелки — соседние снимки.
+(function () {
+  var dlg, img, cap, list = [], pos = 0;
+  function build() {
+    dlg = document.createElement("dialog");
+    dlg.className = "photo-view";
+    dlg.innerHTML = '<div class="pv-bar"><span class="pv-cap"></span><span class="pv-n mono"></span>' +
+      '<button type="button" class="pv-zoom">1:1</button><a class="pv-orig" target="_blank" rel="noopener">Оригинал</a>' +
+      '<button type="button" class="pv-x" aria-label="Закрыть">✕</button></div>' +
+      '<div class="pv-body"><button type="button" class="pv-prev" aria-label="Предыдущий">‹</button><div class="pv-scroll"><img alt=""></div>' +
+      '<button type="button" class="pv-next" aria-label="Следующий">›</button></div>';
+    document.body.appendChild(dlg);
+    img = dlg.querySelector("img");
+    cap = dlg.querySelector(".pv-cap");
+    dlg.querySelector(".pv-x").onclick = function () { dlg.close(); };
+    dlg.querySelector(".pv-zoom").onclick = function () {
+      var full = dlg.classList.toggle("pv-full");
+      this.textContent = full ? "По размеру" : "1:1";
+    };
+    dlg.querySelector(".pv-prev").onclick = function () { show(pos - 1); };
+    dlg.querySelector(".pv-next").onclick = function () { show(pos + 1); };
+    dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.classList.contains("pv-body")) dlg.close(); });
+    dlg.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") show(pos - 1);
+      if (e.key === "ArrowRight") show(pos + 1);
+    });
+  }
+  function show(i) {
+    if (i < 0 || i >= list.length) return;
+    pos = i;
+    var a = list[i];
+    img.src = a.getAttribute("href");
+    img.alt = a.dataset.caption || "Фото";
+    cap.textContent = a.dataset.caption || "";
+    dlg.querySelector(".pv-orig").href = a.getAttribute("href");
+    dlg.querySelector(".pv-n").textContent = list.length > 1 ? (i + 1) + " / " + list.length : "";
+    dlg.querySelector(".pv-prev").hidden = i === 0;
+    dlg.querySelector(".pv-next").hidden = i === list.length - 1;
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-photo]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!dlg) build();
+    var scope = a.closest(".ev-photos, section, details") || document;
+    list = Array.prototype.slice.call(scope.querySelectorAll("a[data-photo]"));
+    dlg.classList.remove("pv-full");
+    dlg.querySelector(".pv-zoom").textContent = "1:1";
+    show(Math.max(0, list.indexOf(a)));
+    dlg.showModal();
+  });
+})();

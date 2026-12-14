@@ -2,10 +2,11 @@
 <section class="card stack">
   {% for b in results_blocks %}
   <details class="entered-event" data-key="{{ b.event.pk }}">
-    <summary><span><a class="ev-title" href="{% url 'competitions:event' b.event.competition_id b.event.pk %}" title="Открыть страницу вида">{{ b.event.short_label }}</a></span><span class="mono">{{ b.rows|length }}</span></summary>
+    <summary><span><a class="ev-title" href="{% url 'competitions:event' b.event.competition_id b.event.pk %}" title="Открыть страницу вида">{{ b.event.short_label }}</a></span><span class="mono">{% if b.photos %}<span class="cam-tag" title="Есть фото">{% include "includes/icon_camera.html" %}</span>{% endif %}{{ b.rows|length }}</span></summary>
     <div class="official-bar"><span class="ok">✓ Официальные результаты</span><span class="when">утверждены {{ b.event.results_official_at|date:"d.m.Y" }} в {{ b.event.results_official_at|time:"H:i" }}</span>
       {% include "competitions/_event_docs.html" %}</div>
     {% include "competitions/_event_result_table.html" %}
+    {% include "competitions/_event_photos.html" with p=b.photos title=b.event.short_label %}
     {% if b.start_blocks %}<details class="sub-start">
       <summary>Стартовый список</summary>
       {% include "competitions/_event_start_list.html" %}

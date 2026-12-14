@@ -17,6 +17,7 @@
   <details class="ev-sec" id="result" open>
     <summary>Результат{% if event.results_official_at %} <span class="ok">✓ официальный</span>{% endif %}</summary>
     {% include "competitions/_event_result_table.html" %}
+    {% include "competitions/_event_photos.html" with p=b.photos title=title %}
   </details>
   {% elif b.start_blocks %}
   <div class="muted">Результаты появятся здесь после утверждения вида. Следить за ходом вида можно в «Онлайне».</div>
@@ -29,5 +30,6 @@
   {% elif not b.rows %}
   <div class="muted">Стартовый список ещё не опубликован.</div>
   {% endif %}
+  {% if not b.rows %}{% include "competitions/_event_photos.html" with p=b.photos title=title %}{% endif %}
 </section>
 {% endblock %}

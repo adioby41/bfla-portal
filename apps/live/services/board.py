@@ -54,6 +54,7 @@ class LiveIndex:
     active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
     newest_track: tuple | None = None                  # (вид, круг) последнего забега, открытого в FinishLynx
     manual: dict = field(default_factory=dict)        # без заявок: (id вида, круг) -> последний ручной ввод
+    fouls: dict = field(default_factory=dict)         # (event_no, круг, номер, попытка) -> адрес кадра заступа
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
@@ -101,11 +102,15 @@ class LiveIndex:
         if every:
             index.newest_track = max(every, key=lambda x: x[0])[1]
         for a in LiveAttempt.objects.filter(competition=competition).values(
-                "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height"):
+                "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height", "photo"):
             if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
                 continue                     # попытки FieldLynx с номером бегового вида: не его данные
             key = (a["event_no"], single.get(a["event_no"], a["round"]))
             index.field_rows.setdefault(key, []).append((a["bib"], a["attempt"], a["mark"], a["cell"], a["height"]))
+            if a["photo"]:
+                from django.core.files.storage import default_storage
+
+                index.fouls[(*key, a["bib"], a["attempt"])] = default_storage.url(a["photo"])
             if key not in index.attempts or a["updated_at"] > index.attempts[key]:
                 index.attempts[key] = a["updated_at"]
         for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
@@ -458,6 +463,17 @@ def _attempt_cells(item: HeatEntry) -> list[dict]:
     return out
 
 
+def _attach_fouls(rows: list[dict], index, event, round_no: int) -> None:
+    """Официальные попытки берутся из протокола, а кадры заступов лежат у онлайн-попыток Lynx: подставляем по номеру."""
+    if not index.fouls or not event.lynx_number:
+        return
+    for r in rows:
+        for n, a in enumerate(r.get("attempts") or [], start=1):
+            url = index.fouls.get((event.lynx_number, round_no, r.get("bib"), n))
+            if url:
+                a["photo"] = url
+
+
 def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dict]:
     rows = []
     finished = competition.status() == "finished"
@@ -727,6 +743,7 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
             if official:
                 rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, quals)]
                 rows.sort(key=row_order)
+                _attach_fouls(rows, index, event, round_no)
             else:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
