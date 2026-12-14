@@ -244,15 +244,25 @@ def event_page(request, pk, event_id):
     })
 
 
+def no_start_events(competition):
+    """Виды без опубликованного стартового и без результатов: их участники остаются на вкладке «Участники»."""
+    events = competition.events.all()
+    if competition.start_published_at:
+        events = events.filter(heats__isnull=True, results_official_at__isnull=True)
+    return events.values("pk")
+
+
 def stage_tabs(competition) -> dict:
     """Какие вкладки соревнования показывать (Дима 14.12.2026), решение по видам:
-    - «Участники», пока нет опубликованных стартовых (хотя бы одного вида с забегами);
+    - «Участники», пока есть виды без стартовых (в ней только эти виды);
     - «Стартовые», пока есть вид с опубликованным стартом и без утверждённых результатов;
     - «Результаты» и «Командный зачёт», как только утверждён хоть один вид."""
     with_heats = competition.events.filter(heats__isnull=False)
     has_start = bool(competition.start_published_at) and with_heats.exists()
     return {
-        "entered": not has_start,
+        # «Участники» остаются, пока есть заявленные в видах без стартовых (Дима 14.12.2026)
+        "entered": not has_start or EntryRow.entered(competition).filter(
+            event_id__in=no_start_events(competition)).exists(),
         "start": has_start and with_heats.filter(results_official_at__isnull=True).exists(),
         "results": competition.events.filter(results_official_at__isnull=False).exists(),
     }
@@ -271,6 +281,10 @@ def detail(request, pk):
     entered = []
     if tab == "entered" and show_entered:
         entered = entered_by_event(competition)
+        if competition.start_published_at:
+            # виды со стартовыми уже на «Стартовых», здесь только виды без них
+            left = set(no_start_events(competition).values_list("pk", flat=True))
+            entered = [g for g in entered if g["event"].pk in left]
 
     organization = user_organization(request.user)
     my_entry = Entry.objects.filter(competition=competition, organization=organization).first() if organization else None

@@ -65,3 +65,25 @@ def test_tabs_follow_stages_per_event(admin_client, client, comp):
         e.save(update_fields=["results_official_at"])
     page = client.get(url).content.decode()
     assert "?tab=start" not in page and "?tab=entered" not in page and "?tab=results" in page
+
+
+def test_entered_tab_keeps_events_without_start(admin_client, client, comp):
+    """Виды без стартовых остаются на «Участниках» рядом со «Стартовыми» (Дима 14.12.2026)."""
+    from apps.competitions.views import stage_tabs
+    from apps.protocols.models import Heat
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    admin_client.post(reverse("protocols:publish_start", args=[comp.pk]), {"action": "publish"})
+    comp.refresh_from_db()
+    events = list(comp.events.filter(heats__isnull=False).distinct())
+    assert len(events) >= 2
+    waiting = events[0]
+    Heat.objects.filter(event=waiting).delete()                  # по этому виду стартового ещё нет
+    assert stage_tabs(comp)["entered"] and stage_tabs(comp)["start"]
+    url = reverse("competitions:detail", args=[comp.pk])
+    comp.entries_public = True
+    comp.save(update_fields=["entries_public"])
+    page = client.get(url + "?tab=entered").content.decode()
+    assert "?tab=entered" in page and "?tab=start" in page
+    assert waiting.short_label in page
+    assert all(e.short_label not in page for e in events[1:] if e.short_label != waiting.short_label)
