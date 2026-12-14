@@ -38,6 +38,7 @@
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}">Скачать lynx.evt (все виды)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track">Только бег (FinishLynx)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field">Только техника (FieldLynx)</a>
+    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=verilynx">Только стартовые для VeriLynx</a>
     <a class="btn small" href="{% url 'protocols:competition_pdf' competition.pk %}" target="_blank">Стартовые протоколы PDF</a>
   </div>
 </section>

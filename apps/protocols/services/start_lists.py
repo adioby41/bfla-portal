@@ -1,6 +1,7 @@
 """Формирование стартовых протоколов по заявкам и выгрузка в Lynx."""
 
 import random
+from dataclasses import replace
 from datetime import timedelta
 
 from django.db import transaction
@@ -355,6 +356,11 @@ def competition_evt(competition: Competition, minimal: bool = False, kind: str =
         heats = [h for h in heats if not h.field_prefix]
     elif kind == "field":                                  # технические виды: на компьютеры FieldLynx
         heats = [h for h in heats if h.field_prefix]
+    elif kind == "verilynx":
+        # VeriLynx (видео сектора) это FinishLynx с профилем VeriLynx: строку вида он читает как беговую
+        # («вид, круг, поток, название, …»), строку FieldLynx с «#L…» не поймёт. Номера вида, круга и потока те же,
+        # что у FieldLynx, номер спортсмена тот же: по ним портал кладёт кадр VeriLynx к попытке.
+        heats = [replace(h, field_prefix="", field_code="") for h in heats if h.field_prefix]
     text = render_evt(heats)
     if not minimal:
         return text

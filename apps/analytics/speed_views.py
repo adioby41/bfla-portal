@@ -164,7 +164,7 @@ def probe_urls() -> list[tuple[str, str, dict]]:
 
     urls = [("Главная", reverse("competitions:home"), {})]
     today = timezone.localdate()
-    comp = (Competition.objects.filter(published=True, start_date__lte=today).order_by("-start_date", "-pk").first())
+    comp = (Competition.objects.filter(published=True, is_test=False, start_date__lte=today).order_by("-start_date", "-pk").first())
     if comp:
         detail = reverse("competitions:detail", args=[comp.pk])
         urls += [("Соревнование", detail, {}), ("Соревнование · Результаты", f"{detail}?tab=results", {})]

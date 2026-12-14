@@ -127,6 +127,16 @@ def test_secretary_pages(admin_client, comp):
     assert all(l.split(",")[3].startswith("#") for l in f_lines)                                # в техническом только они
     assert len(t_lines) + len(f_lines) == len([l for l in text.splitlines() if not l.startswith(",")])
     assert "lynx-track.evt" in track["Content-Disposition"] and "lynx-field.evt" in field["Content-Disposition"]
+    # VeriLynx: те же технические виды, но строкой FinishLynx (без «#L»), с теми же номерами вида, круга и потока
+    veri = admin_client.get(url + "?kind=verilynx")
+    v_text = veri.content.decode("utf-16")
+    v_lines = [l for l in v_text.splitlines() if not l.startswith(",")]
+    assert "lynx-verilynx.evt" in veri["Content-Disposition"]
+    assert [l.split(",")[:3] for l in v_lines] == [l.split(",")[:3] for l in f_lines]
+    assert not any(l.split(",")[3].startswith("#") for l in v_lines)
+    assert all(l.split(",")[10] == "-".join(l.split(",")[:3]) for l in v_lines)
+    f_people = [l for l in field.content.decode("utf-16").splitlines() if l.startswith(",")]
+    assert [l for l in v_text.splitlines() if l.startswith(",")] == f_people          # спортсмены и порядок те же
     short = admin_client.get(url + "?format=minimal").content.decode("utf-16").splitlines()
     assert short[0].count(",") == 3 and short[1].startswith(",")                    # «вид, раунд, забег, название»
 

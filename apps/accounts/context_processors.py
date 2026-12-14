@@ -63,7 +63,7 @@ def online_now() -> list:
 
     now = timezone.now()
     today = timezone.localdate(now)
-    comps = (Competition.objects.filter(published=True, start_date__lte=today, end_date__gte=today)
+    comps = (Competition.objects.filter(published=True, is_test=False, start_date__lte=today, end_date__gte=today)
              .filter(Q(lynx_live=True) | Q(start_published_at__isnull=False)).order_by("start_date", "pk")[:3])
     # по расписанию дня: за 30 минут до первого вида и до 5 минут после последнего
     return [c for c in comps if online_open(c, now)]

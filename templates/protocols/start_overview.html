@@ -27,6 +27,7 @@
     {% endif %}
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track" title="Беговые виды для FinishLynx. На ноутбуке файл называется lynx.evt">lynx.evt: беговые (FinishLynx)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field" title="Технические виды для FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: технические (FieldLynx)</a>
+    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=verilynx" title="Технические виды для VeriLynx (видео сектора): те же номера видов и потоков, что у FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: стартовые для VeriLynx</a>
     <a class="btn small primary" href="{% url 'protocols:print' competition.pk %}" title="Стартовые, технические и бланки судей по дням и по видам">Печать</a>
     <form method="post" action="{% url 'protocols:publish_start' competition.pk %}">{% csrf_token %}
       {% if competition.start_published_at %}<button class="btn small" name="action" value="hide" title="Опубликованы {{ competition.start_published_at|date:'d.m H:i' }}. Сейчас их видят все на вкладке «Стартовые»">Снять стартовые с публикации</button>

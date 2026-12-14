@@ -697,7 +697,7 @@ def lynx_evt(request, competition_id):
         text = text.replace("\n", "\r\n")  # как в файле производителя Lynx.evt
     content = text.encode(enc, errors="replace")
     response = HttpResponse(content, content_type="text/plain")
-    name = {"track": "lynx-track.evt", "field": "lynx-field.evt"}.get(kind, "lynx.evt")  # на ноутбуке файл называется lynx.evt
+    name = {"track": "lynx-track.evt", "field": "lynx-field.evt", "verilynx": "lynx-verilynx.evt"}.get(kind, "lynx.evt")  # на ноутбуке файл называется lynx.evt
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     return response
 
