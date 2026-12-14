@@ -273,8 +273,10 @@ def online_event(request, pk, event_id):
         from apps.protocols.services import combined_parts
 
         view["combined"] = combined_parts.live_standings(event)
+    from apps.protocols.services.naming import event_titles
+
     context = {**view, "competition": competition, "chosen": chosen, "is_secretary": can_manage(request.user, competition),
-               "pending": pending, "now_blocks": [b for b in _now_blocks(competition)
+               "pending": pending, "event_title": event_titles(event)[0], "now_blocks": [b for b in _now_blocks(competition)
                                                    if b["event"] is not None and b["event"].pk == event.pk]}
     if request.headers.get("HX-Request"):
         # строка «Сейчас» в шапке вида обновляется вместе с телом страницы (htmx hx-swap-oob)

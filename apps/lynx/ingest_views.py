@@ -1,20 +1,26 @@
 """Страница секретаря «Приём Lynx»: ключ для Сборщика LIMIT, включение приёма, кто из ноутбуков на связи."""
 
+import logging
 from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from apps.accounts.roles import can_manage
+from apps.accounts.uploads import MAX_IMAGE
 from apps.competitions.models import Competition
 
 from .models import IngestCursor
-from .services import ingest_key
+from .services import images, ingest_key
 from .services.ingest_session import BUSY_FOR
 
+log = logging.getLogger(__name__)
 REFUSAL_SHOW = timedelta(minutes=10)
 CH_LABEL = {"finish": "фотофиниш", "finish_board": "фотофиниш (время)", "field": "сектор {nb}",
             "field_board": "сектор {nb} (таймер)", "reaction": "реакция"}
@@ -75,3 +81,37 @@ def page(request, pk):
     if request.headers.get("HX-Request"):
         return render(request, "lynx/_ingest_rows.html", context)
     return render(request, "lynx/ingest.html", context)
+
+
+IMAGE_STATUS = {"bad_key": 401, "not_today": 403, "not_live": 403, "bad_kind": 400, "bad_name": 400,
+                "bad_image": 400, "too_big": 413, "no_target": 409}
+
+
+@csrf_exempt
+@require_POST
+def image(request):
+    """Снимок от Сборщика LIMIT: POST /lynx/ingest/image/?kind=finish|field&name=<имя файла>,
+    тело — сам JPEG/PNG, ключ соревнования в заголовке «Authorization: Bearer <ключ>».
+    Ответ JSON: {"ok": true, "status": "attached"|"skipped"} или {"ok": false, "error": код, "retry": bool}."""
+    def refuse(code, retry=False):
+        return JsonResponse({"ok": False, "error": code, "retry": retry}, status=IMAGE_STATUS.get(code, 400))
+
+    auth = request.headers.get("Authorization", "")
+    key = auth[7:].strip() if auth.startswith("Bearer ") else ""
+    competition = ingest_key.find(key)
+    if competition is None:
+        return refuse("bad_key")
+    code = ingest_key.refusal(competition)
+    if code:
+        return refuse(code, retry=True)
+    if int(request.headers.get("Content-Length") or 0) > MAX_IMAGE:
+        return refuse("too_big")
+    data = request.read(MAX_IMAGE + 1)     # мимо request.body: у него предел 2,5 МБ, а длинный снимок финиша больше
+    if len(data) > MAX_IMAGE:
+        return refuse("too_big")
+    try:
+        placed = images.place(competition, request.GET.get("kind", ""), request.GET.get("name", ""), data)
+    except images.ImageRefused as exc:
+        return refuse(exc.code, exc.retry)
+    log.info("снимок %s %s: %s (%s)", request.GET.get("kind"), request.GET.get("name"), placed.status, placed.target)
+    return JsonResponse({"ok": True, "status": placed.status, "target": placed.target})

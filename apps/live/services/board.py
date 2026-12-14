@@ -54,6 +54,7 @@ class LiveIndex:
     active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
     newest_track: tuple | None = None                  # (вид, круг) последнего забега, открытого в FinishLynx
     manual: dict = field(default_factory=dict)        # без заявок: (id вида, круг) -> последний ручной ввод
+    fouls: dict = field(default_factory=dict)         # (event_no, круг, номер, попытка) -> адрес кадра заступа
 
     @classmethod
     def load(cls, competition, now: datetime) -> "LiveIndex":
@@ -101,11 +102,15 @@ class LiveIndex:
         if every:
             index.newest_track = max(every, key=lambda x: x[0])[1]
         for a in LiveAttempt.objects.filter(competition=competition).values(
-                "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height"):
+                "event_no", "round", "updated_at", "bib", "attempt", "mark", "cell", "height", "photo"):
             if a["event_no"] in groups and groups[a["event_no"]] not in TECH:
                 continue                     # попытки FieldLynx с номером бегового вида: не его данные
             key = (a["event_no"], single.get(a["event_no"], a["round"]))
             index.field_rows.setdefault(key, []).append((a["bib"], a["attempt"], a["mark"], a["cell"], a["height"]))
+            if a["photo"]:
+                from django.core.files.storage import default_storage
+
+                index.fouls[(*key, a["bib"], a["attempt"])] = default_storage.url(a["photo"])
             if key not in index.attempts or a["updated_at"] > index.attempts[key]:
                 index.attempts[key] = a["updated_at"]
         for s in LiveState.objects.filter(competition=competition, bib__isnull=False):
@@ -458,6 +463,28 @@ def _attempt_cells(item: HeatEntry) -> list[dict]:
     return out
 
 
+def _photo_overlay(run, event, label: str, bibs: dict) -> dict:
+    """Подпись и топ-3 для наложения на фотофиниш забега."""
+    if run is None or not run.photo:
+        return {}
+    from apps.protocols.services.naming import event_titles
+
+    from .photos import top3
+
+    return {"photo_title": f"{event_titles(event)[0]}, {(label or 'забег').lower()}", "photo_top": top3(run, bibs)}
+
+
+def _attach_fouls(rows: list[dict], index, event, round_no: int) -> None:
+    """Официальные попытки берутся из протокола, а кадры заступов лежат у онлайн-попыток Lynx: подставляем по номеру."""
+    if not index.fouls or not event.lynx_number:
+        return
+    for r in rows:
+        for n, a in enumerate(r.get("attempts") or [], start=1):
+            url = index.fouls.get((event.lynx_number, round_no, r.get("bib"), n))
+            if url:
+                a["photo"] = url
+
+
 def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dict]:
     rows = []
     finished = competition.status() == "finished"
@@ -727,6 +754,7 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
             if official:
                 rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, quals)]
                 rows.sort(key=row_order)
+                _attach_fouls(rows, index, event, round_no)
             else:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
@@ -753,7 +781,7 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                 run = runs[number]
                 blocks.append({"heat": None, "label": f"Забег {number}", "rows": _live_run_rows(run, [], bibs),
                                "run": run, "wind": run.wind, "live": True, "start": None,
-                               "photo": run.photo.url if run.photo else ""})
+                               "photo": run.photo.url if run.photo else "", **_photo_overlay(run, event, f"Забег {number}", bibs)})
             for heat in in_round:
                 run = runs.get(heat.number)
                 if official:
@@ -775,7 +803,8 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                 blocks.append({"heat": heat, "label": heat.label, "rows": rows, "run": run, "wind": wind_text,
                                "live": (run is not None or heat.pk in manual_heats) and not official,
                                "start": heat.start_at,
-                               "photo": run.photo.url if run is not None and run.photo else ""})
+                               "photo": run.photo.url if run is not None and run.photo else "",
+                               **_photo_overlay(run, event, heat.label, bibs)})
         for b in blocks:
             b["has_results"] = any(r["result"] or r["reaction"] for r in b["rows"])
             # ветер только числом: «ВЕТЕР НЕ ИЗМЕРЯЛСЯ» и пустое не показываем

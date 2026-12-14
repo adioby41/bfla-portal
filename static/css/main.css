@@ -1132,3 +1132,105 @@ h2.prog-ev .muted { font-size: 15px; font-weight: 400; text-transform: none; }
 @media (hover: hover) and (pointer: fine) { .docb .db:hover { border-color: var(--link); } .docb .db.main:hover { background: #2C2D6B; } }
 .docb .db.tech { background: #2E8B7A; border-color: #2E8B7A; color: #fff; }
 @media (hover: hover) and (pointer: fine) { .docb .db.tech:hover { background: #26766A; } }
+
+/* Фото: фотофиниш и кадры заступов (онлайн, «Результаты», страница вида) */
+.cam { vertical-align: -3px; }
+.att-photo { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px;
+  border-radius: 8px; background: #FDECE5; color: var(--live-text); vertical-align: middle; }
+.att-photo:hover { background: var(--live); color: #fff; }
+.cam-tag { display: inline-flex; color: var(--link); margin-right: 8px; vertical-align: middle; }
+.ev-photos { display: grid; gap: 10px; margin-top: 14px; }
+.ev-photos-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ev-photos-head h3 { margin: 0; font-family: Unbounded, sans-serif; font-size: 14px; text-transform: uppercase; letter-spacing: .02em; color: var(--navy); }
+.pf-strip { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.pf-card { position: relative; flex: 0 0 auto; display: block; width: 300px; max-width: 82vw; border-radius: 14px; overflow: hidden;
+  background: #14143A; scroll-snap-align: start; text-decoration: none; }
+.pf-card img { display: block; width: 100%; height: 150px; object-fit: cover; object-position: left center; opacity: .95; }
+.pf-card span { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+  color: #fff; font-weight: 600; font-size: 14px; background: linear-gradient(transparent, rgba(20, 20, 58, .92)); }
+.pf-card:hover img { opacity: 1; }
+.pf-card.pf-inline { width: 100%; max-width: 560px; }
+.pf-card.pf-inline img { height: 180px; }
+.foul-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.foul-card { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid var(--border); text-decoration: none; color: var(--text); }
+.foul-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #14143A; }
+.foul-card > span { display: grid; gap: 2px; padding: 8px 10px; font-size: 14px; }
+.foul-card small { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.x-mark { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 6px; background: #D7263D; color: #fff; font-family: "IBM Plex Mono", monospace; font-weight: 700; font-size: 12px; text-align: center; }
+.foul-card:hover { border-color: var(--link); }
+dialog.photo-view { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0B0B22; color: #fff; }
+dialog.photo-view::backdrop { background: rgba(10, 10, 30, .8); }
+.pv-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #14143A; }
+.pv-cap { flex: 1; font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pv-n { color: #B9B9D6; font-size: 13px; }
+.pv-bar button, .pv-bar a { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #3A3B7A; background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.pv-bar .pv-x { border-color: var(--gold); background: var(--gold); color: var(--navy); font-weight: 700; }
+.pv-body { position: relative; height: calc(100vh - 56px); display: flex; align-items: center; justify-content: center; }
+.pv-scroll { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: auto; }
+.pv-frame { position: relative; display: inline-block; container-type: inline-size; line-height: 0; }
+.pv-frame > img { display: block; width: 100%; height: auto; }
+.photo-view.pv-full .pv-scroll { display: block; }
+.photo-view.pv-full .pv-frame { max-width: none; }
+
+.photo-view.pv-noov .pv-ovh { display: none; }
+.pv-bar .pv-ovt[aria-pressed="false"] { opacity: .6; text-decoration: line-through; }
+/* Наложение на фото (как табло): размеры от ширины снимка (cqw), на узком экране — под снимком */
+.pv-ovh { position: absolute; inset: 0; line-height: 1.2; pointer-events: none; font-family: "Golos Text", sans-serif; }
+.ov { position: absolute; inset: 0; color: #fff; }
+.ov-logo { position: absolute; top: 2.2cqw; right: 2.2cqw; width: 9cqw; padding: 1cqw 1.2cqw; border-radius: 1.2cqw; background: #232357; box-sizing: content-box; }
+.ov-top { position: absolute; left: 1.8cqw; bottom: 3cqw; width: 34cqw; background: #fff; color: #0A0A0B; border-radius: 1cqw; overflow: hidden;
+  border-top: .4cqw solid #EDC168; box-shadow: 0 .6cqw 2cqw rgba(0, 0, 0, .25); }
+.ov-top-title { padding: 1cqw 1.2cqw .6cqw; font-weight: 700; font-size: 1.25cqw; color: #232357; }
+.ov-top-row { display: grid; grid-template-columns: 2cqw 1fr auto 4cqw; align-items: center; gap: .9cqw; padding: .7cqw 1.2cqw; border-top: 1px solid #ECECF2; font-size: 1.2cqw; }
+.ov-medal { width: 1.9cqw; height: 1.9cqw; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.05cqw; color: #232357; background: #EDC168; }
+.ov-medal.m2 { background: #D5D7E0; } .ov-medal.m3 { background: #D9A577; }
+.ov-who b { font-weight: 800; }
+.ov-who small { display: block; font-size: .85cqw; color: #6B6B7B; margin-top: .15cqw; }
+.ov-time { font-family: "IBM Plex Mono", monospace; font-weight: 700; font-size: 1.6cqw; color: #232357; }
+.ov-react { font-family: "IBM Plex Mono", monospace; font-size: .9cqw; color: #6B6B7B; text-align: right; }
+.ov-plate { position: absolute; left: 2cqw; top: 2cqw; display: grid; min-width: 12cqw; border-radius: 1cqw; overflow: hidden; box-shadow: 0 .6cqw 2cqw rgba(0, 0, 0, .3); }
+.ov-plate-h { background: #D7263D; padding: .6cqw 1.4cqw; font-family: Unbounded, sans-serif; font-weight: 700; font-size: 1.6cqw; text-transform: uppercase; letter-spacing: .05em; text-align: center; }
+.ov-plate-b { background: rgba(20, 20, 58, .92); padding: .6cqw 1.4cqw 1cqw; font-family: "IBM Plex Mono", monospace; font-weight: 700; font-size: 4.2cqw; text-align: center; }
+.ov-card { position: absolute; left: 2cqw; bottom: 2cqw; display: flex; max-width: 60cqw; border-radius: 1cqw; overflow: hidden; box-shadow: 0 .6cqw 2cqw rgba(0, 0, 0, .3); }
+.ov-card-logo { display: grid; place-items: center; width: 7cqw; background: #232357; padding: 1cqw; box-sizing: content-box; }
+.ov-card-logo img { width: 100%; }
+.ov-card-body { display: grid; gap: .35cqw; padding: 1cqw 1.6cqw 1.1cqw; background: rgba(20, 20, 58, .9); }
+.ov-card-name { font-size: 2cqw; font-weight: 800; }
+.ov-card-name span { font-weight: 600; }
+.ov-card-team { font-size: 1.25cqw; color: #C9C9E3; }
+.ov-card-line { font-size: 1.3cqw; display: flex; align-items: center; gap: .8cqw; flex-wrap: wrap; }
+.ov-card-line em { font-style: normal; color: #EDC168; font-weight: 700; }
+.ov-bib { font-family: "IBM Plex Mono", monospace; background: rgba(255, 255, 255, .14); border-radius: .5cqw; padding: .1cqw .6cqw; }
+@container (max-width: 700px) {
+  .ov-logo { width: 14cqw; }
+  .ov-top, .ov-card { position: static; width: 100%; max-width: none; margin-top: 2px; border-radius: 0; }
+  .ov, .pv-ovh { position: static; }
+  .ov-plate { left: 3cqw; top: 3cqw; }
+  .ov-top-title, .ov-top-row, .ov-card-line, .ov-card-team { font-size: 13px; }
+  .ov-top-row { grid-template-columns: 22px 1fr auto 44px; gap: 8px; padding: 8px 12px; }
+  .ov-medal { width: 22px; height: 22px; font-size: 12px; }
+  .ov-time { font-size: 16px; } .ov-react, .ov-who small { font-size: 11px; }
+  .ov-plate-h { font-size: 12px; } .ov-plate-b { font-size: 26px; }
+  .ov-card-logo { width: 40px; padding: 8px; } .ov-card-body { padding: 8px 12px; gap: 3px; } .ov-card-name { font-size: 16px; }
+}
+.pv-prev, .pv-next { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 64px; border: 0; border-radius: 12px; background: rgba(35, 35, 87, .8); color: #fff; font-size: 34px; cursor: pointer; }
+.pv-prev { left: 8px; } .pv-next { right: 8px; }
+@media (max-width: 600px) { .pv-orig { display: none !important; } .pf-card img { height: 120px; } }
+/* Попытки пилюлями (как у eTiming): у попытки с кадром — камера, нажатие открывает кадр */
+.att-pill { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 64px; height: 30px; padding: 0 10px;
+  border-radius: 999px; border: 1px solid #CFC6EE; background: #F4F1FD; color: #232357; font-family: "IBM Plex Mono", monospace;
+  font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.att-pill.foul { border-color: #F4B4B4; background: #FFF1F1; color: #C81E1E; }
+.att-pill.pass { border-color: #E2E4EC; background: #F3F4F7; color: #6B6B7B; }
+a.att-pill:hover { border-color: #3A3BA8; background: #E9E4FB; }
+a.att-pill.foul:hover { border-color: #C81E1E; background: #FFE3E3; }
+.att-pill .cam { width: 14px; height: 14px; opacity: .85; }
+.att-col .att-wind { display: block; text-align: center; }
+.pf-full { display: block; max-width: 980px; margin-top: 4px; border-radius: 14px; overflow: hidden; background: #fff; }
+.pf-full .pv-frame { display: block; width: 100%; }
+.pf-full .pv-frame > img { width: 100%; max-height: none; }
+.ov-plate.ok .ov-plate-h { background: #1F8A4C; font-size: 1.3cqw; }
+table.ol-table .att-col { width: 100px; min-width: 100px; text-align: center; }
+/* Пилюли попыток в ряду на одной высоте: ветер не сдвигает пилюлю вверх, а стоит под ней */
+table.ol-table td.att-col { position: relative; vertical-align: middle; padding-top: 10px; padding-bottom: 18px; }
+table.ol-table td.att-col .att-wind { position: absolute; left: 0; right: 0; top: calc(50% + 16px); line-height: 12px; font-size: 11px; }
