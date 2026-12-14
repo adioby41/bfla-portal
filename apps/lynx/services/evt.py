@@ -2,7 +2,8 @@
 
 Строка забега:   148,3,1,Бег 10000,21.07.2026 20.00,,,,,67,148-3-1,,,,,,,,
 Спортсмен:       ,406,1,Шайтор,Владислав,Витебская,,,,,,,04.10.2000,,,,,
-Сектор:          58,3,1,#L66 Метание молота Девушки,HT1,1,18.07.2026 09.35,,,,,,
+Сектор:          58,3,1,#L Метание молота Девушки,,1,18.07.2026 09.35,,,,,,
+                 (у eTiming было «#L66 Метание молота Девушки,HT1,1,…», см. heat_line)
 Эстафета:        ,72,4,Беларусь 1,,Беларусь,,,,,,,,,,,,
 
 Круг: 1 забеги или квалификация, 3 финал. Кодировка UTF-8 без BOM, строки через LF.
@@ -63,11 +64,16 @@ def _bib(value) -> str:
     return "" if value is None else str(value)
 
 
-def heat_line(heat: EvtHeat) -> str:
+def heat_line(heat: EvtHeat, etiming: bool = False) -> str:
+    """Строка сектора: «#L» горизонтальный вид, «#H» вертикальный (FieldLynx ведёт попытками или высотами).
+    Номер соревнования после «#L» и код вида с потоком (LJ1) нужны были только eTiming: у нас вид понятен из
+    названия, результаты портал привязывает по номеру вида и нагрудному номеру (Дима, 14.12.2026).
+    etiming=True — прежняя строка eTiming «#L66 …,LJ1,1,…» на случай, если FieldLynx без неё не откроет вид."""
     if heat.field_prefix:
-        name = f"#{heat.field_prefix}{heat.competition_id} {_clean(heat.name)}"
-        cells = [heat.event_number, heat.round, heat.heat, name, f"{heat.field_code}{heat.heat}", heat.heat,
-                 _dt(heat.start)] + [""] * 6
+        prefix = f"#{heat.field_prefix}{heat.competition_id}" if etiming else f"#{heat.field_prefix}"
+        name = f"{prefix} {_clean(heat.name)}"
+        code = f"{heat.field_code}{heat.heat}" if etiming else ""
+        cells = [heat.event_number, heat.round, heat.heat, name, code, heat.heat, _dt(heat.start)] + [""] * 6
     else:
         key = f"{heat.event_number}-{heat.round}-{heat.heat}"
         cells = [heat.event_number, heat.round, heat.heat, _clean(heat.name), _dt(heat.start), "", "", "", "",
@@ -85,10 +91,10 @@ def athlete_line(item: EvtAthlete | EvtRelayTeam) -> str:
     return ",".join(str(c) for c in cells)
 
 
-def render_evt(heats: list[EvtHeat]) -> str:
+def render_evt(heats: list[EvtHeat], etiming: bool = False) -> str:
     lines = []
     for heat in heats:
-        lines.append(heat_line(heat))
+        lines.append(heat_line(heat, etiming))
         lines.extend(athlete_line(a) for a in heat.athletes)
     return "\n".join(lines)
 

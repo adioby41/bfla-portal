@@ -344,7 +344,7 @@ def planned_heats(competition: Competition, have: set) -> list[EvtHeat]:
     return out
 
 
-def competition_evt(competition: Competition, minimal: bool = False, kind: str = "") -> str:
+def competition_evt(competition: Competition, minimal: bool = False, kind: str = "", etiming: bool = False) -> str:
     """minimal: строки забегов в самой короткой форме из описания Lynx («вид, раунд, забег, название»).
     В файл идут все виды программы: со стартом — забеги со спортсменами, без старта — пустая строка вида."""
     number_events(competition)                 # у вида без номера Lynx результаты не к чему будет привязать
@@ -361,7 +361,7 @@ def competition_evt(competition: Competition, minimal: bool = False, kind: str =
         # («вид, круг, поток, название, …»), строку FieldLynx с «#L…» не поймёт. Номера вида, круга и потока те же,
         # что у FieldLynx, номер спортсмена тот же: по ним портал кладёт кадр VeriLynx к попытке.
         heats = [replace(h, field_prefix="", field_code="") for h in heats if h.field_prefix]
-    text = render_evt(heats)
+    text = render_evt(heats, etiming)
     if not minimal:
         return text
     out = []
