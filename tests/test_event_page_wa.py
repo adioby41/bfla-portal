@@ -26,7 +26,7 @@ def test_program_links_and_event_page(db, admin_client, client, comp, settings):
     comp.refresh_from_db()
     published.build_competition(comp)
     html = client.get(program, {"tab": "program", "view": "disc"}).content.decode()
-    assert f"{page}#result" in html and f"{page}#start" in html
+    assert f"{page}#result" in html and f"{page}#start" not in html   # с результатом вид уходит из стартовых
     ev = client.get(page).content.decode()
     assert 'id="result"' in ev and "Итоговый протокол" in ev and "✓ официальный" in ev
     results = client.get(program, {"tab": "results"}).content.decode()

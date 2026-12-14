@@ -43,8 +43,8 @@
   <a href="?tab=program" class="{% if tab == 'program' %}on{% endif %}">Программа</a>
   {% if entered_tab or tab == 'entered' %}<a href="?tab=entered" class="{% if tab == 'entered' %}on{% endif %}">{% if competition.is_open_mode %}Участники{% else %}Заявленные участники{% endif %}</a>{% endif %}
   {% if start_tab or tab == 'start' and competition.start_published_at %}<a href="?tab=start" class="{% if tab == 'start' %}on{% endif %}">Стартовые</a>{% endif %}
-  {% if competition.team_scoring %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
-  <a href="?tab=results" class="{% if tab == 'results' %}on{% endif %}">Результаты</a>
+  {% if competition.team_scoring and results_tab or competition.team_scoring and tab == 'team' %}<a href="?tab=team" class="{% if tab == 'team' %}on{% endif %}">Командный зачёт</a>{% endif %}
+  {% if results_tab or tab == 'results' %}<a href="?tab=results" class="{% if tab == 'results' %}on{% endif %}">Результаты</a>{% endif %}
 </nav>
 
 {% if tab == 'info' %}
@@ -133,6 +133,8 @@
 {% elif tab == 'start' %}
 {% if not competition.start_published_at %}
 <section class="card">Стартовые протоколы ещё не опубликованы.</section>
+{% elif not start_days %}
+<section class="card">По всем видам уже есть результаты: смотрите вкладку <a href="?tab=results">«Результаты»</a>.</section>
 {% endif %}
 {% for day, blocks in start_days.items %}
 <section class="card stack">
