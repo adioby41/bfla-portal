@@ -39,7 +39,7 @@ with transaction.atomic():
         city="Минск", kind=Venue.Kind.INDOOR, straight_lanes=8, oval_lanes=4))
     print("объект", arena.pk, arena, arena.summary(), "создан" if made else "уже был")
 
-    c.start_date, c.end_date = date(2026, 12, 20), date(2026, 12, 21)
+    c.start_date, c.end_date = date(2026, 12, 21), date(2026, 12, 21)
     c.city, c.venue, c.arena = "Минск", "РЦОП по лёгкой атлетике", arena
     c.entries_deadline = timezone.make_aware(datetime(2026, 12, 17, 18, 0))
     c.save(update_fields=["start_date", "end_date", "city", "venue", "arena", "entries_deadline"])
