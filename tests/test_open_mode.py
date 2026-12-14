@@ -817,7 +817,7 @@ def test_lynx_evt_lists_all_events_even_empty(open_comp, admin_client):
     assert any(l.startswith(f"{run.lynx_number},1,1,") for l in lines)          # забеги, пусто
     assert any(l.startswith(f"{run.lynx_number},3,1,") and "18.00" in l for l in lines)   # финал по программе
     field = admin_client.get(reverse("protocols:lynx_evt", args=[open_comp.pk]) + "?kind=field").content.decode("utf-16")
-    assert "#L" in field and "#H" in field                      # длина и высота, хоть и без участников
+    assert ",LJ1," in field and ",HJ1," in field                      # длина и высота, хоть и без участников
 
 
 def test_record_and_season_leader_by_age_group(db):

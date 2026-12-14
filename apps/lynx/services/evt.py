@@ -2,7 +2,7 @@
 
 Строка забега:   148,3,1,Бег 10000,21.07.2026 20.00,,,,,67,148-3-1,,,,,,,,
 Спортсмен:       ,406,1,Шайтор,Владислав,Витебская,,,,,,,04.10.2000,,,,,
-Сектор:          58,3,1,#L Метание молота Девушки,,1,18.07.2026 09.35,,,,,,
+Сектор:          58,3,1,Метание молота Девушки,HT1,1,18.07.2026 09.35,,,,,,
                  (у eTiming было «#L66 Метание молота Девушки,HT1,1,…», см. heat_line)
 Эстафета:        ,72,4,Беларусь 1,,Беларусь,,,,,,,,,,,,
 
@@ -65,14 +65,14 @@ def _bib(value) -> str:
 
 
 def heat_line(heat: EvtHeat, etiming: bool = False) -> str:
-    """Строка сектора: «#L» горизонтальный вид, «#H» вертикальный (FieldLynx ведёт попытками или высотами).
-    Номер соревнования после «#L» и код вида с потоком (LJ1) нужны были только eTiming: у нас вид понятен из
-    названия, результаты портал привязывает по номеру вида и нагрудному номеру (Дима, 14.12.2026).
+    """Строка сектора: название вида как есть и код вида с потоком (LJ1, HJ1: по коду понятно, длина это или
+    высота). Приставка «#L66»/«#H66» перед названием нужна была только eTiming (Дима, 14.12.2026), результаты
+    портал привязывает по номеру вида и нагрудному номеру.
     etiming=True — прежняя строка eTiming «#L66 …,LJ1,1,…» на случай, если FieldLynx без неё не откроет вид."""
     if heat.field_prefix:
-        prefix = f"#{heat.field_prefix}{heat.competition_id}" if etiming else f"#{heat.field_prefix}"
-        name = f"{prefix} {_clean(heat.name)}"
-        code = f"{heat.field_code}{heat.heat}" if etiming else ""
+        prefix = f"#{heat.field_prefix}{heat.competition_id} " if etiming else ""
+        name = f"{prefix}{_clean(heat.name)}"
+        code = f"{heat.field_code}{heat.heat}"
         cells = [heat.event_number, heat.round, heat.heat, name, code, heat.heat, _dt(heat.start)] + [""] * 6
     else:
         key = f"{heat.event_number}-{heat.round}-{heat.heat}"
@@ -151,6 +151,7 @@ def _int(text: str) -> int | None:
 
 
 FIELD_NAME = re.compile(r"^#[LH]\d*\s*")
+FIELD_CODE = re.compile(r"^[A-Z]{2}\d+$")         # LJ1, HJ1, SP1: код вида и поток в 5-й колонке строки сектора
 
 
 def parse_evt(text: str) -> list[ParsedHeat]:
@@ -167,7 +168,7 @@ def parse_evt(text: str) -> list[ParsedHeat]:
                 current = None
                 continue
             name = cells[3]
-            is_field = name.startswith("#")
+            is_field = name.startswith("#") or (len(cells) > 4 and bool(FIELD_CODE.match(cells[4])))
             start = _parse_dt(cells[6] if is_field and len(cells) > 6 else cells[4] if len(cells) > 4 else "")
             current = ParsedHeat(number, _int(cells[1]) or ROUND_FINAL, _int(cells[2]) or 1,
                                  FIELD_NAME.sub("", name).strip(), start, is_field=is_field)
