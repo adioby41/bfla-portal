@@ -38,16 +38,19 @@ def test_names():
     assert images.parse_field("015-1-01.jpg") is None
 
 
-def test_foul_frame_attached_only_to_foul(db, client, comp):
+def test_attempt_frame_attached_to_foul_and_mark_not_to_pass(db, client, comp):
     _setup(comp)
     _feed(ingest.Router(), 2001, "fieldlynx_stream_field_events.bin")
     key = ingest_key.issue(comp)
     r = _post(client, key, "field", "015-1-01_121_2.jpg")          # попытка 2 — заступ
     assert r.status_code == 200 and r.json()["status"] == "attached"
     assert LiveAttempt.objects.get(event_no=15, bib=121, attempt=2).photo
-    r = _post(client, key, "field", "015-1-01_121_1.jpg")          # попытка 1 — 11.11, не заступ
+    r = _post(client, key, "field", "015-1-01_121_1.jpg")          # попытка 1 — 11.11: кадр тоже нужен
+    assert r.json()["status"] == "attached"
+    assert LiveAttempt.objects.get(event_no=15, bib=121, attempt=1).photo
+    skip = LiveAttempt.objects.get(event_no=15, bib=154, kind="-")
+    r = _post(client, key, "field", f"015-1-01_154_{skip.attempt}.jpg")   # пропуск: снимать нечего
     assert r.json()["status"] == "skipped"
-    assert not LiveAttempt.objects.get(event_no=15, bib=121, attempt=1).photo
     r = _post(client, key, "field", "015-1-01_999_1.jpg")          # попытки ещё нет: Сборщик повторит
     assert r.status_code == 409 and r.json() == {"ok": False, "error": "no_target", "retry": True}
 
