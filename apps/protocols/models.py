@@ -19,6 +19,8 @@ class Heat(models.Model):
     number = models.PositiveSmallIntegerField("номер забега / потока", default=1)
     start_at = models.DateTimeField("начало", null=True, blank=True)
     name = models.CharField("название забега (Финал А, Финал Б)", max_length=30, blank=True)
+    # Снимок фотофиниша, загруженный секретарём вручную, когда из Lynx/Сборщика снимка нет
+    photo = models.ImageField("фотофиниш (вручную)", upload_to="photofinish/", blank=True)
 
     class Meta:
         ordering = ["event", "round", "number"]

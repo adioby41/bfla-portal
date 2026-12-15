@@ -467,6 +467,13 @@ def _attempt_cells(item: HeatEntry) -> list[dict]:
     return out
 
 
+def _heat_photo(run, heat) -> str:
+    """Снимок забега: от Lynx/Сборщика, а если его нет — загруженный секретарём вручную."""
+    if run is not None and run.photo:
+        return run.photo.url
+    return heat.photo.url if heat is not None and heat.photo else ""
+
+
 def _attach_fouls(rows: list[dict], index, event, round_no: int) -> None:
     """Официальные попытки берутся из протокола, а кадры заступов лежат у онлайн-попыток Lynx: подставляем по номеру."""
     if not index.fouls or not event.lynx_number:
@@ -796,7 +803,7 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
                 blocks.append({"heat": heat, "label": heat.label, "rows": rows, "run": run, "wind": wind_text,
                                "live": (run is not None or heat.pk in manual_heats) and not official,
                                "start": heat.start_at,
-                               "photo": run.photo.url if run is not None and run.photo else ""})
+                               "photo": _heat_photo(run, heat)})
         for b in blocks:
             b["has_results"] = any(r["result"] or r["reaction"] for r in b["rows"])
             # ветер только числом: «ВЕТЕР НЕ ИЗМЕРЯЛСЯ» и пустое не показываем

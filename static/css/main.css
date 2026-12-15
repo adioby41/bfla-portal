@@ -42,6 +42,7 @@ main { flex: 1; width: 100%; padding-top: 24px; padding-bottom: 40px; display: f
 
 .card { background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 20px 24px; }
 .btn { white-space: nowrap; font: inherit; font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 10px; padding: 0 20px; min-height: 44px; cursor: pointer; border: 1px solid #CFCFCF; background: #fff; color: var(--text); display: inline-flex; align-items: center; text-decoration: none; }
+.btn.btn-wrap, .btn.small.btn-wrap { white-space: normal; max-width: 100%; padding-top: 8px; padding-bottom: 8px; line-height: 1.3; }   /* длинная надпись на телефоне переносится, а не вылезает за карточку */
 @media (hover: hover) and (pointer: fine) { .btn:hover { border-color: var(--navy); color: var(--navy); } }
 .btn.primary { background: var(--gold); border-color: var(--gold); color: var(--navy); }
 @media (hover: hover) and (pointer: fine) { .btn.primary:hover { background: var(--gold-hover); border-color: var(--gold-hover); } }
@@ -367,9 +368,7 @@ table.list.centered td .row-gap { align-items: center; }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
 
-.photofinish { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-.photofinish > img:first-child { max-width: 100%; border-radius: 12px; }
-.photofinish .top3 { margin: 0; padding-left: 20px; }
+.photofinish { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .photofinish .partners { max-width: 360px; width: 100%; }
 
 .tt-wrap { overflow-x: auto; border: 1px solid #D9D9E4; border-radius: 14px; background: #fff; }
@@ -1185,8 +1184,13 @@ a.att-pill:hover { border-color: #3A3BA8; background: #E9E4FB; }
 a.att-pill.foul:hover { border-color: #C81E1E; background: #FFE3E3; }
 .att-pill .cam { width: 14px; height: 14px; opacity: .85; }
 .att-col .att-wind { display: block; text-align: center; }
-.pf-full { display: block; max-width: 980px; margin-top: 4px; border-radius: 14px; overflow: hidden; background: #fff; }
-.pf-full > img { display: block; width: 100%; height: auto; }
+/* Фотофиниш не показывается сразу: кнопка под таблицей забега, снимок открывается в окне просмотра */
+.pf-row { margin-top: 8px; }
+.pf-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #CFC6EE;
+  background: #F4F1FD; color: #232357; font-weight: 600; font-size: 14px; text-decoration: none; }
+.pf-btn .cam { width: 18px; height: 18px; }
+.pf-btn:hover { border-color: #3A3BA8; background: #E9E4FB; }
+.pf-btn.pf-upload { border-style: dashed; background: #fff; color: #3A3BA8; cursor: pointer; }
 table.ol-table .att-col { width: 100px; min-width: 100px; text-align: center; }
 /* Пилюли попыток в ряду на одной высоте: ветер не сдвигает пилюлю вверх, а стоит под ней */
 table.ol-table td.att-col { position: relative; vertical-align: middle; padding-top: 10px; padding-bottom: 18px; }
