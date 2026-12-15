@@ -59,18 +59,6 @@ table.rt.start td { padding-top: 0.9mm; padding-bottom: 0.9mm; }
   <tbody>{% for t in toc %}{% ifchanged t.day %}{% if t.day %}<tr class="day"><td colspan="3">{{ t.day|date:"d.m.Y, l" }}</td></tr>{% endif %}{% endifchanged %}<tr><td class="tt">{% if t.time %}{{ t.time|time:"H:i" }}{% endif %}</td><td><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.title }}{% if t.badge %} <span class="spec sm">{{ t.badge }}</span>{% endif %}</a></td><td class="num r"><a class="tl" href="https://toc.invalid/{{ t.page }}">{{ t.page }}</a></td></tr>{% endfor %}</tbody>
 </table>
 
-{% elif part == "roster" %}
-<div class="runfoot">{% if partners_uri %}<div class="partners"><img src="{{ partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ doc_name }}</span><span class="pn"></span><span>Сформирован {{ issued }}</span></div></div>
-<div class="kicker">Приложение</div>
-<div class="ev"><h1><span class="evt">Список участников</span> <small>с тренерами</small></h1><div class="when">по командам, по алфавиту</div></div>
-{% for t in teams %}
-<h2 class="keep">{{ t.team }} <span>{{ t.rows|length }} уч.</span></h2>
-<table class="w"><colgroup><col style="width:8mm"><col style="width:9mm"><col style="width:46mm"><col style="width:18mm"><col style="width:48mm"><col></colgroup>
-  <thead><tr><th class="r">#</th><th class="c">№</th><th>Фамилия, имя</th><th>Дата рожд.</th><th>Тренеры</th><th>Виды</th></tr></thead>
-  <tbody>{% for p in t.rows %}<tr><td class="num r dim">{{ p.n }}</td><td class="num c">{{ p.bib }}</td><td class="nm">{{ p.name }}{% if p.tag %}<i class="tag">{{ p.tag }}</i>{% endif %}</td><td class="num sm">{{ p.dob }}</td><td class="sm">{{ p.coaches }}</td><td class="sm dim">{{ p.events }}</td></tr>{% endfor %}</tbody>
-</table>
-{% endfor %}
-
 {% else %}
 {% for b in blocks %}
 <section class="protocol">

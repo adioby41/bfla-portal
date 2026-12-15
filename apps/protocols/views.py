@@ -1211,7 +1211,8 @@ def _tech_sections(b) -> None:
 
 def render_start(competition, blocks, base_url, collection=False) -> bytes:
     """Стартовый протокол нового образца, как итоговый: каждый вид (круг) отдельно; сборник — титул,
-    техническая страница с содержанием по дням, виды по расписанию, список участников с тренерами."""
+    техническая страница с содержанием по дням, виды по расписанию. Список участников с тренерами
+    только в итоговом сборнике (Дима, 15.12.2026)."""
     from io import BytesIO
 
     from pypdf import PdfReader, PdfWriter
@@ -1228,9 +1229,7 @@ def render_start(competition, blocks, base_url, collection=False) -> bytes:
         if len(parts) == 1:
             return parts[0]
     else:
-        people = result_doc.start_participants(blocks, competition)
-        roster = render_pdf(template, {**base, "part": "roster", "teams": people, "doc_name": "AT-ENTRY"},
-                            base_url=base_url) if people else None
+        people = result_doc.start_participants(blocks, competition)   # только для счётчиков на тех. странице
         cover = render_pdf(template, {**base, "part": "cover", "blocks": blocks}, base_url=base_url)
         n_people = sum(len(t["rows"]) for t in people)
         stats = [("Участников", n_people), ("Команд", len(people)), ("Видов", len({b["event"].pk for b in blocks})),
@@ -1246,15 +1245,12 @@ def render_start(competition, blocks, base_url, collection=False) -> bytes:
                             "time": timezone.localtime(b["start_at"]) if b.get("start_at") else None,
                             "day": day, "page": page})
                 page += len(PdfReader(BytesIO(part)).pages)
-            if roster:
-                toc.append({"title": "Список участников с тренерами", "badge": "", "round": "", "time": None,
-                            "day": None, "page": page})
             tech = render_pdf(template, {**tech_ctx, "toc": toc}, base_url=base_url)
             pages = len(PdfReader(BytesIO(tech)).pages)
             if pages == tech_pages:
                 break
             tech_pages = pages
-        parts = [cover, tech] + parts + ([roster] if roster else [])
+        parts = [cover, tech] + parts
     writer = PdfWriter()
     for part in parts:
         writer.append(BytesIO(part))
