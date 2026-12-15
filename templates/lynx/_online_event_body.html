@@ -66,7 +66,7 @@
     {% endfor %}{% endwith %}
   {% endif %}
   </table></div>
-  {% if b.photo %}<a class="pf-full" href="{{ b.photo }}" target="_blank" data-photo data-caption="{% if b.label %}{{ b.label }}{% else %}Забег{% endif %} · фотофиниш"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy"></a>{% endif %}
+  {% if b.photo and b.has_results %}<a class="pf-full" href="{{ b.photo }}" target="_blank" data-photo data-caption="{% if b.label %}{{ b.label }}{% else %}Забег{% endif %} · фотофиниш"><img src="{{ b.photo }}" alt="Фотофиниш" loading="lazy"></a>{% endif %}
   {% if is_secretary and b.run and b.run.finished and not b.run.approved_at and not chosen.official %}
   <form method="post" action="{% url 'lynx:approve_run' b.run.pk %}" class="row-gap">{% csrf_token %}
     <button class="btn primary small">Принять забег в протокол</button>

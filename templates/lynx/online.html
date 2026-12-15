@@ -24,7 +24,7 @@
     <b>Фотофиниш</b>
     <input type="file" name="photos" accept="image/*" multiple required>
     <button class="btn small primary">Загрузить снимки</button>
-    <span class="muted small">Имя файла как у FinishLynx: 001-1-01.jpg (вид, круг, забег). Снимок показывается у забега с тремя первыми и партнёрами.</span>
+    <span class="muted small">Имя файла как у FinishLynx: 001-1-01.jpg (вид, круг, забег). Снимок показывается под результатами забега, когда они есть.</span>
   </form>
   <form method="post" action="{% url 'lynx:upload_fouls' competition.pk %}" enctype="multipart/form-data" class="row-gap">{% csrf_token %}
     <b>Заступы</b>

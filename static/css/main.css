@@ -368,8 +368,7 @@ table.list.centered td .row-gap { align-items: center; }
 
 
 .photofinish { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-.photofinish > img:first-child { max-width: 100%; border-radius: 12px; }
-.photofinish .top3 { margin: 0; padding-left: 20px; }
+.photofinish > img:first-child { max-width: min(100%, 980px); height: auto; border-radius: 12px; }
 .photofinish .partners { max-width: 360px; width: 100%; }
 
 .tt-wrap { overflow-x: auto; border: 1px solid #D9D9E4; border-radius: 14px; background: #fff; }

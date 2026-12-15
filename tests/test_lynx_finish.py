@@ -136,7 +136,13 @@ def test_secretary_uploads_photofinish_by_file_name(db, admin_client, client, co
                                       SimpleUploadedFile("099-1-01.png", png)]})
     run.refresh_from_db()
     assert run.photo and "Фотофиниш" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
-    assert "Первый" in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    page = admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
+    assert "Первый" in page
+    # снимок под таблицей результатов, без своего списка мест (места 1–3 на карточке Сборщика в самом снимке)
+    assert page.index("</table>") < page.index('class="photofinish"') and 'class="top3"' not in page
+    run.finished = False                                   # результатов забега ещё нет: снимок не показываем
+    run.save()
+    assert 'class="photofinish"' not in admin_client.get(reverse("lynx:online", args=[comp.pk])).content.decode()
     assert client.post(url, {}).status_code in (302, 403)
 
 
