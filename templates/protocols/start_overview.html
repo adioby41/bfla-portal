@@ -27,7 +27,6 @@
     {% endif %}
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=track" title="Беговые виды для FinishLynx. На ноутбуке файл называется lynx.evt">lynx.evt: беговые (FinishLynx)</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field" title="Технические виды для FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: технические (FieldLynx)</a>
-    <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=field&style=etiming" title="Строка сектора как у eTiming: «#L41 Прыжок в длину Мужчины,LJ1,1,…». Запасной вариант, если FieldLynx не откроет вид из обычного файла">технические, формат eTiming</a>
     <a class="btn small" href="{% url 'protocols:lynx_evt' competition.pk %}?kind=verilynx" title="Технические виды для VeriLynx (видео сектора): те же номера видов и потоков, что у FieldLynx. На ноутбуке файл называется lynx.evt">lynx.evt: стартовые для VeriLynx</a>
     <a class="btn small primary" href="{% url 'protocols:print' competition.pk %}" title="Стартовые, технические и бланки судей по дням и по видам">Печать</a>
     <form method="post" action="{% url 'protocols:publish_start' competition.pk %}">{% csrf_token %}
