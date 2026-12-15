@@ -30,11 +30,11 @@ def by_pypdf(data: bytes) -> bytes:
         for img in page.images:
             try:
                 im = img.image
-                if im.width > 1700:
-                    im = im.resize((1700, round(im.height * 1700 / im.width)), Image.LANCZOS)
+                if im.width > 1400:
+                    im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
                 if im.mode not in ("RGB", "L"):
                     im = im.convert("RGB")
-                img.replace(im, quality=70)
+                img.replace(im, quality=60)
             except Exception as exc:  # картинку, которую не получилось пережать, оставляем как есть
                 print("  картинка не пережата:", exc)
         page.compress_content_streams(level=9)
