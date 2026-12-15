@@ -47,4 +47,4 @@ print("\n== Пометки в личном деле ==", JudgeNote.objects.count
 print("\n== Роли судейства ==")
 for g in RoleGrant.objects.filter(role__in=["judge", "candidate", "chief_judge", "chief_secretary", "reg_chair", "rks_member",
                                             "rks_chair"]).select_related("user").order_by("role"):
-    print(f"  {g.role}: {who(g.user)}{' (снята)' if getattr(g, 'revoked_at', None) else ''}")
+    print(f"  {g.role}: {who(g.user)}{' до ' + str(g.valid_to) if g.valid_to else ''}")
