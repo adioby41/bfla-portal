@@ -437,6 +437,7 @@ tr.sub-row td { background: #FAFAFC; }
 .st.live::before, .st.now::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: st-blink 1.2s infinite; }
 .st.unofficial { background: #FFF4D6; color: #7a5300; }
 .st.official { background: #E7F4EC; color: #1d6b3a; }
+.st.official.review, .st.review { background: #D7263D; color: #fff; }
 /* Шапка онлайн-вида: что идёт сейчас (забег, высота, попытка) */
 /* Шапка онлайн-вида: кнопка «← Онлайн» и название соревнования обычным текстом */
 .ol-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 4px; }
@@ -905,6 +906,11 @@ body.jg .btn:focus-visible, body.jg summary:focus-visible { outline: 3px solid #
 /* Вкладка «Результаты»: плашка утверждённого вида с кнопкой официального протокола */
 .official-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 6px; padding: 10px 14px; background: #F3F4FB; border-radius: 12px; }
 .official-bar .ok { color: #1F8A4C; font-weight: 600; }
+/* Пересмотр после протеста (approval.py): красный статус для всех */
+.official-bar.review { background: #FDECEC; }
+.review-tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: #D7263D; color: #fff; white-space: nowrap; text-transform: uppercase; letter-spacing: .03em; }
+.badge.review { background: #D7263D; color: #fff; }
+.btn.review-btn { border-color: #D7263D; color: #D7263D; }
 .official-bar .when { color: #6B6B7B; font-size: 14px; flex: 1; }
 .official-bar .official-pdf { background: var(--gold); border-color: var(--gold); color: var(--navy); min-height: 38px; padding: 0 16px; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; }
 /* Ссылки на протоколы вида как у WA: название, «открыть» (глаз) и «скачать» (стрелка) */

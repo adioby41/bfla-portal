@@ -172,6 +172,15 @@ def is_round_official(event, round_no: int | None) -> bool:
     return event.official_round is not None and round_no <= event.official_round
 
 
+def _review(event, status: str) -> bool:
+    """Утверждённый круг вида на пересмотре (протест): всем виден красный статус «Пересмотр»."""
+    return status == "official" and bool(getattr(event, "review_at", None))
+
+
+def status_label(event, status: str) -> str:
+    return "Пересмотр" if _review(event, status) else STATUS[status]
+
+
 def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex, start_published: bool,
                  now: datetime) -> str:
     """Статус круга: Скоро, Стартовый список, Идёт, Неофициально, Официально."""
@@ -251,7 +260,8 @@ def schedule(competition, now: datetime | None = None) -> dict:
             day = timezone.localtime(item["start"]).date() if item["start"] else None
             days.setdefault(day, []).append({
                 "event": event, "round": round_no, "label": item["label"], "start": item["start"],
-                "status": status, "status_label": STATUS[status], "count": count,
+                "status": status, "status_label": status_label(event, status), "review": _review(event, status),
+                "count": count,
                 "kind": filter_kind(event.discipline.group), "sex": event.sex,
                 "athletes": ",".join(str(i) for i in athletes),
                 "search": _search_text(event, athletes.values()),
@@ -840,7 +850,8 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
         # Финал А и Финал Б по времени не сводятся: Финал Б занимает места после Финала А
         summary = summary_rows(blocks) if not is_field and len(blocks) > 1 and not named_finals(blocks) else []
         label = advance.round_name(event, round_no) if event.multi_round else ""
-        out_rounds.append({"round": round_no, "label": label, "status": status, "status_label": STATUS[status],
+        out_rounds.append({"round": round_no, "label": label, "status": status,
+                           "status_label": status_label(event, status), "review": _review(event, status),
                            "blocks": blocks, "official": official, "summary": summary,
                            "summary_n": sum(1 for r in summary if r["overall"]), "now": now_text,
                            "has_results": any(r["result"] for b in blocks for r in b["rows"])})

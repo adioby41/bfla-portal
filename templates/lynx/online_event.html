@@ -23,7 +23,7 @@
 </section>
 {% if rounds|length > 1 %}
 <nav class="tabs">
-  {% for r in rounds %}<a href="?round={{ r.round }}" class="{% if chosen and r.round == chosen.round %}on{% endif %}">{{ r.label|default:"Круг" }} <span class="st {{ r.status }}">{{ r.status_label }}</span></a>{% endfor %}
+  {% for r in rounds %}<a href="?round={{ r.round }}" class="{% if chosen and r.round == chosen.round %}on{% endif %}">{{ r.label|default:"Круг" }} <span class="st {{ r.status }}{% if r.review %} review{% endif %}">{{ r.status_label }}</span></a>{% endfor %}
 </nav>
 {% endif %}
 <div id="event-body">{% include "lynx/_online_event_body.html" %}</div>

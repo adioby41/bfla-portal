@@ -11,7 +11,7 @@ from django.core.files.base import ContentFile
 from ..models import ProtocolIssue, PublishedProtocol
 from . import documents
 
-VERSION = "rs-2026-12-10n"
+VERSION = "rs-2026-12-15a"
 BASE_URL = "https://portal.bfla.eu/"      # для ссылок внутри PDF; картинки и шрифты берутся с диска          # меняется вместе с шаблоном: старые файлы пересоберутся
 
 
@@ -220,7 +220,12 @@ def build_competition(competition, base_url: str = BASE_URL) -> int:
         row.delete()
     stored = {p.event_id: p for p in PublishedProtocol.objects.filter(competition=competition, kind="RS")}
     built = 0
+    # Пересмотр (протест): правки ещё не утверждены, поэтому у зрителей остаётся последний утверждённый PDF вида
+    # и сборника; соберутся после нового утверждения (approval.py)
+    review = {e.pk for e in events if e.review_at}
     for event in events:
+        if event.pk in review and stored.get(event.pk) is not None and stored[event.pk].file:
+            continue
         if not _fresh(stored.get(event.pk), event_hash(event)):
             event_protocol(event, base_url)
             built += 1
@@ -228,6 +233,8 @@ def build_competition(competition, base_url: str = BASE_URL) -> int:
         if None in stored:
             stored[None].file.delete(save=False)
             stored[None].delete()
+    elif review and stored.get(None) is not None and stored[None].file:
+        pass
     elif not _fresh(stored.get(None), collection_hash(competition)):
         collection_protocol(competition, base_url)
         built += 1

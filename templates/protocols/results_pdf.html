@@ -125,7 +125,7 @@
 {% else %}
 {% for b in blocks %}
 <section class="protocol">
-  <div class="runfoot">{% if b.partners_uri %}<div class="partners"><img src="{{ b.partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ b.doc.name }}</span><span class="pn"></span><span>Сформирован {{ b.doc.issued }}</span></div></div>
+  <div class="runfoot">{% if b.partners_uri %}<div class="partners"><img src="{{ b.partners_uri }}" alt=""></div>{% endif %}<div class="fl"><span>{{ code }}_{{ b.doc.name }}</span><span class="pn"></span><span>{% if b.doc.stamp %}{{ b.doc.stamp }}{% else %}Сформирован {{ b.doc.issued }}{% endif %}</span></div></div>
   <div class="kicker">Итоговый протокол</div>
   <div class="ev">
     <h1><span class="evt">{{ b.title }}</span>{% if b.badge %} <span class="spec">{{ b.badge }}</span>{% endif %}</h1>

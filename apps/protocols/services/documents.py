@@ -98,8 +98,21 @@ def issue(event, kind: str, user) -> dict:
                                               content_hash=content, layout_hash=layout, issued_by=user)
     local = timezone.localtime(record.issued_at)
     who = (record.issued_by.get_full_name() or record.issued_by.get_username()) if record.issued_by else ""
+    issued = f"{local:%d.%m.%Y} в {local:%H:%M}, {WEEKDAYS[local.weekday()]}"
+    stamp = f"Сформирован {issued}"
+    if kind == ProtocolIssue.Kind.RESULTS and event.results_official_at:
+        # Дима, 15.12.2026: в итоговом — когда утверждён, а не когда собран файл
+        approved = timezone.localtime(event.results_official_at)
+        when = f"{approved:%d.%m.%Y} в {approved:%H:%M}, {WEEKDAYS[approved.weekday()]}"
+        if getattr(event, "review_at", None):
+            stamp = f"Пересмотр · сформирован {issued}"
+        elif getattr(event, "official_amended", False):
+            stamp = f"Утверждён с правками {when}"
+        else:
+            stamp = f"Утверждён {when}"
     return {
         "name": document_name(event, kind, record.number, record.version),
-        "issued": f"{local:%d.%m.%Y} в {local:%H:%M}, {WEEKDAYS[local.weekday()]}",
+        "issued": issued,
+        "stamp": stamp,
         "by": who,
     }

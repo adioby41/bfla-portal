@@ -288,8 +288,8 @@ def recompute_event(event) -> None:
                                      "attempts", "jump_off", "place", "rank", "note", "record", "meet_record",
                                      "void_reason", "manual"])
     meet_records.sync_event(event, [i for h in heats for i in h.entries.all()])
-    if event.results_official_at:
-        # правка уже утверждённого вида: карточки спортсменов, ЛР и СБ тоже
+    if event.results_official_at and not event.review_at:
+        # правка уже утверждённого вида: карточки спортсменов, ЛР и СБ тоже (на пересмотре — после утверждения)
         from apps.athletes.services import portal_results
 
         portal_results.sync_event_safely(event)
