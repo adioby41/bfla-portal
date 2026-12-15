@@ -121,13 +121,17 @@ def _results_html(competition, force: bool = False) -> str:
 
     events = competition.events.select_related("discipline", "age_group")
     official = events.filter(results_official_at__isnull=False)
-    stamp = official.aggregate(n=Count("pk"), last=Max("results_official_at"))
+    from django.db.models import Q
+
+    stamp = official.aggregate(n=Count("pk"), last=Max("results_official_at"),       # и пересмотр (approval.py)
+                               review=Count("pk", filter=Q(review_at__isnull=False)), review_last=Max("review_at"))
     from apps.protocols.models import PublishedProtocol
 
     items = HeatEntry.objects.filter(heat__event__competition=competition).aggregate(n=Count("pk"), last=Max("updated_at"))
     pdfs = PublishedProtocol.objects.filter(competition=competition).aggregate(n=Count("pk"), last=Max("created_at"))
-    key = "results-tab:{}:{}:{}:{}:{}:{}:{}".format(
+    key = "results-tab:{}:{}:{}:{}:{}:{}:{}:{}:{}".format(
         competition.pk, stamp["n"], stamp["last"] and stamp["last"].timestamp(),
+        stamp["review"], stamp["review_last"] and stamp["review_last"].timestamp(),
         items["n"], items["last"] and items["last"].timestamp(), pdfs["n"], pdfs["last"] and pdfs["last"].timestamp())
     html = None if force else cache.get(key)
     if html is not None:

@@ -292,7 +292,11 @@ def approve(request, event_id):
     event = get_object_or_404(CompetitionEvent.objects.select_related("competition", "discipline"), pk=event_id)
     if not can_manage(request.user, event):
         raise PermissionDenied("Принять результаты может секретарь или организатор")
-    if event.lynx_number is None:
+    from apps.protocols.services import approval
+
+    if approval.locked(event):
+        messages.error(request, "Вид утверждён: результаты из Lynx не принимаются. Для правки нажмите «Пересмотр».")
+    elif event.lynx_number is None:
         messages.error(request, "У вида нет номера Lynx: сначала сформируйте старт.")
     else:
         result = ingest.approve_event(event)
@@ -310,8 +314,19 @@ def approve_run(request, run_id):
     run = get_object_or_404(LiveRun.objects.select_related("competition"), pk=run_id)
     if not can_manage(request.user, run):
         raise PermissionDenied("Принять результаты может секретарь или организатор")
-    result = ingest.approve_run(run)
-    if result["no_heat"]:
+    from apps.protocols.models import Heat
+    from apps.protocols.services import approval
+
+    heat = (Heat.objects.filter(event__competition=run.competition, event__lynx_number=run.event_no, round=run.round,
+                                number=run.heat).select_related("event").first())
+    if heat is not None and approval.locked(heat.event, heat.round):
+        messages.error(request, "Вид утверждён: забег из Lynx не принят. Для правки нажмите «Пересмотр».")
+        result = None
+    else:
+        result = ingest.approve_run(run)
+    if result is None:
+        pass
+    elif result["no_heat"]:
         messages.error(request, "В протоколе нет такого забега: сформируйте старт вида.")
     else:
         text = f"Принят забег из Lynx: спортсменов {result['applied']}."

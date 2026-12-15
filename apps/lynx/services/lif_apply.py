@@ -47,8 +47,12 @@ def apply_lif(competition: Competition, name: str, content: bytes) -> LifReport:
             return report
         report.errors.append(f"нет забега: вид {lif.event}, круг {lif.round}, забег {lif.heat}")
         return report
+    from apps.protocols.services import approval
     from apps.protocols.services.start_lists import joint_heats
 
+    if approval.locked(heat.event, heat.round):
+        report.errors.append(f"вид {lif.event} утверждён: файл не применён (для правки — «Пересмотр»)")
+        return report
     together = joint_heats(heat)                # общий старт нескольких видов: один забег в Lynx
     entries = {e.entry_row.bib: e for e in HeatEntry.objects.filter(heat__in=together)
                .select_related("entry_row", "athlete") if e.entry_row.bib}

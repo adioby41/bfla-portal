@@ -7,6 +7,6 @@
   <div class="doc-foot">
     <span>{{ b.doc.name }}</span>
     <span class="pn"></span>
-    <span>Сформирован {{ b.doc.issued }}{% if b.doc.by %} · {{ b.doc.by }}{% endif %}</span>
+    <span>{% if b.doc.stamp %}{{ b.doc.stamp }}{% else %}Сформирован {{ b.doc.issued }}{% endif %}{% if b.doc.by %} · {{ b.doc.by }}{% endif %}</span>
   </div>
 </div>

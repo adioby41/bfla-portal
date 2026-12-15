@@ -7,7 +7,7 @@
       <span class="mono ol-time">{% if i.start %}{{ i.start|time:"H:i" }}{% endif %}</span>
       <span class="ol-name"><b>{{ i.event.short_label }}</b>{% if i.label %} <span class="muted">{{ i.label }}</span>{% endif %}</span>
       <span class="muted small ol-count">{% if i.count %}{{ i.count }} уч.{% endif %}</span>
-      <span class="st {{ i.status }}">{{ i.status_label }}</span>
+      <span class="st {{ i.status }}{% if i.review %} review{% endif %}">{{ i.status_label }}</span>
       <span class="ol-found" hidden></span>
     </a>
     {% endfor %}

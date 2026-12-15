@@ -15,7 +15,7 @@
   {% if rounds|length > 1 %}<nav class="ev-rounds">{% for sb in rounds %}<a href="#r{{ forloop.counter }}">{{ sb.round_name }}</a>{% endfor %}</nav>{% endif %}
   {% if b.rows %}
   <details class="ev-sec" id="result" open>
-    <summary>Результат{% if event.results_official_at %} <span class="ok">✓ официальный</span>{% endif %}</summary>
+    <summary>Результат{% if event.review_at and event.results_official_at %} <span class="review-tag">Пересмотр</span>{% elif event.results_official_at %} <span class="ok">✓ официальный{% if event.official_amended %}, с правками{% endif %}</span>{% endif %}</summary>
     {% include "competitions/_event_result_table.html" %}
     {% include "competitions/_event_photos.html" with p=b.photos title=title %}
   </details>

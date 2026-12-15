@@ -204,13 +204,24 @@ def confirm_results(request, event_id):
     """Секретарь утверждает результаты круга: после этого они видны публике, а следующий круг формируется по правилам."""
     event = get_object_or_404(CompetitionEvent.objects.select_related("discipline", "competition"), pk=event_id)
     _organizer(request, event)
-    if request.POST.get("action") == "withdraw":
-        from apps.protocols.services import approval
+    from apps.protocols.services import approval
 
-        kept = approval.remember(event)                  # утвердят без правок: вернётся это время
+    action = request.POST.get("action")
+    if action == "review":
+        if not event.results_official_at or event.review_at:
+            messages.error(request, "Пересмотр открывается только у утверждённого вида.")
+        else:
+            approval.start_review(event)
+            _review_changed(event)
+            messages.warning(request, "Вид на пересмотре: правка открыта, все видят статус «Пересмотр». "
+                                      "После решения по протесту утвердите вид снова.")
+        return redirect("protocols:results_overview", competition_id=event.competition_id)
+    if action == "withdraw":                                # старая кнопка, в интерфейсе её больше нет
         event.results_official_at = None
         event.official_round = None
-        event.save(update_fields=["results_official_at", "official_round", *kept])
+        event.review_at, event.review_hash, event.official_amended = None, "", False
+        event.save(update_fields=["results_official_at", "official_round", "review_at", "review_hash",
+                                  "official_amended"])
         portal_results.sync_event_safely(event)          # из карточек спортсменов тоже убираются
         from apps.protocols.services import published as _published
         _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
@@ -220,15 +231,38 @@ def confirm_results(request, event_id):
     return redirect("protocols:results_overview", competition_id=event.competition_id)
 
 
+def _review_changed(event) -> None:
+    """Статус «Пересмотр» сразу виден зрителям онлайна и вкладки «Результаты»."""
+    from apps.lynx.services import push
+
+    try:
+        push.notify(event.competition_id, {"t": "tables"}, event_id=event.pk)
+    except Exception:  # noqa: BLE001  онлайн обновится сам по таймеру
+        pass
+
+
 def _confirm_event(request, event) -> None:
     last = advance.last_round(event)
     if last is not None:
         results_apply.mark_absent(event, last)      # без единой отметки: DNS
     from apps.protocols.services import approval
 
-    event.results_official_at = approval.confirmed_at(event, timezone.now())   # без правок: прежнее время
+    if event.review_at:
+        changed = approval.finish_review(event, timezone.now())   # без правок: прежнее время утверждения
+        event.official_round = last
+        event.save(update_fields=["results_official_at", "official_round", "review_at", "review_hash",
+                                  "official_amended"])
+        portal_results.sync_event_safely(event)
+        from apps.protocols.services import published as _published
+        _published.schedule(event.competition_id)
+        _review_changed(event)
+        messages.success(request, "Пересмотр закрыт: результаты утверждены с правками." if changed else
+                         "Пересмотр закрыт без правок: действует первоначальное утверждение.")
+        return
+    event.results_official_at = timezone.now()
+    event.official_amended = False
     event.official_round = last
-    event.save(update_fields=["results_official_at", "official_round"])
+    event.save(update_fields=["results_official_at", "official_round", "official_amended"])
     text = advance.after_confirm(event)
     portal_results.sync_event_safely(event)              # в «Результаты» карточек, ЛР и СБ
     from apps.protocols.services import published as _published
@@ -1616,6 +1650,11 @@ def event_results(request, event_id):
     _organizer(request, event)
     group = event.discipline.group
     heights = []
+    from apps.protocols.services import approval
+
+    if request.method == "POST" and approval.locked(event):
+        messages.error(request, "Вид утверждён: правка закрыта. Если подан протест, нажмите «Пересмотр» в «Результатах».")
+        return redirect("protocols:results", event_id=event.pk)
     if request.method == "POST":
         later = advance.later_rounds(event)
         before = _round_snapshot(event, later)
@@ -1677,6 +1716,7 @@ def event_results(request, event_id):
         # колонка перепрыжки нужна, когда первое место делят или перепрыжка уже введена
         block["jump_off"] = (sum(1 for i in everyone if i.place == 1) > 1 or any(i.jump_off for i in everyone))
     block.update({"competition": event.competition, "heights": heights, "group": group, "live_pending": live_pending,
+                  "locked": approval.locked(event), "in_review": approval.in_review(event),
                   "statuses": HeatEntry.Status.choices[1:], "cards": HeatEntry.Card.choices[1:]})
     return render(request, "protocols/event_results.html", block)
 

@@ -17,7 +17,9 @@
     <a class="btn small" href="{% url 'protocols:event_results_pdf' event.pk %}" target="_blank">Итоговый протокол PDF</a>
   </div>
 </section>
-{% if live_pending %}
+{% if locked %}<div class="flash info">Вид утверждён{% if event.official_amended %} с правками{% endif %}: правка закрыта. Если подан протест, нажмите «Пересмотр» в разделе <a href="{% url 'protocols:results_overview' competition.pk %}">«Результаты»</a>.</div>
+{% elif in_review %}<div class="flash error">Пересмотр: подан протест, правка открыта. После решения утвердите вид снова в разделе <a href="{% url 'protocols:results_overview' competition.pk %}">«Результаты»</a>. Без правок вернётся первоначальное утверждение.</div>{% endif %}
+{% if live_pending and not locked %}
 <section class="card">
   <form method="post" action="{% url 'lynx:approve' event.pk %}" class="row-gap">{% csrf_token %}
     <span>Из Lynx пришло неутверждённых попыток: <b class="mono">{{ live_pending }}</b>.</span>
@@ -182,7 +184,7 @@
   </section>
   {% endfor %}
   {% include "protocols/_legend.html" %}
-  <div><button class="btn primary">Сохранить и посчитать места</button></div>
+  {% if not locked %}<div><button class="btn primary">Сохранить и посчитать места</button></div>{% endif %}
 </form>
 {% else %}
 <section class="card">По этому виду старт ещё не сформирован.</section>

@@ -22,7 +22,7 @@
   <div class="row-gap ol-block-head">
     <h2>{% if b.label %}{{ b.label }}{% elif chosen.label %}{{ chosen.label }}{% else %}{% if is_field %}Результаты{% else %}Забег{% endif %}{% endif %}</h2>
     {% if b.heat.start_at %}<span class="mono muted">{{ b.heat.start_at|date:"d.m.Y" }} {{ b.heat.start_at|time:"H:i" }}</span>{% endif %}
-    {% if b.state == "official" %}<span class="st official">Официально</span>{% elif b.state == "live" %}<span class="st live">Идёт</span>{% elif b.state == "unofficial" %}<span class="st unofficial">Неофициально</span>{% else %}<span class="st start">Стартовый список</span>{% endif %}
+    {% if b.state == "official" and chosen.review %}<span class="st official review">Пересмотр</span>{% elif b.state == "official" %}<span class="st official">Официально</span>{% elif b.state == "live" %}<span class="st live">Идёт</span>{% elif b.state == "unofficial" %}<span class="st unofficial">Неофициально</span>{% else %}<span class="st start">Стартовый список</span>{% endif %}
     {% if b.wind %}<span class="muted mono">{{ b.wind }}</span>{% endif %}
   </div>
   {% if vertical and b.heights %}<div class="muted small ol-bar">Подъём планки: {% for h in b.heights %}<span class="mono{% if h == b.bar_now %} ol-bar-now{% endif %}">{{ h }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% if b.bar_now %} — сейчас <b class="mono">{{ b.bar_now }}</b>{% endif %}</div>{% endif %}
@@ -83,5 +83,5 @@
   </form>{% endif %}
 </section>
 {% endfor %}
-<div class="muted small">Q, q: выход в следующий круг. NR: рекорд Беларуси, {% if competition.meet_records_id %}MR: рекорд турнира, {% endif %}PB: личный рекорд, SB: лучший результат сезона. PB и SB в таблице — до соревнования.{% if not chosen.official %} Результаты неофициальные, пока секретарь их не утвердит.{% endif %}</div>
+<div class="muted small">Q, q: выход в следующий круг. NR: рекорд Беларуси, {% if competition.meet_records_id %}MR: рекорд турнира, {% endif %}PB: личный рекорд, SB: лучший результат сезона. PB и SB в таблице — до соревнования.{% if not chosen.official %} Результаты неофициальные, пока секретарь их не утвердит.{% endif %}{% if chosen.review %} Пересмотр: подан протест, результаты могут измениться.{% endif %}</div>
 {% endif %}

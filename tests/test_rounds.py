@@ -220,13 +220,18 @@ def test_schedule_labels_rounds_in_program_and_callroom(db, admin_client, client
     assert names == [f"{event.discipline.name} (забеги)", f"{event.discipline.name} (финал)"]
 
 
-def test_reconfirm_without_changes_keeps_first_time(db, admin_client, comp):
-    """Дима, 15.12.2026: сняли и утвердили снова без правок — время утверждения первоначальное; с правкой — новое."""
+def test_review_without_changes_keeps_first_approval(db, admin_client, client, comp):
+    """Дима, 15.12.2026: утверждённый вид не правится; «Пересмотр» виден всем и открывает правку; без правок —
+    прежнее утверждение и время, с правками — «утверждён с правками» и новое время."""
     from datetime import timedelta
 
     from django.utils import timezone
 
+    from apps.protocols.services import approval, documents
+
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.save()
     event = comp.events.get(discipline__code="run-60")
     item = HeatEntry.objects.filter(heat__event=event).first()
     item.result_value, item.result = D("7.1"), "7.10"
@@ -235,20 +240,40 @@ def test_reconfirm_without_changes_keeps_first_time(db, admin_client, comp):
     admin_client.post(reverse("protocols:confirm", args=[event.pk]))
     first = timezone.now() - timedelta(days=5)
     type(event).objects.filter(pk=event.pk).update(results_official_at=first)
-
-    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "withdraw"})
-    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
     event.refresh_from_db()
-    assert event.results_official_at == first
+    assert approval.locked(event)
+    assert documents.issue(event, "RS", None)["stamp"].startswith("Утверждён " + timezone.localtime(first).strftime("%d.%m.%Y"))
+    overview = admin_client.get(reverse("protocols:results_overview", args=[comp.pk])).content.decode()
+    assert "Пересмотр" in overview and "Снять утверждение" not in overview
 
-    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "withdraw"})
+    # правка утверждённого закрыта
+    admin_client.post(reverse("protocols:results", args=[event.pk]), {f"time-{item.pk}": "7.50"})
     item.refresh_from_db()
-    item.result_value, item.result = D("7.2"), "7.20"
-    item.save()
-    results_apply.recompute_event(event)
+    assert item.result_value == D("7.1")
+
+    # пересмотр: статус виден публике, результаты на месте, правка открыта
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "review"})
+    event.refresh_from_db()
+    assert event.review_at and event.results_official_at == first and not approval.locked(event)
+    public = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
+    assert "Пересмотр" in public and "7.10" in public
+
+    # без правок: первоначальное утверждение
     admin_client.post(reverse("protocols:confirm", args=[event.pk]))
     event.refresh_from_db()
-    assert event.results_official_at > first + timedelta(days=4)
+    assert event.results_official_at == first and not event.review_at and not event.official_amended
+
+    # с правками: новое время и «с правками»
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "review"})
+    admin_client.post(reverse("protocols:results", args=[event.pk]), {f"time-{item.pk}": "7.20"})
+    item.refresh_from_db()
+    assert item.result_value == D("7.2")                                  # на пересмотре правка открыта
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    assert event.results_official_at > first + timedelta(days=4) and event.official_amended and not event.review_at
+    assert documents.issue(event, "RS", None)["stamp"].startswith("Утверждён с правками")
+    public = client.get(reverse("competitions:detail", args=[comp.pk]) + "?tab=results").content.decode()
+    assert "утверждены с правками" in public
 
 
 def test_confirming_prelims_forms_final_start_list_protocol_and_evt(db, admin_client, client, comp):
