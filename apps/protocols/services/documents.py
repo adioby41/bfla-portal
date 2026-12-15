@@ -87,11 +87,7 @@ def issue(event, kind: str, user) -> dict:
     """Запись о выпуске: тот же состав и шапка дают тот же номер и время, изменения поднимают номер или версию."""
     content, layout = content_key(event, kind), layout_key(event.competition)
     last = ProtocolIssue.objects.filter(event=event, kind=kind).order_by("-issued_at", "-pk").first()
-    # Итоговый, утверждённый заново после выпуска (снятие и повторное утверждение без правок): тот же номер и
-    # версия, но время «Сформирован» не раньше утверждения, иначе PDF выглядит устаревшим (Дима, 15.12.2026).
-    reapproved = (kind == ProtocolIssue.Kind.RESULTS and last is not None and event.results_official_at is not None
-                  and last.issued_at < event.results_official_at)
-    if last and last.content_hash == content and last.layout_hash == layout and not reapproved:
+    if last and last.content_hash == content and last.layout_hash == layout:
         record = last
     else:
         number = (last.number + (last.content_hash != content)) if last else 1

@@ -429,6 +429,10 @@ class CompetitionEvent(models.Model):
     round_plan = models.JSONField("запланированные круги вида", default=list, blank=True,
                                   help_text="[{'dest': 'final', 'day': '2027-02-21', 'time': '16:05'}]")
     official_round = models.PositiveSmallIntegerField("последний утверждённый круг", null=True, blank=True)
+    # Снятие утверждения запоминает время и состав результатов: если вид утвердят снова без правок,
+    # возвращается первоначальное время (Дима, 15.12.2026).
+    official_prev_at = models.DateTimeField("время утверждения до снятия", null=True, blank=True)
+    official_prev_hash = models.CharField("результаты при снятии утверждения", max_length=40, blank=True)
     bar_heights = models.TextField("подъём высот (высота, шест)", blank=True,
                                    help_text="Высоты через пробел по возрастанию: 1.70 1.75 1.80")
     advance_place = models.PositiveSmallIntegerField("выходят по месту из каждого забега", null=True, blank=True)

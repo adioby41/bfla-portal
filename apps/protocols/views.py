@@ -205,9 +205,12 @@ def confirm_results(request, event_id):
     event = get_object_or_404(CompetitionEvent.objects.select_related("discipline", "competition"), pk=event_id)
     _organizer(request, event)
     if request.POST.get("action") == "withdraw":
+        from apps.protocols.services import approval
+
+        kept = approval.remember(event)                  # утвердят без правок: вернётся это время
         event.results_official_at = None
         event.official_round = None
-        event.save(update_fields=["results_official_at", "official_round"])
+        event.save(update_fields=["results_official_at", "official_round", *kept])
         portal_results.sync_event_safely(event)          # из карточек спортсменов тоже убираются
         from apps.protocols.services import published as _published
         _published.schedule(event.competition_id)          # итоговый PDF собирается в фоне
@@ -221,7 +224,9 @@ def _confirm_event(request, event) -> None:
     last = advance.last_round(event)
     if last is not None:
         results_apply.mark_absent(event, last)      # без единой отметки: DNS
-    event.results_official_at = timezone.now()
+    from apps.protocols.services import approval
+
+    event.results_official_at = approval.confirmed_at(event, timezone.now())   # без правок: прежнее время
     event.official_round = last
     event.save(update_fields=["results_official_at", "official_round"])
     text = advance.after_confirm(event)

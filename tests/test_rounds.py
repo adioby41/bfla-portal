@@ -220,6 +220,37 @@ def test_schedule_labels_rounds_in_program_and_callroom(db, admin_client, client
     assert names == [f"{event.discipline.name} (забеги)", f"{event.discipline.name} (финал)"]
 
 
+def test_reconfirm_without_changes_keeps_first_time(db, admin_client, comp):
+    """Дима, 15.12.2026: сняли и утвердили снова без правок — время утверждения первоначальное; с правкой — новое."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    event = comp.events.get(discipline__code="run-60")
+    item = HeatEntry.objects.filter(heat__event=event).first()
+    item.result_value, item.result = D("7.1"), "7.10"
+    item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    first = timezone.now() - timedelta(days=5)
+    type(event).objects.filter(pk=event.pk).update(results_official_at=first)
+
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "withdraw"})
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    assert event.results_official_at == first
+
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]), {"action": "withdraw"})
+    item.refresh_from_db()
+    item.result_value, item.result = D("7.2"), "7.20"
+    item.save()
+    results_apply.recompute_event(event)
+    admin_client.post(reverse("protocols:confirm", args=[event.pk]))
+    event.refresh_from_db()
+    assert event.results_official_at > first + timedelta(days=4)
+
+
 def test_confirming_prelims_forms_final_start_list_protocol_and_evt(db, admin_client, client, comp):
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     comp.published = True
