@@ -269,3 +269,41 @@ def test_throw_bests_by_event_implement(db, comp):
     assert bench.flags(a.pk, D("61.19")) == ["SB"] and bench.flags(a.pk, D("62.00")) == ["PB"]
     ev.implement = "4 кг"
     assert records.athlete_bests(ev, [a.pk]) == ({a.pk: "58.46"}, {})
+
+
+def test_secretary_uploads_photofinish_to_one_heat(db, admin_client, client, comp, settings, tmp_path):
+    """Снимка из Lynx нет: секретарь загружает фотофиниш на забег вручную, зритель видит кнопку «Фотофиниш»."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.live.services.photos import competition_photos
+    from apps.protocols.models import Heat
+
+    settings.MEDIA_ROOT = tmp_path
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    run60 = comp.events.get(discipline__code="run-60")
+    run60.lynx_number = 9
+    run60.save()
+    comp.lynx_live = comp.published = True
+    comp.save()
+    heat = Heat.objects.filter(event=run60).first()
+    items = list(heat.entries.select_related("entry_row"))
+    items[0].entry_row.bib = 901
+    items[0].entry_row.save()
+    rows = [{"place": 1, "status": "", "lane": items[0].position, "bib": 901, "name": "А", "team": "К", "time": "7.231",
+             "reaction": "0.152"}]
+    LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=heat.round, heat=heat.number,
+                           finished=True, rows=rows)
+    event_url = reverse("lynx:online_event", args=[comp.pk, run60.pk])
+    assert "Загрузить фотофиниш" in admin_client.get(event_url).content.decode()
+    assert "Загрузить фотофиниш" not in client.get(event_url).content.decode()      # публике нет
+    url = reverse("lynx:upload_heat_photo", args=[heat.pk])
+    assert client.post(url, {"photo": SimpleUploadedFile("x.png", _png())}).status_code == 302   # без входа
+    heat.refresh_from_db()
+    assert not heat.photo
+    admin_client.post(url, {"photo": SimpleUploadedFile("my.png", _png())})
+    heat.refresh_from_db()
+    assert heat.photo.name.startswith("photofinish/")
+    page = client.get(event_url).content.decode()
+    assert 'class="pf-btn"' in page and heat.photo.url in page
+    assert url not in admin_client.get(event_url).content.decode()       # у этого забега снимок есть: формы нет
+    assert competition_photos(comp)[run60.pk]["finish"][0]["url"] == heat.photo.url

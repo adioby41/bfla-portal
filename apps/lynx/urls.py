@@ -15,4 +15,5 @@ urlpatterns = [
     path("competitions/<int:pk>/online/fouls/", views.upload_fouls, name="upload_fouls"),
     path("lynx/events/<int:event_id>/approve/", views.approve, name="approve"),
     path("lynx/runs/<int:run_id>/approve/", views.approve_run, name="approve_run"),
+    path("lynx/heats/<int:heat_id>/photo/", views.upload_heat_photo, name="upload_heat_photo"),
 ]

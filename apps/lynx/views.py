@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import can_manage, is_organizer
 from apps.accounts.uploads import UploadError, check_image
 from apps.competitions.models import Competition, CompetitionEvent
+from apps.protocols.models import Heat
 
 from apps.live.services.pagecache import guest_cache, unchanged
 
@@ -320,6 +321,32 @@ def approve_run(request, run_id):
     if run.event_id:
         return redirect("lynx:online_event", pk=run.competition_id, event_id=run.event_id)
     return redirect("lynx:online", pk=run.competition_id)
+
+
+@login_required
+@require_POST
+def upload_heat_photo(request, heat_id):
+    """Секретарь загружает фотофиниш на один забег вручную (когда из Lynx снимка нет)."""
+    heat = get_object_or_404(Heat.objects.select_related("event__competition"), pk=heat_id)
+    competition = heat.event.competition
+    if not can_manage(request.user, competition):
+        raise PermissionDenied("Загрузить снимок может секретарь или организатор")
+    f = request.FILES.get("photo")
+    if f is None:
+        messages.warning(request, "Выберите файл снимка.")
+    else:
+        try:
+            check_image(f)
+        except UploadError as exc:
+            messages.warning(request, f"{f.name}: {exc}")
+        else:
+            heat.photo.save(f"heat{heat.pk}-{f.name}", f, save=True)
+            if heat.event.lynx_number:
+                from .services import push
+
+                push.notify(competition.pk, {"t": "tables"}, event_no=heat.event.lynx_number)
+            messages.success(request, f"Фотофиниш загружен: {heat.label}.")
+    return redirect("lynx:online_event", pk=competition.pk, event_id=heat.event_id)
 
 
 PHOTO_NAME = re.compile(r"^(\d+)-(\d+)-(\d+)\.(jpe?g|png)$", re.IGNORECASE)

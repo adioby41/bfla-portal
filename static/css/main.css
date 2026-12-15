@@ -1190,6 +1190,7 @@ a.att-pill.foul:hover { border-color: #C81E1E; background: #FFE3E3; }
   background: #F4F1FD; color: #232357; font-weight: 600; font-size: 14px; text-decoration: none; }
 .pf-btn .cam { width: 18px; height: 18px; }
 .pf-btn:hover { border-color: #3A3BA8; background: #E9E4FB; }
+.pf-btn.pf-upload { border-style: dashed; background: #fff; color: #3A3BA8; cursor: pointer; }
 table.ol-table .att-col { width: 100px; min-width: 100px; text-align: center; }
 /* Пилюли попыток в ряду на одной высоте: ветер не сдвигает пилюлю вверх, а стоит под ней */
 table.ol-table td.att-col { position: relative; vertical-align: middle; padding-top: 10px; padding-bottom: 18px; }
