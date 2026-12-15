@@ -9,11 +9,20 @@ from apps.judging.services.soato import parse, split_kind
 def test_seeded_categories_and_positions(db):
     cats = list(JudgeCategory.objects.values_list("code", "min_competitions", "min_gsk", "reattest_months"))
     assert cats == [("sport", 2, 0, 12), ("first", 6, 0, 12), ("national", 12, 6, 24), ("higher", 25, 10, 48)]
+    # Порог в каждые 12 месяцев только у первой категории (п. 6 Положения № 14)
+    assert list(JudgeCategory.objects.filter(every_12_months=True).values_list("code", flat=True)) == ["first"]
     gsk = set(Position.objects.filter(gsk=True).values_list("name", flat=True))
     assert gsk == {"Главный судья", "Заместитель главного судьи", "Главный секретарь",
                    "Заместитель главного секретаря", "Директор соревнований"}
     assert Position.objects.filter(name="Технический делегат", gsk=False).exists()
     assert not Position.objects.filter(name="Рефери", gsk=True).exists()
+
+
+def test_home_states_thresholds_per_window(client, db):
+    html = client.get("/judges/").content.decode()
+    assert "за этот срок не менее 12" in html and "за этот срок не менее 25" in html
+    assert "ежегодно не менее 12" not in html and "ежегодно не менее 25" not in html
+    assert "внутреннее правило БФЛА" in html
 
 
 ROWS = [
