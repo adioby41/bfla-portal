@@ -1201,6 +1201,24 @@ def test_latest_results_by_last_input_not_by_schedule(open_comp, client):
     assert [i["event"].pk for i in latest][:2] == [lj.pk, run.pk]
 
 
+def test_latest_results_skip_rounds_without_places(open_comp, client):
+    """Время круга вышло, а результатов нет: в «Последних результатах» его нет и нет заглушки (Дима 15.12.2026).
+    Неофициальные места показываются сразу."""
+    rows = "Вид\tПол\tЗабег\tДорожка\tФамилия\tИмя\n100 м\tМ\t1\t3\tБегун\tИван\nПрыжок в длину М\t\t\t\tПрыгун\tИван"
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    run, lj = ev(open_comp, "run-100"), ev(open_comp, "long-jump")
+    _login(client, open_comp, _operator(open_comp))
+    heat = run.heats.get()
+    client.post(reverse("live:op_save_heat", args=[open_comp.pk, run.pk, heat.pk]),
+                {f"time-{i.pk}": "11.00" for i in heat.entries.all()})
+    later = timezone.now() + timedelta(hours=5)                 # прыжок по времени уже «Неофициально», но пуст
+    latest = board.latest(board.schedule(open_comp, now=later))
+    assert [i["event"].pk for i in latest] == [run.pk]
+    assert latest[0]["leaders"][0]["result"].startswith("11.00")
+    html = client.get(reverse("lynx:online", args=[open_comp.pk])).content.decode()
+    assert "странице вида" not in html
+
+
 def test_operator_screen_refresh_answers_204_until_this_event_changes(open_comp, client, monkeypatch):
     """Экран оператора обновляется по сигналу: если для его вида ничего нового, ответ 204 без сборки экрана."""
     from apps.live.services import pagecache
