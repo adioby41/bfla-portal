@@ -94,3 +94,22 @@ def test_reaction_port_stream_writes_reactions_to_live_competition(db, comp):
     item.refresh_from_db()
     assert item.reaction == D("0.187")
     router2.close(2012, "10.0.0.5:2")
+
+
+def test_rif_stream_keeps_only_unfinished_line():
+    """Поток RIF не копит принятое за день: держит только неполную строку и строку текущего забега."""
+    from apps.lynx.services.rif import RifStream, parse_rif
+
+    for enc in ("utf-16", "utf-8"):
+        stream = RifStream()
+        payload = "9,1,1,Бег 60\r\n,811,3,Иванов,Б,В,0.187,\r\n,812,4,Петров,Б,В,0.201,\r\n".encode(enc)
+        out = []
+        for i in range(0, len(payload), 6):
+            text = stream.feed(payload[i:i + 6])
+            if text:
+                out.append(text)
+            assert len(stream.data) < 80
+        rows = [r for t in out for h in parse_rif(t) for r in h.rows]
+        assert [(r.bib, str(r.reaction)) for r in rows] == [(811, "0.187"), (812, "0.201")]
+        assert all(parse_rif(t)[0].event == 9 for t in out)       # у каждого куска своя строка забега
+        assert stream.data == b"" and stream.header == "9,1,1,Бег 60"

@@ -109,7 +109,7 @@ def test_finish_stream_and_reaction(db, comp, admin_client):
         assert _data(s, "finish", n, chunk) == {"t": "ack", "ch": "finish", "seq": n}
     run = LiveRun.objects.get(event_no=1, round=1, heat=1)
     assert [r["bib"] for r in run.rows] == [77, 204, 75, 194]
-    # реакция: текст RIF кусками, строка может прийти разрезанной
+    # реакция: каждое сообщение Сборщика — законченный блок RIF (CRLF, UTF-8), сразу в забег
     admin_client.post(reverse("protocols:build", args=[comp.pk]))
     run60 = comp.events.get(discipline__code="run-60")
     run60.lynx_number = 9
@@ -117,11 +117,13 @@ def test_finish_stream_and_reaction(db, comp, admin_client):
     item = HeatEntry.objects.filter(heat__event=run60, heat__number=1).select_related("entry_row").first()
     item.entry_row.bib = 701
     item.entry_row.save()
-    text = "9,1,1,Бег 60\n,701,99,Один,А,Т,0.095,\n".encode()
-    _data(s, "reaction", 1, text[:20])
-    _data(s, "reaction", 2, text[20:])
+    _data(s, "reaction", 1, "9,1,1,Бег 60\r\n,701,99,Один,А,Т,0.095\r\n".encode())
     item.refresh_from_db()
     assert item.reaction == D("0.095")
+    _data(s, "reaction", 2, "9,1,1,Бег 60\r\n,701,99,Один,А,Т,0.131".encode())   # реакция изменилась, без перевода строки
+    item.refresh_from_db()
+    assert item.reaction == D("0.131")
+    assert s.feeder._decoders.get(("reaction", 0)) is None       # для реакции ничего не копится
 
 
 def test_channel_busy_then_free_after_a_minute(db, comp):

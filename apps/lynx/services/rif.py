@@ -123,16 +123,55 @@ def apply_rif(competition: Competition, name: str, content: bytes | str) -> RifR
 
 
 class RifStream:
-    """Поток RIF по сети: ReacTime шлёт текст кусками. Разбирается всё пришедшее по полным строкам (запись идемпотентна)."""
+    """Поток RIF по сети: ReacTime шлёт текст кусками. Отдаёт пришедшие полные строки и держит у себя только
+    неполную строку и последнюю строку забега (к ней относятся следующие строки спортсменов), поэтому за день
+    ничего не копится (раньше буфер рос весь день и разбирался с начала при каждом куске)."""
 
     def __init__(self) -> None:
-        self.data = b""
+        self.data = b""          # неполная строка (байты)
+        self.header = ""         # последняя строка забега «вид, круг, забег, название»
+        self._utf16: str | None = None   # "utf-16-le"/"utf-16-be" или "" (однобайтовая/UTF-8), None: ещё не ясно
 
-    def feed(self, chunk: bytes) -> bytes:
-        """Добавляет кусок и возвращает накопленное до последнего перевода строки (неполную строку ждёт)."""
-        self.data += chunk
-        if self.data[:2] == b"\xff\xfe":                      # UTF-16: перевод строки занимает два байта
-            cut = max(self.data.rfind(b"\n\x00"), self.data.rfind(b"\r\x00"))
-            return self.data[: cut + 2] if cut >= 0 else b""
-        cut = max(self.data.rfind(b"\n"), self.data.rfind(b"\r"))
-        return self.data[: cut + 1] if cut >= 0 else b""
+    def _lines(self, raw: bytes) -> str:
+        if self._utf16:
+            return raw.decode(self._utf16, errors="replace")
+        return decode(raw)
+
+    def feed(self, chunk: bytes) -> str:
+        """Добавляет кусок и возвращает пришедшие полные строки текстом (неполную строку ждёт).
+        Если первая из них строка спортсмена, впереди ставится строка её забега из прошлых кусков."""
+        data = self.data + chunk
+        if self._utf16 is None and data:
+            if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+                self._utf16 = "utf-16-le" if data[:2] == b"\xff\xfe" else "utf-16-be"
+                data = data[2:]
+            elif len(data) >= 4 and data[1:2] == b"\x00" and data[3:4] == b"\x00":
+                self._utf16 = "utf-16-le"
+            elif len(data) >= 4 or b"\n" in data:
+                self._utf16 = ""
+            else:
+                self.data = data
+                return ""
+        if self._utf16:
+            nl = "\n".encode(self._utf16)
+            cut = -1
+            for pos in range(len(data) - 2, -1, -2):          # перевод строки с чётного байта
+                if data[pos:pos + 2] in (nl, "\r".encode(self._utf16)):
+                    cut = pos + 2
+                    break
+        else:
+            cut = max(data.rfind(b"\n"), data.rfind(b"\r")) + 1
+        if cut <= 0:
+            self.data = data
+            return ""
+        self.data = data[cut:]
+        lines = [l for l in self._lines(data[:cut]).replace("\ufeff", "").splitlines() if l.strip()]
+        if not lines:
+            return ""
+        if lines[0].startswith(",") and self.header:
+            lines.insert(0, self.header)
+        for line in reversed(lines):
+            if not line.startswith((",", ";")):
+                self.header = line
+                break
+        return "\n".join(lines) + "\n"
