@@ -1290,7 +1290,7 @@ with transaction.atomic():
             sid, n = sc.most_common(1)[0]
             if n >= 2 and n / sum(sc.values()) >= 0.6:
                 school = sid
-        a = Athlete.objects.create(last_name=last, first_name=first, birth_date=dob, sex=sex, region=region,
+        a = Athlete.objects.create(last_name=last, first_name=first, birth_date=date.fromisoformat(dob), sex=sex, region=region,
                                    school_id=school, coaches_text=coach[:255])
         linked = []
         for cl, cf, cm in split_coaches(coach):
