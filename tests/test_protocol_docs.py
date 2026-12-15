@@ -85,3 +85,28 @@ def test_new_documents_closed_for_representative(client, comp):
     run60 = comp.events.get(discipline__code="run-60")
     assert client.get(reverse("protocols:event_results_pdf", args=[run60.pk])).status_code == 403
     assert client.get(reverse("protocols:event_tech_pdf", args=[run60.pk])).status_code == 403
+
+
+def test_reapproved_results_get_fresh_issue_time(admin_client, comp):
+    """Повторное утверждение без правок: номер и версия те же, а «Сформирован» не раньше утверждения."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    lj = comp.events.get(discipline__code="long-jump")
+    lj.results_official_at = timezone.now() - timedelta(days=5)
+    lj.save(update_fields=["results_official_at"])
+    first = documents.issue(lj, "RS", None)
+    ProtocolIssue.objects.filter(event=lj, kind="RS").update(issued_at=timezone.now() - timedelta(days=4))
+    documents.issue(lj, "RS", None)                           # выпуск позже утверждения: тот же
+    assert ProtocolIssue.objects.filter(event=lj, kind="RS").count() == 1
+
+    lj.results_official_at = timezone.now()                   # сняли и утвердили заново
+    lj.save(update_fields=["results_official_at"])
+    again = documents.issue(lj, "RS", None)
+    assert again["name"] == first["name"]
+    rows = ProtocolIssue.objects.filter(event=lj, kind="RS").order_by("issued_at")
+    assert rows.count() == 2 and rows.last().issued_at >= lj.results_official_at
+    assert documents.issue(lj, "RS", None) == again           # дальше без изменений: тот же выпуск
+    assert ProtocolIssue.objects.filter(event=lj, kind="RS").count() == 2
