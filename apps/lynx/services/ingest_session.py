@@ -185,13 +185,15 @@ class IngestSession:
             log.warning("Сборщик: сырой поток не записан", exc_info=True)
 
     def _raw_tail(self, ch: str, nb: int) -> bytes:
-        """Конец уже принятого потока (до 64 КБ, с чётного байта: UTF-16 не сбивается). RIF целиком."""
+        """Конец уже принятого потока (до 64 КБ, с чётного байта: UTF-16 не сбивается). Для реакции пусто."""
         try:
             path = self._raw_path(ch, nb)
             if not path.is_file():
                 return b""
+            if ch == "reaction":                     # блоки RIF законченные, хвост не нужен
+                return b""
             size = path.stat().st_size
-            start = 0 if ch == "reaction" else max(0, size - MAX_CHUNK) & ~1
+            start = max(0, size - MAX_CHUNK) & ~1
             with open(path, "rb") as f:
                 f.seek(start)
                 return f.read()

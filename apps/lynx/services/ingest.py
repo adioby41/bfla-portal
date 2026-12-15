@@ -447,30 +447,26 @@ class StreamFeeder:
         self.competition = competition
         self.label = label or "Сборщик LIMIT"
         self._decoders: dict[tuple[str, int], fs.StreamDecoder] = {}
-        self._rif: dict[int, rif_service.RifStream] = {}
 
     def reset(self, ch: str, nb: int) -> None:
         self._decoders.pop((ch, nb), None)
-        self._rif.pop(nb, None)
 
     def prime(self, ch: str, nb: int, tail: bytes) -> None:
         """Тот же ноутбук переподключился: восстановить недособранный кадр из уже принятого хвоста потока.
         Кадры из хвоста уже разобраны раньше, второй раз они не применяются."""
         self.reset(ch, nb)
-        if ch == "reaction":
-            stream = self._rif.setdefault(nb, rif_service.RifStream())
-            stream.data = tail
+        if ch == "reaction":            # реакция без буфера: каждое сообщение — законченный блок RIF
             return
         self._decoders.setdefault((ch, nb), fs.StreamDecoder()).feed(tail)
 
     def feed(self, ch: str, nb: int, data: bytes) -> int:
         """Кусок байтов канала. Возвращает, сколько кадров (или реакций) разобрано."""
         if ch == "reaction":
-            stream = self._rif.setdefault(nb, rif_service.RifStream())
-            complete = stream.feed(data)
-            if not complete:
+            # Сборщик сам опрашивает ReacTime и шлёт блок RIF целиком (строка забега + строки спортсменов),
+            # когда реакция изменилась (ТЗ LIMIT 15.12.2026): сразу в забег и на табло, ничего не копим.
+            if not rif_service.parse_rif(data):
                 return 0
-            report = rif_service.apply_rif(self.competition, self.label, complete)
+            report = rif_service.apply_rif(self.competition, self.label, data)
             if report.applied:
                 push.notify(self.competition.pk, {"t": "tables"})
             return report.applied

@@ -1,20 +1,25 @@
 """Страница секретаря «Приём Lynx»: ключ для Сборщика LIMIT, включение приёма, кто из ноутбуков на связи."""
 
+import hashlib
 import logging
 from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
+from django.core.cache import cache
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import http_date
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.roles import can_manage
 from apps.accounts.uploads import MAX_IMAGE
 from apps.competitions.models import Competition
+from apps.protocols.models import Heat
+from apps.protocols.services import start_lists
 
 from .models import IngestCursor
 from .services import images, ingest_key
@@ -115,3 +120,66 @@ def image(request):
         return refuse(exc.code, exc.retry)
     log.info("снимок %s %s: %s (%s)", request.GET.get("kind"), request.GET.get("name"), placed.status, placed.target)
     return JsonResponse({"ok": True, "status": placed.status, "target": placed.target})
+
+
+EVT_KINDS = ("track", "field", "verilynx")
+EVT_CACHE = 10          # секунд: Сборщики спрашивают раз в 30 с, с нескольких ноутбуков
+
+
+def _bearer(request) -> str:
+    auth = request.headers.get("Authorization", "")
+    return auth[7:].strip() if auth.startswith("Bearer ") else ""
+
+
+def evt_file(competition, kind: str) -> dict:
+    """Файл lynx.evt для Сборщика: то же, что кнопка на «Стартовых» по умолчанию (UTF-16 с меткой, CRLF).
+    Держится в кеше EVT_CACHE секунд; время изменения меняется только вместе с содержимым."""
+    key = f"lynx-evt:{competition.pk}:{kind}"
+    item = cache.get(key)
+    if item:
+        return item
+    text = start_lists.competition_evt(competition, kind=kind)
+    content = text.replace("\n", "\r\n").encode("utf-16")
+    etag = hashlib.sha1(content).hexdigest()
+    seen = cache.get(key + ":seen") or {}
+    modified = seen.get("at") if seen.get("etag") == etag else timezone.now().timestamp()
+    cache.set(key + ":seen", {"etag": etag, "at": modified}, 7 * 24 * 3600)
+    heats = sum(1 for line in text.splitlines() if line and not line.startswith(","))
+    item = {"content": content, "etag": etag, "modified": modified, "heats": heats}
+    cache.set(key, item, EVT_CACHE)
+    return item
+
+
+@require_GET
+def evt(request):
+    """Стартовые для Сборщика LIMIT: GET /lynx/ingest/evt/?kind=track|field|verilynx, ключ соревнования в
+    «Authorization: Bearer <ключ>». 200 — файл с ETag (sha1 содержимого), 304 — не изменился (If-None-Match),
+    401 bad_key, 403 not_today/not_live, 404 no_start_lists. ТЗ LIMIT 15.12.2026."""
+    def refuse(code, status, retry=False):
+        body = {"error": code, **({"retry": True} if retry else {})}
+        return JsonResponse(body, status=status)
+
+    competition = ingest_key.find(_bearer(request))
+    if competition is None:
+        return refuse("bad_key", 401)
+    code = ingest_key.refusal(competition)
+    if code:
+        return refuse(code, 403, retry=True)
+    kind = request.GET.get("kind", "")
+    if kind not in EVT_KINDS:
+        return refuse("bad_kind", 400)
+    if not Heat.objects.filter(event__competition=competition).exists():
+        return refuse("no_start_lists", 404, retry=True)
+    item = evt_file(competition, kind)
+    etag = f'"{item["etag"]}"'
+    headers = {"ETag": etag, "Last-Modified": http_date(item["modified"]), "X-Lynx-Heats": str(item["heats"]),
+               "Cache-Control": "no-cache"}
+    match = [t.strip() for t in request.headers.get("If-None-Match", "").split(",")]
+    if etag in match or f"W/{etag}" in match:
+        response = HttpResponse(status=304)
+    else:
+        response = HttpResponse(item["content"], content_type="text/plain")
+        response["Content-Disposition"] = 'attachment; filename="lynx.evt"'
+    for name, value in headers.items():
+        response[name] = value
+    return response

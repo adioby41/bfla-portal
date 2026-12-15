@@ -360,7 +360,9 @@ def competition_evt(competition: Competition, minimal: bool = False, kind: str =
         # VeriLynx (видео сектора) это FinishLynx с профилем VeriLynx: строку вида он читает как беговую
         # («вид, круг, поток, название, …»), строку FieldLynx с «#L…» не поймёт. Номера вида, круга и потока те же,
         # что у FieldLynx, номер спортсмена тот же: по ним портал кладёт кадр VeriLynx к попытке.
-        heats = [replace(h, field_prefix="", field_code="") for h in heats if h.field_prefix]
+        # В файл идут только прыжки с заступом: длина, тройной, пятерной (группа jump_h, Дима 15.12.2026).
+        jumps = {e.lynx_number or e.id for e in competition.events.filter(discipline__group="jump_h")}
+        heats = [replace(h, field_prefix="", field_code="") for h in heats if h.field_prefix and h.event_number in jumps]
     text = render_evt(heats, etiming)
     if not minimal:
         return text
