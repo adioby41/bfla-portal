@@ -945,12 +945,29 @@ for a in Athlete.objects.exclude(status=Athlete.Status.GUEST).only("pk", "last_n
         by_last_dob[(n, a.birth_date.isoformat())].append(a)
     by_first_dob[(norm(a.first_name), a.birth_date.isoformat())].append(a)
 
-ALIAS = {}
+# Опечатки в протоколах: та же дата рождения, фамилия/имя отличаются на букву (или день и месяц те же, год ±1) — карточка уже есть
+ALIAS = {("Авдиенко", "Никита"): 24882, ("Багай", "Алисия"): 47791, ("Бенидиктович", "Ксения"): 364, ("Берташ", "Варвара"): 39434,
+         ("Варона", "Ксения"): 39530, ("Грабоненко", "Максим"): 18348, ("Данильченко", "Владислава"): 26817,
+         ("Дятлов", "Даниил"): 55067, ("Ерменкова", "Ксения"): 26378, ("Ермоленко", "Софья"): 21388,
+         ("Жураковский", "Егор"): 52805, ("Загуменная", "Софья"): 24458, ("Иванов", "Данила"): 48444, ("Кацура", "Дарья"): 25009,
+         ("Койда", "Арина"): 18371, ("Коноволюк", "Ксения"): 16559, ("Конопко", "Леон"): 50434, ("Кушнарева", "Василисса"): 45210,
+         ("Литвиновитч", "Елена"): 16666, ("Невмержицикий", "Александр"): 27079, ("Пашков", "Павел"): 26415,
+         ("Пронько", "Софья"): 52748, ("Рыбков", "Александр"): 48868, ("Сацук", "Аврсений"): 16686,
+         ("Селейкович", "Анастсаия"): 20189, ("Скобликов", "Артём"): 26755, ("Смоленкая", "Мария"): 18985,
+         ("Сысоев", "Алексанлр"): 21853, ("Тань", "Шубин"): 20296, ("Тюваева", "Валерия"): 22605, ("Филиппович", "Роман"): 52638,
+         ("Чернышева", "Маргарита"): 26403, ("Шайного", "Станислав"): 24191, ("Эдикас", "Ангелина"): 24899,
+         ("Юнчик", "Анна"): 47139, ("Якимук", "Елизаветта"): 16574, ("Уткина", "София"): 55103,
+         # год рождения отличается на 1 при тех же дне и месяце
+         ("Бондаренко", "Ульяна"): 13621, ("Дмитриева", "Валерия"): 18311, ("Зарецкий", "Денис"): 18291,
+         ("Роик", "Милана"): 16436, ("Старик", "Богдан"): 27080}
 cards = Athlete.objects.in_bulk(set(ALIAS.values()))
 for r in recs:
     pk = ALIAS.get((r["last"], r["first"]))
     if pk:
         a = cards[pk]
+        if (r["last"], r["first"]) == ("Уткина", "София") and r["dob"] != "2010-06-08":
+            continue
+        assert abs(a.birth_date.year - int(str(r["dob"] or r.get("yob"))[:4])) <= 1, (r, a)
         r["last"], r["first"], r["dob"] = a.last_name, a.first_name, a.birth_date.isoformat()
         r.pop("yob", None)
 
@@ -1006,6 +1023,11 @@ with transaction.atomic():
     for f in files:
         print("  ", qs.filter(source=f).count(), "в базе из", sum(1 for r in recs if r["file"] == f), "в протоколе", f)
     print("Рождественские 2025: было", xmas_before)
+    loaded = {(r.athlete_id, r.discipline.code, r.result) for r in qs.select_related("discipline")}
+    for r in recs:
+        same = [a for a in people[(norm(r["last"]), norm(r["first"]))] if a.birth_date.isoformat() == r["dob"]]
+        if len(same) == 1 and (same[0].pk, r["code"], r["result"]) not in loaded:
+            print("НЕ ВЗЯТО", show(same[0]), r["code"], r["result"], r["round"], r["header"], r["file"][15:])
     ids = set(qs.values_list("athlete_id", flat=True))
     for name, (level, city) in GROUPS.items():
         rows = list(qs.filter(competition=name).select_related("discipline", "athlete"))
