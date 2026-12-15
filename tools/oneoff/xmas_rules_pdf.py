@@ -38,7 +38,7 @@ def by_pypdf(data: bytes) -> bytes:
             except Exception as exc:  # картинку, которую не получилось пережать, оставляем как есть
                 print("  картинка не пережата:", exc)
         page.compress_content_streams(level=9)
-    w.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+    w.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
     out = io.BytesIO()
     w.write(out)
     return out.getvalue()
