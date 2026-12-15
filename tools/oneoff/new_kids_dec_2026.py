@@ -1269,7 +1269,9 @@ with transaction.atomic():
             continue
         key = (norm(org), src)
         region, how = None, ""
-        rc = by_org_region.get(key)
+        if "Минск 14-15" in src:                     # Спартакиада СДЮШОР г.Минска: все учреждения городские
+            region, how = MINSK, "спартакиада г.Минска"
+        rc = by_org_region.get(key) if region is None else None
         if rc:
             rid, n = rc.most_common(1)[0]
             if n / sum(rc.values()) >= 0.6:
