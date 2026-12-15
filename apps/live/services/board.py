@@ -317,9 +317,13 @@ def latest(days: dict, limit: int = 4) -> list[dict]:
     done.sort(key=lambda i: i["updated"] or i["event"].results_official_at or i["start"] or timezone.now(),
               reverse=True)
     out = []
-    for item in done[:limit]:
+    # Круг без мест (время вышло, а результатов нет) не показываем: без фраз-заглушек (Дима 15.12.2026)
+    for item in done[:limit * 3]:
         leaders = round_leaders(item["event"], item["round"])
-        out.append({**item, "leaders": leaders})
+        if leaders:
+            out.append({**item, "leaders": leaders})
+        if len(out) == limit:
+            break
     return out
 
 
@@ -918,4 +922,7 @@ def _round_leaders(event, round_no, limit: int = 3) -> list[dict]:
         return [{**r, "place": r["overall"]} for r in summary_rows(blocks) if r["overall"]][:limit]
     ranked = [r for r in block_rows if r["place"] and r["result"] and r["result"] not in ("DNS", "DNF", "DQ", "NM")]
     ranked.sort(key=lambda r: r["place"])
+    if not ranked and not view["is_field"]:
+        # время есть, а мест ещё нет (ручной ввод до расстановки мест): тройка по времени, а не пустая карточка
+        return [{**r, "place": r["overall"]} for r in summary_rows(blocks) if r["overall"]][:limit]
     return ranked[:limit]
