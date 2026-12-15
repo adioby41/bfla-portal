@@ -237,3 +237,15 @@ def test_event_affiliation_from_entries_of_both_regions(comp, admin_client):
     admin_client.post(reverse("protocols:move", args=[run60.pk]), {f"aff-{item.pk}": "Брестская-Пинская", f"part-{item.pk}": "к"})
     row.refresh_from_db()
     assert row.affiliation(comp) == "Гродненская"   # ошибка: такой области нет, ничего не поменялось
+
+
+def test_verilynx_only_horizontal_jumps(comp):
+    """В файл для VeriLynx идут только прыжки с заступом (длина, тройной, пятерной), без метаний и высоты."""
+    sen = comp.age_groups.first()
+    for code in ("shot-put", "high-jump", "triple-jump"):
+        CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code=code), age_group=sen, sex="M")
+    names = [l.split(",")[3] for l in competition_evt(comp, kind="verilynx").splitlines() if l and not l.startswith(",")]
+    assert any("длину" in n for n in names) and any("Тройной" in n for n in names)
+    assert not any("ядра" in n or "высоту" in n for n in names)
+    field = [l for l in competition_evt(comp, kind="field").splitlines() if l and not l.startswith(",")]
+    assert len(field) > len(names)                       # для FieldLynx технические виды все
