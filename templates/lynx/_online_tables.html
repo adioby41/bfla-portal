@@ -9,8 +9,8 @@
       <td class="mono"><b>{% if r.status %}{{ r.status }}{% else %}{{ r.time }}{% endif %}</b>{% for f in r.flags %} <span class="mark-tag {{ f|lower }}" title="{% if f == 'NR' %}Рекорд Беларуси{% elif f == 'MR' %}Рекорд турнира{% elif f == 'PB' %}Личный рекорд{% else %}Лучший результат сезона{% endif %}">{{ f }}</span>{% endfor %}</td>
       <td class="mono">{{ r.reaction }}{% if r.false_start %} <span class="badge warn" title="Реакция меньше 0,100 с">фальстарт</span>{% endif %}</td></tr>{% endfor %}
   </table></div>
-  {% if b.run.photo and b.run.finished %}{# фотофиниш под результатами забега, когда они есть; места 1–3 уже на карточке Сборщика в самом снимке #}
-  <div class="photofinish"><img src="{{ b.run.photo.url }}" alt="Фотофиниш" loading="lazy" {% img_size b.run.photo %}>
+  {% if b.run.photo and b.run.finished %}{# кнопка «Фотофиниш» под результатами забега, когда они есть: снимок открывается по нажатию; места 1–3 уже на карточке Сборщика в самом снимке #}
+  <div class="photofinish"><a class="pf-btn" href="{{ b.run.photo.url }}" target="_blank" data-photo data-caption="Забег {{ b.run.heat }} · фотофиниш">{% include "includes/icon_camera.html" %}Фотофиниш</a>
     {% if competition.partners_image %}<img class="partners" src="{{ competition.partners_image.url }}" alt="Партнёры" loading="lazy" {% img_size competition.partners_image %}>{% endif %}
   </div>{% endif %}
   {% if is_secretary and b.run.finished and not b.run.approved_at %}
