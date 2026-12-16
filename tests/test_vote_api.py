@@ -161,3 +161,16 @@ def test_purge_before(vote):
     assert vote.user_votes(42) == {} and vote.user_votes(43) == {"m": "b"}
     # устройство тестового голоса освобождено
     assert vote.cast_vote(44, "m", "a", device="dev42-aaaaaaaaaaaa") == (True, "")
+
+
+def test_annulled_votes_not_counted(vote, monkeypatch):
+    assert vote.cast_vote(1, "m", "a", device=D42)[0]
+    assert vote.cast_vote(2, "m", "a", device=D43)[0]
+    assert vote.cast_vote(3, "m", "b", device=D44)[0]
+    monkeypatch.setattr(vote, "ANNUL", vote.parse_annul("2:m, bad, 99:m"))
+    r = next(n for n in vote.results()["nominations"] if n["id"] == "m")
+    assert r["total"] == 2 and r["annulled"] == 1
+    assert {x["id"]: x["votes"] for x in r["nominees"]} == {"a": 1, "b": 1}
+    people = {p["tg_id"]: p for p in vote.ballots()["people"]}
+    assert people[2]["votes"]["m"].endswith("(снят)") and not people[1]["votes"]["m"].endswith("(снят)")
+    assert not vote.cast_vote(2, "m", "b", device=D43)[0]   # заново проголосовать нельзя

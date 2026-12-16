@@ -50,6 +50,20 @@ END = os.environ.get("VOTE_END", "") or "2026-12-22T23:59:59+03:00"
 SHOW_START = os.environ.get("VOTE_SHOW_START", "")
 # Если задано: при запуске удаляются голоса, привязки устройств и пользователи, созданные до этой даты (тестовые).
 PURGE_BEFORE = os.environ.get("VOTE_PURGE_BEFORE", "")
+
+
+def parse_annul(text):
+    """VOTE_ANNUL: снятые федерацией голоса «tg_id:номинация» через запятую. Голос остаётся в базе
+    (аккаунт не может проголосовать заново), но не идёт в итоги; в админке помечен «снят»."""
+    out = set()
+    for part in (text or "").replace(";", ",").split(","):
+        tid, _, nom = part.strip().partition(":")
+        if tid.strip().isdigit() and nom.strip():
+            out.add((int(tid), nom.strip()))
+    return out
+
+
+ANNUL = parse_annul(os.environ.get("VOTE_ANNUL", ""))
 TEST_START = os.environ.get("VOTE_TEST_START", "")
 TEST_END = os.environ.get("VOTE_TEST_END", "")
 SITE = os.environ.get("VOTE_SITE", "/site")
@@ -299,12 +313,19 @@ def results():
     noms = nominations()
     with _db_lock:
         rows = db().execute("SELECT nomination, nominee, COUNT(*) FROM votes GROUP BY nomination, nominee").fetchall()
+        annulled = [db().execute("SELECT nomination, nominee FROM votes WHERE tg_id=? AND nomination=?", a).fetchone()
+                    for a in ANNUL]
         users = db().execute("SELECT COUNT(*) FROM users").fetchone()[0]
         voters = db().execute("SELECT COUNT(DISTINCT tg_id) FROM votes").fetchone()[0]
         busy_ips = db().execute(
             "SELECT ip, COUNT(DISTINCT tg_id) c FROM votes GROUP BY ip HAVING c >= 5 ORDER BY c DESC LIMIT 20"
         ).fetchall()
     counts = {(n, x): c for n, x, c in rows}
+    gone = {}
+    for a in annulled:
+        if a:
+            counts[a] = counts.get(a, 0) - 1
+            gone[a[0]] = gone.get(a[0], 0) + 1
     out = []
     for nid, n in noms.items():
         total = sum(c for (nn, _), c in counts.items() if nn == nid)
@@ -314,7 +335,7 @@ def results():
         )
         for r in items:
             r["percent"] = round(100 * r["votes"] / total, 1) if total else 0.0
-        out.append({"id": nid, "title": n["title"], "total": total, "nominees": items})
+        out.append({"id": nid, "title": n["title"], "total": total, "annulled": gone.get(nid, 0), "nominees": items})
     return {"users": users, "voters": voters, "nominations": out, "busy_ips": [{"ip": i, "accounts": c} for i, c in busy_ips]}
 
 
@@ -332,7 +353,7 @@ def ballots():
             "tg_id": tg_id, "name": " ".join(x for x in (fn, ln) if x), "username": un or "",
             "first": ts, "ip": ip or "", "votes": {},
         })
-        p["votes"][nom] = noms.get(nom, {}).get("nominees", {}).get(nid, nid)
+        p["votes"][nom] = noms.get(nom, {}).get("nominees", {}).get(nid, nid) + (" (снят)" if (tg_id, nom) in ANNUL else "")
     cols = [{"id": k, "title": v["title"]} for k, v in noms.items()]
     return {"columns": cols, "people": list(people.values())}
 
@@ -389,7 +410,7 @@ def results_html(r):
         f"<a href='/api/admin/voters'>Кто за кого голосовал</a> · <a href='/api/admin?format=csv'>Скачать CSV</a> · <a href='/api/admin/logout'>Выйти</a></p>",
     ]
     for n in r["nominations"]:
-        parts.append(f"<h2>{e(n['title'])}</h2><p>Голосов: {n['total']}</p><table><tr><th>Номинант</th><th>Голоса</th><th>%</th></tr>")
+        parts.append(f"<h2>{e(n['title'])}</h2><p>Голосов: {n['total']}{f" (снято федерацией: {n['annulled']})" if n.get('annulled') else ""}</p><table><tr><th>Номинант</th><th>Голоса</th><th>%</th></tr>")
         for x in n["nominees"]:
             parts.append(f"<tr><td>{e(x['name'])}</td><td class='n'>{x['votes']}</td><td class='n'>{x['percent']}</td></tr>")
         parts.append("</table>")
