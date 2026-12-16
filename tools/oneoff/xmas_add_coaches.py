@@ -25,6 +25,7 @@ with transaction.atomic():
         a = Athlete.objects.get(pk=int(pk))
         have = list(a.coaches.all())
         new = []
+        text = text.replace("Бовтреля", "Бовтрель").replace("Киричёнок", "Кириченок")   # опечатки заявки
         for cl, cf, cm in split_coaches(text):
             if any(n(h.last_name) == n(cl) for h in have):
                 continue
