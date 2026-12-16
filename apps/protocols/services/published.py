@@ -114,8 +114,12 @@ def start_hash(event) -> str:
     return hashlib.sha1(repr(parts).encode()).hexdigest()
 
 
+START_COLLECTION_VERSION = "sl-2026-12-15"   # 15.12: без списка с тренерами; меняется — пересобираются только сборники
+
+
 def start_collection_hash(competition) -> str:
-    return hashlib.sha1("|".join(start_hash(e) for e in start_events(competition)).encode()).hexdigest()
+    keys = [START_COLLECTION_VERSION] + [start_hash(e) for e in start_events(competition)]
+    return hashlib.sha1("|".join(keys).encode()).hexdigest()
 
 
 def start_protocol(event, base_url: str = BASE_URL) -> PublishedProtocol:

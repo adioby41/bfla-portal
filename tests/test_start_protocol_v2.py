@@ -137,3 +137,23 @@ def test_tabs_follow_competition_stage_participants_then_start_then_only_pdf(adm
     html = client.get(page).content.decode()
     assert "?tab=entered" not in html and "?tab=start" not in html
     assert client.get(page, {"tab": "start"}).status_code == 200                 # старые ссылки работают
+
+
+def test_start_collection_has_no_coaches_roster(admin_client, comp, monkeypatch):
+    """Дима 15.12.2026: «Список участников с тренерами» только в итоговом, в стартовом сборнике его нет."""
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    from apps.protocols import views
+
+    parts = []
+    real = views.render_pdf
+
+    def spy(template, ctx, **kw):
+        parts.append(ctx.get("part"))
+        return real(template, ctx, **kw)
+
+    monkeypatch.setattr(views, "render_pdf", spy)
+    blocks = [b for ev in comp.events.filter(heats__isnull=False).distinct() for b in views._round_blocks(ev)]
+    for b in blocks:
+        views._start_sections(b)
+    pdf = views.render_start(comp, blocks, base_url="/", collection=True)
+    assert pdf.startswith(b"%PDF") and "roster" not in parts and {"cover", "tech", "event"} <= set(parts)
