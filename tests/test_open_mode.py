@@ -1345,8 +1345,13 @@ def test_manual_input_wins_over_fieldlynx(open_comp, client):
     [card] = _now_blocks(open_comp)
     assert card["state"].bib == 2 and card["next_bib"] == 1 and card["result"] == "1.40"
     # ввод давно не шёл: вызов FieldLynx всё равно не показываем, вид ведут вводом
+    LiveAttempt.objects.filter(event_no=7).update(updated_at=timezone.now() - timedelta(minutes=20))
     HeatEntry.objects.filter(heat__event=hj).update(updated_at=timezone.now() - timedelta(minutes=10))
     assert _now_blocks(open_comp) == []
+    # дальше пошёл FieldLynx (попытка новее ввода): онлайн снова по FieldLynx
+    LiveAttempt.objects.create(competition=open_comp, event_no=7, bib=2, height=D("1.40"), cell="O")
+    cells = {r["name"]: r["cells"] for r in board.event_view(hj)["rounds"][0]["blocks"][0]["rows"]}
+    assert cells["Прыгунья3 Анна"] == {"1.40": "XO"} and cells["Прыгунья2 Анна"] == {"1.40": "O"}
 
 def test_out_of_competition_no_place_and_last(open_comp, client):
     """Дима 21.12.2026: вне конкурса (в/к) места не получает, в протоколе идёт последним с пометкой «в/к»."""
