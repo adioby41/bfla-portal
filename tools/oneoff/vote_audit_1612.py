@@ -97,3 +97,31 @@ for i, nm in enumerate(noms):
 allp = len(P)
 print(f"\nВСЕГО: свежие id {sum(p['id']>newid for p in P)*100//allp}%, без ника {sum(not p['nick'] for p in P)*100//allp}%, "
       f"один голос {sum(p['n']==1 for p in P)*100//allp}%")
+
+# 6. Что пришло после первой проверки (16.12 15:00): по номинантам и одноголосые пачки
+cut = (12 * 31 + 16) * 1440 + 15 * 60
+new = [p for p in P if p["t"] >= cut]
+print(f"\nПОСЛЕ 16.12 15:00: {len(new)} новых голосующих")
+for i, nm in enumerate(noms):
+    c = Counter(p["v"][i] for p in new if p["v"][i])
+    print(f"   {nm}: " + "; ".join(f"{k} {v}" for k, v in c.most_common()))
+print("\nОДНОГОЛОСЫЕ ПАЧКИ (3+ бюллетеня с 1 голосом за одного номинанта в пределах 30 мин):")
+single = sorted([p for p in P if p["n"] == 1], key=lambda p: p["t"])
+for i, nm in enumerate(noms):
+    by = defaultdict(list)
+    for p in single:
+        if p["v"][i]:
+            by[p["v"][i]].append(p)
+    for k, g in by.items():
+        j = 0
+        while j < len(g):
+            k2 = j
+            while k2 + 1 < len(g) and g[k2 + 1]["t"] - g[j]["t"] <= 30:
+                k2 += 1
+            if k2 - j + 1 >= 3:
+                print(f"\n {nm} / {k}: {k2-j+1} шт. с {g[j]['when']} по {g[k2]['when']}")
+                for p in g[j:k2 + 1]:
+                    print(f"   {p['when']} {p['name']} {p['nick'] or '-'} id={p['id']} ip={p['ip']}")
+                j = k2 + 1
+            else:
+                j += 1
