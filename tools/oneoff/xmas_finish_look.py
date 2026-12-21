@@ -19,7 +19,7 @@ for cur in IngestCursor.objects.filter(competition=c).order_by("ch", "nb", "last
     print("КУРСОР", cur.ch, cur.nb, cur.session[:12], cur.node, "seq", cur.last_seq, "last_seen", cur.last_seen)
 events = {e.lynx_number: e for e in c.events.filter(lynx_number__isnull=False).select_related("discipline")}
 stream = {}
-for f in sorted(d.glob("c27-finish-*.raw"), key=os.path.getmtime):
+for f in sorted(list(d.glob("c27-finish-*.raw")) + list(d.glob("c27-finish_board-*.raw")), key=os.path.getmtime):
     frames = fs.StreamDecoder().feed(f.read_bytes())
     print("ФАЙЛ", f.name, f.stat().st_size, "кадров", len(frames), "изменён",
           datetime.fromtimestamp(f.stat().st_mtime))
@@ -33,10 +33,10 @@ for key in sorted(set(stream) | set(db)):
     ev = events.get(key[0])
     name = f"{ev.discipline.name} {ev.sex}" if ev else "?"
     runs = stream.get(key, [])
-    last = runs[-1] if runs else None
+    last = max(runs, key=lambda x: sum(1 for r in x.rows if r.time)) if runs else None
     timed = sum(1 for r in last.rows if r.time) if last else 0
     r = db.get(key)
     db_timed = sum(1 for x in (r.rows if r else []) if x.get("time"))
-    print("ЗАБЕГ", key, name, "| в потоке кадров", len(runs), "строк с временем", timed,
+    print("ЗАБЕГ", key, name, "| в потоке кадров", len(runs), "макс. строк с временем", timed, "всего строк", len(last.rows) if last else 0,
           "| в базе", "да" if r else "НЕТ", "строк с временем", db_timed, "обновлён", r.updated_at if r else "-",
           "| РАСХОЖДЕНИЕ" if (bool(r) != bool(runs) or timed != db_timed) else "")
