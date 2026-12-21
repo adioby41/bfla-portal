@@ -69,6 +69,7 @@ class IngestSession:
         self.cursors: dict[tuple[str, int], IngestCursor] = {}
         self.feeder: ingest.StreamFeeder | None = None
         self._times: list[float] = []
+        self.replay_due = False           # кусок не разобрался: на ближайшей проверке связи сверить с сырым потоком
 
     @property
     def valid(self) -> bool:
@@ -105,7 +106,18 @@ class IngestSession:
             ch = item["ch"]
             cursor = self._claim(ch, _nb(ch, item.get("nb")))
             last[_key(ch, cursor.nb)] = cursor.last_seq
+        self.replay()                    # переподключение (в том числе после перезапуска портала): дочитать несохранённое
         return {"t": "welcome", "competition": self.competition.name, "last": last}
+
+    def replay(self) -> None:
+        """Сверка с сырым потоком: что сохранено в файл, но не попало в базу, дописывается само."""
+        from . import raw_replay
+
+        self.replay_due = False
+        try:
+            raw_replay.reconcile(self.competition)
+        except Exception:  # noqa: BLE001 сверка не должна мешать приёму
+            log.exception("Сборщик %s: сверка с сырым потоком не прошла", self.node)
 
     def _claim(self, ch: str, nb: int) -> IngestCursor:
         """Занять канал за этим ноутбуком. Занят другим, кто на связи: channel_busy."""
@@ -157,6 +169,7 @@ class IngestSession:
             self.feeder.feed(ch, nb, chunk)
         except Exception:  # noqa: BLE001 ошибка разбора не должна останавливать приём: сырой поток сохранён
             log.exception("Сборщик %s: не разобран кусок %s #%s", self.node, _key(ch, nb), seq)
+            self.replay_due = True
         now = timezone.now()
         cursor.last_seq, cursor.last_seen, cursor.acked_at = seq, now, now
         cursor.save(update_fields=["last_seq", "last_seen", "acked_at"])
@@ -204,6 +217,8 @@ class IngestSession:
     def heartbeat(self) -> None:
         """Раз в 20 секунд: ключ и приём ещё действуют, каналы отмечены «на связи» (даже без данных)."""
         self.check()
+        if self.replay_due:
+            self.replay()
         if self.cursors:
             IngestCursor.objects.filter(pk__in=[c.pk for c in self.cursors.values()]).update(
                 last_seen=timezone.now())

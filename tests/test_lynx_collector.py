@@ -312,3 +312,47 @@ def test_test_key_shows_how_portal_parsed_field_data(db):
     lines = ingest_test.parsed("field", IngestTestFeed.objects.get().tail)
     assert lines and all(line.startswith("вид ") for line in lines)
     assert any("попытка" in line for line in lines)
+
+
+def test_lost_chunks_are_read_back_from_raw_stream(db, comp, monkeypatch):
+    """21.12.2026: кусок сохранён в сырой поток, но разбор сорвался (перезапуск, обрыв базы) — попытки нет в базе.
+    При переподключении Сборщика и на проверке связи портал сам дочитывает её из сырого потока."""
+    _setup(comp)
+    key = ingest_key.issue(comp)
+    s = IngestSession(key)
+    _hello(s)
+    chunks = _chunks("fieldlynx_stream_field_events.bin")
+    real = ingest.handle_role
+    half = len(chunks) // 2
+    monkeypatch.setattr(ingest, "handle_role", lambda *a: (_ for _ in ()).throw(RuntimeError("база недоступна")))
+    for n, chunk in enumerate(chunks[:half], 1):
+        _data(s, "field", n, chunk, nb=1)                    # ack есть, сырой поток записан, в базе пусто
+    monkeypatch.setattr(ingest, "handle_role", real)
+    assert not LiveAttempt.objects.exists() and s.replay_due
+    s.heartbeat()                                            # проверка связи: сверка дочитала то, что потерялось
+    assert LiveAttempt.objects.exists() and not s.replay_due
+    LiveAttempt.objects.filter(event_no=15, bib=121, attempt=1).delete()
+    LiveAttempt.objects.filter(event_no=15, bib=121, attempt=2).update(mark=D("9.99"))   # правку в базе не трогаем
+    s2 = IngestSession(key)
+    _hello(s2)                                               # переподключение: снова сверка
+    for n, chunk in enumerate(chunks[half:], half + 1):
+        _data(s2, "field", n, chunk, nb=1)
+    graves = {a.attempt: a for a in LiveAttempt.objects.filter(event_no=15, bib=121)}
+    assert graves[1].mark == D("11.11") and graves[1].wind == D("1.3") and graves[4].mark == D("12.36")
+    assert graves[2].mark == D("9.99")
+
+
+def test_reconcile_adds_missing_runs(db, comp):
+    from apps.lynx.services import raw_replay
+
+    comp.lynx_live = True
+    comp.start_date = comp.end_date = timezone.localdate()
+    comp.save()
+    s = IngestSession(ingest_key.issue(comp))
+    _hello(s, node="Фотофиниш", channels=(("finish", None),))
+    for n, chunk in enumerate(_chunks("finishlynx_results_stream.bin", 555), 1):
+        _data(s, "finish", n, chunk)
+    count = LiveRun.objects.count()
+    LiveRun.objects.filter(event_no=1, round=1, heat=1).delete()
+    assert raw_replay.reconcile(comp)["runs"] == 1 and LiveRun.objects.count() == count
+    assert raw_replay.reconcile(comp) == {"attempts": 0, "runs": 0}

@@ -46,7 +46,6 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         return
     now = timezone.now()
     event = comp.events.filter(lynx_number=row.event_no).select_related("discipline").first()
-    vertical = bool(event and event.discipline.group == "jump_v")
     if row.called:
         state = _state(comp, notebook)
         state.event_no, state.bib, state.name, state.attempt, state.called_at = (
@@ -54,35 +53,48 @@ def apply_row(comp: Competition, notebook: int, row: fs.FieldRow) -> None:
         state.save()
         push.notify(comp.pk, {"t": "now"}, event_no=row.event_no)
         return
-    key = dict(competition=comp, event_no=row.event_no, round=row.round or 1, bib=row.bib)
-    common = dict(event=event, name=row.name, team=row.team, place=row.place)
-    # Дубль того же пакета не трогает попытку: повторные кадры FieldLynx не должны снимать утверждение
-    if vertical:
-        height, cell = fs.split_height(row.mark)
-        if height is None or not cell:
-            return  # вызван на высоту, попыток ещё нет
-        fields = {**common, "cell": cell}
-        attempt_no, height_v = 0, height
-    else:
-        value, kind = fs.horizontal_mark(row.mark)
-        if row.attempt is None or (value is None and not kind):
-            return
-        fields = {**common, "mark": value, "kind": kind, "wind": fs.parse_wind(row.wind)}
-        attempt_no, height_v = row.attempt, 0
-    existing = LiveAttempt.objects.filter(**key, attempt=attempt_no, height=height_v).first()
-    if existing is not None and all(getattr(existing, k) == v for k, v in fields.items()):
+    if not store_attempt(comp, row, event):
         return
-    LiveAttempt.objects.update_or_create(**key, attempt=attempt_no, height=height_v,
-                                         defaults={**fields, "approved_at": None})
-    if comp.is_open_mode and event is not None:
-        # без заявок: спортсмен, которого прислал FieldLynx, сам встаёт в поток вида
-        _sync_participants(event, open_start.lynx_field_round(event, row.round), 1,
-                           [{"bib": row.bib, "name": row.name, "team": row.team}])
     state = _state(comp, notebook)
     if state.bib != row.bib or state.event_no != row.event_no:
         state.event_no, state.bib, state.name, state.attempt = row.event_no, row.bib, row.name, row.attempt
         state.save()
     push.notify(comp.pk, {"t": "tables"}, event_no=row.event_no)
+
+
+def attempt_key(comp: Competition, row: fs.FieldRow, event) -> tuple[dict, dict] | None:
+    """Ключ попытки в базе и её поля по пакету FieldLynx; None, если попытки в пакете нет (только вызов)."""
+    vertical = bool(event and event.discipline.group == "jump_v")
+    key = dict(competition=comp, event_no=row.event_no, round=row.round or 1, bib=row.bib)
+    common = dict(event=event, name=row.name, team=row.team, place=row.place)
+    if vertical:
+        height, cell = fs.split_height(row.mark)
+        if height is None or not cell:
+            return None  # вызван на высоту, попыток ещё нет
+        return {**key, "attempt": 0, "height": height}, {**common, "cell": cell}
+    value, kind = fs.horizontal_mark(row.mark)
+    if row.attempt is None or (value is None and not kind):
+        return None
+    return ({**key, "attempt": row.attempt, "height": 0},
+            {**common, "mark": value, "kind": kind, "wind": fs.parse_wind(row.wind)})
+
+
+def store_attempt(comp: Competition, row: fs.FieldRow, event) -> bool:
+    """Попытка из пакета в базу. False: попытки в пакете нет или это дубль без изменений."""
+    found = attempt_key(comp, row, event)
+    if found is None:
+        return False
+    key, fields = found
+    # Дубль того же пакета не трогает попытку: повторные кадры FieldLynx не должны снимать утверждение
+    existing = LiveAttempt.objects.filter(**key).first()
+    if existing is not None and all(getattr(existing, k) == v for k, v in fields.items()):
+        return False
+    LiveAttempt.objects.update_or_create(**key, defaults={**fields, "approved_at": None})
+    if comp.is_open_mode and event is not None:
+        # без заявок: спортсмен, которого прислал FieldLynx, сам встаёт в поток вида
+        _sync_participants(event, open_start.lynx_field_round(event, row.round), 1,
+                           [{"bib": row.bib, "name": row.name, "team": row.team}])
+    return True
 
 
 def apply_timer(comp: Competition, notebook: int, row: fs.TimerRow) -> None:
