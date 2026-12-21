@@ -316,6 +316,7 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
     rank_no = {r.key: n for n, r in enumerate(ranked)}
     for bib, row in rows.items():
         row["place"] = places.get(bib)
+        row["vk"] = bib in vk
     ordered = sorted(rows.values(), key=lambda r: (
         r["place"] is None, rank_no[r["bib"]] if r["place"] is not None else 0,
         position.get(r["bib"], 10**6), r["bib"]))
