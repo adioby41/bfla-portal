@@ -52,7 +52,7 @@
       {% if cols_res %}<th class="c-res res-end">Результат</th>{% if show_reaction %}<th class="c-react">Реакция</th>{% endif %}{% endif %}<th class="hide-sm c-pb">PB</th><th class="hide-sm c-pb">SB</th><th class="c-fav"></th></tr>
     {% for r in b.rows %}
     <tr>
-      {% if cols_res %}<td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td>{% endif %}
+      {% if cols_res %}<td class="mono"><b>{% if r.vk %}в/к{% else %}{{ r.place|default_if_none:"" }}{% endif %}</b></td>{% endif %}
       <td class="mono">{{ r.position|default_if_none:"" }}</td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div></td>
       <td class="hide-sm">{{ r.team }}</td>

@@ -508,6 +508,8 @@ def _attach_fouls(rows: list[dict], index, event, round_no: int) -> None:
 
 
 def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dict]:
+    from apps.protocols.services.results_apply import is_out_of_competition
+
     rows = []
     finished = competition.status() == "finished"
     vertical = event.discipline.group == "jump_v"
@@ -518,6 +520,7 @@ def _official_rows(event, heat, competition, pbs, sbs, bench, quals) -> list[dic
             "reaction": f"{item.reaction:.3f}" if item.reaction is not None else "",
             "false_start": item.reaction is not None and item.reaction < Decimal("0.100"),
             "flags": _official_flags(bench, item), "qual": quals.get(item.entry_row_id, ""), "rank": item.rank,
+            "vk": is_out_of_competition(item),
         })
         if not row["result"] and finished:
             row["result"] = "DNS"        # соревнование закончилось, а отметок нет: не стартовал
@@ -671,6 +674,11 @@ def _heights(rows: list[dict], event=None) -> list[str]:
     from apps.protocols.services.results_apply import clean_heights
 
     planned = set(clean_heights(event.bar_heights)) if event is not None else set()
+    jumped = {h for r in rows for h in r["cells"]}
+    if jumped:      # лишние высоты не показываем: только где прыгали и одна следующая (Дима, 21.12.2026)
+        top = max(Decimal(h) for h in jumped)
+        later = [h for h in planned if Decimal(h) > top]
+        planned = {min(later, key=Decimal)} if later else set()
     return sorted({h for r in rows for h in r["cells"]} | planned, key=Decimal)
 
 

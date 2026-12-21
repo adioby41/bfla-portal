@@ -653,8 +653,9 @@ def test_viewers_see_planned_heights(open_comp, client):
 
     results_apply.recompute_event(hj)
     page = client.get(reverse("lynx:online_event", args=[open_comp.pk, hj.pk])).content.decode()
-    for h in ("1.60", "1.70", "1.80", "1.86"):
+    for h in ("1.60", "1.70"):      # прыгали 1.60 и одна следующая; дальше подъём не показываем (Дима, 21.12.2026)
         assert f">{h}</th>" in page or f'ol-bar-now">{h}</th>' in page
+    assert ">1.80</th>" not in page and ">1.86</th>" not in page
     assert "Подъём планки" in page and "сейчас <b class=\"mono\">1.70</b>" in page
 
 
