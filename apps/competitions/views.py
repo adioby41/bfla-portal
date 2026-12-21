@@ -167,10 +167,11 @@ def warm_results_tabs(days: int = 45) -> int:
 
 def _result_rows(competition, items) -> list:
     """Строки итоговой таблицы вида: только с результатом, по местам, с принадлежностью и пояснением статуса."""
-    from apps.protocols.services.result_doc import order_key, status_note_text
+    from apps.protocols.services.result_doc import order_key, place_text, status_note_text
 
     rows = sorted((i for i in items if i.result), key=order_key)
     for item in rows:
+        item.place_label = place_text(item)                # число или «в/к» у выступавшего вне конкурса
         item.aff = item.entry_row.affiliation(competition)
         item.status_extra = status_note_text(item.status, item.status_note)
     return rows

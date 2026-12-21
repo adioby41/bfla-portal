@@ -91,6 +91,13 @@ def competition_heats(competition: Competition) -> dict[int, list[Heat]]:
     return out
 
 
+def _vk(item) -> bool:
+    """Вне конкурса: места не получает (см. results_apply.is_out_of_competition)."""
+    from apps.protocols.services.results_apply import is_out_of_competition
+
+    return is_out_of_competition(item)
+
+
 def _final_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
     """Записи, по которым определены места вида: финал, если в нём уже есть результаты, иначе последний круг с
     результатами (забеги вместе по времени)."""
@@ -106,7 +113,7 @@ def _final_items(event, heats: list[Heat] | None = None) -> list[HeatEntry]:
     items = [i for h in used for i in h.entries.all()]
     if not use_final and len(used) > 1 and event.discipline.group not in ("jump_h", "jump_v", "throw"):
         # круг из нескольких забегов без финала: общий зачёт по времени
-        ranked = rules.rank_track([(i.pk, i.result_value if not i.status else None) for i in items])
+        ranked = rules.rank_track([(i.pk, i.result_value if not i.status and not _vk(i) else None) for i in items])
         places = {r.key: r.place for r in ranked}
         for item in items:
             item.place = places.get(item.pk)
@@ -139,7 +146,7 @@ def _overall(event, heats: list[Heat]) -> list[HeatEntry]:
     if event.discipline.group == "combined" or not any(i.heat_id in final_ids for i in items):
         return items
     seen = {i.entry_row_id for i in items}
-    offset = len(items)
+    offset = sum(1 for i in items if not _vk(i))               # вне конкурса места не занимают
     for rnd in sorted({h.round for h in heats if h.round != Heat.Round.FINAL}, reverse=True):
         out = [i for h in heats if h.round == rnd for i in h.entries.all() if i.entry_row_id not in seen]
         if field:
@@ -152,7 +159,7 @@ def _overall(event, heats: list[Heat]) -> list[HeatEntry]:
                 new_place = prev_new if item.place == prev_place else offset + n
                 prev_place, prev_new, item.place = item.place, new_place, new_place
         else:
-            pairs = rules.rank_track([(i, i.result_value if not i.status else None) for i in out])
+            pairs = rules.rank_track([(i, i.result_value if not i.status and not _vk(i) else None) for i in out])
             ranked, previous = [], None
             for r in pairs:
                 item = r.key
@@ -166,7 +173,7 @@ def _overall(event, heats: list[Heat]) -> list[HeatEntry]:
                 ranked.append(item)
         items += ranked
         seen |= {i.entry_row_id for i in out}
-        offset += len(out)
+        offset += sum(1 for i in out if not _vk(i))
     return items
 
 

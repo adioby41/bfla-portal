@@ -1312,3 +1312,47 @@ def test_pin_bruteforce_from_many_addresses_is_stopped(open_comp, client, monkey
     page = client.post(login, {"pin": op.pin}, HTTP_X_FORWARDED_FOR="10.9.9.9").content.decode()
     assert "временно закрыт" in page and len(sent) == 1
     cache.clear()
+
+
+def test_out_of_competition_no_place_and_last(open_comp, client):
+    """Дима 21.12.2026: вне конкурса (в/к) места не получает, в протоколе идёт последним с пометкой «в/к»."""
+    from apps.protocols.services import result_doc, results_apply
+
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в длину\tМ\t{n}\tПётр" for n in ("Первый", "Второй", "Третий"))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    lj = ev(open_comp, "long-jump")
+    a, b, c = HeatEntry.objects.filter(heat__event=lj).select_related("entry_row").order_by("position")
+    for item, mark in ((a, "6.50"), (b, "7.20"), (c, "6.80")):
+        item.attempts = [{"m": mark, "w": "+0.5"}]
+        item.save()
+    b.entry_row.participation = EntryRow.Participation.OUT_OF_COMPETITION     # лучший результат, но в/к
+    b.entry_row.save()
+    results_apply.recompute_event(lj)
+    items = list(HeatEntry.objects.filter(heat__event=lj).select_related("entry_row", "heat__event__discipline"))
+    places = {i.athlete.last_name: i.place for i in items}
+    assert places == {"Третий": 1, "Первый": 2, "Второй": None}
+    ordered = sorted(items, key=result_doc.order_key)
+    assert [i.athlete.last_name for i in ordered] == ["Третий", "Первый", "Второй"]
+    assert [result_doc.place_text(i) for i in ordered] == [1, 2, "в/к"]
+
+
+def test_out_of_competition_order_among_themselves_track():
+    from types import SimpleNamespace
+
+    from apps.protocols.services import result_doc
+
+    class Row(SimpleNamespace):
+        Participation = EntryRow.Participation
+
+        def scoring_part(self):
+            return self.part
+
+    run = SimpleNamespace(event=SimpleNamespace(discipline=SimpleNamespace(group="run")))
+    vk, k = Row(part="vk"), Row(part="k")
+    items = [SimpleNamespace(place=None, status="", result="7.40", result_value=D("7.40"), entry_row=vk, heat=run,
+                             position=1),
+             SimpleNamespace(place=None, status="DNF", result="DNF", result_value=None, entry_row=k, heat=run, position=2),
+             SimpleNamespace(place=None, status="", result="7.20", result_value=D("7.20"), entry_row=vk, heat=run,
+                             position=3),
+             SimpleNamespace(place=1, status="", result="7.30", result_value=D("7.30"), entry_row=k, heat=run, position=4)]
+    assert [i.result for i in sorted(items, key=result_doc.order_key)] == ["7.30", "7.20", "7.40", "DNF"]

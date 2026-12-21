@@ -177,7 +177,7 @@
         <td style="white-space:nowrap"><select class="field" name="card-{{ item.pk }}" aria-label="Карточка"><option value="">—</option>{% for code, label in cards %}<option value="{{ code }}"{% if item.card == code %} selected{% endif %} title="{{ label }}">{{ code }}</option>{% endfor %}</select> <input class="field" name="crule-{{ item.pk }}" value="{{ item.card_rule }}" style="width:76px" list="dq-reasons" placeholder="TR16.5" aria-label="Пункт правил карточки"></td>
         <td class="mono"><b>{{ item.result }}</b></td>
         <td class="mono">{{ item.rank }}</td>
-        <td class="mono"><b>{{ item.place|default_if_none:"" }}</b></td>
+        <td class="mono"><b>{% if item.place is not None %}{{ item.place }}{% elif item.entry_row.first_part == "vk" and item.result and not item.status %}в/к{% endif %}</b></td>
       </tr>
       {% endfor %}
     </table></div>{% dq_datalist %}
