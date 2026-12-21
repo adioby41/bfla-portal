@@ -97,6 +97,9 @@ class MeetRecordSet(models.Model):
         return self.name
 
 
+DAY_OVER_QUIET = timedelta(minutes=15)   # после конца программы ещё столько без данных Lynx и ввода — день закончен
+
+
 class Competition(models.Model):
     class Level(models.TextChoices):
         CHAMPIONSHIP = "championship", "Чемпионат"
@@ -289,6 +292,8 @@ class Competition(models.Model):
         if today > self.end_date:
             return "finished"
         if today >= self.start_date:
+            if today == self.end_date and self._day_over(now):
+                return "finished"              # последний день: программа закончилась, не ждём полуночи
             return "running"
         if self.entries_mode == "open":
             return "closed"                    # без заявок: до старта приёма нет, кнопки «Заявить» тоже
@@ -297,6 +302,14 @@ class Competition(models.Model):
         if now <= self.entries_deadline:
             return "open"
         return "closed"
+
+    def _day_over(self, now: datetime) -> bool:
+        """Последний день закончился: прошло окно онлайна (конец последнего вида + 5 минут) и 15 минут нет ни данных
+        Lynx, ни ввода результатов. Без расписания день идёт до полуночи, как раньше."""
+        from apps.competitions.services import online_window
+
+        window = online_window.window_for(self, timezone.localdate(now))
+        return window is not None and now > window[1] and not online_window.data_since(self, now - DAY_OVER_QUIET, now)
 
     def final_ready(self) -> bool:
         """Все заявки команд окончательно сформированы: тогда доступны Excel окончательной заявки и стартовые протоколы."""

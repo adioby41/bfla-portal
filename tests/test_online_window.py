@@ -49,3 +49,31 @@ def test_header_button_follows_schedule(db, client, comp, monkeypatch):
     minutes = (end - now).total_seconds() / 60
     assert shown(minutes) == (True, True)      # 5 минут после конца вида ещё горит
     assert shown(minutes + 1) == (False, True)
+
+
+def test_last_day_finished_after_program(db, comp):
+    """Рождественские старты 21.12: программа закончилась, а в списке соревнований до полуночи висело «Идёт»."""
+    today = timezone.localdate()
+    now = timezone.make_aware(datetime.combine(today, time(11, 0)))
+    comp.start_date = comp.end_date = today
+    comp.save()
+    run = comp.events.get(discipline__code="run-60")
+    run.start_at = now
+    run.save()
+    comp.events.exclude(pk=run.pk).update(start_at=None)
+    cache.clear()
+    end = ow.window_for(comp, today)[1]
+    assert comp.status(now) == "running" and comp.status(end) == "running"
+    assert comp.status(end + timedelta(minutes=1)) == "finished"
+    from apps.lynx.models import LiveRun
+
+    run_live = LiveRun.objects.create(competition=comp, event_no=1, round=1, heat=1, finished=True, rows=[])
+    LiveRun.objects.filter(pk=run_live.pk).update(updated_at=end + timedelta(minutes=5))   # Lynx ещё присылал данные
+    assert comp.status(end + timedelta(minutes=10)) == "running"
+    assert comp.status(end + timedelta(minutes=21)) == "finished"                         # 15 минут тишины
+    comp.end_date = today + timedelta(days=1)                       # не последний день: идёт
+    assert comp.status(end + timedelta(minutes=1)) == "running"
+    comp.end_date = today
+    comp.events.update(start_at=None)                               # без расписания: до полуночи, как раньше
+    cache.clear()
+    assert comp.status(end + timedelta(minutes=1)) == "running"
