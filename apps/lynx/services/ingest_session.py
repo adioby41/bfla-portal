@@ -69,6 +69,7 @@ class IngestSession:
         self.cursors: dict[tuple[str, int], IngestCursor] = {}
         self.feeder: ingest.StreamFeeder | None = None
         self._times: list[float] = []
+        self.replay_due = False           # кусок не разобрался: на ближайшей проверке связи сверить с сырым потоком
 
     @property
     def valid(self) -> bool:
@@ -105,7 +106,18 @@ class IngestSession:
             ch = item["ch"]
             cursor = self._claim(ch, _nb(ch, item.get("nb")))
             last[_key(ch, cursor.nb)] = cursor.last_seq
+        self.replay()                    # переподключение (в том числе после перезапуска портала): дочитать несохранённое
         return {"t": "welcome", "competition": self.competition.name, "last": last}
+
+    def replay(self) -> None:
+        """Сверка с сырым потоком: что сохранено в файл, но не попало в базу, дописывается само."""
+        from . import raw_replay
+
+        self.replay_due = False
+        try:
+            raw_replay.reconcile(self.competition)
+        except Exception:  # noqa: BLE001 сверка не должна мешать приёму
+            log.exception("Сборщик %s: сверка с сырым потоком не прошла", self.node)
 
     def _claim(self, ch: str, nb: int) -> IngestCursor:
         """Занять канал за этим ноутбуком. Занят другим, кто на связи: channel_busy."""
@@ -153,10 +165,15 @@ class IngestSession:
         if seq != cursor.last_seq + 1 and ch not in BOARD:
             log.warning("Сборщик %s: %s пропуск %s → %s", self.node, _key(ch, nb), cursor.last_seq, seq)
         self._save_raw(ch, nb, chunk)
+        note = ""
         try:
+            self.feeder.last_frames = []
             self.feeder.feed(ch, nb, chunk)
-        except Exception:  # noqa: BLE001 ошибка разбора не должна останавливать приём: сырой поток сохранён
+        except Exception as exc:  # noqa: BLE001 ошибка разбора не должна останавливать приём: сырой поток сохранён
             log.exception("Сборщик %s: не разобран кусок %s #%s", self.node, _key(ch, nb), seq)
+            self.replay_due = True
+            note = f"ОШИБКА РАЗБОРА: {type(exc).__name__}"
+        self._save_log(ch, nb, seq, len(chunk), note)
         now = timezone.now()
         cursor.last_seq, cursor.last_seen, cursor.acked_at = seq, now, now
         cursor.save(update_fields=["last_seq", "last_seen", "acked_at"])
@@ -184,6 +201,24 @@ class IngestSession:
         except OSError:
             log.warning("Сборщик: сырой поток не записан", exc_info=True)
 
+    def _save_log(self, ch: str, nb: int, seq: int, size: int, note: str = "") -> None:
+        """Журнал прихода рядом с сырым потоком (тот же файл .log): когда пришёл кусок и что в нём было.
+        Табло (таймеры) пишется только при кадрах, отличных от таймера: их сотни в минуту."""
+        frames = [f for f in (self.feeder.last_frames if self.feeder else []) if not f.startswith("таймер")]
+        if ch in BOARD and not frames and not note:
+            return
+        try:
+            stamp = timezone.localtime().strftime("%H:%M:%S.%f")[:-3]
+            line = f"{stamp} #{seq} {size} байт"
+            if frames:
+                line += " | " + "; ".join(dict.fromkeys(frames))
+            if note:
+                line += " | " + note
+            with open(self._raw_path(ch, nb).with_suffix(".log"), "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            log.warning("Сборщик: журнал прихода не записан", exc_info=True)
+
     def _raw_tail(self, ch: str, nb: int) -> bytes:
         """Конец уже принятого потока (до 64 КБ, с чётного байта: UTF-16 не сбивается). Для реакции пусто."""
         try:
@@ -204,6 +239,8 @@ class IngestSession:
     def heartbeat(self) -> None:
         """Раз в 20 секунд: ключ и приём ещё действуют, каналы отмечены «на связи» (даже без данных)."""
         self.check()
+        if self.replay_due:
+            self.replay()
         if self.cursors:
             IngestCursor.objects.filter(pk__in=[c.pk for c in self.cursors.values()]).update(
                 last_seen=timezone.now())
