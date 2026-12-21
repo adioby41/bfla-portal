@@ -8,8 +8,9 @@ from apps.protocols.services import results_apply
 
 DRY = True
 c = Competition.objects.get(pk=27)
-rows = list(EntryRow.entered(c).filter(athlete__last_name="Кочерго", athlete__first_name__startswith="Матв",
-                                       event__discipline__name="60 м", event__sex="M").select_related("athlete", "event"))
+allrows = list(EntryRow.entered(c).filter(athlete__last_name="Кочерго").select_related("athlete", "event__discipline"))
+print("все Кочерго:", [(r.pk, r.athlete.full_name, r.bib, r.event.discipline.name, r.event.sex, r.participation) for r in allrows])
+rows = [r for r in allrows if r.bib == 86 and r.event.discipline.name.strip() == "60 м" and r.event.sex == "M"]
 print("найдено:", [(r.pk, r.athlete.full_name, r.bib, r.participation) for r in rows])
 assert len(rows) == 1
 r = rows[0]
