@@ -68,6 +68,11 @@ def test_track_photo_finish_uses_thousandths():
     assert r.round_time_up(D("10.395")) == r.round_time_up(D("10.391")) == D("10.40")
 
 
+def test_track_equal_times_without_thousandths_share_place():
+    ranked = r.rank_track([("a", D("7.13")), ("b", D("7.13")), ("c", D("7.20"))])
+    assert [(x.key, x.place) for x in ranked] == [("a", 1), ("b", 1), ("c", 3)]
+
+
 def test_horizontal_places_match_expected_long_jump():
     expected = json.loads((FIXTURES / "expected_long_jump_men_2026.json").read_text(encoding="utf-8"))["scored_top8"]
     items = [(row["bib"], [D(str(row["result"]))]) for row in reversed(expected)]
