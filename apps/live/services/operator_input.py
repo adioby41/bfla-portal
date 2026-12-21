@@ -280,16 +280,32 @@ def next_cell(cell: str, mark: str) -> str:
     return cell + mark
 
 
-def current_height(heights: list[str], items) -> str | None:
-    """Высота, на которой сейчас прыгают: самая низкая, где у кого-то из оставшихся попытки не закончены."""
+def bar_height(heights: list[str], entries) -> str | None:
+    """Высота, на которой сейчас прыгают (чистая функция для оператора и зрителей).
+
+    entries: пары (клетки по высотам, снят ли спортсмен: DNS, DQ, статус). Планка вниз не идёт, поэтому ниже самой
+    высокой высоты, где уже была попытка, текущей быть не может: не вышедший на старт или вступающий позже не держит
+    её на начальной. Пустая клетка ниже высоты, где у спортсмена уже есть отметка, это пропуск."""
+    entries = [(c if isinstance(c, dict) else {}, gone) for c, gone in entries]
+    tried = [Decimal(h) for c, _ in entries for h, v in c.items() if v.replace("-", "")]
+    floor = max(tried, default=None)
     for h in heights:
-        for item in items:
-            cells = item.attempts if isinstance(item.attempts, dict) else {}
-            if item.status or out_of_competition({k: v for k, v in cells.items() if Decimal(k) < Decimal(h)}):
+        if floor is not None and Decimal(h) < floor:
+            continue
+        for cells, gone in entries:
+            if gone or out_of_competition({k: v for k, v in cells.items() if Decimal(k) < Decimal(h)}):
                 continue
+            if any(v and Decimal(k) > Decimal(h) for k, v in cells.items()):
+                continue                       # уже прыгает выше: эту высоту пропустил
             if not cell_finished(cells.get(h, "")):
                 return h
-    return heights[-1] if heights else None
+    return None
+
+
+def current_height(heights: list[str], items) -> str | None:
+    """Высота, на которой сейчас прыгают, для оператора; когда попыток больше ни у кого нет, последняя высота."""
+    now = bar_height(heights, [(i.attempts, bool(i.status)) for i in items])
+    return now or (heights[-1] if heights else None)
 
 
 # --- перепрыжка за первое место (TR 26.9) -----------------------------------------------------------------------
