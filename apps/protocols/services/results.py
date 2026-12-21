@@ -111,9 +111,13 @@ class Ranked:
 
 def rank_track(items: list[tuple[object, Decimal | None]]) -> list[Ranked]:
     """(ключ, время в секундах или None для DNF/DNS/DQ). Места по фотофинишу: по нераскруглённому времени,
-    раскруглённое одинаковое время не даёт одно место. Без результата места нет."""
+    с тысячными раскруглённое одинаковое время не даёт одно место. Если тысячные не пришли и время в точности
+    равное, место общее, следующее пропускается (Дима, 21.12.2026). Без результата места нет."""
     timed = sorted((i for i in items if i[1] is not None), key=lambda i: i[1])
-    ranked = [Ranked(key, n, value) for n, (key, value) in enumerate(timed, 1)]
+    ranked: list[Ranked] = []
+    for n, (key, value) in enumerate(timed, 1):
+        place = ranked[-1].place if ranked and ranked[-1].value == value else n
+        ranked.append(Ranked(key, place, value))
     ranked += [Ranked(key, None, None) for key, value in items if value is None]
     return ranked
 

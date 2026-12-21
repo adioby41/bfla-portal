@@ -117,8 +117,7 @@ def test_lif_nh_is_not_disqualification(admin_client, comp):
 
 
 def test_track_equal_times_share_place(admin_client, comp):
-    """ТЗ: «в беге делённое место при равном времени». Осознанное решение системы: при фотофинише есть
-    тысячные, поэтому делённых мест в беге нет — поведение задокументировано (results.rank_track)."""
+    """Равное время без тысячных даёт общее место, следующее пропускается (Дима, 21.12.2026)."""
     run60, heats = _setup(admin_client, comp)
     items = _heat_items(heats[0])
     a, b, c = items[:3]
@@ -127,7 +126,7 @@ def test_track_equal_times_share_place(admin_client, comp):
     })
     for i in (a, b, c):
         i.refresh_from_db()
-    assert (a.place, b.place, c.place) == (1, 2, 3)  # места по времени с тысячными, без делённых
+    assert (a.place, b.place, c.place) == (1, 1, 3)
 
 
 # --- 4. Замены после дедлайна --------------------------------------------------------
