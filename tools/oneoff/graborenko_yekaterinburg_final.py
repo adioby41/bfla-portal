@@ -11,7 +11,7 @@ DRY = True
 DAY = date(2026, 1, 7)
 
 with transaction.atomic():
-    people = list(Athlete.objects.filter(last_name__iexact="Граборенко", first_name__istartswith="Макс"))
+    people = list(Athlete.objects.filter(last_name__iexact="Граборенко", first_name__istartswith="Макс", birth_date__year=1998))
     print("найдено:", [(a.pk, a.full_name, a.birth_date) for a in people])
     assert len(people) == 1
     a = people[0]
