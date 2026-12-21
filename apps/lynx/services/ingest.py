@@ -149,6 +149,45 @@ def handle_frame(port: int, frame: str) -> None:
     handle_role(comp, role, notebook, frame)
 
 
+CLOCK_WINDOW = timedelta(seconds=60)   # бегущее время забега не менялось дольше: забег не «в лайве» (Дима 21.12)
+
+
+def _clock_key(comp_id: int) -> str:
+    return f"lynx:clock:{comp_id}"
+
+
+def note_clock(comp: Competition, text: str) -> None:
+    """Бегущее время забега с табло FinishLynx (кадр T). Запоминаем, когда оно последний раз менялось:
+    забег в лайве только пока время идёт (Рождественские старты: пробный забег судей висел в лайве час)."""
+    from django.core.cache import cache
+
+    text = (text or "").strip()
+    if not text:
+        return
+    key = _clock_key(comp.pk)
+    now = timezone.now()
+    prev = cache.get(key) or {}
+    if prev.get("text") == text:
+        return
+    cache.set(key, {"text": text, "changed": now.timestamp()}, 24 * 3600)
+    if not clock_running(comp.pk, now - timedelta(seconds=1), prev):
+        push.notify(comp.pk, {"t": "tables"})        # время пошло после паузы: забег появляется в лайве сразу
+
+
+def clock_running(comp_id: int, now=None, state: dict | None = None) -> bool:
+    """Бегущее время забега менялось меньше минуты назад."""
+    from django.core.cache import cache
+
+    try:
+        state = cache.get(_clock_key(comp_id)) if state is None else state
+    except Exception:  # noqa: BLE001 кеш недоступен: считаем, что время не идёт
+        return False
+    if not state:
+        return False
+    now = now or timezone.now()
+    return now.timestamp() - state.get("changed", 0) < CLOCK_WINDOW.total_seconds()
+
+
 def handle_role(comp: Competition, role: str, notebook: int, frame: str) -> None:
     """Кадр Lynx в соревнование: роль потока (finish, finish_board, field, field_board) и номер сектора.
     Одинаково для старых портов и для Сборщика LIMIT."""
@@ -156,6 +195,10 @@ def handle_role(comp: Competition, role: str, notebook: int, frame: str) -> None
         run = finish.parse_run(frame)
         if run is not None:
             apply_run(comp, run)
+            return
+        kind, sep, rest = frame.partition(fs.STX)
+        if kind == "T" and sep:
+            note_clock(comp, rest.partition(fs.ETX)[0])
         return
     row = fs.parse_frame(frame)
     if isinstance(row, fs.FieldRow) and role == "field":
