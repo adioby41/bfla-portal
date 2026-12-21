@@ -253,6 +253,14 @@ def next_bib(order: list[int], current: int | None, skip: set[int] = frozenset()
     return None
 
 
+def _out_of_competition_bibs(comp: Competition, event_no: int) -> set[int]:
+    """Номера участников вида, которые выступают вне конкурса (в/к)."""
+    from apps.entries.models import EntryRow
+
+    rows = EntryRow.entered(comp).filter(event__lynx_number=event_no).select_related("region", "region2")
+    return {r.bib for r in rows if r.bib and r.scoring_part() == EntryRow.Participation.OUT_OF_COMPETITION}
+
+
 def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = None) -> list[dict]:
     """По спортсмену: попытки, лучший результат, пропуски. Для вертикальных: клетки по высотам.
     Участники стартового протокола без попыток тоже в списке. У строки отметка state: now (сейчас) или next (следом)."""
@@ -280,15 +288,18 @@ def event_live_rows(comp: Competition, event_no: int, current_bib: int | None = 
         row["missing"] = missing_attempts(list(row["attempts"]))
         row["attempt_list"] = [row["attempts"].get(n) for n in range(1, max(row["attempts"], default=0) + 1)]
     position = {bib: i for i, (bib, _, _) in enumerate(start)}
-    # места как в протоколе: высота/шест по неудачам (TR 26.8), длина/метания по следующей лучшей попытке
-    if any(row["cells"] for row in rows.values()):
+    # места как в протоколе: высота/шест по неудачам (TR 26.8), длина/метания по следующей лучшей попытке;
+    # вне конкурса (в/к) места не получают (Дима 21.12.2026)
+    vk = _out_of_competition_bibs(comp, event_no)
+    ranking = {bib: row for bib, row in rows.items() if bib not in vk}
+    if any(row["cells"] for row in ranking.values()):
         from apps.protocols.services.results import HeightRecord, rank_vertical
         ranked = rank_vertical([(bib, HeightRecord({h: results_apply.normalize_cell(c)
-                                                    for h, c in row["cells"].items()})) for bib, row in rows.items()])
+                                                    for h, c in row["cells"].items()})) for bib, row in ranking.items()])
     else:
         from apps.protocols.services.results import rank_horizontal
         ranked = rank_horizontal([(bib, [a.mark for a in row["attempts"].values() if a.mark is not None])
-                                  for bib, row in rows.items()])
+                                  for bib, row in ranking.items()])
     places = {r.key: r.place for r in ranked}
     rank_no = {r.key: n for n, r in enumerate(ranked)}
     for bib, row in rows.items():

@@ -67,7 +67,7 @@
   {% endif %}
   </table></div>
   {% if b.photo and b.has_results %}<div class="pf-row"><a class="pf-btn" href="{{ b.photo }}" target="_blank" data-photo data-caption="{% if b.label %}{{ b.label }}{% else %}Забег{% endif %} · фотофиниш">{% include "includes/icon_camera.html" %}Фотофиниш</a></div>{% endif %}
-  {% if is_secretary and b.heat and not b.photo %}{# снимка нет: секретарь загружает фотофиниш на этот забег вручную #}
+  {% if is_secretary and b.heat and not b.photo and not is_field %}{# снимка нет: секретарь загружает фотофиниш на этот забег вручную; у технических видов фотофиниша нет #}
   <form method="post" enctype="multipart/form-data" action="{% url 'lynx:upload_heat_photo' b.heat.pk %}" class="pf-row">{% csrf_token %}
     <label class="pf-btn pf-upload">{% include "includes/icon_camera.html" %}Загрузить фотофиниш<input type="file" name="photo" accept="image/jpeg,image/png" onchange="this.form.submit()" hidden></label>
   </form>{% endif %}
