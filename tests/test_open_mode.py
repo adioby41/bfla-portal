@@ -1312,3 +1312,35 @@ def test_pin_bruteforce_from_many_addresses_is_stopped(open_comp, client, monkey
     page = client.post(login, {"pin": op.pin}, HTTP_X_FORWARDED_FOR="10.9.9.9").content.decode()
     assert "временно закрыт" in page and len(sent) == 1
     cache.clear()
+
+
+def test_manual_input_wins_over_fieldlynx(open_comp, client):
+    """Рождественские старты 21.12: по шесту шёл и FieldLynx, онлайн показывал его попытки и вызов, а не ввод."""
+    from apps.lynx.models import LiveAttempt, LiveState
+    from apps.lynx.views import _now_blocks
+
+    rows = "Вид\tПол\tФамилия\tИмя\n" + "\n".join(f"Прыжок в высоту\tЖ\tПрыгунья{n}\tАнна" for n in range(1, 4))
+    open_start.import_rows(open_comp, open_start.read_table(text=rows))
+    hj = ev(open_comp, "high-jump")
+    hj.bar_heights = "1.40 1.45"
+    hj.lynx_number = 7
+    hj.save()
+    a, b, c = HeatEntry.objects.filter(heat__event=hj).order_by("position")
+    for i, n in zip((a, b, c), (1, 2, 3)):
+        i.entry_row.bib = n
+        i.entry_row.save()
+    # FieldLynx: у третьей XO на 1.40, она вызвана
+    LiveAttempt.objects.create(competition=open_comp, event_no=7, bib=3, height=D("1.40"), cell="XO")
+    LiveState.objects.create(competition=open_comp, notebook=1, event_no=7, bib=3, name="Анна Прыгунья3",
+                             called_at=timezone.now())
+    _login(client, open_comp, _operator(open_comp))
+    url = lambda i: reverse("live:op_save_item", args=[open_comp.pk, hj.pk, i.pk])  # noqa: E731
+    client.post(url(a), {"mark": "X", "height": "1.40"})
+    client.post(url(c), {"mark": "-", "height": "1.40"})
+    block = board.event_view(hj)["rounds"][0]["blocks"][0]
+    cells = {r["name"]: r["cells"] for r in block["rows"]}
+    states = {r["name"]: r["state"] for r in block["rows"]}
+    assert cells["Прыгунья3 Анна"] == {"1.40": "-"} and cells["Прыгунья1 Анна"] == {"1.40": "X"}
+    assert states["Прыгунья2 Анна"] == "now" and states["Прыгунья1 Анна"] == "next"
+    [card] = _now_blocks(open_comp)
+    assert card["state"].bib == 2 and card["next_bib"] == 1 and card["result"] == "1.40"
