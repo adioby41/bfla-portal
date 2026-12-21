@@ -172,8 +172,15 @@ def _manual_field_events(competition, now) -> list:
                                      heat__event__results_official_at__isnull=True).exclude(attempts=[]).exclude(attempts={})
     if now is not None:
         query = query.filter(updated_at__gte=now - FIELD_WINDOW)
-    ids = query.values_list("heat__event_id", flat=True).distinct()
-    return list(competition.events.filter(pk__in=list(ids)).select_related("discipline", "age_group", "competition"))
+    from django.db.models import Max
+
+    stamps = dict(query.values_list("heat__event_id").annotate(last=Max("updated_at")))
+    events = competition.events.filter(pk__in=list(stamps)).select_related("discipline", "age_group", "competition")
+    numbers = [e.lynx_number for e in events if e.lynx_number is not None]
+    lynx = dict(LiveAttempt.objects.filter(competition=competition, event_no__in=numbers).values_list("event_no")
+                .annotate(last=Max("updated_at")))
+    # FieldLynx прислал попытку позже ввода: вид снова по FieldLynx
+    return [e for e in events if e.lynx_number not in lynx or stamps[e.pk] >= lynx[e.lynx_number]]
 
 
 def _manual_now_blocks(competition) -> list[dict]:

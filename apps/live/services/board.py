@@ -181,6 +181,16 @@ def status_label(event, status: str) -> str:
     return "Пересмотр" if _review(event, status) else STATUS[status]
 
 
+def manual_leads(event, round_no, index: "LiveIndex") -> bool:
+    """Технику ведут вводом результатов: ввод есть и он не старше последней попытки FieldLynx по виду.
+    Поправили во вводе — онлайн по вводу; дальше пошёл FieldLynx — снова по FieldLynx (Дима 21.12)."""
+    manual = index.manual.get((event.pk, round_no))
+    if manual is None:
+        return False
+    lynx = index.attempts.get((event.lynx_number, round_no)) if event.lynx_number is not None else None
+    return lynx is None or manual >= lynx
+
+
 def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex, start_published: bool,
                  now: datetime) -> str:
     """Статус круга: Скоро, Стартовый список, Идёт, Неофициально, Официально."""
@@ -188,7 +198,7 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         return "official"
     number = event.lynx_number
     stamp = index.last_update(number, round_no) if number is not None and round_no is not None else None
-    if event.discipline.group in TECH and (event.pk, round_no) in index.manual:
+    if event.discipline.group in TECH and manual_leads(event, round_no, index):
         stamp = None                       # техника с ручным вводом: статус по вводу результатов, не по FieldLynx
     if stamp is not None:
         fresh = now - stamp < LIVE_WINDOW
@@ -762,9 +772,9 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
             else:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
-                if (event.pk, round_no) in index.manual:
+                if manual_leads(event, round_no, index):
                     # без заявок: ручной ввод виден сразу, места посчитаны, но не утверждены; если по виду идёт и
-                    # FieldLynx, онлайн всё равно по вводу результатов (Дима 21.12: в секторе и попытки как у оператора)
+                    # FieldLynx, онлайн по тому, что новее: ввод результатов или FieldLynx
                     rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, {})]
                     rows.sort(key=row_order)
                     if status == "live":
