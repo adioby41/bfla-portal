@@ -659,7 +659,7 @@ def _live_field_rows(event, base: list[dict], current_bib) -> list[dict]:
             else:
                 attempts.append({"m": a.kind, "w": "", "photo": a.photo.url if a.photo else ""})
         best = r["best_height"] if r["best_height"] is not None else r["best"]
-        row.update({"place": r["place"], "result": f"{best:.2f}" if best is not None else "", "flags": r["flags"],
+        row.update({"place": r["place"], "vk": r["vk"], "result": f"{best:.2f}" if best is not None else "", "flags": r["flags"],
                     "attempts": attempts, "cells": {f"{h:.2f}": c for h, c in r["cells"].items()},
                     "state": r["state"]})
         rows.append(row)

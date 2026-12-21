@@ -315,3 +315,4 @@ def test_live_out_of_competition_gets_no_place(db, comp):
     assert places[245] is None
     assert places[110] == 1
     assert [r["bib"] for r in ingest.event_live_rows(comp, 55)][-1] == 245
+    assert {r["bib"]: r["vk"] for r in ingest.event_live_rows(comp, 55)}[245] is True

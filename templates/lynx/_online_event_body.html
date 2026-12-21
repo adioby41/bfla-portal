@@ -33,7 +33,7 @@
       <th class="res-end">Результат</th><th class="hide-sm">PB</th><th class="hide-sm">SB</th><th></th></tr>
     {% for r in b.rows %}
     <tr class="{% if r.state == 'now' %}live-row-now{% elif r.state == 'next' %}live-row-next{% endif %}">
-      <td class="mono"><b>{{ r.place|default_if_none:"" }}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
+      <td class="mono"><b>{% if r.vk %}в/к{% else %}{{ r.place|default_if_none:"" }}{% endif %}</b></td><td class="mono hide-sm">{{ r.bib|default_if_none:"" }}</td>
       <td class="sticky-col">{% if r.athlete_id %}<a href="{% url 'athletes:detail' r.athlete_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted small show-sm">{{ r.team }}{% if r.bib %} · № {{ r.bib }}{% endif %}</div>{% if r.state == "now" %} <span class="live-tag now">в секторе</span>{% elif r.state == "next" %} <span class="live-tag next">следом</span>{% endif %}{% if r.jump_off %}<div class="muted small mono">перепрыжка: {{ r.jump_off }}</div>{% endif %}</td>
       <td class="hide-sm">{{ r.team }}</td>
       <td class="mono res-first">{% include "lynx/_ol_field_result.html" %}</td>
