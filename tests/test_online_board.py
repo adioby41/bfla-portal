@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.athletes.models import PersonalBest
 from apps.live.services import board
 from apps.lynx.models import LiveAttempt, LiveRun
+from apps.lynx.services import ingest
 from apps.protocols.models import Heat, HeatEntry
 from apps.protocols.services import results_apply
 from tests.test_start_lists import comp  # noqa: F401
@@ -31,6 +32,7 @@ def test_statuses_go_from_soon_to_official(db, admin_client, comp):
     run60.lynx_number = 9
     run60.save()
     LiveRun.objects.create(competition=comp, event=run60, event_no=9, round=1, heat=1, finished=False, rows=[])
+    ingest.note_clock(comp, "4.7")                                         # на табло бежит время
     assert _statuses(comp)[("run-60", 1)] == "live"                        # забег бежит
     LiveRun.objects.filter(heat=1).update(finished=True)
     assert _statuses(comp)[("run-60", 1)] == "live"                        # второй забег впереди
@@ -203,6 +205,7 @@ def test_now_running_names_the_heat_and_drops_it_30_seconds_after_results(db, ad
     men.lynx_number = 9
     men.save()
     first = LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=1, finished=False, rows=[])
+    ingest.note_clock(comp, "3.2")                       # на табло FinishLynx бежит время забега
     hub = reverse("lynx:online", args=[comp.pk])
     page = client.get(hub).content.decode()
     assert "Сейчас идёт" in page and "забег 1 из 2" in page
@@ -310,6 +313,7 @@ def test_each_heat_has_its_own_state_and_wind_only_as_number(db, admin_client, c
                            wind="ВЕТЕР НЕ ИЗМЕРЯЛСЯ", rows=[])
     LiveRun.objects.create(competition=comp, event=event, event_no=9, round=1, heat=2, finished=False, wind="+1.2 м/с",
                            rows=[])
+    ingest.note_clock(comp, "5.1")
     blocks = board.event_view(event)["rounds"][0]["blocks"]
     assert [(b["state"], b["wind"]) for b in blocks] == [("unofficial", ""), ("live", "+1.2 м/с")]
     page = client.get(reverse("lynx:online_event", args=[comp.pk, event.pk])).content.decode()
@@ -463,3 +467,28 @@ def test_tie_on_last_final_place_gets_q_only_after_final_is_formed(db, admin_cli
         HeatEntry.objects.create(heat=final, entry_row=item.entry_row, athlete=item.athlete, position=lane)
     assert board.qualifiers(event, Heat.Round.HEATS)[items[4].entry_row_id] == "q"
     assert items[3].entry_row_id not in board.qualifiers(event, Heat.Round.HEATS)
+
+
+def test_open_heat_is_live_only_while_its_clock_runs(db, admin_client, comp):
+    """Рождественские старты 21.12: судьи за час до старта запустили пробный забег, он висел в лайве.
+    Забег в лайве, только пока с табло FinishLynx приходит бегущее время; время перестало меняться — через минуту ушёл."""
+    from django.core.cache import cache
+
+    admin_client.post(reverse("protocols:build", args=[comp.pk]))
+    comp.published = True
+    comp.start_published_at = timezone.now()
+    comp.save()
+    men = comp.events.get(discipline__code="run-60")
+    men.lynx_number = 9
+    men.save()
+    cache.delete(ingest._clock_key(comp.pk))
+    LiveRun.objects.create(competition=comp, event=men, event_no=9, round=1, heat=1, finished=False, rows=[])
+    running = lambda at: board.now_running(board.schedule(comp, now=at))  # noqa: E731
+    now = timezone.now()
+    assert running(now) == [] and _statuses(comp, now=now)[("run-60", 1)] != "live"     # открыт, но время не идёт
+    ingest.handle_role(comp, "finish_board", 0, "T\x02   1.2\x03")                     # время пошло
+    ingest.handle_role(comp, "finish_board", 0, "T\x02   1.3\x03")
+    assert running(now)[0]["on_air"]["heat"] == 1 and _statuses(comp, now=now)[("run-60", 1)] == "live"
+    ingest.handle_role(comp, "finish_board", 0, "T\x02   1.3\x03")                     # то же время: стоит
+    later = now + timedelta(seconds=61)
+    assert running(later) == [] and _statuses(comp, now=later)[("run-60", 1)] != "live"

@@ -52,6 +52,7 @@ class LiveIndex:
     on_sector: set = field(default_factory=set)       # номера видов Lynx, где спортсмен вызван недавно
     field_rows: dict = field(default_factory=dict)    # (event_no, round) -> [(bib, attempt, mark, cell, height)]
     active_run_id: int | None = None                  # последний открытый забег без результатов: он на дорожке
+    clock_running: bool = False                       # бегущее время забега FinishLynx менялось меньше минуты назад
     newest_track: tuple | None = None                  # (вид, круг) последнего забега, открытого в FinishLynx
     manual: dict = field(default_factory=dict)        # без заявок: (id вида, круг) -> последний ручной ввод
     fouls: dict = field(default_factory=dict)         # (event_no, круг, номер, попытка) -> адрес кадра заступа
@@ -95,8 +96,11 @@ class LiveIndex:
             if groups.get(run.event_no) in TECH:
                 continue                     # забег FinishLynx с номером технического вида: не его данные
             index.runs.setdefault((run.event_no, single.get(run.event_no, run.round)), []).append(run)
+        from apps.lynx.services.ingest import clock_running
+
+        index.clock_running = clock_running(competition.pk, now)
         waiting = [r for rs in index.runs.values() for r in rs if not r.finished]
-        if waiting:
+        if waiting and index.clock_running:      # открытый забег «на дорожке», только пока идёт его время
             index.active_run_id = max(waiting, key=lambda r: r.updated_at).pk
         every = [(r.updated_at, key) for key, rs in index.runs.items() for r in rs]
         if every:
@@ -213,8 +217,9 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         if any(not r.finished and r.pk == index.active_run_id for r in runs):
             return "live"                  # забег на дорожке
         if index.newest_track == (number, round_no) and fresh:
-            # другой забег после этого круга не открывали: впереди ещё забеги или финиш висит 30 секунд
-            if len({r.heat for r in runs}) < heats_total or now - stamp < RESULT_HOLD:
+            # финиш висит 30 секунд; между забегами круг «идёт», только пока на табло бежит время следующего
+            held = any(r.finished and now - r.updated_at < RESULT_HOLD for r in runs)
+            if held or (len({r.heat for r in runs}) < heats_total and index.clock_running):
                 return "live"
         return "unofficial"
     manual = index.manual.get((event.pk, round_no))
@@ -317,6 +322,8 @@ def track_on_air(event, round_no, index: LiveIndex, now: datetime) -> dict | Non
     total = max(sum(1 for h in event.heats.all() if h.round == round_no), len({r.heat for r in runs}))
     last = max(runs, key=lambda r: r.updated_at)
     if not last.finished:
+        if not index.clock_running:
+            return None                    # забег открыт, но время не идёт (пробный запуск, забыли закрыть)
         return {"heat": last.heat, "total": total, "finished": False, "refresh_in": None}
     left = RESULT_HOLD - (now - last.updated_at)
     if left.total_seconds() > 0:
