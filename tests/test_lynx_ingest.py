@@ -283,3 +283,35 @@ def test_passed_heights_before_first_are_dashes(db, comp):
         LiveAttempt.objects.create(competition=comp, event_no=57, bib=bib, name=str(bib), height=D(h), cell=c)
     rows = {r["bib"]: r for r in _live_field_rows(event, [], None)}
     assert rows[2]["cells"]["1.40"] == "-" and rows[1]["cells"]["1.40"] == "O"
+
+
+def test_live_out_of_competition_gets_no_place(db, comp):
+    """Дима 21.12.2026: в/к в онлайне без места, даже если прыгнул лучше всех; в конце списка."""
+    from datetime import date
+
+    from django.utils import timezone
+
+    from apps.competitions.models import AgeGroup
+    from apps.entries.models import Entry, EntryRow
+    from apps.athletes.models import Athlete
+
+    def cell(bib, text):
+        LiveAttempt.objects.create(competition=comp, event_no=55, bib=bib, name=str(bib), height=D("1.40"), cell=text)
+
+    cell(72, "X0")
+    cell(110, "0")
+    cell(245, "O")
+    cell(182, "XXO")
+    ev = CompetitionEvent.objects.create(competition=comp, discipline=Discipline.objects.get(code="high-jump"),
+                                         age_group=AgeGroup.objects.filter(competition=comp).first(), sex="M",
+                                         start_at=timezone.now(), lynx_number=55)
+    from apps.accounts.models import Region
+
+    athlete = Athlete.objects.create(last_name="Вкэтот", first_name="Иван", sex="M", birth_date=date(2000, 1, 1),
+                                     region=Region.objects.get(name="Витебская"))
+    EntryRow.objects.create(status="pending", entry=Entry.objects.filter(competition=comp).first(), athlete=athlete,
+                            event=ev, participation="vk", bib=245)
+    places = {r["bib"]: r["place"] for r in ingest.event_live_rows(comp, 55)}
+    assert places[245] is None
+    assert places[110] == 1
+    assert [r["bib"] for r in ingest.event_live_rows(comp, 55)][-1] == 245
