@@ -111,7 +111,7 @@ def _now_blocks(competition):
     (не старше 5 минут), результаты вида ещё не утверждены. Тестовые данные FieldLynx и вчерашний вызов не висят."""
     now = timezone.now()
     blocks = []
-    manual = _manual_field_events(competition, now)
+    manual = _manual_field_events(competition, None)
     for state in LiveState.objects.filter(competition=competition).order_by("notebook"):
         if not state.bib or not state.called_at and not state.name:
             continue
@@ -162,14 +162,17 @@ FIELD_GROUPS = ("jump_h", "jump_v", "throw")
 
 
 def _manual_field_events(competition, now) -> list:
-    """Технические виды, где идёт ввод результатов (соревнование без заявок): последний ввод не старше 2 минут."""
+    """Технические виды с вводом результатов (соревнование без заявок); с now только где последний ввод не старше
+    2 минут (вид идёт), без now все, где ввод был: для них вызов FieldLynx не показываем."""
     from apps.live.services.board import FIELD_WINDOW
 
     if not competition.is_open_mode:
         return []
-    ids = (HeatEntry.objects.filter(heat__event__competition=competition, heat__event__discipline__group__in=FIELD_GROUPS,
-                                    heat__event__results_official_at__isnull=True, updated_at__gte=now - FIELD_WINDOW)
-           .values_list("heat__event_id", flat=True).distinct())
+    query = HeatEntry.objects.filter(heat__event__competition=competition, heat__event__discipline__group__in=FIELD_GROUPS,
+                                     heat__event__results_official_at__isnull=True).exclude(attempts=[]).exclude(attempts={})
+    if now is not None:
+        query = query.filter(updated_at__gte=now - FIELD_WINDOW)
+    ids = query.values_list("heat__event_id", flat=True).distinct()
     return list(competition.events.filter(pk__in=list(ids)).select_related("discipline", "age_group", "competition"))
 
 

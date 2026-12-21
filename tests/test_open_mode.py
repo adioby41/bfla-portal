@@ -1344,6 +1344,9 @@ def test_manual_input_wins_over_fieldlynx(open_comp, client):
     assert states["Прыгунья2 Анна"] == "now" and states["Прыгунья1 Анна"] == "next"
     [card] = _now_blocks(open_comp)
     assert card["state"].bib == 2 and card["next_bib"] == 1 and card["result"] == "1.40"
+    # ввод давно не шёл: вызов FieldLynx всё равно не показываем, вид ведут вводом
+    HeatEntry.objects.filter(heat__event=hj).update(updated_at=timezone.now() - timedelta(minutes=10))
+    assert _now_blocks(open_comp) == []
 
 def test_out_of_competition_no_place_and_last(open_comp, client):
     """Дима 21.12.2026: вне конкурса (в/к) места не получает, в протоколе идёт последним с пометкой «в/к»."""
