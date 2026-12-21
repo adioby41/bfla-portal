@@ -188,6 +188,8 @@ def round_status(event, round_no: int | None, has_heats: bool, index: LiveIndex,
         return "official"
     number = event.lynx_number
     stamp = index.last_update(number, round_no) if number is not None and round_no is not None else None
+    if event.discipline.group in TECH and (event.pk, round_no) in index.manual:
+        stamp = None                       # техника с ручным вводом: статус по вводу результатов, не по FieldLynx
     if stamp is not None:
         fresh = now - stamp < LIVE_WINDOW
         if event.discipline.group in TECH:
@@ -663,19 +665,11 @@ def _heights(rows: list[dict], event=None) -> list[str]:
 
 
 def _bar_now(rows: list[dict], heights: list[str]) -> str:
-    """Высота, на которой сейчас прыгают: первая, где у кого-то из оставшихся попытки не закончены."""
-    from apps.live.services.operator_input import cell_finished, out_of_competition
+    """Высота, на которой сейчас прыгают (правило в operator_input.bar_height)."""
+    from apps.live.services.operator_input import bar_height
 
-    for h in heights:
-        for r in rows:
-            if r.get("result") in ("DNS", "DQ", "NM"):
-                continue
-            before = {k: v for k, v in r["cells"].items() if Decimal(k) < Decimal(h)}
-            if out_of_competition(before):
-                continue
-            if not cell_finished(r["cells"].get(h, "")):
-                return h
-    return ""
+    gone = ("DNS", "DNF", "DQ", "NM")
+    return bar_height(heights, [(r["cells"], r.get("result") in gone or bool(r.get("status"))) for r in rows]) or ""
 
 
 def _seconds(text: str) -> Decimal | None:
@@ -768,8 +762,9 @@ def event_view(event, now: datetime | None = None, brief: bool = False) -> dict:
             else:
                 rows = [r for h in in_round for r in _start_rows(h, competition, pbs, sbs)]
                 has_live = event.lynx_number is not None and (event.lynx_number, round_no) in index.attempts
-                if not has_live and (event.pk, round_no) in index.manual:
-                    # без заявок: ручной ввод виден сразу, места посчитаны, но не утверждены
+                if (event.pk, round_no) in index.manual:
+                    # без заявок: ручной ввод виден сразу, места посчитаны, но не утверждены; если по виду идёт и
+                    # FieldLynx, онлайн всё равно по вводу результатов (Дима 21.12: в секторе и попытки как у оператора)
                     rows = [r for h in in_round for r in _official_rows(event, h, competition, pbs, sbs, bench, {})]
                     rows.sort(key=row_order)
                     if status == "live":

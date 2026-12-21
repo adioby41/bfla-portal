@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.roles import can_manage, is_organizer
 from apps.accounts.uploads import UploadError, check_image
 from apps.competitions.models import Competition, CompetitionEvent
-from apps.protocols.models import Heat
+from apps.protocols.models import Heat, HeatEntry
 
 from apps.live.services.pagecache import guest_cache, unchanged
 
@@ -111,6 +111,7 @@ def _now_blocks(competition):
     (не старше 5 минут), результаты вида ещё не утверждены. Тестовые данные FieldLynx и вчерашний вызов не висят."""
     now = timezone.now()
     blocks = []
+    manual = _manual_field_events(competition, now)
     for state in LiveState.objects.filter(competition=competition).order_by("notebook"):
         if not state.bib or not state.called_at and not state.name:
             continue
@@ -119,8 +120,8 @@ def _now_blocks(competition):
             continue
         event = (competition.events.filter(lynx_number=state.event_no, discipline__group__in=FIELD_GROUPS)
                  .select_related("discipline", "age_group").first())
-        if event is None or event.results_official_at:
-            continue
+        if event is None or event.results_official_at or event in manual:
+            continue                       # вид с вводом результатов: сектор по вводу, не по FieldLynx
         start = ingest.start_order(competition, state.event_no)
         order = [b for b, _, _ in start]
         if state.bib not in order:
@@ -154,10 +155,52 @@ def _now_blocks(competition):
         blocks.append({"state": state, "event": event, "next_bib": nxt, "next_name": next_name,
                        "seconds": seconds, "result": result,
                        "timer": None if seconds is None else f"{seconds // 60}:{seconds % 60:02d}"})
-    return blocks
+    return blocks + _manual_now_blocks(competition)
 
 
 FIELD_GROUPS = ("jump_h", "jump_v", "throw")
+
+
+def _manual_field_events(competition, now) -> list:
+    """Технические виды, где идёт ввод результатов (соревнование без заявок): последний ввод не старше 2 минут."""
+    from apps.live.services.board import FIELD_WINDOW
+
+    if not competition.is_open_mode:
+        return []
+    ids = (HeatEntry.objects.filter(heat__event__competition=competition, heat__event__discipline__group__in=FIELD_GROUPS,
+                                    heat__event__results_official_at__isnull=True, updated_at__gte=now - FIELD_WINDOW)
+           .values_list("heat__event_id", flat=True).distinct())
+    return list(competition.events.filter(pk__in=list(ids)).select_related("discipline", "age_group", "competition"))
+
+
+def _manual_now_blocks(competition) -> list[dict]:
+    """«Сейчас на секторе» по вводу результатов: кто в секторе и кто следом, как у оператора."""
+    from apps.live.services import board
+
+    blocks = []
+    for event in _manual_field_events(competition, timezone.now()):
+        view = board.event_view(event, brief=True)
+        live = next((r for r in view["rounds"] if r["status"] == "live"), None)
+        if live is None:
+            continue
+        for b in live["blocks"]:
+            rows = b["rows"]
+            cur = next((r for r in rows if r.get("state") == "now"), None)
+            if cur is None:
+                continue
+            nxt = next((r for r in rows if r.get("state") == "next"), None)
+            if event.discipline.group == "jump_v":
+                bar = b.get("bar_now") or ""
+                attempt, result = None, (f"{bar} {cur['cells'].get(bar, '')}".strip() if bar else "")
+            else:
+                made = sum(1 for a in cur["attempts"] if a.get("missing") or (a.get("m") or "").strip())
+                attempt, result = (made + 1 if made < 6 else None), ""
+            state = SimpleNamespace(name=cur["name"], bib=cur["bib"], attempt=attempt, notebook="",
+                                    event_no=event.lynx_number)
+            blocks.append({"state": state, "event": event, "next_bib": nxt["bib"] if nxt else None,
+                           "next_name": nxt["name"] if nxt else "", "seconds": None, "timer": None,
+                           "result": result})
+    return blocks
 
 
 def _lynx_numbers(competition, field: bool) -> set[int]:
