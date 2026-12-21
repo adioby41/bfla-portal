@@ -74,3 +74,14 @@ def window_for(competition, day: date):
 def online_open(competition, now: datetime | None = None) -> bool:
     now = now or timezone.now()
     return is_open(window_for(competition, timezone.localdate(now)), now)
+
+
+def data_since(competition, since: datetime, until: datetime | None = None) -> bool:
+    """С since по until приходили данные Lynx или вводили результаты (соревнование без заявок)."""
+    from apps.lynx.models import LiveAttempt, LiveRun
+    from apps.protocols.models import HeatEntry
+
+    span = {"updated_at__gt": since, "updated_at__lte": until or timezone.now()}
+    return (LiveRun.objects.filter(competition=competition, **span).exists()
+            or LiveAttempt.objects.filter(competition=competition, **span).exists()
+            or HeatEntry.objects.filter(heat__event__competition=competition, **span).exists())
