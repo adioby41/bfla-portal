@@ -165,11 +165,15 @@ class IngestSession:
         if seq != cursor.last_seq + 1 and ch not in BOARD:
             log.warning("Сборщик %s: %s пропуск %s → %s", self.node, _key(ch, nb), cursor.last_seq, seq)
         self._save_raw(ch, nb, chunk)
+        note = ""
         try:
+            self.feeder.last_frames = []
             self.feeder.feed(ch, nb, chunk)
-        except Exception:  # noqa: BLE001 ошибка разбора не должна останавливать приём: сырой поток сохранён
+        except Exception as exc:  # noqa: BLE001 ошибка разбора не должна останавливать приём: сырой поток сохранён
             log.exception("Сборщик %s: не разобран кусок %s #%s", self.node, _key(ch, nb), seq)
             self.replay_due = True
+            note = f"ОШИБКА РАЗБОРА: {type(exc).__name__}"
+        self._save_log(ch, nb, seq, len(chunk), note)
         now = timezone.now()
         cursor.last_seq, cursor.last_seen, cursor.acked_at = seq, now, now
         cursor.save(update_fields=["last_seq", "last_seen", "acked_at"])
@@ -196,6 +200,24 @@ class IngestSession:
                 f.write(chunk)
         except OSError:
             log.warning("Сборщик: сырой поток не записан", exc_info=True)
+
+    def _save_log(self, ch: str, nb: int, seq: int, size: int, note: str = "") -> None:
+        """Журнал прихода рядом с сырым потоком (тот же файл .log): когда пришёл кусок и что в нём было.
+        Табло (таймеры) пишется только при кадрах, отличных от таймера: их сотни в минуту."""
+        frames = [f for f in (self.feeder.last_frames if self.feeder else []) if not f.startswith("таймер")]
+        if ch in BOARD and not frames and not note:
+            return
+        try:
+            stamp = timezone.localtime().strftime("%H:%M:%S.%f")[:-3]
+            line = f"{stamp} #{seq} {size} байт"
+            if frames:
+                line += " | " + "; ".join(dict.fromkeys(frames))
+            if note:
+                line += " | " + note
+            with open(self._raw_path(ch, nb).with_suffix(".log"), "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            log.warning("Сборщик: журнал прихода не записан", exc_info=True)
 
     def _raw_tail(self, ch: str, nb: int) -> bytes:
         """Конец уже принятого потока (до 64 КБ, с чётного байта: UTF-16 не сбивается). Для реакции пусто."""

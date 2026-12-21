@@ -356,3 +356,17 @@ def test_reconcile_adds_missing_runs(db, comp):
     LiveRun.objects.filter(event_no=1, round=1, heat=1).delete()
     assert raw_replay.reconcile(comp)["runs"] == 1 and LiveRun.objects.count() == count
     assert raw_replay.reconcile(comp) == {"attempts": 0, "runs": 0}
+
+
+def test_arrival_log_next_to_raw_stream(db, comp):
+    """Журнал прихода: время каждого куска и что в нём было (Дима 21.12: «сделай лог, когда пришли сырые данные»)."""
+    from django.conf import settings
+
+    _setup(comp)
+    s = IngestSession(ingest_key.issue(comp))
+    _hello(s)
+    for n, chunk in enumerate(_chunks("fieldlynx_stream_field_events.bin"), 1):
+        _data(s, "field", n, chunk, nb=1)
+    [log] = list((Path(settings.LYNX_LOG_DIR) / "ingest").rglob("*.log"))
+    text = log.read_text(encoding="utf-8")
+    assert log.with_suffix(".raw").exists() and "#1 " in text and "вид 15/" in text and "№ 121 попытка 1: 11.11" in text

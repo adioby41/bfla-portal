@@ -470,6 +470,7 @@ class StreamFeeder:
         self.competition = competition
         self.label = label or "Сборщик LIMIT"
         self._decoders: dict[tuple[str, int], fs.StreamDecoder] = {}
+        self.last_frames: list[str] = []          # что было в последнем куске: для журнала прихода
 
     def reset(self, ch: str, nb: int) -> None:
         self._decoders.pop((ch, nb), None)
@@ -495,6 +496,23 @@ class StreamFeeder:
             return report.applied
         decoder = self._decoders.setdefault((ch, nb), fs.StreamDecoder())
         frames = decoder.feed(data)
+        self.last_frames = [describe_frame(ch, f) for f in frames]
         for frame in frames:
             handle_role(self.competition, ch, nb, frame)
         return len(frames)
+
+
+def describe_frame(ch: str, frame: str) -> str:
+    """Кадр одной строкой для журнала прихода: «забег 15/1/2: 3 из 4 с временем», «вид 10/3 № 79 попытка 3: X»."""
+    if ch in ("finish", "finish_board"):
+        run = finish.parse_run(frame)
+        if run is not None and run.event_no is not None:
+            timed = sum(1 for r in run.rows if r.time)
+            return f"забег {run.event_no}/{run.round or 1}/{run.heat or 1}: {timed} из {len(run.rows)} с временем"
+    row = fs.parse_frame(frame)
+    if isinstance(row, fs.FieldRow) and row.event_no is not None:
+        what = "вызов" if row.called else (row.mark or "")
+        return f"вид {row.event_no}/{row.round or 1} № {row.bib} попытка {row.attempt}: {what}"
+    if isinstance(row, fs.TimerRow):
+        return f"таймер {row.text}"
+    return frame.partition(fs.STX)[0][:1] or "?"
