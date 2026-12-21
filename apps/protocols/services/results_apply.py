@@ -217,7 +217,19 @@ def _assign_ranks(event, items: list[HeatEntry]) -> None:
             item.rank = ranks.rank_for(key, event.sex, category, value, event.competition.start_date)
 
 
+def is_out_of_competition(item) -> bool:
+    """Вне конкурса (в/к): выступает, но места не получает и в протоколе идёт после всех с местами."""
+    row = item.entry_row
+    return row.scoring_part() == row.Participation.OUT_OF_COMPETITION
+
+
 def _rank_group(group: str, items: list[HeatEntry]) -> None:
+    vk = {i.pk for i in items if is_out_of_competition(i)}
+    if vk:
+        for item in items:
+            if item.pk in vk:
+                item.place = None
+        items = [i for i in items if i.pk not in vk]
     active = [i for i in items if not i.status]
     if group in FIELD_GROUPS:
         ranked = rules.rank_horizontal([(i.pk, [m for m, _ in _valid_marks(i)]) for i in active])
@@ -242,7 +254,7 @@ def _rank_group(group: str, items: list[HeatEntry]) -> None:
 def recompute_event(event) -> None:
     """Результат и места всех записей вида: в беге места по забегу, в технике по всему кругу; каждый круг отдельно."""
     group = event.discipline.group
-    heats = list(event.heats.prefetch_related("entries"))
+    heats = list(event.heats.prefetch_related("entries__entry_row"))
     from apps.athletes.services import records as national_records
 
     from . import meet_records

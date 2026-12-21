@@ -184,8 +184,35 @@ def order_key(item):
     """Порядок строк: по местам; без места — сначала выступавшие (NM), затем DNF, DQ, в самом конце DNS."""
     if item.place is not None and not item.status:
         return (0, item.place, 0)
+    if not item.status and getattr(item, "result_value", None) is not None and _vk(item):
+        # вне конкурса с результатом: после всех мест, между собой по результату
+        better_low = _lower_is_better(item)
+        value = item.result_value if better_low else -item.result_value
+        return (0, float("inf"), value)
     status = item.status or ("NM" if (item.result or "").startswith("NM") else "")
     return (1, NO_PLACE_ORDER.get(status, 5), item.position or 0)
+
+
+def _vk(item) -> bool:
+    row = getattr(item, "entry_row", None)
+    return hasattr(row, "scoring_part") and row.scoring_part() == row.Participation.OUT_OF_COMPETITION
+
+
+def _lower_is_better(item) -> bool:
+    """Бег, ходьба, эстафеты: меньше лучше; прыжки, метания и сумма многоборья: больше лучше."""
+    try:
+        return item.heat.event.discipline.group not in ("jump_h", "jump_v", "throw", "combined")
+    except AttributeError:
+        return True
+
+
+def place_text(item):
+    """Ячейка места: число, «в/к» у выступавшего вне конкурса, иначе пусто."""
+    if item.place is not None:
+        return item.place
+    if not item.status and _vk(item) and (item.result or "").strip() and not item.result.startswith("NM"):
+        return "в/к"
+    return ""
 
 
 def participation(item) -> str:
@@ -372,7 +399,7 @@ def name_cls(name: str, room: float = NAME_MM) -> str:
 
 
 def _person_cells(b, item, *, lane: bool, dob_col: bool = True, grid: Grid | None = None) -> list[dict]:
-    cells = [_cell(item.place if item.place is not None else "", "pl")]
+    cells = [_cell(place_text(item), "pl")]
     if lane:
         cells.append(_cell(item.position, "num c"))
     cells.append(_cell(item.entry_row.bib or "", "num c bib"))
@@ -494,7 +521,7 @@ def relay_table(b, items, *, grid: Grid, points: bool = True, medals: bool = Tru
     t = Table(cols, kind="relay")
     for item in items:
         team = relay_team_name(item)
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c"),
+        cells = [_cell(place_text(item), "pl"), _cell(item.position, "num c"),
                  _cell(team, name_cls(team, 60))]
         cells += [_cell(getattr(item, "region_text", ""), "tm")] if grid.region else []
         cells += _mid_cells(item, grid, "")
@@ -567,7 +594,7 @@ def field_table(b, items, marks: dict, *, grid: Grid, wind: bool, shown: bool, p
     t = Table(head + mid + att + _tail_cols(grid), kind="field")
     room = t.widths()[3]
     for item in items:
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c dim"),
+        cells = [_cell(place_text(item), "pl"), _cell(item.position, "num c dim"),
                  _cell(item.entry_row.bib or "", "num c bib"), _cell(_name_team(item, room), "nm"),
                  _cell(dob(item.athlete), "num sm")]
         res = result_cell(item, marks.get(item.entry_row_id, ""), grid.nr)
@@ -619,7 +646,7 @@ def height_table(b, items, heights: list[str], jump_off: bool, marks: dict, *, g
     gcol = Col(_grid_html(values_head, per_line, "gh", col_mm), grid_mm, "grid")
     t = Table(head + [gcol] + tail, kind="height")
     for item in items:
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.position, "num c dim"),
+        cells = [_cell(place_text(item), "pl"), _cell(item.position, "num c dim"),
                  _cell(item.entry_row.bib or "", "num c bib"), _cell(_name_team(item, FIELD_NAME_MM), "nm"), _cell(dob(item.athlete), "num sm"),
                  _cell(result_cell(item, marks.get(item.entry_row_id, ""), grid.nr), "res")]
         values = list(getattr(item, "hj_cells", []))
@@ -699,7 +726,7 @@ def combined_table(b, items, codes: list[str], names: list[str], parts: dict, *,
         gone = _ordinal_gone(by) if item.status == "DNF" else ""
         who = format_html('<span class="{}">{}</span><span class="team">{}</span>{}', "cond" if len(name) * 1.75 > CB_NAME_MM else "",
                           name, sub, format_html('<span class="team gone">{}</span>', gone) if gone else "")
-        cells = [_cell(item.place if item.place is not None else "", "pl"), _cell(item.entry_row.bib or "", "num c bib"),
+        cells = [_cell(place_text(item), "pl"), _cell(item.entry_row.bib or "", "num c bib"),
                  _cell(who, "nm")] + ([] if many else [_cell(label, "mb lbl")])
         for i, code in enumerate(codes, 1):
             cells.append(_cell(combined_cell(by.get(i), code in wind_codes, wind_line), cls))
