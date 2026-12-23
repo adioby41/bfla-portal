@@ -30,6 +30,15 @@
 		root * /srv/reports
 		file_server
 	}
+	# 3D-модель манежа к чемпионату в помещении (Могилёв, 19–21.02.2027): статическая страница, открывается по ссылке.
+	redir /mogilev2027 /mogilev2027/
+	handle /mogilev2027/* {
+		header X-Robots-Tag "noindex, nofollow"
+		header X-Content-Type-Options nosniff
+		header Cache-Control "no-cache"
+		root * /srv/reports
+		file_server
+	}
 	# «..» в адресе файла не пропускаем ни к Caddy, ни к Django: иначе открытая папка
 	# (/media/athletes/../documents/…) могла бы отдать закрытый документ.
 	@media_traversal path_regexp media_traversal `(?i)^/media/.*(\.\.|%2e)`
