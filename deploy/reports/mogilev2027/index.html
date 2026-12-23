@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Чемпионат Беларуси, Могилёв 2027</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/static/img/favicon.png" type="image/png">
+<meta property="og:title" content="Открытый чемпионат Беларуси по лёгкой атлетике в помещении 2027">
+<meta property="og:description" content="3D-модель манежа СК «Олимпиец», Могилёв, 19–21 февраля 2027">
+<meta property="og:image" content="https://portal.bfla.eu/mogilev2027/foto1.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;900&family=Sofia+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--or:#ff6b2c;--ink:#f4f7f8;--dim:#b4c2ca;--bg:#16212a;--p:#1c2a35;--line:#3a4d5b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Sofia Sans",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#stage canvas{position:absolute;inset:0;display:block;touch-action:none}
+header{position:absolute;left:0;top:0;padding:14px 18px 40px;max-width:470px;pointer-events:none;z-index:2;text-shadow:0 1px 10px #0b1217,0 0 3px #0b1217}
+h1{font:900 clamp(22px,2.7vw,32px)/1 "Sofia Sans Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;font-weight:600}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;z-index:1;padding:20px;text-align:center}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels button{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:#16212ae6;border-radius:4px;padding:5px 9px;font:700 14px/1.1 "Sofia Sans",sans-serif;white-space:nowrap}
+#labels button::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;background:var(--ink)}
+#labels button:hover{background:var(--or);color:#1a0d05}
+#card{position:absolute;right:14px;top:14px;width:min(310px,calc(100% - 28px));background:#16212af2;border-radius:6px;padding:14px 16px;z-index:3}
+#card h2{font:900 25px/1 "Sofia Sans Condensed",sans-serif;margin:0 40px 8px 0}#card p{margin:0 0 6px;font-size:15px}#card p:last-child{margin:0;color:var(--dim)}
+#card button{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;font-size:24px}
+#show{position:absolute;right:14px;bottom:14px;z-index:3}
+#dock{background:var(--p);z-index:4;padding-bottom:env(safe-area-inset-bottom)}
+[role=tablist]{display:flex;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
+[role=tab]{border:0;background:none;padding:0 14px;height:46px;font-weight:700;color:var(--dim);border-bottom:3px solid transparent;flex:none}
+[role=tab][aria-selected=true]{color:var(--ink);border-color:var(--or)}
+#hide{margin-left:auto}
+.pane{padding:12px 16px 14px;max-height:36vh;overflow-y:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b{border:1px solid var(--line);background:#24343f;border-radius:5px;min-height:44px;padding:6px 14px;font-weight:600}
+.b:hover{border-color:var(--ink)}.b[aria-pressed=true]{background:var(--ink);color:#16212a;border-color:var(--ink)}
+.go{background:var(--or);color:#1a0d05;border-color:var(--or);font-weight:700}
+.note{margin:10px 0 0;font-size:14px;color:var(--dim);max-width:95ch}
+.brands{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}
+.brands label{display:block;font-size:14px;font-weight:600;color:var(--dim);margin-bottom:4px}
+.in{display:flex;gap:6px}.in input[type=text]{flex:1;height:44px;font-size:16px;background:#101920;border:1px solid var(--line);border-radius:5px;padding:0 10px}
+.in input[type=color]{width:44px;height:44px;padding:3px;background:#101920;border:1px solid var(--line);border-radius:5px;flex:none}
+.file{position:relative;overflow:hidden;margin-top:6px;display:block;font-size:14px;color:var(--ink)}
+.file input{font-size:14px;max-width:100%;height:44px;padding-top:8px}
+.surf{margin-top:12px}
+@media(max-width:640px){header{padding:10px 14px}header p{font-size:14px}#card{top:auto;bottom:10px;right:10px;left:10px;width:auto}#views,#secs,#surfs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#views .b,#secs .b,#surfs .b{flex:none}[role=tab]{padding:0 9px}#labels button{font-size:13px;padding:4px 7px}}
+[hidden]{display:none!important}
+#foto{position:absolute;inset:0;z-index:30;background:#0d1419;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}#foto[hidden]{display:none}#foto{touch-action:pan-y;user-select:none}#foto img{pointer-events:none;max-width:100%;min-height:0;flex:0 1 auto;object-fit:contain}#foto p{margin:0;color:#c9d4db;font-size:14px;text-align:center}
+</style></head><body>
+<div id="stage">
+<header><h1>Открытый чемпионат Республики Беларусь по лёгкой атлетике в помещении</h1><p>19–21 февраля 2027, Могилёв, СК «Олимпиец»</p></header>
+<div id="load">Собираю манеж…</div><div id="labels"></div>
+<div id="card" hidden><button id="cx" aria-label="Закрыть">×</button><h2 id="ct"></h2><p id="c1"></p><p id="c2"></p></div>
+<button class="b" id="show" hidden>Показать панель</button>
+</div>
+<div id="dock">
+<div role="tablist" aria-label="Разделы">
+<button role="tab" id="t0" aria-controls="p0" aria-selected="true">Ракурсы</button><button role="tab" id="t1" aria-controls="p1" aria-selected="false">Сектора</button><button role="tab" id="t2" aria-controls="p2" aria-selected="false">Шоу</button><button role="tab" id="t3" aria-controls="p3" aria-selected="false">Партнёры</button><button role="tab" id="t4" aria-controls="p4" aria-selected="false">О модели</button>
+<button class="b" id="hide" style="border:0;background:none;color:var(--dim)">Скрыть</button></div>
+<div class="pane" id="p0" role="tabpanel"><div class="row" id="views"></div></div>
+<div class="pane" id="p1" role="tabpanel" hidden><div class="row" id="secs"></div></div>
+<div class="pane" id="p2" role="tabpanel" hidden><div class="row"><button class="b" data-mode="day" aria-pressed="true">Соревнования</button><button class="b" data-mode="final" aria-pressed="false">Представление финала</button><button class="b" data-mode="award" aria-pressed="false">Награждение</button><button class="b go" id="r60">Старт 60 м</button><button class="b go" id="r60h">60 м с барьерами</button><button class="b go" id="r200">Старт 200 м</button></div>
+<div class="row" style="margin-top:8px"><span style="font-weight:600">По кругу:</span><button class="b" data-circ="run" aria-pressed="true">Бег</button><button class="b" data-circ="walk" aria-pressed="false">Ходьба</button><button class="b" data-circ="" aria-pressed="false">Никого</button><button class="b" id="crowd" aria-pressed="true">Зрители</button><button class="b" id="flags" aria-pressed="true">Флаги в стиле чемпионата</button><button class="b" id="labs" aria-pressed="true">Подписи</button></div></div>
+<div class="pane" id="p3" role="tabpanel" hidden><div class="brands" id="brands"></div><div class="row surf" id="surfs"></div><p class="note">Впишите название, выберите цвет или загрузите логотип: он сразу появится на поверхностях. Данные остаются только в этом браузере.</p></div>
+<div class="pane" id="p4" role="tabpanel" hidden><p class="note" style="margin:0">По данным СК «Олимпиец»: 4 круговые дорожки по 200 м, 8 прямых по 60 м с зоной безопасности 20 м, 1242 места, покрытие Mondo. Сцена с экраном и подиумом, борта, щитки у дорожек, лента у трибуны, виндеры, цвета и сектора восстановлены по фотографиям чемпионата 2026 года (альбом БФЛА, первый день) и фото с сайта комплекса.</p><p class="note">Приблизительно: габариты зала, наклон виражей, точное место сцены и секторов, число бортов и щитков. Идея, а не факт: световое шоу, подвесные баннеры и пресс-волл за виражом. Флаги над трибуной условные. Время на экране условное.</p><p class="note">Движения построены расчётом по биомеханике видов, это не запись реальных спортсменов. Модель тела: MakeHuman (CC0), лица и зрители придуманы генератором изображений, это не реальные люди. Потолок, стены и инвентарь уточнены по трём фотографиям манежа, размеры конструкций подобраны на глаз.</p></div>
+</div>
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="people.js"></script>
+<script src="logo.js"></script>
+<script src="faces.js"></script>
+<script src="crowd.js"></script>
+<script src="human.js"></script>
+<script src="moves.js"></script>
+<script src="arena.js"></script>
+</body></html>
