@@ -66,9 +66,9 @@ const cm0=c=>mat(c);
 const grain=(m,o={})=>{const {sc:S=95,amt=.16,bump=.55,wear=.1}=o;m.onBeforeCompile=q=>{q.vertexShader='varying vec3 vWp;\n'+q.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
  q.fragmentShader=`varying vec3 vWp;float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
 `+q.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float gd=length(vViewPosition),gk=smoothstep(14.,2.5,gd);vec2 gp=vWp.xz*${S.toFixed(1)};float g1=gn(gp),g2=gn(gp*.43+9.);diffuseColor.rgb*=1.+(g1*.7+g2*.3-.5)*${(amt*2).toFixed(3)}*gk;
- {float w=gn(vWp.xz*.7)*.6+gn(vWp.xz*2.9)*.4;diffuseColor.rgb*=1.+(w-.5)*${(wear*2).toFixed(3)};float sc=smoothstep(.985,1.,gn(vec2(vWp.x*3.1,vWp.z*41.)))*gk;diffuseColor.rgb*=1.-.25*sc;}`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- {float e=.35;vec2 dg=vec2(gn(gp+vec2(e,0.))-gn(gp-vec2(e,0.)),gn(gp+vec2(0.,e))-gn(gp-vec2(0.,e)));normal=normalize(normal-(viewMatrix*vec4(dg.x,0.,dg.y,0.)).xyz*${bump.toFixed(2)}*gk);}`)};m.customProgramCacheKey=()=>'grain'+[S,amt,bump,wear].join();return m};
+ float gd=length(vViewPosition),gk=smoothstep(14.,2.5,gd);vec2 gp=vWp.xz*${S.toFixed(1)};float g1=.5,g2=.5;if(gk>0.){g1=gn(gp);g2=gn(gp*.43+9.);}diffuseColor.rgb*=1.+(g1*.7+g2*.3-.5)*${(amt*2).toFixed(3)}*gk;
+ {float w=gn(vWp.xz*.7)*.6+gn(vWp.xz*2.9)*.4;diffuseColor.rgb*=1.+(w-.5)*${(wear*2).toFixed(3)};float sc=gk>0.?smoothstep(.985,1.,gn(vec2(vWp.x*3.1,vWp.z*41.)))*gk:0.;diffuseColor.rgb*=1.-.25*sc;}`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ if(gk>0.){float e=.35;vec2 dg=vec2(gn(gp+vec2(e,0.))-gn(gp-vec2(e,0.)),gn(gp+vec2(0.,e))-gn(gp-vec2(0.,e)));normal=normalize(normal-(viewMatrix*vec4(dg.x,0.,dg.y,0.)).xyz*${bump.toFixed(2)}*gk);}`)};m.customProgramCacheKey=()=>'grain'+[S,amt,bump,wear].join();return m};
 /* ---------- овал ---------- */
 const pt=(t,r)=>{t=((t%4)+4)%4;let x,z,k;if(t<1){x=-L/2+L*t;z=r}else if(t<2){const a=Math.PI*(t-1);x=L/2+r*Math.sin(a);z=r*Math.cos(a)}else if(t<3){x=L/2-L*(t-2);z=-r}else{const a=Math.PI*(t-3);x=-L/2-r*Math.sin(a);z=-r*Math.cos(a)}
   k=sm((Math.abs(x)-(L/2-9))/9);return[x,Math.max(0,r-R0)*k*TAN+.02,z]};
@@ -285,16 +285,16 @@ const KIT=[['#e6b02a','#f7f3e6'],['#d6303a','#ffffff'],['#2d9d55','#ffffff'],['#
 const rnd=a=>a[Math.random()*a.length|0],SHOE=['#ff5a36','#d8ff3e','#ff3d7f','#36c8ff','#ffd23e'];
 const pull=p=>({poz:p});
 // неподвижные люди: поза запекается в сетку
-const BK={},PM={},POSE={
+const OFFI=[],BK={},PM={},POSE={
  stand:[{La:7,Ra:7,Le:14,Re:16,lh:3,rh:-3,la:3,ra:3,Lf:2,Rf:0},{La:16,Ra:16,Lf:-22,Rf:-22,Le:18,Re:18,Lr:60,Rr:60,la:5,ra:5,lh:2,rh:-2},{Lf:22,Rf:20,Le:92,Re:95,Lr:52,Rr:52,La:4,Ra:4,la:4,ra:4,hr:2,sp:2},{Lf:30,Le:98,Lr:44,La:5,Rf:4,Re:12,nk:16,la:3,ra:5}],
  sit:[{y:.53,sp:10,nk:4,lh:88,rh:86,lk:88,rk:90,la:5,ra:5,Lf:46,Rf:48,Le:46,Re:50,Lr:14,Rr:14},{y:.53,sp:16,nk:12,lh:90,rh:84,lk:84,rk:96,la:6,ra:4,Lf:52,Rf:40,Le:44,Re:64,Lr:22,Rr:18}],
  kneel:[{B:4,sp:14,nk:6,lh:98,lk:104,lf:2,rh:8,rk:96,rf:-38,la:8,ra:6,Lf:62,Rf:70,Le:96,Re:92,Lr:26,Rr:26,La:6,Ra:4}],gun:[{Lf:172,La:8,Le:4,Rf:28,Re:60,la:4,ra:4,nk:-8}],film:[{Rf:62,Re:92,Lf:66,Le:78,Lr:30,Rr:20,la:7,ra:7,sp:6,lh:8,rh:-6,rk:4}],talk:[{Rf:48,Re:96,Rr:24,Lf:4,Le:14,la:4,ra:4}]};
 function man(top,bot=INK,long=false,sex){const g=new T.Group();g.userData={top,bot,sex:sex||(Math.random()<.36?'f':'m')};sc.add(g);return g}
-function pose(g,k,vi){const u=g.userData,L=POSE[k]||POSE.stand,v=vi??(Math.random()*L.length|0),key=u.sex+k+v,geo=BK[key]||(BK[key]=HM.bake(u.sex,L[v],LOD)),neon=/^#(d2f23a|c8f03a)$/.test(u.top),sk=Math.random()*HM.SKIN.length|0,hr=Math.random()*HM.HAIR.length|0,mk=[u.sex,u.top,u.bot,sk,hr].join();
- if(!PM[mk]){PM[mk]=HM.material(u.sex,{type:neon?1:2,top:u.top,top2:'#171c22',bot:u.bot,skin:HM.SKIN[sk],hair:HM.HAIR[hr],shoe:'#e9edf0',seed:sk*1.7+hr*2.3+.4,face:hr});MATS.push(PM[mk])}g.clear();const m=new T.Mesh(geo,PM[mk]);m.castShadow=m.receiveShadow=true;g.add(m);if(k!=='sit'){const o=ao(0,0,.1,-.05,g,.012);}return g}
+function pose(g,k,vi){const u=g.userData,L=POSE[k]||POSE.stand,v=vi??(Math.random()*L.length|0),key=u.sex+k+v,geo=BK[key]||(BK[key]=[0,1,2].map(l=>HM.bake(u.sex,L[v],Math.max(l,LOD)))),neon=/^#(d2f23a|c8f03a)$/.test(u.top),sk=Math.random()*HM.SKIN.length|0,hr=Math.random()*HM.HAIR.length|0,mk=[u.sex,u.top,u.bot,sk,hr].join();
+ if(!PM[mk]){const pk={type:neon?1:2,top:u.top,top2:'#171c22',bot:u.bot,skin:HM.SKIN[sk],hair:HM.HAIR[hr],shoe:'#e9edf0',seed:sk*1.7+hr*2.3+.4,face:hr};PM[mk]=HM.material(u.sex,pk);MATS.push(PM[mk]);PM[mk].lo=HM.material(u.sex,{...pk,low:1});MATS.push(PM[mk].lo)}g.clear();const m=new T.Mesh(geo[0],PM[mk]);OFFI.push({m,geo,hi:PM[mk],lo:PM[mk].lo,p:null});m.castShadow=m.receiveShadow=true;g.add(m);if(k!=='sit'){const o=ao(0,0,.1,-.05,g,.012);}return g}
 const place=(g,x,y,z,ry)=>{g.position.set(x,y,z);g.rotation.y=ry};
 // живые спортсмены
-const LIVE=[],FN={};function athlete(sex,i,o={}){const k=KIT[i%KIT.length],h=new HM.Human(sex,{face:(FN[sex]=(FN[sex]||0)+1)*5+(FN[sex]/6|0),top:k[0],top2:k[1],skin:rnd(HM.SKIN),hair:rnd(HM.HAIR),shoe:SHOE[(i*2+1)%SHOE.length],bib:String(o.bib??100+(i*37)%290),seed:i*1.7,bot:i%3===2?'#24324a':'#12181f',...o},LOD);MATS.push(h.mat);h.cur=null;LIVE.push(h);{const q=(i*.618+(o.bib??0)*.137)%1;h.root.scale.setScalar(.965+q*.07)}(o.parent||sc).add(h.root);return h}
+const LIVE=[],FN={};function athlete(sex,i,o={}){const k=KIT[i%KIT.length],h=new HM.Human(sex,{face:(FN[sex]=(FN[sex]||0)+1)*5+(FN[sex]/6|0),top:k[0],top2:k[1],skin:rnd(HM.SKIN),hair:rnd(HM.HAIR),shoe:SHOE[(i*2+1)%SHOE.length],bib:String(o.bib??100+(i*37)%290),seed:i*1.7,bot:i%3===2?'#24324a':'#12181f',...o},LOD);MATS.push(h.mat,h.matLo);h.cur=null;LIVE.push(h);{const q=(i*.618+(o.bib??0)*.137)%1;h.root.scale.setScalar(.965+q*.07)}(o.parent||sc).add(h.root);return h}
 const qI=new T.Quaternion();
 // применить кадр техники; soft: сгладить переход между фазами
 function apply(h,f,dt,soft){let p=f.pose,Q=f.Q||qI;if(!h.cur){h.cur={...p};h.cq=Q.clone()}if(h.tr>0||soft){h.tr=(h.tr||0)-dt;const k=1-Math.exp(-dt*(soft||10));p=HM.blend(h.cur,p,k);if(h.cur.y==null||f.pose.y==null)delete p.y;h.cq.slerp(Q,k);Q=h.cq}else h.cq.copy(Q);h.cur={...p};
@@ -580,13 +580,14 @@ brands.forEach((b,i)=>{const d=document.createElement('div');d.innerHTML=`<label
 [[`Борта: ${nB} шт.`,[-8,3.2,9],[-40,.9,14]],[`Щитки у дорожек: ${nA} шт.`,[-14.5,1.7,19.2],[2,.2,15.5]],['Экран на сцене',[2,3.6,3],[3,3.6,-11]],['Юбка сцены',[1,1.9,.5],[3,.8,-9]],[`Виндеры: ${nW} шт.`,[3,3.6,-15.8],[5,2.2,-22.5]],['Подвесные баннеры: 3 шт.',[30,7.5,10],[-10,9.6,2]],['Маты высоты',[-22,2.6,-5],[-31,.5,-10.5]],['Пресс-волл',[43.5,2.6,15.6],[51,1.2,12]]].forEach(([t,p,q])=>mk($('surfs'),t,()=>{endTour();shut();to(p,q)}));
 
 /* ---------- цикл ---------- */
-let QL=1,qN=0,qT=0;const adapt=ms=>{if(ms>200||document.hidden){qN=qT=0;return}qT+=ms;if(++qN<50)return;const m=qT/qN;qN=qT=0;if(m>34&&QL>.55){QL=Math.max(.55,QL*.82);if(QL<.7&&sun.shadow.mapSize.x>2048){sun.shadow.mapSize.set(2048,2048);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}size()}};
+let QL=phone?1:.86,qN=0,qT=0;const adapt=ms=>{if(ms>200||document.hidden){qN=qT=0;return}qT+=ms;if(++qN<36)return;const m=qT/qN;qN=qT=0;if(m>27&&QL>.5){QL=Math.max(.5,QL*.8);if(QL<.7&&sun.shadow.mapSize.x>2048){sun.shadow.mapSize.set(2048,2048);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}size()}};
 function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setPixelRatio(Math.min(devicePixelRatio,w<700?1.5:1.75)*QL);ren.setSize(w,h);cam.aspect=w/h;cam.fov=cam.aspect<.8?72:cam.aspect<1.3?60:50;cam.updateProjectionMatrix()}
 const ro=new ResizeObserver(size);ro.observe(stage);size();
 cam.position.set(...VW.main[1]);ctl.target.set(...VW.main[2]);setMode('day');
 const mainP=new T.Vector3(...VW.main[1]);let tt=0;const U=sc.userData.U;
 const hd=document.querySelector('header');ren.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('load').hidden=false;$('load').textContent='Браузер остановил 3D. Обновите страницу.'});
-sc.userData.cOn=true;const crowdLod=()=>{const p=sc.userData.pc,v=sc.userData.cOn!==false,c=cam.position,ph=!!p&&c.y<15&&c.z<z0+7&&(c.y-3)<1.1*Math.hypot(Math.max(0,Math.abs(c.x)-sx),z0-c.z);if(p)p.visible=v&&ph;(sc.userData.crowd3||sc.userData.crowd).forEach(o=>o.visible=v&&!ph)}; function step(dt,skip){crowdLod();tt+=dt;hd.style.visibility=cam.position.distanceTo(mainP)<16?'':'hidden';
+sc.userData.cOn=true;const crowdLod=()=>{const p=sc.userData.pc,v=sc.userData.cOn!==false,c=cam.position,ph=!!p&&c.y<15&&c.z<z0+7&&(c.y-3)<1.1*Math.hypot(Math.max(0,Math.abs(c.x)-sx),z0-c.z);if(p)p.visible=v&&ph;(sc.userData.crowd3||sc.userData.crowd).forEach(o=>o.visible=v&&!ph)}; const lodP=new T.Vector3();let lodN=0;const lods=()=>{const fk=cam.fov/50;for(const h of LIVE)h.detail(cam.position.distanceTo(h.root.getWorldPosition(lodP))*fk);if(lodN++%10===0)for(const o of OFFI){if(!o.p)o.p=o.m.getWorldPosition(new T.Vector3());const d=cam.position.distanceTo(o.p)*fk;o.m.geometry=o.geo[d>24?2:d>9?1:0];o.m.material=d>13?o.lo:o.hi}};
+let shN=0;ren.shadowMap.autoUpdate=false;function step(dt,skip){crowdLod();lods();ren.shadowMap.needsUpdate=!skip&&(shN++%2===0||QL===1);tt+=dt;hd.style.visibility=cam.position.distanceTo(mainP)<16?'':'hidden';
  if(fly){fly.t+=dt;const k=sm(fly.t/fly.d);cam.position.lerpVectors(fly.a,fly.b,k);ctl.target.lerpVectors(fly.c,fly.e,k);if(fly.t>=fly.d)fly=null}
  else if(tour){tour.w+=dt;const a=dt*.045;V.copy(cam.position).sub(ctl.target).applyAxisAngle(UP,a);cam.position.copy(ctl.target).add(V);if(tour.w>5){tour.w=0;tour.i=(tour.i+1)%TR.length;const v=VW[TR[tour.i]];to(v[1],v[2],3.2)}}
  ctl.update();if(cam.position.y<.5)cam.position.y=.5;

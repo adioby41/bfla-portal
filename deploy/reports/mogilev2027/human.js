@@ -22,9 +22,13 @@ for(const sex of['m','f']){const o=window.PEOPLE[sex],J=o.j.map(V3),q0={};
 /* ---------- раскраска: кожа, волосы, форма, шиповки, номер ---------- */
 const GL_COMMON=`
 uniform float uSty;uniform float uH;uniform vec2 uEye;uniform vec4 uKit; // kit: тип, длина шорт, волосы, рисунок
+#ifdef LOWREL
+float hn(vec3 p){return .5;}
+#else
 float hn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 a=vec4(0.,57.,113.,170.);
 #define HH(o) fract(sin(dot(i+o,vec3(127.1,311.7,74.7)))*43758.5453)
  return mix(mix(mix(HH(vec3(0,0,0)),HH(vec3(1,0,0)),f.x),mix(HH(vec3(0,1,0)),HH(vec3(1,1,0)),f.x),f.y),mix(mix(HH(vec3(0,0,1)),HH(vec3(1,0,1)),f.x),mix(HH(vec3(0,1,1)),HH(vec3(1,1,1)),f.x),f.y),f.z);}
+#endif
 float styF(){return uSty>-.5?uSty:uKit.y>.85?.9:fract(uKit.w*.618+.21);}
 float hairF(vec3 p){float e=uEye.x;float x=p.x;float t=x>.06?mix(.012,.068,clamp((x-.06)/.085,0.,1.)):mix(-.085,.012,clamp((x+.01)/.07,0.,1.));t+=.012*smoothstep(.018,.05,abs(p.z))*smoothstep(.09,.125,x);t+=(hn(p*vec3(130.,30.,130.)+uKit.w)-.5)*.012;{float s=styF();if(s>=.34&&s<.72)t-=smoothstep(.09,.13,x)*(.010+.016*hn(vec3(p.z*95.,uKit.w,2.)));else if(s<.34)t+=.006;}float f=(p.y-e)-t;float ear=smoothstep(.066,.074,abs(p.z))*smoothstep(-.05,-.035,x)*(1.-smoothstep(.006,.02,p.y-e));float sw=styF()<.34?.016:.009;return smoothstep(-.005,sw,f)*step(1.45,p.y)*(1.-ear);}
 float strand(vec3 p){float w=hn(p*28.)*2.2,s=styF();float l=mix(hn(vec3(p.z*330.+w,p.x*22.,p.y*22.)),hn(vec3(p.y*300.+p.x*110.+w,p.x*20.,p.z*20.)),smoothstep(.05,.075,abs(p.z)));
@@ -114,7 +118,7 @@ const tq=new T.Quaternion(),tq2=new T.Quaternion(),tq3=new T.Quaternion(),tv=new
 const qa=(q,ax,d)=>q.setFromAxisAngle(ax,d*D);
 const DEF={B:0,Bt:0,Br:0,hp:0,hy:0,hr:0,sp:0,st:0,ss:0,nk:0,Lf:0,La:6,Lr:0,Le:12,Rf:0,Ra:6,Rr:0,Re:12,lh:0,la:0,lr:0,lk:0,lf:0,lt:0,rh:0,ra:0,rr:0,rk:0,rf:0,rt:0,y:null},KEYS=Object.keys(DEF).filter(k=>k!=='y');
 class Human{
- constructor(sex='m',kit={},lod=0){if(kit.face!=null&&FC.length)kit={...kit,hair:FC[kit.face%6+(sex==='f'?6:0)][1]};this.sex=sex;this.s=S[sex];this.mat=material(sex,kit);this.root=new T.Group();this.body=new T.Group();this.root.add(this.body);
+ constructor(sex='m',kit={},lod=0){if(kit.face!=null&&FC.length)kit={...kit,hair:FC[kit.face%6+(sex==='f'?6:0)][1]};this.sex=sex;this.s=S[sex];this.mat=material(sex,kit);this.matLo=material(sex,{...kit,low:1});this.kl=lod;this.root=new T.Group();this.body=new T.Group();this.root.add(this.body);
   this.b=BN.map(()=>new T.Bone());const J=this.s.J;BN.forEach((n,i)=>{const p=PAR[i];if(p<0){this.b[i].position.set(0,0,0);this.body.add(this.b[i])}else{this.b[i].position.copy(J[i]).sub(J[p]);this.b[p].add(this.b[i])}});
   const inv=J.map(j=>new T.Matrix4().makeTranslation(-j.x,-j.y,-j.z));this.sk=new T.Skeleton(this.b,inv);
   this.mesh=new T.SkinnedMesh(this.s.lod[lod],this.mat);this.mesh.bind(this.sk,new T.Matrix4());this.mesh.frustumCulled=false;this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.root.add(this.mesh);
@@ -135,6 +139,7 @@ class Human{
    b[c+1].quaternion.copy(iv['th'+s]).multiply(qa(tq,Z,-k)).multiply(q0['sh'+s]);b[c+2].quaternion.copy(iv['sh'+s]).multiply(qa(tq,Z,f)).multiply(q0['ft'+s]);b[c+3].quaternion.copy(qa(tq,Z,t))};
   leg('L',13,o.lh,o.la,o.lr,o.lk,o.lf,o.lt);leg('R',17,o.rh,o.ra,o.rr,o.rk,o.rf,o.rt);
   this.body.position.y=p.y??this.hipY;if(this.tail)this.tail.rotation.z=clamp((this.sway||0),-.2,1.5);return this}
+ detail(d){const l=Math.max(this.kl,d>24?2:d>9?1:0);if(l!==this.cl){this.cl=l;this.mesh.geometry=this.s.lod[l];}const m=d>13?this.matLo:this.mat;if(this.mesh.material!==m)this.mesh.material=m}
  bone(n,out=new T.Vector3()){this.root.updateMatrixWorld(true);return this.b[BN.indexOf(n)].getWorldPosition(out)}
  // поставить на опору: нижняя точка стоп на высоту h (мир)
  ground(h=0){this.root.updateMatrixWorld(true);let m=1e9;for(const [n,r] of[['ftL',.075],['ftR',.075],['toL',.034],['toR',.034]]){this.b[BN.indexOf(n)].getWorldPosition(tv);m=Math.min(m,tv.y-r)}for(const n of['ftL','ftR']){const b=this.b[BN.indexOf(n)];tv.set(-.055,-.045,0).applyMatrix4(b.matrixWorld);m=Math.min(m,tv.y-.028)}this.body.position.y+=h-m;return this}
