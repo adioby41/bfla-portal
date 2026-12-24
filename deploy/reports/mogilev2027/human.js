@@ -85,7 +85,7 @@ float relief(vec3 p,float arm,float eye){if(eye>.5)return 0.;bool head=p.y>1.47&
 const texBib={};
 function bib(n){if(texBib[n])return texBib[n];const c=document.createElement('canvas');c.width=128;c.height=96;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,128,96);g.fillStyle='#2456b4';g.fillRect(0,0,128,24);g.fillStyle='#16212a';g.font='900 62px "Sofia Sans Condensed","Arial Narrow",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n,64,62);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return texBib[n]=t}
 const C=c=>new T.Color(c);
-const FC=(window.FACES||{}).c||[],faceT=new T.Texture();faceT.encoding=T.sRGBEncoding;faceT.anisotropy=8;if(window.FACES){const i=new Image();i.onload=()=>{faceT.image=i;faceT.needsUpdate=true};i.src=window.FACES.src}
+const FC=(window.FACES||{}).c||[],faceT=new T.Texture();faceT.encoding=T.sRGBEncoding;faceT.anisotropy=8;if(window.FACES){const F=window.FACES,go=(s,n)=>{const i=new Image();i.onload=()=>{if(n<(faceT.userData||0))return;faceT.userData=n;faceT.dispose();faceT.image=i;faceT.needsUpdate=true};i.src=s};if(F.lo)go(F.lo,1);go(F.src+(F.src.length<99?window.VQ||'':''),2)}
 const STY=[.1,.75,.78,.74,.8,.1];
 const GL_FACE=`
 uniform sampler2D uFace;uniform float uFI;
@@ -140,6 +140,12 @@ class Human{
   leg('L',13,o.lh,o.la,o.lr,o.lk,o.lf,o.lt);leg('R',17,o.rh,o.ra,o.rr,o.rk,o.rf,o.rt);
   this.body.position.y=p.y??this.hipY;if(this.tail)this.tail.rotation.z=clamp((this.sway||0),-.2,1.5);return this}
  detail(d){const l=Math.max(this.kl,d>24?2:d>9?1:0);if(l!==this.cl){this.cl=l;this.mesh.geometry=this.s.lod[l];}const m=d>13?this.matLo:this.mat;if(this.mesh.material!==m)this.mesh.material=m}
+ // обратная кинематика конечности в координатах root: t цель (голеностоп или кисть), pole куда смотрит сустав, s: 1 колено, -1 локоть
+ fk(i){const P=[];while(i>=0){P.unshift(i);i=PAR[i]}const p=this.body.position.clone(),q=this.body.quaternion.clone();for(const k of P){p.add(tv.copy(this.b[k].position).applyQuaternion(q));q.multiply(this.b[k].quaternion)}return{p,q}}
+ limb(n,t,pole,w=1,foot){const c=BN.indexOf(n),leg=n[0]==='t',s=n.slice(-1),b=this.b,q0=this.s.q0,A=this.fk(c).p,pq=this.fk(PAR[c]).q,L1=b[c+1].position.length(),L2=b[c+2].position.length(),u=new T.Vector3().copy(t).sub(A),d=clamp(u.length(),.12,(L1+L2)*.998),k=Math.acos(clamp((d*d-L1*L1-L2*L2)/(2*L1*L2),-1,1)),hh=Math.atan2(L2*Math.sin(k),L1+L2*Math.cos(k)),g=leg?1:-1;
+  const y=u.normalize().negate(),x=pole.clone().multiplyScalar(g);x.addScaledVector(y,-x.dot(y)).normalize();const B=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,new T.Vector3().crossVectors(x,y))),R=B.multiply(qa(new T.Quaternion(),Z,g*hh/D)),W1=R.clone().multiply(q0[(leg?'th':'ua')+s]),R2=R.clone().multiply(qa(new T.Quaternion(),Z,-g*k/D)),W2=R2.clone().multiply(q0[(leg?'sh':'fa')+s]);
+  const put=(i,par,W)=>{const l=par.clone().invert().multiply(W);w<1?b[i].quaternion.slerp(l,w):b[i].quaternion.copy(l)};put(c,pq,W1);put(c+1,W1,W2);
+  if(foot){const W3=qa(new T.Quaternion(),Y,foot[0]).multiply(qa(new T.Quaternion(),Z,foot[1])).multiply(q0['ft'+s]);put(c+2,W2,W3);b[c+3].quaternion.slerp(qa(new T.Quaternion(),Z,Math.max(0,-foot[1])*.7),w)}else if(!leg)b[c+2].quaternion.slerp(qa(new T.Quaternion(),Z,this.wr||0),w);return this}
  bone(n,out=new T.Vector3()){this.root.updateMatrixWorld(true);return this.b[BN.indexOf(n)].getWorldPosition(out)}
  // поставить на опору: нижняя точка стоп на высоту h (мир)
  ground(h=0){this.root.updateMatrixWorld(true);let m=1e9;for(const [n,r] of[['ftL',.075],['ftR',.075],['toL',.034],['toR',.034]]){this.b[BN.indexOf(n)].getWorldPosition(tv);m=Math.min(m,tv.y-r)}for(const n of['ftL','ftR']){const b=this.b[BN.indexOf(n)];tv.set(-.055,-.045,0).applyMatrix4(b.matrixWorld);m=Math.min(m,tv.y-.028)}this.body.position.y+=h-m;return this}
