@@ -329,7 +329,7 @@ for(let i=0;i<8;i++){const z=-4.88+(i+.5)*1.22;box(.95,.06,.07,cm('#8b959c'),SX-
  const o=man('#15191c','#15191c',true);pose(o,'film');place(o,-34,.03,-6.5,Math.PI*.86);box(.55,.24,.2,cm('#0c0f11'),-34.52,1.56,-6.32);
 }
 // фотофиниш и вышка судей
-{const m=cm('#aab4ba');for(const [x,z] of[[FX+.03,-5.5],[FX+.03,5.5]]){add(new T.CylinderGeometry(.05,.05,1.6,6),m,x,.8,z);box(.2,.2,.3,cm('#15191c'),x,1.65,z)}
+{const m=cm('#aab4ba');for(const [x,z] of[[FX+.03,-5.5]]){add(new T.CylinderGeometry(.05,.05,1.6,6),m,x,.8,z);box(.2,.2,.3,cm('#15191c'),x,1.65,z)}
  for(let i=0;i<5;i++)for(const s of[0,1])box(.42,.06,.42,cm('#2b5fae'),26.2+s*.7,.5+i*.42,-6.4-i*.5);for(const x of[25.9,27.2])for(const z of[-6.2,-8.6])add(new T.CylinderGeometry(.03,.03,z<-7?2.6:.6,5),m,x,z<-7?1.3:.3,z);for(let i=0;i<4;i++){const j=man('#d2f23a','#1b2028',true);pose(j,'sit');place(j,26.2+(i%2)*.7,.02+i*.42,-6.5-i*.5,-Math.PI/2)}}
 // длина
 const sandB=noiseT(512,256,(g,w,h)=>{g.fillStyle='#808080';g.fillRect(0,0,w,h);for(let i=0;i<14000;i++){const v=90+Math.random()*120|0;g.fillStyle=`rgba(${v},${v},${v},.5)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}for(let i=0;i<70;i++){const x=Math.random()*w,y=Math.random()*h,q=g.createRadialGradient(x,y,1,x,y,14);q.addColorStop(0,'#3a3a3a');q.addColorStop(.7,'#9a9a9a');q.addColorStop(1,'rgba(128,128,128,0)');g.fillStyle=q;g.fillRect(x-14,y-14,28,28)}}),sandM=grain(mat('#d3ae6b',{roughness:1,bumpMap:sandB,bumpScale:.08}),{sc:210,amt:.34,bump:1.1,wear:.16});
