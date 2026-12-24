@@ -59,3 +59,43 @@ def test_pages(client):
     r = client.get("/judges/rules/wa-starting/")
     assert r.status_code == 200 and "rb-page" in r.content.decode()
     assert client.get("/judges/rules/net-takogo/").status_code == 404
+
+
+def test_catalog_does_not_parse_documents(monkeypatch):
+    """Каталог читает только шапки файлов: после перезапуска сервера страница не ждёт разбора 132 документов."""
+    monkeypatch.setattr(rules, "_load", lambda *a: pytest.fail("каталог разобрал документ целиком"))
+    rules._head.cache_clear()
+    docs = [d for _, _, group in rules.catalog() for d in group]
+    assert len(docs) == sum(len(slugs) for _, _, slugs in rules.GROUPS)
+    assert all(d.title != d.slug and d.org for d in docs)
+
+
+def test_catalog_heads_match_full_documents():
+    for d in [d for _, _, group in rules.catalog() for d in group]:
+        full = rules.load(d.slug)
+        assert (d.title, d.original, d.org, d.date) == (full.title, full.original, full.org, full.date)
+
+
+def test_search_index_is_shared_through_cache(monkeypatch):
+    """Второй процесс сайта берёт готовые тексты из общего кеша, а не разбирает документы заново."""
+    from django.core.cache import cache
+
+    cache.clear()
+    rules._index.clear()
+    rules.warm()
+    expected = [(h["doc"].slug, h["anchor"], h["match"]) for h in rules.search("ветромер")]
+    rules._index.clear()                                  # другой процесс: своя память пуста
+    monkeypatch.setattr(rules, "_blocks", lambda *a: pytest.fail("документы разобраны заново"))
+    assert expected and [(h["doc"].slug, h["anchor"], h["match"]) for h in rules.search("ветромер")] == expected
+
+
+def test_search_index_needs_no_collected_static(monkeypatch):
+    """В контейнере планировщика статика не собрана: адрес рисунка получить нельзя, а тексты собрать надо."""
+    monkeypatch.setattr(rules, "static", lambda path: pytest.fail(path))
+    for slug in ("wa-cr-tr-2026", "wa-photo-finish"):
+        assert rules._blocks(slug)
+
+
+def test_search_index_blocks_match_pages():
+    for slug in ("wa-cr-tr-2026", "wa-photo-finish"):
+        assert rules._blocks(slug) == rules.load(slug).blocks

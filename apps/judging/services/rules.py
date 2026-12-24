@@ -12,6 +12,7 @@
 Весь текст экранируется, сырой HTML из файла не проходит (кроме <br>).
 """
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -19,6 +20,7 @@ from html import escape
 from pathlib import Path
 
 from django.conf import settings
+from django.core.cache import cache
 from django.templatetags.static import static
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
@@ -358,6 +360,11 @@ def path_for(slug: str) -> Path | None:
     return p if p.is_file() else None
 
 
+def _doc(slug: str, meta: dict, **body) -> Doc:
+    return Doc(slug=slug, title=meta.get("title", slug), original=meta.get("original", ""), org=meta.get("org", ""),
+               date=meta.get("date", ""), **body)
+
+
 # Документов 132: при maxsize=64 каждый проход по каталогу вытеснял сам себя и разбирал все файлы заново
 # (страница «Правила» 0,6–3,9 с). Держим все, с запасом.
 @lru_cache(maxsize=512)
@@ -368,8 +375,7 @@ def _load(slug: str, mtime: float) -> Doc:
     if r.notes:
         items = "".join(f'<li id="fn-{escape(k)}">{r.inline(v)}</li>' for k, v in r.notes.items())
         html += f'<ol class="rfn">{items}</ol>'
-    return Doc(slug=slug, title=meta.get("title", slug), original=meta.get("original", ""), org=meta.get("org", ""),
-               date=meta.get("date", ""), html=html, toc=r.toc, blocks=r.blocks)
+    return _doc(slug, meta, html=html, toc=r.toc, blocks=r.blocks)
 
 
 def load(slug: str) -> Doc | None:
@@ -379,34 +385,107 @@ def load(slug: str) -> Doc | None:
     return _load(slug, p.stat().st_mtime)
 
 
+@lru_cache(maxsize=512)
+def _head(slug: str, mtime: float) -> Doc:
+    """Только шапка файла (название, организация, дата): каталогу текст не нужен, а разбор всех документов —
+    2–3 с после каждого перезапуска сервера."""
+    lines = []
+    with (RULES_DIR / f"{slug}.md").open(encoding="utf-8") as f:
+        for n, line in enumerate(f):
+            lines.append(line)
+            if n and line.strip() == "---":
+                break
+    meta, _ = parse("".join(lines))
+    return _doc(slug, meta)
+
+
 def catalog() -> list[tuple[str, str, list[Doc]]]:
     out = []
     for code, title, slugs in GROUPS:
-        docs = [d for d in (load(s) for s in slugs) if d]
+        docs = [_head(s, p.stat().st_mtime) for s in slugs if (p := path_for(s))]
         if docs:
             out.append((code, title, docs))
     return out
 
 
+# ─── поиск ───────────────────────────────────────────────────────────────────────────────────────────────
+# Тексты всех документов для поиска лежат в общем кеше (Redis): их собирает планировщик или первый запрос,
+# а три процесса сайта берут готовые. У себя в памяти процесс держит последнюю версию.
+INDEX_VERSION = "1"                       # меняется вместе с разбором текста (_Renderer.blocks)
+INDEX_TTL = 30 * 24 * 3600
+_index: dict = {}                         # {ключ: [(slug, якорь, раздел, текст, текст для сравнения)]}
+
+
+def _norm(text: str) -> str:
+    return text.lower().replace("ё", "е")
+
+
+def _index_key() -> str:
+    """Меняется вместе с любым файлом правил. Содержимое, а не время файла: оно одинаково во всех контейнерах."""
+    h = hashlib.sha1(INDEX_VERSION.encode())
+    for _, _, slugs in GROUPS:
+        for slug in slugs:
+            p = path_for(slug)
+            if p:
+                h.update(f"|{slug}:".encode() + _digest(slug, p.stat().st_mtime))
+    return f"rules-index:{h.hexdigest()}"
+
+
+@lru_cache(maxsize=512)
+def _digest(slug: str, mtime: float) -> bytes:
+    return hashlib.sha1((RULES_DIR / f"{slug}.md").read_bytes()).digest()
+
+
+class _TextOnly(_Renderer):
+    """Разбор ради текста: рисунки не ищутся. У планировщика нет собранной статики, адрес картинки там не получить."""
+
+    def figure(self, page: str, inner: list) -> str:
+        return self.render(inner)
+
+
+def _blocks(slug: str) -> list:
+    _, body = parse((RULES_DIR / f"{slug}.md").read_text(encoding="utf-8"))
+    r = _TextOnly(slug)
+    r.render(body.splitlines())
+    return r.blocks
+
+
+def search_index() -> list[tuple]:
+    key = _index_key()
+    rows = _index.get(key)
+    if rows is None:
+        found = cache.get(key)
+        if found is None:
+            found = [(slug, anchor, section, text) for _, _, slugs in GROUPS for slug in slugs
+                     if path_for(slug) for anchor, section, text in _blocks(slug)]
+            cache.set(key, found, INDEX_TTL)
+        rows = [(*row, _norm(row[3])) for row in found]      # второй экземпляр текста в Redis не нужен
+        _index.clear()
+        _index[key] = rows
+    return rows
+
+
+def warm() -> str:
+    """Планировщик: тексты для поиска готовы до первого посетителя."""
+    return f"абзацев для поиска: {len(search_index())}"
+
+
 def search(query: str, limit: int = 60) -> list[dict]:
     """Поиск по всем документам: фраза целиком, без учёта регистра и ё/е."""
-    def norm(s):
-        return s.lower().replace("ё", "е")
-    q = norm(query.strip())
+    q = _norm(query.strip())
     if len(q) < 3:
         return []
+    docs = {d.slug: d for _, _, group in catalog() for d in group}
     hits = []
-    for _, _, docs in catalog():
-        for d in docs:
-            for anchor, section, text in d.blocks:
-                pos = norm(text).find(q)
-                if pos < 0:
-                    continue
-                start = max(0, pos - 90)
-                end = min(len(text), pos + len(q) + 140)
-                hits.append({"doc": d, "anchor": anchor, "section": section,
-                             "before": ("…" if start else "") + text[start:pos], "match": text[pos:pos + len(q)],
-                             "after": text[pos + len(q):end] + ("…" if end < len(text) else "")})
-                if len(hits) >= limit:
-                    return hits
+    for slug, anchor, section, text, normal in search_index():
+        pos = normal.find(q)
+        if pos < 0:
+            continue
+        start = max(0, pos - 90)
+        end = min(len(text), pos + len(q) + 140)
+        hits.append({"doc": docs[slug], "anchor": anchor, "section": section,
+                     "before": ("…" if start else "") + text[start:pos], "match": text[pos:pos + len(q)],
+                     "after": text[pos + len(q):end] + ("…" if end < len(text) else "")})
+        if len(hits) >= limit:
+            break
     return hits
