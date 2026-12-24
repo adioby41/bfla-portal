@@ -148,7 +148,7 @@ const smTex=brands.map((_,i)=>tex(512,256,(g,w,h)=>drawBrand(g,i,0,0,w,h,'#fffff
 
 
 /* ---------- трибуна и зрители ---------- */
-const ROW=6,z0=R1+1.9,sx=56.6,cX=2,VP=[8,24],inV=(i,x)=>i>3&&x>VP[0]-.5&&x<VP[1]+.5;const cs=mat('#c9cbc8');
+const ROW=6,z0=R1+1.9,sx=56.6,cX=2,VP=[cX-8,cX+8],inV=(i,x)=>i>3&&x>VP[0]-.5&&x<VP[1]+.5;const cs=mat('#c9cbc8');
 box(2*sx,.18,2.1,cs,cX,.09,z0+.35);for(let i=0;i<ROW;i++){const h=1.15+i*.45;box(2*sx,h,.78,cs,cX,h/2,z0+.39+i*.78)}box(2*sx,3.4,HZ1-z0-ROW*.78,cs,cX,1.7,(HZ1+z0+ROW*.78)/2);
 {const seat=new T.BoxGeometry(.42,.06,.4),bk=new T.BoxGeometry(.42,.36,.05),N=ROW*222,a=new T.InstancedMesh(seat,mat('#fff'),N),b=new T.InstancedMesh(bk,mat('#fff'),N);
  const U={t:{value:0},c:{value:0}},m4=new T.Matrix4(),col=new T.Color();let n=0;
@@ -173,7 +173,7 @@ box(2*sx,.18,2.1,cs,cX,.09,z0+.35);for(let i=0;i<ROW;i++){const h=1.15+i*.45;box
   im.onload=()=>{t.image=im;t.needsUpdate=true;sc.userData.pc=o};im.src=window.CROWD+(window.CROWD.length<99?window.VQ||'':'');o.visible=false;o.frustumCulled=false;o.receiveShadow=true;sc.add(o);sc.userData.crowd3=sc.userData.crowd;sc.userData.crowd=[...sc.userData.crowd,o]}
  for(const i of[0,3,ROW]){const y=1.15+Math.min(i,ROW-1)*.45,z=z0+.02+i*.78;for(const [xa,xb] of i===ROW?[[cX-sx,VP[0]-.3],[VP[1]+.3,cX+sx]]:[[cX-sx,cX+sx]])for(const q of[.45,.9])add(new T.CylinderGeometry(.03,.03,xb-xa,5),steel,(xa+xb)/2,y+q,z).rotation.z=Math.PI/2;const P=new T.InstancedMesh(new T.CylinderGeometry(.025,.025,.95,5),steel,56);for(let k=0;k<56;k++){const x=cX-sx+.8+k*2.02;P.setMatrixAt(k,m4.makeTranslation(i===ROW&&x>VP[0]-.3&&x<VP[1]+.3?VP[0]-.3:x,y+.47,z))}P.frustumCulled=false;sc.add(P)}
  const st=new T.InstancedMesh(new T.CylinderGeometry(.035,.035,1,8),mat('#d5dadd'),25),bs=new T.InstancedMesh(new T.CylinderGeometry(.17,.19,.04,14),mat('#c3c9cc'),25);for(let k=0;k<25;k++){const x=-30+k*2.5;st.setMatrixAt(k,m4.makeTranslation(x,.68,R1+.75));bs.setMatrixAt(k,m4.makeTranslation(x,.2,R1+.75))}st.frustumCulled=bs.frustumCulled=false;sc.add(st,bs);box(60,.07,.015,mat('#d4152c'),0,1.12,R1+.75);
- const fl=['#c8202f','#2f6fc0','#e08a2c','#c8202f','#1f8a4c','#d8b32a','#c8202f'];fl.forEach((c,i)=>add(new T.PlaneGeometry(2.7,1.5),mat(c,DS),-22+i*2.95,5.75,HZ1-.3));for(let i=0;i<6;i++)add(new T.PlaneGeometry(.9,.7),mat('#c8202f',DS),-46+i*18,2.75,z0-.02+3*.78)}
+ const fl=['#c8202f','#2f6fc0','#e08a2c','#c8202f','#1f8a4c','#d8b32a','#c8202f'];fl.forEach((c,i)=>add(new T.PlaneGeometry(2.7,1.5),mat(c,DS),-28.5+i*2.95,5.75,HZ1-.3));for(let i=0;i<6;i++)add(new T.PlaneGeometry(.9,.7),mat('#c8202f',DS),-46+i*18,2.75,z0-.02+3*.78)}
 
 /* ---------- здание: по фотографиям манежа ---------- */
 const B=new T.Group();sc.add(B);
@@ -317,7 +317,7 @@ function apply(h,f,dt,soft){let p=f.pose,Q=f.Q||qI;if(!h.cur){h.cur={...p};h.cq=
  const t=tex(2048,128,(g,W,H)=>{crystal(g,W,H);fit(g,'VIP',W*.5,H*.53,W*.2,104,'#fff');drawBrand(g,0,W*.06,8,W*.26,H-16,'#ffffff');drawBrand(g,1,W*.68,8,W*.26,H-16,'#ffffff')},true),f=add(new T.PlaneGeometry(w+.9,.62),new Std({map:t,emissive:'#ffffff',emissiveMap:t,emissiveIntensity:.18}),cx,y0+h+.3,zb-1.52);f.rotation.y=Math.PI;
  box(w+.9,.66,.06,wh2,cx,y0+h+.3,zb-1.47);
  // люди в ложе и на галерее
- [[a+2.2,28.7,.3],[a+3,28.9,2.9],[a+8.4,28.6,1.5],[b-2.6,28.8,1.2],[b-3.4,28.7,1.9],[-3.5,28.5,1.5],[-4.4,28.6,1.7],[-19,28.5,1.4],[33,28.5,1.6],[34,28.6,1.4],[47,28.5,1.7]].forEach(([x,z,r],i)=>{const j=man(['#1b2530','#26323c','#e6e9ec','#1d2f55'][i%4],'#15191c');pose(j,i%3?'stand':'talk');place(j,x,3.42,z,r)});
+ [[a+2.2,28.7,.3],[a+3,28.9,2.9],[a+8.4,28.6,1.5],[b-2.6,28.8,1.2],[b-3.4,28.7,1.9],[14.5,28.5,1.5],[15.4,28.6,1.7],[-19,28.5,1.4],[33,28.5,1.6],[34,28.6,1.4],[47,28.5,1.7]].forEach(([x,z,r],i)=>{const j=man(['#1b2530','#26323c','#e6e9ec','#1d2f55'][i%4],'#15191c');pose(j,i%3?'stand':'talk');place(j,x,3.42,z,r)});
  // номера секторов на средней линии перил
  for(let i=0;i<7;i++){const n=tex(96,128,(g,W,H)=>{g.fillStyle='#fff';g.fillRect(0,0,W,H);fit(g,String(i+1),W/2,H*.42,W*.7,86,NV);fit(g,'СЕКТОР',W/2,H*.85,W*.86,22,NV)}),x=cX-sx+8.4+i*16.35,m=add(new T.PlaneGeometry(.5,.66),new Std({map:n,side:T.DoubleSide}),x,3.0+.5,z0+3*.78-.05);m.rotation.y=Math.PI}}
 /* ---------- оборудование ---------- */
@@ -568,7 +568,7 @@ function setMode(m){mode=m;tgt=LV[m];beams.forEach((b,i)=>b.on=m==='final'?i<3:m
 function light(dt){const k=still?1:Math.min(1,dt*2.6);cur=cur.map((v,i)=>v+(tgt[i]-v)*k);hemi.intensity=cur[0];sun.intensity=cur[1];fill.intensity=cur[2];if(Math.abs((light.e??-1)-cur[5])>.004){light.e=cur[5];MATS.forEach(m=>m.envMapIntensity=cur[5])}wins[0].emissiveIntensity=cur[3];wins.slice(1).forEach((m,i)=>m.color.copy(gBase[i+1]).multiplyScalar(.04+.96*cur[4]));sc.userData.lamps.color.copy(lampC).multiplyScalar(.08+.92*cur[4]);sc.userData.glow.opacity=.9*cur[4];sc.userData.sunP.opacity=.34*Math.max(0,cur[4]-.1);beams.forEach(b=>{b.v=(b.v||0)+((b.on?1:0)-(b.v||0))*k;b.s.intensity=b.v*b.i*1.7;b.m.visible=b.v>.02;b.m.material.opacity=b.v*.075});const any=beams.some(b=>b.m.visible);beams.forEach(b=>b.s.visible=any)}
 
 /* ---------- камеры ---------- */
-const VW={photo:['Старт, как на фото',[-27.6,2.25,-1.2],[-40,1.75,.35]],main:['Общий вид',[47,9.2,9],[-8,.6,1.5]],stand:['С трибуны',[-3,5.1,26.4],[-2,.8,-7]],top:['План сверху',[2,82,4],[2,0,2.5]],cut:['Макет в разрезе',[20,42,56],[1,-3,3]],fin:['Финиш 60 м',[33,2.2,3.4],[-4,1,-.4]],win:['Со стороны окон',[-25,4.3,-17.2],[6,1.6,8]],start:['Со старта',[-46,3.4,1.5],[0,1,0]]};
+const VW={photo:['Старт, как на фото',[-27.6,2.25,-1.2],[-40,1.75,.35]],main:['Общий вид',[47,9.2,9],[-8,.6,1.5]],stand:['С трибуны',[-13,5.1,26.4],[-3,.8,-7]],top:['План сверху',[2,82,4],[2,0,2.5]],cut:['Макет в разрезе',[20,42,56],[1,-3,3]],fin:['Финиш 60 м',[33,2.2,3.4],[-4,1,-.4]],win:['Со стороны окон',[-25,4.3,-17.2],[6,1.6,8]],start:['Со старта',[-46,3.4,1.5],[0,1,0]]};
 const SEC={
  r60:['60 м и барьеры',[-45.5,3.6,5],[-22,.4,-1],[SX,1.6,0],'8 дорожек, финиш у восточного виража, дальше зона торможения.','Поверхности: тумбы дорожек, экран, борта по виражам.'],
  oval:['Круг 200 м',[44,8,30],[20,0,12],[34,3,-17.6],'4 дорожки с наклонными виражами: 200, 400, 800, 1500, 3000 м, ходьба, эстафета 4×400 м.','Поверхности: борта по всему кругу, попадают в каждый кадр трансляции.'],
@@ -581,7 +581,7 @@ const SEC={
 let fly=null,tour=null;const to=(p,q,d=1.6)=>{chase=false;cb&&cb.setAttribute('aria-pressed',false);if(still){cam.position.set(...p);ctl.target.set(...q);return}fly={t:0,d,a:cam.position.clone(),b:new T.Vector3(...p),c:ctl.target.clone(),e:new T.Vector3(...q)}};
 const card=(k)=>{const s=SEC[k];$('ct').textContent=s[0];$('c1').textContent=s[4];$('c2').textContent=s[5];$('card').hidden=false;to(s[1],s[2])};
 const shut=()=>$('card').hidden=true;
-VW.vip=['VIP-трибуна',[12.2,5.1,20.6],[16.6,3.9,27]];VW.vipv=['Вид из VIP',[16,4.75,26.6],[2,.9,-8]];const mk=(p,t,f,c='b')=>{const b=document.createElement('button');b.className=c;b.textContent=t;b.onclick=f;p.append(b);return b};
+VW.vip=['VIP-трибуна',[-1.8,5.1,20.6],[2.6,3.9,27]];VW.vipv=['Вид из VIP',[2,4.75,26.6],[1,.9,-8]];const mk=(p,t,f,c='b')=>{const b=document.createElement('button');b.className=c;b.textContent=t;b.onclick=f;p.append(b);return b};
 for(const k of['main','photo','stand','vip','vipv','top','cut','fin','win','start'])mk($('views'),VW[k][0],()=>{endTour();shut();to(VW[k][1],VW[k][2])});
 cb=mk($('views'),'Рядом с бегунами',()=>{endTour();shut();chase=!chase;if(chase&&!circ)setCirc('run');cb.setAttribute('aria-pressed',chase)});
 const FL=[['foto1','Общий вид'],['foto2','Бег по кругу'],['foto3','Старт 60 м'],['foto4','60 м с барьерами'],['foto5','Награждение'],['foto6','Трибуна']];let fi0=0;const ph0=document.createElement('div');ph0.id='foto';ph0.hidden=true;ph0.innerHTML='<img alt=""><p></p><div class="row"><button class="b" type="button" aria-label="Предыдущее фото">←</button><button class="b" type="button" aria-label="Следующее фото">→</button><button class="b" type="button">Закрыть</button></div>';stage.append(ph0);
