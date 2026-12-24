@@ -37,6 +37,12 @@ def _judges_docs() -> str:
     return warm()
 
 
+def _rules_search() -> str:
+    """«Правила»: тексты для поиска собрать заранее, чтобы первый поиск после выкладки не ждал."""
+    from apps.judging.services.rules import warm
+    return warm()
+
+
 # Задачи: имя → функция без аргументов, возвращает короткую строку для журнала.
 JOBS = {
     "email_retry": outbox.retry_due,
@@ -44,6 +50,7 @@ JOBS = {
     "judging_unconfirmed": _judging_unconfirmed,
     "results_protocols": _results_protocols,
     "judges_docs": _judges_docs,
+    "rules_search": _rules_search,
 }
 
 

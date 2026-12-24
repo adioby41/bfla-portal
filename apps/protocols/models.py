@@ -135,7 +135,7 @@ class HeatEntry(models.Model):
         return f"{self.athlete.region.name} ({members})"
 
     class Meta:
-        ordering = ["heat", "position"]
+        ordering = ["heat", "position", "pk"]
         verbose_name = "участник забега"
         verbose_name_plural = "участники забега"
 
